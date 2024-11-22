@@ -1,19 +1,34 @@
-﻿using ForekBase.Application.Common.Interfaces;
+﻿
+#region Using Directives
+using ForekBase.Application.Common.Interfaces;
+using ForekBase.Domain.Entities.Common;
 using ForekBase.Infrastructure.Data;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
+#endregion
 
 namespace ForekBase.Infrastructure.Repository
 {
     public class UnitOfWork : IUnitOfWork
     {
         private readonly ApplicationDbContext _db;
+
+
+        /// <summary>
+        /// Gets the repository for Survey entities.
+        /// </summary>
         public ISurveyRepository Survey { get; private set; }
+
+        /// <summary>
+        /// Gets the repository for Question entities.
+        /// </summary>
         public IQuestionRepository Question { get; private set; }
 
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="UnitOfWork"/> class.
+        /// This class encapsulates the transaction logic and the repositories needed for Survey and Question entities.
+        /// </summary>
+        /// <param name="db">The database context.</param>
         public UnitOfWork(ApplicationDbContext db)
         {
             _db = db;
@@ -24,9 +39,23 @@ namespace ForekBase.Infrastructure.Repository
 
         }
 
-        public void Save()
+
+        /// <summary>
+        /// Saves all changes made in the unit of work to the database asynchronously.
+        /// </summary>
+        /// <returns>A <see cref="ValidationResponse"/> indicating the outcome of the save operation.</returns>
+        public async Task<ValidationResponse> SaveChangesAsync()
         {
-            _db.SaveChanges();
+            int resultCode = await _db.SaveChangesAsync();
+
+            return new ValidationResponse
+            {
+                IsError = resultCode <= 0,  
+                IsSuccess = resultCode > 0,  
+                Message = resultCode > 0 ? "Successfully saved entity" : "No changes were saved",
+                ReturnCode = resultCode > 0 ? "200" : "500"  // Assume 500 for errors
+            };
         }
+
     }
 }

@@ -1,4 +1,5 @@
-﻿using System;
+﻿using ForekBase.Domain.Entities.Common;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -10,7 +11,7 @@ namespace ForekBase.Application.Common.Interfaces
     {
         ISurveyRepository Survey {  get; }
         IQuestionRepository Question { get; }
-        void Save();
+        Task<ValidationResponse> SaveChangesAsync();
 
     }
 }

@@ -12,11 +12,11 @@ namespace ForekBase.Web.Controllers
             _unitOfWork = unitOfWork;
         }
 
-        public IActionResult Index()
-        {
-            var surveys = _unitOfWork.Survey.GetAll();
+        //public IActionResult Index()
+        //{
+        //    var surveys = _unitOfWork.Survey.GetAll();
 
-            return View(surveys);
-        }
+        //    return View(surveys);
+        //}
     }
 }
