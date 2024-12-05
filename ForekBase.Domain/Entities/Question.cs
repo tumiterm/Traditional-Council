@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace ForekBase.Domain.Entities
 {
-    public class Question : BaseEntityModel
+    public class Question : IEntity
     {
         public int Id { get; set; }
         public string Text { get; set; }

@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace ForekBase.Domain.Entities
 {
-    public class SurveyResponse : BaseEntityModel
+    public class SurveyResponse : IEntity
     {
         public int Id { get; set; }
         public int SurveyId { get; set; }
