@@ -1,5 +1,14 @@
-﻿using System.Collections.Generic;
+﻿// <copyright>
+//     Copyright © Forek ICT.
+// </copyright>
+// Created By:      IF Oliphant (on IFOliphantPC)
+// Created Date:    06/12/2024 21:33 PM
+// Purpose:         Defines the Chief Class
+
+#region Using Directive
+using System.Collections.Generic;
 using System.Linq;
+#endregion
 
 namespace ForekBase.Domain.Entities
 {

@@ -10,19 +10,21 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ForekBase.Domain", "ForekBa
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ForekBase.Infrastructure", "ForekBase.Infrastructure\ForekBase.Infrastructure.csproj", "{7F0DCDDA-3D9B-4644-8327-8C55C0BBD212}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "1 Presentation", "1 Presentation", "{987663B0-3C30-47EA-A147-3692A6FBFBB3}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "01 - Presentation", "01 - Presentation", "{987663B0-3C30-47EA-A147-3692A6FBFBB3}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "2 Application", "2 Application", "{0FC0E194-EEEB-448A-A576-660890DE7B38}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "02 - Service Layer", "02 - Service Layer", "{0FC0E194-EEEB-448A-A576-660890DE7B38}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "3 Infrastructure", "3 Infrastructure", "{067E32FF-C0F9-4856-B019-5416240E2DB4}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "03 - Data Access Layer", "03 - Data Access Layer", "{067E32FF-C0F9-4856-B019-5416240E2DB4}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "4 Domain", "4 Domain", "{59CE7B4F-9645-4C04-B4B4-509AE2180D27}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "04 - Business Layer", "04 - Business Layer", "{59CE7B4F-9645-4C04-B4B4-509AE2180D27}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Scripts", "Scripts", "{62B8D58E-E350-48EE-9CCA-AFF90AA11F62}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "5 Test", "5 Test", "{9EFBF35D-CD9A-4D3C-B75E-17A5F4C98D20}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "05 - Testing", "05 - Testing", "{9EFBF35D-CD9A-4D3C-B75E-17A5F4C98D20}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ForekBase.Test", "ForekBase.Test\ForekBase.Test.csproj", "{85ED5CA5-AA9F-4CF9-93BB-EC8BDB5A472D}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "06 - Deployment", "06 - Deployment", "{EE4D3974-D22D-47A0-A994-4F89522AABE5}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

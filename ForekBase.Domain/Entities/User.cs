@@ -1,4 +1,11 @@
-﻿using System;
+﻿// <copyright>
+//     Copyright © Forek ICT.
+// </copyright>
+// Created By:      IF Oliphant (on IFOliphantPC)
+// Created Date:    06/12/2024 21:33 PM
+// Purpose:         Defines the User Class
+
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;

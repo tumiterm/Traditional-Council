@@ -1,4 +1,12 @@
-﻿using System.Collections.Generic;
+﻿// <copyright>
+//     Copyright © Forek ICT.
+// </copyright>
+// Created By:      IF Oliphant (on IFOliphantPC)
+// Created Date:    06/12/2024 21:33 PM
+// Purpose:         Defines the Village Class
+
+
+using System.Collections.Generic;
 
 namespace ForekBase.Domain.Entities
 {

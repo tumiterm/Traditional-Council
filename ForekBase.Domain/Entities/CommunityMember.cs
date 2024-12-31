@@ -1,4 +1,11 @@
-﻿using System;
+﻿// <copyright>
+//     Copyright © Forek ICT.
+// </copyright>
+// Created By:      IF Oliphant (on IFOliphantPC)
+// Created Date:    06/12/2024 21:33 PM
+// Purpose:         Defines the CommunityMember Class
+
+using System;
 
 namespace ForekBase.Domain.Entities
 {

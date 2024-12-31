@@ -1,6 +1,12 @@
-﻿using System;
-#region Usings
+﻿// <copyright>
+//     Copyright © Forek ICT.
+// </copyright>
+// Created By:      IF Oliphant (on IFOliphantPC)
+// Created Date:    06/12/2024 21:33 PM
+// Purpose:         Defines the ValidationError Class
 
+#region Usings
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
