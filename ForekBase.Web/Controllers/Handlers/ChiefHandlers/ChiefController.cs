@@ -1,7 +1,16 @@
-﻿using ForekBase.Application.Common.Interfaces;
+﻿// <copyright>
+//     Copyright © Forek ICT.
+// </copyright>
+// Created By:      IF Oliphant (on IFOliphantPC)
+// Created Date:    01/12/2025 14:13 PM
+// Purpose:         Defines the ChiefController Class
+
+#region Usings
+using ForekBase.Application.Common.Interfaces;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.ViewModels;
 using Microsoft.AspNetCore.Mvc;
+#endregion
 
 namespace ForekBase.Web.Controllers;
 public class ChiefController : Controller
@@ -10,6 +19,13 @@ public class ChiefController : Controller
     private readonly IHttpContextAccessor _contextAccessor;
     private readonly ILogger<ChiefController> _logger;
 
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ChiefController"/> class.
+    /// </summary>
+    /// <param name="unitOfWork">The unit of work for database transactions.</param>
+    /// <param name="contextAccessor">Provides access to the HTTP context.</param>
+    /// <param name="logger">Logger instance for logging information.</param>
     public ChiefController(IUnitOfWork unitOfWork, IHttpContextAccessor contextAccessor, ILogger<ChiefController> logger)
     {
         _unitOfWork = unitOfWork;
@@ -17,11 +33,17 @@ public class ChiefController : Controller
         _logger = logger;
     }
 
-    public IActionResult Index()
-    {
-        return View();
-    }
+    /// <summary>
+    /// Displays the index page.
+    /// </summary>
+    /// <returns>A view result for the index page.</returns>
+    [HttpGet]
+    public IActionResult Index() => View();
 
+    /// <summary>
+    /// Displays the registration page.
+    /// </summary>
+    /// <returns>A view result for the registration page.</returns>
     [HttpGet]
     public IActionResult Register() => View();
 

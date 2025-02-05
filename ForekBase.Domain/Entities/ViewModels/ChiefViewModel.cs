@@ -1,9 +1,19 @@
-﻿using ForekBase.Domain.Entities.Enums;
+﻿// <copyright>
+//     Copyright © Forek ICT.
+// </copyright>
+// Created By:      IF Oliphant (on IFOliphantPC)
+// Created Date:    03/12/2025 09:13 PM
+// Purpose:         Defines the ChiefViewModel Class
+
+
+#region Usings
+using ForekBase.Domain.Entities.Enums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+#endregion
 
 namespace ForekBase.Domain.Entities.ViewModels
 {
