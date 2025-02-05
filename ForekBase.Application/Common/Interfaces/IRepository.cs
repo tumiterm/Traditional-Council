@@ -1,4 +1,13 @@
-﻿using ForekBase.Domain.Entities;
+﻿// <copyright>
+//     Copyright © Forek ICT.
+// </copyright>
+// Created By:      IF Oliphant (on IFOliphantPC)
+// Created Date:    01/01/2025 15:39 PM
+// Purpose:         Defines the IRepository Interface
+
+
+#region Usings
+using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
 using System;
 using System.Collections.Generic;
@@ -8,6 +17,7 @@ using System.Security.Principal;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+#endregion
 
 namespace ForekBase.Application.Common.Interfaces
 {
@@ -51,7 +61,7 @@ namespace ForekBase.Application.Common.Interfaces
         /// <param name="keyValues">Optional. Primary key values for locating the entity if existence check is required.</param>
         /// <param name="cancellationToken">Optional. A token to observe while waiting for the task to complete.</param>
         /// <returns>A task representing the asynchronous operation, returning the created entity.</returns>
-        Task<TEntity> CreateEntityAsync<TEntity>(TEntity entity, Func<TEntity, Expression<Func<TEntity, bool>>> wherefilter, object[] keyValues = null, CancellationToken cancellationToken = default(CancellationToken)) where TEntity : class, IEntity;
+        Task<TEntity> CreateEntityAsync<TEntity>(TEntity entity, Func<TEntity, Expression<Func<TEntity, bool>>> wherefilter, object[] keyValues = null, CancellationToken cancellationToken = default(CancellationToken)) where TEntity : class;
 
         /// <summary>
         /// Updates an existing entity or creates it if specified.

@@ -18,12 +18,12 @@ namespace ForekBase.Domain.Entities.Common
     /// <summary>
     /// Represents the base entity with common properties for tracking creation, modification, and state information.
     /// </summary>
-    public class IEntity
+    public interface IEntity
     {
         /// <summary>
         /// Gets or sets the name or identifier of the user who created the entity.
         /// </summary>
-        public string CreateBy { get; set; }
+        public string CreatedBy { get; set; }
 
         /// <summary>
         /// Gets or sets the date and time when the entity was created.

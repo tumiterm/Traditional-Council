@@ -1,4 +1,11 @@
-﻿using System;
+﻿// <copyright>
+//     Copyright © Forek ICT.
+// </copyright>
+// Created By:      IF Oliphant (on IFOliphantPC)
+// Created Date:    01/01/2025 15:39 PM
+// Purpose:         Defines the Base Class
+
+using System;
 
 namespace ForekBase.Application.Common.Interfaces
 {

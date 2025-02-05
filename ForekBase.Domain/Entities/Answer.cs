@@ -13,5 +13,14 @@ namespace ForekBase.Domain.Entities
         public string Content { get; set; }
         public int QuestionId { get; set; }
         public Question Question { get; set; }
+
+        #region IEntity
+        public string CreatedBy { get; set; }
+        public DateTime CreatedOn { get; set; }
+        public string ModifiedBy { get; set; }
+        public DateTime ModifiedOn { get; set; }
+        public bool IsActive { get; set; }
+        public string Version { get; set; }
+        #endregion
     }
 }

@@ -23,6 +23,11 @@ namespace ForekBase.Infrastructure.Repository
         /// </summary>
         public IQuestionRepository Question { get; private set; }
 
+        /// <summary>
+        /// Gets the repository for Chief entities.
+        /// </summary>
+        public IChiefRepository Chief { get; private set; } 
+
 
         /// <summary>
         /// Initializes a new instance of the <see cref="UnitOfWork"/> class.

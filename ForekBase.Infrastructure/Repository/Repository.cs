@@ -135,7 +135,7 @@ namespace ForekBase.Infrastructure.Repository
         /// <param name="keyValues">Optional. Primary key values for locating the entity if existence check is required.</param>
         /// <param name="cancellationToken">Optional. A token to observe while waiting for the task to complete.</param>
         /// <returns>A task representing the asynchronous operation, returning the created entity.</returns>
-        public async Task<TEntity> CreateEntityAsync<TEntity>(TEntity entity,Func<TEntity, Expression<Func<TEntity, bool>>> whereFilter,object[] keyValues = null,CancellationToken cancellationToken = default) where TEntity : class, IEntity
+        public async Task<TEntity> CreateEntityAsync<TEntity>(TEntity entity,Func<TEntity, Expression<Func<TEntity, bool>>> whereFilter,object[] keyValues = null,CancellationToken cancellationToken = default) where TEntity : class
         {
             if (whereFilter != null)
             {
@@ -148,7 +148,7 @@ namespace ForekBase.Infrastructure.Repository
 
             await DbSet<TEntity>().AddAsync(entity, cancellationToken);
 
-            await _db.SaveChangesAsync(cancellationToken);
+            //await _db.SaveChangesAsync(cancellationToken);
 
             return entity;
         }
