@@ -19,6 +19,15 @@ namespace ForekBase.Domain.Entities.ViewModels
 {
     public record ChiefViewModel
     {
+        /// <summary>
+        /// Gets or sets the Primary Key.
+        /// </summary>
+        public Guid Id { get; set; }
+
+        /// <summary>
+        /// Gets or sets the Title of the Chief.
+        /// </summary>
+        public eTitle Title { get; set; }
 
         /// <summary>
         /// Gets or sets the name of the Chief.

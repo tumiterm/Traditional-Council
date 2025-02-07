@@ -24,7 +24,7 @@ namespace ForekBase.Domain.Entities
 		/// <summary>
 		/// Gets or sets the unique identifier for the Village.
 		/// </summary>
-		public Guid VillageId { get; set; }
+		public Guid Id { get; set; }
 
 		/// <summary>
 		/// Gets or sets the name of the Village.
@@ -41,15 +41,27 @@ namespace ForekBase.Domain.Entities
 		/// </summary>
 		public int Population { get; set; }
 
-		/// <summary>
-		/// Gets or sets the Headsman appointed to the Village.
-		/// </summary>
-		public Headsman Headsman { get; set; }
+        /// <summary>
+        /// Gets or sets the Chief appointed to the Village.
+        /// </summary>
+        public Chief Chief { get; set; }
 
-		/// <summary>
-		/// Gets or sets the list of community members within the Village.
-		/// </summary>
-		public List<CommunityMember> CommunityMembers { get; set; } = new List<CommunityMember>();
+        [ForeignKey(nameof(Chief))]
+        public Guid ChiefId { get; set; }
+
+        /// <summary>
+        /// Gets or sets the Headsman appointed to the Village.
+        /// </summary>
+        public Headsman Headsman { get; set; }
+
+		[ForeignKey(nameof(Headsman))]
+        public Guid HeadsmanId { get; set; }
+
+
+        /// <summary>
+        /// Gets or sets the list of community members within the Village.
+        /// </summary>
+        public List<CommunityMember> CommunityMembers { get; set; } = new List<CommunityMember>();
 
         #region IEntity
         public string CreatedBy { get; set; }

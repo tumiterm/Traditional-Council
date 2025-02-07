@@ -28,10 +28,15 @@ namespace ForekBase.Domain.Entities
 		/// </summary>
 		public Guid Id { get; set; }
 
-		/// <summary>
-		/// Gets or sets the name of the Chief.
-		/// </summary>
-		public string Name { get; set; }
+        /// <summary>
+        /// Gets or sets the Title of the Chief.
+        /// </summary>
+        public eTitle Title { get; set; }
+
+        /// <summary>
+        /// Gets or sets the name of the Chief.
+        /// </summary>
+        public string Name { get; set; }
 
         /// <summary>
         /// Gets or sets the LastName of the Chief.
