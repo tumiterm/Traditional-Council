@@ -7,6 +7,7 @@
 
 using ForekBase.Domain.Entities.Common;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace ForekBase.Domain.Entities
@@ -15,7 +16,7 @@ namespace ForekBase.Domain.Entities
     /// Represents a member of the community living in a village.
     /// </summary>
     /// 
-    [Table("CommunityMember", Schema = "MasterData")]
+    [Table("Members", Schema = "MasterData")]
     public class CommunityMember : IEntity
 	{
 		/// <summary>
@@ -32,26 +33,24 @@ namespace ForekBase.Domain.Entities
         /// Gets or sets the full name of the Community Member.
         /// </summary>
         public string FullName { get; set; }
+        public string LastName { get; set; }
 
-		/// <summary>
-		/// Gets or sets the date of birth of the Community Member.
-		/// </summary>
-		public DateTime DateOfBirth { get; set; }
+        public Guid ContactDetailsId { get; set; }
+        public ContactDetails ContactDetails { get; set; }
 
-		/// <summary>
-		/// Gets or sets the relationship of the Community Member to other family members.
-		/// </summary>
-		public string RelationshipToHeadOfHousehold { get; set; }
+        public Guid AddressId { get; set; }
+        public Address Address { get; set; }
 
-		/// <summary>
-		/// Gets or sets the Village in which the Community Member resides.
-		/// </summary>
-		public Village Village { get; set; }
+        public Guid FamilyId { get; set; }
+        public Family Family { get; set; }
+        public Guid? SpouseId { get; set; }
+        public CommunityMember Spouse { get; set; }
+        public List<CommunityMember> Children { get; set; } = new();
 
-		/// <summary>
-		/// Gets or sets the Household the Community Member belongs to.
-		/// </summary>
-		public Household Household { get; set; }
+        /// <summary>
+        /// Gets or sets the date of birth of the Community Member.
+        /// </summary>
+        public DateTime DateOfBirth { get; set; }
 
         #region IEntity
         public string CreatedBy { get; set; }

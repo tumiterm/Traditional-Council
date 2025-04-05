@@ -22,6 +22,50 @@ namespace ForekBase.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.Address", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AddressType")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("PostalCode")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Province")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StreetLine")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("city")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("addresses");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.Answer", b =>
                 {
                     b.Property<int>("Id")
@@ -59,83 +103,6 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasIndex("QuestionId");
 
                     b.ToTable("Answer");
-                });
-
-            modelBuilder.Entity("ForekBase.Domain.Entities.ApplicationUser", b =>
-                {
-                    b.Property<string>("Id")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<int>("AccessFailedCount")
-                        .HasColumnType("int");
-
-                    b.Property<string>("ConcurrencyStamp")
-                        .IsConcurrencyToken()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Email")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
-                    b.Property<bool>("EmailConfirmed")
-                        .HasColumnType("bit");
-
-                    b.Property<DateTime?>("LastLoginDate")
-                        .HasColumnType("datetime2");
-
-                    b.Property<bool>("LockoutEnabled")
-                        .HasColumnType("bit");
-
-                    b.Property<DateTimeOffset?>("LockoutEnd")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<DateTime?>("ModifiedOn")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Name")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("NormalizedEmail")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
-                    b.Property<string>("NormalizedUserName")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
-                    b.Property<string>("PasswordHash")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("PhoneNumber")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<bool>("PhoneNumberConfirmed")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("SecurityStamp")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<bool>("TwoFactorEnabled")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("UserName")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("NormalizedEmail")
-                        .HasDatabaseName("EmailIndex");
-
-                    b.HasIndex("NormalizedUserName")
-                        .IsUnique()
-                        .HasDatabaseName("UserNameIndex")
-                        .HasFilter("[NormalizedUserName] IS NOT NULL");
-
-                    b.ToTable("AspNetUsers", (string)null);
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Chief", b =>
@@ -191,6 +158,15 @@ namespace ForekBase.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("AddressId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CommunityMemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ContactDetailsId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("CreatedBy")
                         .HasColumnType("nvarchar(max)");
 
@@ -200,56 +176,14 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<DateTime>("DateOfBirth")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid>("FamilyId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("FullName")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<Guid>("HouseholdId")
                         .HasColumnType("uniqueidentifier");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("ModifiedBy")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime>("ModifiedOn")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("RelationshipToHeadOfHousehold")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Version")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<Guid?>("VillageId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("HouseholdId");
-
-                    b.HasIndex("VillageId");
-
-                    b.ToTable("CommunityMember", "MasterData");
-                });
-
-            modelBuilder.Entity("ForekBase.Domain.Entities.Headsman", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("CreatedBy")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("Gender")
-                        .HasColumnType("int");
-
-                    b.Property<string>("IDNumber")
-                        .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -263,13 +197,59 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<DateTime>("ModifiedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("Name")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<int>("Tribe")
-                        .HasColumnType("int");
+                    b.Property<Guid?>("SpouseId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AddressId");
+
+                    b.HasIndex("CommunityMemberId");
+
+                    b.HasIndex("ContactDetailsId");
+
+                    b.HasIndex("FamilyId");
+
+                    b.HasIndex("SpouseId")
+                        .IsUnique()
+                        .HasFilter("[SpouseId] IS NOT NULL");
+
+                    b.ToTable("Members", "MasterData");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.ContactDetails", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PrimaryCellphoneNumber")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SecondaryCellphoneNumber")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Contacts", "MasterData");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.Family", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("FamilyIdentifier")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Surname")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<Guid>("VillageId")
@@ -277,16 +257,17 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("VillageId")
-                        .IsUnique();
+                    b.HasIndex("VillageId");
 
-                    b.ToTable("Headsman", "MasterData");
+                    b.ToTable("Families", "MasterData");
                 });
 
-            modelBuilder.Entity("ForekBase.Domain.Entities.Household", b =>
+            modelBuilder.Entity("ForekBase.Domain.Entities.Headsman", b =>
                 {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
+                    b.Property<Guid>("VillageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CommunityMemberId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("CreatedBy")
@@ -295,7 +276,7 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<Guid>("HeadOfHouseholdId")
+                    b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<bool>("IsActive")
@@ -310,17 +291,11 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<Guid?>("VillageId")
-                        .HasColumnType("uniqueidentifier");
+                    b.HasKey("VillageId", "CommunityMemberId");
 
-                    b.HasKey("Id");
+                    b.HasIndex("CommunityMemberId");
 
-                    b.HasIndex("HeadOfHouseholdId")
-                        .IsUnique();
-
-                    b.HasIndex("VillageId");
-
-                    b.ToTable("Household", "MasterData");
+                    b.ToTable("Headsman", "MasterData");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Question", b =>
@@ -402,13 +377,51 @@ namespace ForekBase.Infrastructure.Migrations
                     b.ToTable("Survey", "Test");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.TraditionalCouncil", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("VillageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VillageId")
+                        .IsUnique();
+
+                    b.ToTable("TraditionalCouncil", "MasterData");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.TraditionalCouncilMembers", b =>
+                {
+                    b.Property<Guid>("TraditionalCouncilId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CommunityMemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("TraditionalCouncilId", "CommunityMemberId");
+
+                    b.HasIndex("CommunityMemberId");
+
+                    b.ToTable("CouncilMembers", "MasterData");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.TraditionalCouncilOffice", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid?>("ChiefId")
+                    b.Property<Guid?>("AddressId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ContactDetailsId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("CreatedBy")
@@ -420,23 +433,28 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
-                    b.Property<string>("Location")
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<string>("ModifiedBy")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("ModifiedOn")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid>("TraditionalCouncilId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ChiefId");
+                    b.HasIndex("AddressId");
 
-                    b.ToTable("TraditionalCouncilOffice", "MasterData");
+                    b.HasIndex("ContactDetailsId");
+
+                    b.HasIndex("TraditionalCouncilId")
+                        .IsUnique();
+
+                    b.ToTable("Offices", "MasterData");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Village", b =>
@@ -448,14 +466,14 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<Guid>("ChiefId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("ChiefId1")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("CreatedBy")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
-
-                    b.Property<Guid>("HeadsmanId")
-                        .HasColumnType("uniqueidentifier");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -480,142 +498,12 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ChiefId");
+                    b.HasIndex("ChiefId")
+                        .IsUnique();
 
-                    b.ToTable("Village", "MasterData");
-                });
+                    b.HasIndex("ChiefId1");
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
-                {
-                    b.Property<string>("Id")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("ConcurrencyStamp")
-                        .IsConcurrencyToken()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Name")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
-                    b.Property<string>("NormalizedName")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("NormalizedName")
-                        .IsUnique()
-                        .HasDatabaseName("RoleNameIndex")
-                        .HasFilter("[NormalizedName] IS NOT NULL");
-
-                    b.ToTable("AspNetRoles", (string)null);
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("ClaimType")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("ClaimValue")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("RoleId")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("RoleId");
-
-                    b.ToTable("AspNetRoleClaims", (string)null);
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("ClaimType")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("ClaimValue")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UserId");
-
-                    b.ToTable("AspNetUserClaims", (string)null);
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
-                {
-                    b.Property<string>("LoginProvider")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("ProviderKey")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("ProviderDisplayName")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
-                    b.HasKey("LoginProvider", "ProviderKey");
-
-                    b.HasIndex("UserId");
-
-                    b.ToTable("AspNetUserLogins", (string)null);
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<string>", b =>
-                {
-                    b.Property<string>("UserId")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("RoleId")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.HasKey("UserId", "RoleId");
-
-                    b.HasIndex("RoleId");
-
-                    b.ToTable("AspNetUserRoles", (string)null);
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
-                {
-                    b.Property<string>("UserId")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("LoginProvider")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("Name")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("Value")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.HasKey("UserId", "LoginProvider", "Name");
-
-                    b.ToTable("AspNetUserTokens", (string)null);
+                    b.ToTable("Villages", "MasterData");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Answer", b =>
@@ -631,45 +519,68 @@ namespace ForekBase.Infrastructure.Migrations
 
             modelBuilder.Entity("ForekBase.Domain.Entities.CommunityMember", b =>
                 {
-                    b.HasOne("ForekBase.Domain.Entities.Household", "Household")
-                        .WithMany("FamilyMembers")
-                        .HasForeignKey("HouseholdId")
+                    b.HasOne("ForekBase.Domain.Entities.Address", "Address")
+                        .WithMany()
+                        .HasForeignKey("AddressId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("ForekBase.Domain.Entities.Village", "Village")
-                        .WithMany("CommunityMembers")
-                        .HasForeignKey("VillageId");
+                    b.HasOne("ForekBase.Domain.Entities.CommunityMember", null)
+                        .WithMany("Children")
+                        .HasForeignKey("CommunityMemberId");
 
-                    b.Navigation("Household");
+                    b.HasOne("ForekBase.Domain.Entities.ContactDetails", "ContactDetails")
+                        .WithMany()
+                        .HasForeignKey("ContactDetailsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ForekBase.Domain.Entities.Family", "Family")
+                        .WithMany("CommunityMembers")
+                        .HasForeignKey("FamilyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ForekBase.Domain.Entities.CommunityMember", "Spouse")
+                        .WithOne()
+                        .HasForeignKey("ForekBase.Domain.Entities.CommunityMember", "SpouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Address");
+
+                    b.Navigation("ContactDetails");
+
+                    b.Navigation("Family");
+
+                    b.Navigation("Spouse");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.Family", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.Village", "Village")
+                        .WithMany("Family")
+                        .HasForeignKey("VillageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Village");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Headsman", b =>
                 {
-                    b.HasOne("ForekBase.Domain.Entities.Village", "Village")
-                        .WithOne("Headsman")
-                        .HasForeignKey("ForekBase.Domain.Entities.Headsman", "VillageId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Village");
-                });
-
-            modelBuilder.Entity("ForekBase.Domain.Entities.Household", b =>
-                {
-                    b.HasOne("ForekBase.Domain.Entities.CommunityMember", "HeadOfHousehold")
-                        .WithOne()
-                        .HasForeignKey("ForekBase.Domain.Entities.Household", "HeadOfHouseholdId")
+                    b.HasOne("ForekBase.Domain.Entities.CommunityMember", "CommunityMember")
+                        .WithMany()
+                        .HasForeignKey("CommunityMemberId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("ForekBase.Domain.Entities.Village", "Village")
-                        .WithMany()
-                        .HasForeignKey("VillageId");
+                        .WithMany("Headsman")
+                        .HasForeignKey("VillageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
-                    b.Navigation("HeadOfHousehold");
+                    b.Navigation("CommunityMember");
 
                     b.Navigation("Village");
                 });
@@ -685,75 +596,74 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("Survey");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.TraditionalCouncil", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.Village", "Village")
+                        .WithOne("TraditionalCouncil")
+                        .HasForeignKey("ForekBase.Domain.Entities.TraditionalCouncil", "VillageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Village");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.TraditionalCouncilMembers", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.CommunityMember", "CommunityMember")
+                        .WithMany()
+                        .HasForeignKey("CommunityMemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ForekBase.Domain.Entities.TraditionalCouncil", "TraditionalCouncil")
+                        .WithMany("Members")
+                        .HasForeignKey("TraditionalCouncilId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CommunityMember");
+
+                    b.Navigation("TraditionalCouncil");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.TraditionalCouncilOffice", b =>
                 {
-                    b.HasOne("ForekBase.Domain.Entities.Chief", "Chief")
+                    b.HasOne("ForekBase.Domain.Entities.Address", "Address")
                         .WithMany()
-                        .HasForeignKey("ChiefId");
+                        .HasForeignKey("AddressId");
 
-                    b.Navigation("Chief");
+                    b.HasOne("ForekBase.Domain.Entities.ContactDetails", "ContactDetails")
+                        .WithMany()
+                        .HasForeignKey("ContactDetailsId");
+
+                    b.HasOne("ForekBase.Domain.Entities.TraditionalCouncil", "TraditionalCouncil")
+                        .WithOne("Office")
+                        .HasForeignKey("ForekBase.Domain.Entities.TraditionalCouncilOffice", "TraditionalCouncilId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Address");
+
+                    b.Navigation("ContactDetails");
+
+                    b.Navigation("TraditionalCouncil");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Village", b =>
                 {
-                    b.HasOne("ForekBase.Domain.Entities.Chief", "Chief")
+                    b.HasOne("ForekBase.Domain.Entities.CommunityMember", "Chief")
+                        .WithOne()
+                        .HasForeignKey("ForekBase.Domain.Entities.Village", "ChiefId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ForekBase.Domain.Entities.Chief", null)
                         .WithMany("Villages")
-                        .HasForeignKey("ChiefId")
+                        .HasForeignKey("ChiefId1")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Chief");
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
-                {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
-                        .WithMany()
-                        .HasForeignKey("RoleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
-                {
-                    b.HasOne("ForekBase.Domain.Entities.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
-                {
-                    b.HasOne("ForekBase.Domain.Entities.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<string>", b =>
-                {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
-                        .WithMany()
-                        .HasForeignKey("RoleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("ForekBase.Domain.Entities.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
-                {
-                    b.HasOne("ForekBase.Domain.Entities.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Chief", b =>
@@ -761,9 +671,14 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("Villages");
                 });
 
-            modelBuilder.Entity("ForekBase.Domain.Entities.Household", b =>
+            modelBuilder.Entity("ForekBase.Domain.Entities.CommunityMember", b =>
                 {
-                    b.Navigation("FamilyMembers");
+                    b.Navigation("Children");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.Family", b =>
+                {
+                    b.Navigation("CommunityMembers");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Question", b =>
@@ -776,11 +691,20 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("Questions");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.TraditionalCouncil", b =>
+                {
+                    b.Navigation("Members");
+
+                    b.Navigation("Office");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.Village", b =>
                 {
-                    b.Navigation("CommunityMembers");
+                    b.Navigation("Family");
 
                     b.Navigation("Headsman");
+
+                    b.Navigation("TraditionalCouncil");
                 });
 #pragma warning restore 612, 618
         }

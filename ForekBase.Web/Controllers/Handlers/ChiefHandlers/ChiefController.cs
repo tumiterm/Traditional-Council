@@ -78,7 +78,7 @@ public class ChiefController : Controller
         {
             var chief = MapToChiefEntity(model);
 
-            await _unitOfWork.Chief.CreateEntityAsync(chief, wherefilter: null, keyValues: null, cancellationToken: CancellationToken.None);
+            await _unitOfWork.Chief.CreateEntityAsync(chief);
 
             var saveResult = await _unitOfWork.SaveChangesAsync();
 

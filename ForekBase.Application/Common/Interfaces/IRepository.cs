@@ -39,7 +39,9 @@ namespace ForekBase.Application.Common.Interfaces
         /// <param name="isDirtyRead">Optional. Indicates if a dirty read (e.g., WITH (NOLOCK)) should be performed (default: false).</param>
         /// <param name="cancellationToken">Optional. A token to observe while waiting for the task to complete.</param>
         /// <returns>A task representing the asynchronous operation, returning the entity or null if not found.</returns>
-        Task<TEntity> GetEntityAsync<TEntity>(Expression<Func<TEntity, bool>> filter, Expression<Func<TEntity, TEntity>> selector = null, Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>> sort = null, string includes = null, bool? asNoTracking = null, bool isDirtyRead = false, CancellationToken cancellationToken = default(CancellationToken)) where TEntity : class, IEntity;
+        Task<TEntity> GetEntityAsync<TEntity>(Expression<Func<TEntity, bool>> filter, Expression<Func<TEntity, TEntity>> selector = null, Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>> sort = null, string includes = null, bool? asNoTracking = null, bool isDirtyRead = false, CancellationToken cancellationToken = default(CancellationToken)) where TEntity : class;
+
+        Task<ICollection<TEntity>> GetAllAsync<TEntity>(Expression<Func<TEntity, bool>> filter = null, Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>> sort = null, string includes = null, bool? asNoTracking = null, bool isDirtyRead = false, CancellationToken cancellationToken = default) where TEntity : class;
 
         /// <summary>
         /// Deletes an entity, either by soft delete or hard delete.
@@ -49,7 +51,7 @@ namespace ForekBase.Application.Common.Interfaces
         /// <param name="keyValues">Optional. Primary key values for locating the entity if existence check is enabled.</param>
         /// <param name="cancellationToken">Optional. A token to observe while waiting for the task to complete.</param>
         /// <returns>A task representing the asynchronous delete operation.</returns>
-        Task DeleteEntityAsync(object entity, bool performExistenceCheck, object[] keyValues = null, CancellationToken cancellationToken = default(CancellationToken));
+        Task DeleteEntityAsync(T entity, bool performExistenceCheck = true, object[] keyValues = null, CancellationToken cancellationToken = default);
 
 
         /// <summary>
@@ -61,7 +63,7 @@ namespace ForekBase.Application.Common.Interfaces
         /// <param name="keyValues">Optional. Primary key values for locating the entity if existence check is required.</param>
         /// <param name="cancellationToken">Optional. A token to observe while waiting for the task to complete.</param>
         /// <returns>A task representing the asynchronous operation, returning the created entity.</returns>
-        Task<TEntity> CreateEntityAsync<TEntity>(TEntity entity, Func<TEntity, Expression<Func<TEntity, bool>>> wherefilter, object[] keyValues = null, CancellationToken cancellationToken = default(CancellationToken)) where TEntity : class;
+        Task<TEntity> CreateEntityAsync<TEntity>(TEntity entity, Func<TEntity, Expression<Func<TEntity, bool>>> whereFilter = null, CancellationToken cancellationToken = default) where TEntity : class;
 
         /// <summary>
         /// Updates an existing entity or creates it if specified.
@@ -74,8 +76,7 @@ namespace ForekBase.Application.Common.Interfaces
         /// <param name="keyValues">Optional. Primary key values for locating the entity if existence check is required.</param>
         /// <param name="cancellationToken">Optional. A token to observe while waiting for the task to complete.</param>
         /// <returns>A task representing the asynchronous operation, returning the updated entity.</returns>
-        Task<TEntity> UpdateEntityAsync<TEntity>(TEntity entity, Func<TEntity, Expression<Func<TEntity, bool>>> wherefilter, bool isOrCreate = false, bool performDeletes = true, object[] keyValues = null, CancellationToken cancellationToken = default(CancellationToken)) where TEntity : class, IEntity;
-
+        Task<TEntity> UpdateEntityAsync<TEntity>(TEntity entity, Func<TEntity, Expression<Func<TEntity, bool>>> whereFilter = null, bool isOrCreate = false, CancellationToken cancellationToken = default) where TEntity : class;
 
         /// <summary>
         /// Executes a raw SQL command asynchronously.
@@ -103,8 +104,7 @@ namespace ForekBase.Application.Common.Interfaces
         /// <param name="isDirtyRead">Optional. Indicates if a dirty read (e.g., WITH (NOLOCK)) should be performed (default: false).</param>
         /// <param name="cancellationToken">Optional. A token to observe while waiting for the task to complete.</param>
         /// <returns>A task representing the asynchronous operation, returning a collection of entities.</returns>
-        Task<ICollection<TEntity>> ExecuteQueryAsync<TEntity>(string query, bool? asNoTracking = null, bool isDirtyRead = false, CancellationToken cancellationToken = default(CancellationToken)) where TEntity : class, new();
-
+        Task<ICollection<TEntity>> ExecuteQueryAsync<TEntity>(string query, object[] parameters, bool? asNoTracking = null, bool isDirtyRead = false, CancellationToken cancellationToken = default) where TEntity : class;
 
         /// <summary>
         /// Checks if an entity matching the specified predicate exists in the data source.

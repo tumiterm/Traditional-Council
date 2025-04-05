@@ -25,41 +25,10 @@ namespace ForekBase.Domain.Entities
 		/// Gets or sets the unique identifier for the Headsman.
 		/// </summary>
 		public Guid Id { get; set; }
-
-		/// <summary>
-		/// Gets or sets the name of the Headsman.
-		/// </summary>
-		public string Name { get; set; }
-
-        /// <summary>
-        /// Gets or sets the LastName of the Headsman.
-        /// </summary>
-        public string LastName { get; set; }
-
-        /// <summary>
-        /// Gets or sets the IDNumber of the Headsman.
-        /// </summary>
-        public string IDNumber { get; set; }
-
-        /// <summary>
-        /// Gets or sets the Gender of the Headsman.
-        /// </summary>
-        public eGender Gender { get; set; }
-
-        /// <summary>
-        /// Gets or sets the Tribe of the Chief.
-        /// </summary>
-        public eTribes Tribe { get; set; }
-
-        /// <summary>
-        /// Gets or sets the Foreign key for Village.
-        /// </summary>
         public Guid VillageId { get; set; }
-
-        /// <summary>
-        /// Gets or sets the village the Headsman manages.
-        /// </summary>
         public Village Village { get; set; }
+        public Guid CommunityMemberId { get; set; }
+        public CommunityMember CommunityMember { get; set; }
 
         #region IEntity
         public string CreatedBy { get; set; }

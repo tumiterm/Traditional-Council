@@ -63,9 +63,35 @@ namespace ForekBase.Infrastructure.Repository
         /// <param name="isDirtyRead">Optional. Indicates if a dirty read (e.g., WITH (NOLOCK)) should be performed (default: false).</param>
         /// <param name="cancellationToken">Optional. A token to observe while waiting for the task to complete.</param>
         /// <returns>A task representing the asynchronous operation, returning the entity or null if not found.</returns>
-        public async Task<TEntity> GetEntityAsync<TEntity>(Expression<Func<TEntity, bool>> filter,Expression<Func<TEntity, TEntity>> selector = null,Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>> sort = null,string includes = null,bool? asNoTracking = null,bool isDirtyRead = false,CancellationToken cancellationToken = default) where TEntity : class, IEntity
+        public async Task<TEntity> GetEntityAsync<TEntity>(Expression<Func<TEntity, bool>> filter,Expression<Func<TEntity, TEntity>> selector = null,Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>> sort = null,string includes = null,bool? asNoTracking = null,bool isDirtyRead = false,CancellationToken cancellationToken = default) where TEntity : class
         {
-            IQueryable<TEntity> query = DbSet<TEntity>();
+            IQueryable<TEntity> query = _db.Set<TEntity>();
+
+            if (asNoTracking ?? true)
+                query = query.AsNoTracking();
+
+            if (isDirtyRead)
+                query = query.TagWith("WITH (NOLOCK)");
+
+            if (!string.IsNullOrEmpty(includes))
+            {
+                foreach (var include in includes.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                    query = query.Include(include);
+            }
+            if (filter != null)
+                query = query.Where(filter);
+
+            if (sort != null)
+                query = sort(query);
+
+            return selector != null
+                ? await query.Select(selector).FirstOrDefaultAsync(cancellationToken)
+                : await query.FirstOrDefaultAsync(cancellationToken);
+        }
+
+        public async Task<ICollection<TEntity>> GetAllAsync<TEntity>(Expression<Func<TEntity, bool>> filter = null,Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>> sort = null,string includes = null,bool? asNoTracking = null,bool isDirtyRead = false,CancellationToken cancellationToken = default) where TEntity : class
+        {
+            IQueryable<TEntity> query = _db.Set<TEntity>();
 
             if (asNoTracking ?? true)
                 query = query.AsNoTracking();
@@ -85,9 +111,8 @@ namespace ForekBase.Infrastructure.Repository
             if (sort != null)
                 query = sort(query);
 
-            return selector != null ? await query.Select(selector).FirstOrDefaultAsync(cancellationToken) : await query.FirstOrDefaultAsync(cancellationToken);
+            return await query.ToListAsync(cancellationToken);
         }
-
 
         /// <summary>
         /// Deletes an entity, either by soft delete or hard delete.
@@ -97,35 +122,37 @@ namespace ForekBase.Infrastructure.Repository
         /// <param name="keyValues">Optional. Primary key values for locating the entity if existence check is enabled.</param>
         /// <param name="cancellationToken">Optional. A token to observe while waiting for the task to complete.</param>
         /// <returns>A task representing the asynchronous delete operation.</returns>
-        public async Task DeleteEntityAsync(object entity, bool performExistenceCheck = true, object[] keyValues = null, CancellationToken cancellationToken = default)
+        public async Task DeleteEntityAsync(T entity,bool performExistenceCheck = true,object[] keyValues = null,CancellationToken cancellationToken = default)
         {
-            if (_useSoftDelete && entity is IEntity softDeletableEntity)
-            {
-                softDeletableEntity.IsActive = false;
+            if (entity == null)
 
-                DbSet<IEntity>().Update(softDeletableEntity);
+                throw new ArgumentNullException(nameof(entity), "Entity cannot be null.");
+
+            if (_useSoftDelete)
+            {
+                //entity.IsActive = false;
+
+                dbSet.Update(entity);
             }
             else
             {
                 if (performExistenceCheck && keyValues != null)
                 {
-                    var entityToDelete = await DbSet<object>().FindAsync(keyValues, cancellationToken);
+                    var entityToDelete = await dbSet.FindAsync(keyValues, cancellationToken);
 
                     if (entityToDelete == null)
 
                         throw new KeyNotFoundException("Entity not found.");
 
-                    DbSet<object>().Remove(entityToDelete);
+                    dbSet.Remove(entityToDelete);
                 }
                 else
                 {
-                    DbSet<object>().Remove(entity);
+                    dbSet.Remove(entity);
                 }
             }
-
             await _db.SaveChangesAsync(cancellationToken);
         }
-
         /// <summary>
         /// Creates a new entity and saves it to the data source.
         /// </summary>
@@ -135,24 +162,26 @@ namespace ForekBase.Infrastructure.Repository
         /// <param name="keyValues">Optional. Primary key values for locating the entity if existence check is required.</param>
         /// <param name="cancellationToken">Optional. A token to observe while waiting for the task to complete.</param>
         /// <returns>A task representing the asynchronous operation, returning the created entity.</returns>
-        public async Task<TEntity> CreateEntityAsync<TEntity>(TEntity entity,Func<TEntity, Expression<Func<TEntity, bool>>> whereFilter,object[] keyValues = null,CancellationToken cancellationToken = default) where TEntity : class
+        public async Task<TEntity> CreateEntityAsync<TEntity>(TEntity entity,Func<TEntity, Expression<Func<TEntity, bool>>> whereFilter = null,CancellationToken cancellationToken = default) where TEntity : class
         {
+            if (entity == null)
+
+                throw new ArgumentNullException(nameof(entity), "Entity cannot be null.");
+
             if (whereFilter != null)
             {
                 var filter = whereFilter(entity);
 
-                if (await DbSet<TEntity>().AnyAsync(filter, cancellationToken))
+                if (await _db.Set<TEntity>().AnyAsync(filter, cancellationToken))
 
                     throw new InvalidOperationException("Entity already exists.");
             }
+            await _db.Set<TEntity>().AddAsync(entity, cancellationToken);
 
-            await DbSet<TEntity>().AddAsync(entity, cancellationToken);
-
-            //await _db.SaveChangesAsync(cancellationToken);
+           // await _db.SaveChangesAsync(cancellationToken);
 
             return entity;
         }
-
         /// <summary>
         /// Updates an existing entity or creates it if specified.
         /// </summary>
@@ -164,13 +193,17 @@ namespace ForekBase.Infrastructure.Repository
         /// <param name="keyValues">Optional. Primary key values for locating the entity if existence check is required.</param>
         /// <param name="cancellationToken">Optional. A token to observe while waiting for the task to complete.</param>
         /// <returns>A task representing the asynchronous operation, returning the updated entity.</returns>
-        public async Task<TEntity> UpdateEntityAsync<TEntity>(TEntity entity,Func<TEntity, Expression<Func<TEntity, bool>>> whereFilter,bool isOrCreate = false,bool performDeletes = true,object[] keyValues = null,CancellationToken cancellationToken = default) where TEntity : class, IEntity
+        public async Task<TEntity> UpdateEntityAsync<TEntity>(TEntity entity,Func<TEntity, Expression<Func<TEntity, bool>>> whereFilter = null,bool isOrCreate = false,CancellationToken cancellationToken = default) where TEntity : class
         {
+            if (entity == null)
+
+                throw new ArgumentNullException(nameof(entity), "Entity cannot be null.");
+
             if (whereFilter != null)
             {
                 var filter = whereFilter(entity);
 
-                var existingEntity = await DbSet<TEntity>().FirstOrDefaultAsync(filter, cancellationToken);
+                var existingEntity = await _db.Set<TEntity>().FirstOrDefaultAsync(filter, cancellationToken);
 
                 if (existingEntity != null)
                 {
@@ -178,24 +211,22 @@ namespace ForekBase.Infrastructure.Repository
                 }
                 else if (isOrCreate)
                 {
-                    await CreateEntityAsync(entity, whereFilter, keyValues, cancellationToken);
+                    await CreateEntityAsync(entity, null, cancellationToken);
+
+                    return entity;
                 }
                 else
                 {
                     throw new KeyNotFoundException("Entity not found for update.");
                 }
             }
-
-            if (performDeletes && !_useSoftDelete)
+            else
             {
-                DbSet<TEntity>().Remove(entity);
+                _db.Set<TEntity>().Update(entity);
             }
-
             await _db.SaveChangesAsync(cancellationToken);
-
             return entity;
         }
-
         /// <summary>
         /// Executes a raw SQL command asynchronously.
         /// </summary>
@@ -226,14 +257,20 @@ namespace ForekBase.Infrastructure.Repository
         /// <param name="isDirtyRead">Optional. Indicates if a dirty read (e.g., WITH (NOLOCK)) should be performed (default: false).</param>
         /// <param name="cancellationToken">Optional. A token to observe while waiting for the task to complete.</param>
         /// <returns>A task representing the asynchronous operation, returning a collection of entities.</returns>
-        public async Task<ICollection<TEntity>> ExecuteQueryAsync<TEntity>(string query,bool? asNoTracking = null,bool isDirtyRead = false,CancellationToken cancellationToken = default) where TEntity : class, new()
+        public async Task<ICollection<TEntity>> ExecuteQueryAsync<TEntity>(string query,object[] parameters,bool? asNoTracking = null,bool isDirtyRead = false,CancellationToken cancellationToken = default) where TEntity : class
         {
-            IQueryable<TEntity> result = _db.Set<TEntity>().FromSqlRaw(query);
+            if (string.IsNullOrEmpty(query))
+
+                throw new ArgumentException("Query cannot be null or empty.", nameof(query));
+
+            IQueryable<TEntity> result = _db.Set<TEntity>().FromSqlRaw(query, parameters ?? Array.Empty<object>());
 
             if (asNoTracking ?? true)
+
                 result = result.AsNoTracking();
 
             if (isDirtyRead)
+
                 result = result.TagWith("WITH (NOLOCK)");
 
             return await result.ToListAsync(cancellationToken);
@@ -252,14 +289,9 @@ namespace ForekBase.Infrastructure.Repository
         /// </returns>
         public async Task<bool> DoesEntityExistAsync<TEntity>(Expression<Func<TEntity, bool>> predicate = null) where TEntity : class
         {
-            if (predicate == null)
-            {
-                throw new ArgumentNullException(nameof(predicate), "The predicate cannot be null.");
-            }
-
             IQueryable<TEntity> data = _db.Set<TEntity>().AsNoTracking();
 
-            return await data.AnyAsync(predicate);
+            return predicate != null ? await data.AnyAsync(predicate) : await data.AnyAsync();
         }
 
 

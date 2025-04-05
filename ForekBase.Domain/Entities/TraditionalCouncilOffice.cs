@@ -15,7 +15,7 @@ namespace ForekBase.Domain.Entities
     /// Represents a Traditional Council Office that may be associated with a Chief.
     /// </summary>
    
-    [Table("TraditionalCouncilOffice", Schema = "MasterData")]
+    [Table("Offices", Schema = "MasterData")]
     public class TraditionalCouncilOffice : IEntity
 	{
 		/// <summary>
@@ -23,15 +23,10 @@ namespace ForekBase.Domain.Entities
 		/// </summary>
 		public Guid Id { get; set; }
 
-		/// <summary>
-		/// Gets or sets the location or address of the Traditional Council Office.
-		/// </summary>
-		public string Location { get; set; }
-
-		/// <summary>
-		/// Gets or sets the Chief associated with this Traditional Council Office.
-		/// </summary>
-		public Chief Chief { get; set; }
+        public Guid TraditionalCouncilId { get; set; }
+        public TraditionalCouncil TraditionalCouncil { get; set; }
+        public Address Address { get; set; }
+        public ContactDetails ContactDetails { get; set; }
 
         #region IEntity
         public string CreatedBy { get; set; }

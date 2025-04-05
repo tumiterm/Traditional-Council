@@ -20,43 +20,90 @@ using System.Threading.Tasks;
 
 namespace ForekBase.Infrastructure.Data
 {
-    public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
+    public class ApplicationDbContext : DbContext
     {
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options) { }
 
         #region DbSets
+        public DbSet<Address> addresses { get; set; }
+
+        public DbSet<ContactDetails> Contacts { get; set; }
+
         public DbSet<Survey> Surveys { get; set; }
         public DbSet<Question> Questions { get; set; }
-        public DbSet<ApplicationUser> ApplicationUsers { get; set; }
         public DbSet<Chief> Chief { get; set; }
         public DbSet<CommunityMember> Members { get; set; }
+        public DbSet<Domain.Entities.TraditionalCouncil> TraditionalCouncil { get; set; }
         public DbSet<TraditionalCouncilOffice> Offices { get; set; }
-        public DbSet<Household> Households { get; set; }
+        public DbSet<TraditionalCouncilMembers> CouncilMembers { get; set; }
+        public DbSet<Family> Families { get; set; }
         public DbSet<Headsman> Headsmen { get; set; }
+        public DbSet<Village> Villages { get; set; }
+
 
         #endregion
 
-        protected override void OnModelCreating(ModelBuilder builder)
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            base.OnModelCreating(builder);
+            // CommunityMember to Family relationship
 
-            builder.Entity<CommunityMember>()
-                .HasOne(cm => cm.Household) 
-                .WithMany(hh => hh.FamilyMembers) 
-                .HasForeignKey(cm => cm.HouseholdId) 
-                .OnDelete(DeleteBehavior.Cascade); 
-
-            builder.Entity<Household>()
-                .HasOne(hh => hh.HeadOfHousehold) 
-                .WithOne() 
-                .HasForeignKey<Household>(hh => hh.HeadOfHouseholdId) 
+            modelBuilder.Entity<CommunityMember>()
+                .HasOne(cm => cm.Family)
+                .WithMany(f => f.CommunityMembers)
+                .HasForeignKey(cm => cm.FamilyId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            builder.Entity<Village>()
-              .HasOne(v => v.Headsman) // Village has one Headsman (Can always change later)
-              .WithOne(h => h.Village) // Headsman has one Village (Can always change later)
-              .HasForeignKey<Headsman>(h => h.VillageId) // Foreign key on Headsman
-              .OnDelete(DeleteBehavior.Cascade); // Specify delete behavior
+            // Village to Chief (CommunityMember) relationship
+            modelBuilder.Entity<Village>()
+                .HasOne(v => v.Chief)
+                .WithOne()
+                .HasForeignKey<Village>(v => v.ChiefId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // CommunityMember self-reference for Spouse
+            modelBuilder.Entity<CommunityMember>()
+                .HasOne(cm => cm.Spouse)
+                .WithOne()
+                .HasForeignKey<CommunityMember>(cm => cm.SpouseId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Headsman relationship
+            modelBuilder.Entity<Headsman>()
+                .HasKey(h => new { h.VillageId, h.CommunityMemberId });
+
+            modelBuilder.Entity<Headsman>()
+                .HasOne(h => h.CommunityMember)
+                .WithMany()
+                .HasForeignKey(h => h.CommunityMemberId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Headsman>()
+                .HasOne(h => h.Village)
+                .WithMany(v => v.Headsman)
+                .HasForeignKey(h => h.VillageId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // TraditionalCouncil and related entities
+            modelBuilder.Entity<Domain.Entities.TraditionalCouncil>()
+                .HasOne(tc => tc.Village)
+                .WithOne(v => v.TraditionalCouncil)
+                .HasForeignKey<Domain.Entities.TraditionalCouncil>(tc => tc.VillageId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<TraditionalCouncilMembers>()
+                .HasKey(tcm => new { tcm.TraditionalCouncilId, tcm.CommunityMemberId });
+
+            modelBuilder.Entity<TraditionalCouncilMembers>()
+                .HasOne(tcm => tcm.CommunityMember)
+                .WithMany()
+                .HasForeignKey(tcm => tcm.CommunityMemberId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<TraditionalCouncilOffice>()
+                .HasOne(tco => tco.TraditionalCouncil)
+                .WithOne(tc => tc.Office)
+                .HasForeignKey<TraditionalCouncilOffice>(tco => tco.TraditionalCouncilId)
+                .OnDelete(DeleteBehavior.Restrict);
         }
 
     }

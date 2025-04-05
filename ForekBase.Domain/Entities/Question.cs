@@ -14,7 +14,7 @@ namespace ForekBase.Domain.Entities
 {
     [Table("Question", Schema = "Test")]
 
-    public class Question : IEntity
+    public class Question 
     {
         public int Id { get; set; }
         public string Text { get; set; }
