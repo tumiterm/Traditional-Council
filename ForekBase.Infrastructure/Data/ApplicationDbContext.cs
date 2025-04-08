@@ -56,9 +56,9 @@ namespace ForekBase.Infrastructure.Data
             // Village to Chief (CommunityMember) relationship
             modelBuilder.Entity<Village>()
                 .HasOne(v => v.Chief)
-                .WithOne()
-                .HasForeignKey<Village>(v => v.ChiefId)
-                .OnDelete(DeleteBehavior.Restrict);
+                .WithMany()
+                .HasForeignKey(v => v.ChiefId)
+                .OnDelete(DeleteBehavior.SetNull);
 
             // CommunityMember self-reference for Spouse
             modelBuilder.Entity<CommunityMember>()

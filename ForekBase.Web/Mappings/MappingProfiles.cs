@@ -1,0 +1,37 @@
+﻿// <copyright file="MappingProfiles.cs" company="Forek ICT Services">
+//     Copyright © Forek ICT Services.
+// </copyright>
+// Created By:      Itumeleng Oliphant - (on DESKTOP-72504AI)
+// Created Date:    08/04/2025 19:04 PM
+// Purpose:         Defines the MappingProfiles
+
+#region Usings
+using AutoMapper;
+using ForekBase.Domain.Entities;
+using ForekBase.Domain.Entities.ViewModels.Village;
+#endregion
+
+namespace ForekBase.Web.Mappings
+{
+    /// <summary>
+    /// Defines AutoMapper configuration for mapping between Village entities and view models.
+    /// </summary>
+    public class MappingProfiles : Profile
+    {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="MappingProfiles"/> class and sets up object mappings.
+        /// </summary>
+        public MappingProfiles()
+        {
+            /// <summary>Maps from <see cref="Village"/> to <see cref="VillageViewModel"/>.</summary>
+            CreateMap<Village, VillageViewModel>();
+
+            /// <summary>Maps from <see cref="CreateVillageViewModel"/> to <see cref="Village"/>.</summary>
+            CreateMap<CreateVillageViewModel, Village>();
+
+            /// <summary>Maps from <see cref="UpdateVillageViewModel"/> to <see cref="Village"/>.</summary>
+            CreateMap<UpdateVillageViewModel, Village>();
+        }
+    }
+
+}

@@ -25,11 +25,6 @@ namespace ForekBase.Domain.Entities
 		public Guid Id { get; set; }
 
         /// <summary>
-        /// Gets or sets the Foreign key for Household.
-        /// </summary>
-        public Guid HouseholdId { get; set; }
-
-        /// <summary>
         /// Gets or sets the full name of the Community Member.
         /// </summary>
         public string FullName { get; set; }

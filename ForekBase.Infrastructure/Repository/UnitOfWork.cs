@@ -12,11 +12,15 @@ namespace ForekBase.Infrastructure.Repository
     {
         private readonly ApplicationDbContext _db;
 
+        /// <summary>
+        /// Gets the repository for Chief entities.
+        /// </summary>
+        public IChiefRepository Chief { get; private set; }
 
         /// <summary>
-        /// Gets the repository for Survey entities.
+        /// Gets the repository for Family entities.
         /// </summary>
-        public ISurveyRepository Survey { get; private set; }
+        public IFamilyRepository Family { get; private set; }
 
         /// <summary>
         /// Gets the repository for Question entities.
@@ -24,9 +28,9 @@ namespace ForekBase.Infrastructure.Repository
         public IQuestionRepository Question { get; private set; }
 
         /// <summary>
-        /// Gets the repository for Chief entities.
+        /// Gets the repository for Survey entities.
         /// </summary>
-        public IChiefRepository Chief { get; private set; } 
+        public ISurveyRepository Survey { get; private set; }
 
 
         /// <summary>
@@ -37,11 +41,9 @@ namespace ForekBase.Infrastructure.Repository
         public UnitOfWork(ApplicationDbContext db)
         {
             _db = db;
-
             Survey = new SurveyRepository(_db);
-
             Question = new QuestionRepository(_db);
-
+            Family = new FamilyRepository(_db);
         }
 
 
@@ -53,13 +55,13 @@ namespace ForekBase.Infrastructure.Repository
         {
             int resultCode = await _db.SaveChangesAsync();
 
-            return new ValidationResponse
+            //assuming its not successful
+            if(resultCode == 0)
             {
-                IsError = resultCode <= 0,  
-                IsSuccess = resultCode > 0,  
-                Message = resultCode > 0 ? "Successfully saved entity" : "No changes were saved",
-                ReturnCode = resultCode > 0 ? "200" : "500"  // Assume 500 for errors
-            };
+                return new ValidationResponse("Error, something unexpected happened. Save failed");
+            }
+
+           return new ValidationResponse();
         }
 
     }

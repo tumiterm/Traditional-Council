@@ -31,8 +31,15 @@ namespace ForekBase.Domain.Entities
 		/// </summary>
 		public string Name { get; set; }
 
+        /// <summary>
+		/// Gets or sets the ChiefId FK.
+		/// </summary>
         [ForeignKey(nameof(Chief))]
         public Guid ChiefId { get; set; }
+
+        /// <summary>
+        /// Gets or sets the ChiefId navigation property.
+        /// </summary>
         public CommunityMember Chief { get; set; }
 
         /// <summary>
@@ -49,7 +56,15 @@ namespace ForekBase.Domain.Entities
         /// Gets or sets the Headsman appointed to the Village.
         /// </summary>
         public List<Headsman> Headsman { get; set; } = new();
+
+        /// <summary>
+        /// Gets or sets the Traditional Council appointed to the Village.
+        /// </summary>
         public TraditionalCouncil TraditionalCouncil { get; set; }
+
+        /// <summary>
+        /// Gets or sets the families on the Village.
+        /// </summary>
         public List<Family> Family { get; set; } = new();
 
         #region IEntity
