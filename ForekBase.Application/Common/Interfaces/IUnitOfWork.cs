@@ -5,7 +5,6 @@
 // Created Date:    06/12/2024 21:33 PM
 // Purpose:         Defines the IUnitOfWork Class
 
-
 #region Usings
 using ForekBase.Domain.Entities.Common;
 using System;
@@ -23,9 +22,9 @@ namespace ForekBase.Application.Common.Interfaces
     public interface IUnitOfWork
     {
         /// <summary>
-        /// Gets the repository for managing survey-related operations.
+        /// Gets the repository for managing the Chief-related operations.
         /// </summary>
-        ISurveyRepository Survey {  get; }
+        IChiefRepository Chief { get; }
 
         /// <summary>
         /// Gets the repository for managing question-related operations.
@@ -33,10 +32,14 @@ namespace ForekBase.Application.Common.Interfaces
         IQuestionRepository Question { get; }
 
         /// <summary>
-        /// Gets the repository for managing the Chief-related operations.
+        /// Gets the repository for managing survey-related operations.
         /// </summary>
-        IChiefRepository Chief { get; }
+        ISurveyRepository Survey {  get; }
 
+        /// <summary>
+        /// Gets the repository for managing the Village-related operations.
+        /// </summary>
+        IVillageRepository Village { get; }
 
         /// <summary>
         /// Commits all changes made within the unit of work to the database asynchronously.

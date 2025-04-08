@@ -6,6 +6,7 @@
 // Purpose:         Defines the FamilyService class
 
 #region Usings
+using AutoMapper;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
@@ -24,16 +25,20 @@ namespace ForekBase.Application.Service
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ILogger<FamilyService> _logger;
+        private readonly IMapper _mapper;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="FamilyService"/> class.
         /// </summary>
         /// <param name="context">The database context.</param>
         /// <param name="logger">The logger instance.</param>
-        public FamilyService(IUnitOfWork unitOfWork, ILogger<FamilyService> logger)
+        /// <param name="mapper">The auto mapper instance.</param>
+
+        public FamilyService(IUnitOfWork unitOfWork, ILogger<FamilyService> logger, IMapper mapper)
         {
             _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+            _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
         }
         public async Task<ValidationResponse> AddFamilyAsync(Guid familyId, string surname, string identifier, List<CommunityMember> members)
         {

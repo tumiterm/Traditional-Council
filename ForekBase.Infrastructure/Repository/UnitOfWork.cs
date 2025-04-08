@@ -10,6 +10,9 @@ namespace ForekBase.Infrastructure.Repository
 {
     public class UnitOfWork : IUnitOfWork
     {
+        /// <summary>
+        /// The db context for accessing repositories and committing changes.
+        /// </summary>
         private readonly ApplicationDbContext _db;
 
         /// <summary>
@@ -32,6 +35,11 @@ namespace ForekBase.Infrastructure.Repository
         /// </summary>
         public ISurveyRepository Survey { get; private set; }
 
+        /// <summary>
+        /// Gets the repository for Village entities.
+        /// </summary>
+        public IVillageRepository Village { get; private set; }
+
 
         /// <summary>
         /// Initializes a new instance of the <see cref="UnitOfWork"/> class.
@@ -44,8 +52,8 @@ namespace ForekBase.Infrastructure.Repository
             Survey = new SurveyRepository(_db);
             Question = new QuestionRepository(_db);
             Family = new FamilyRepository(_db);
+            Village = new VillageRepository(_db);
         }
-
 
         /// <summary>
         /// Saves all changes made in the unit of work to the database asynchronously.

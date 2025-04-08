@@ -30,7 +30,7 @@ namespace ForekBase.Domain.Entities.ViewModels.Village
         /// <summary>
         /// Gets or sets the identifier of the chief associated with the village, if any.
         /// </summary>
-        public Guid? CheifId { get; set; }
+        public Guid? ChiefId { get; set; }
     }
 
 }

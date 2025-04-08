@@ -294,7 +294,6 @@ namespace ForekBase.Infrastructure.Repository
             return predicate != null ? await data.AnyAsync(predicate) : await data.AnyAsync();
         }
 
-
         /// <summary>
         /// Retrieves the underlying provider for the repository.
         /// </summary>

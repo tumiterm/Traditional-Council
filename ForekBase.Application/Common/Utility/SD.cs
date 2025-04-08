@@ -8,7 +8,5 @@ namespace ForekBase.Application.Common.Utility
 {
     public static class SD
     {
-       
-
     }
 }
