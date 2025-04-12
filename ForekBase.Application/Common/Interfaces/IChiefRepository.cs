@@ -28,7 +28,7 @@ namespace ForekBase.Application.Common.Interfaces
         /// <param name="chief">
         /// The <see cref="Chief"/> entity containing the updated data.
         /// </param>
-        void Update(Chief chief);
+        Task<Chief> Update(Chief chief);
 
     }
 }

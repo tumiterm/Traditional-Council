@@ -16,6 +16,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<IVillageService, VillageService>();
 builder.Services.AddAutoMapper(typeof(MappingProfiles));
+builder.Services.AddHttpContextAccessor();
 
 #endregion
 

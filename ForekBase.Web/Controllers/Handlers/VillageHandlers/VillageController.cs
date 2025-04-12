@@ -8,8 +8,10 @@
 #region Usings
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Service;
+using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.ViewModels.Village;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 #endregion
 
 
@@ -30,6 +32,23 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
             _contextAccessor = contextAccessor;
             _logger = logger;
             _villageService = villageService;
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> CreateVillage()
+        {
+            var chiefs = await _unitOfWork.Chief.GetAllAsync<Chief>();
+
+            var chiefList = chiefs.Select(c => new SelectListItem
+            {
+                Value = c.Id.ToString(),
+
+                Text = $"{c.Name} {c.LastName}"
+            });
+
+            ViewBag.ChiefId = new SelectList(chiefList, "Value", "Text");
+
+            return View();
         }
 
         [HttpPost]

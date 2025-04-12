@@ -77,13 +77,30 @@ namespace ForekBase.Application.Service
             {
                 var village = _mapper.Map<Village>(createVillageViewModel);
 
+
+                ///will fix later
+                village.Id = Guid.NewGuid();
+                village.Population = 0;
+                village.LandHectares = 0;   
+                village.IsActive = true;
+                village.CreatedBy = "System";
+                village.CreatedOn = DateTime.UtcNow;
+                village.ModifiedBy = "System";
+                village.ModifiedOn = DateTime.UtcNow;
+                village.Version = "1.0.0";
+
                 var result = await _context.Village.CreateEntityAsync(village);
 
                 if (result == null)
                 {
                     return new ValidationResponse("Something went wrong while creating the village");
                 }
+                var finalResults = await _context.SaveChangesAsync();
 
+                if (finalResults.IsError)
+                {
+
+                }
                 return new ValidationResponse();
 
             }catch (Exception ex)

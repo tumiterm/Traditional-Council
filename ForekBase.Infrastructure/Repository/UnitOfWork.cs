@@ -53,6 +53,7 @@ namespace ForekBase.Infrastructure.Repository
             Question = new QuestionRepository(_db);
             Family = new FamilyRepository(_db);
             Village = new VillageRepository(_db);
+            Chief = new ChiefRepository(_db);
         }
 
         /// <summary>
