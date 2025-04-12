@@ -25,7 +25,7 @@ namespace ForekBase.Application.Service
     /// <summary>
     /// Provides implementation for village-related operations.
     /// </summary>
-    public class VillageService : IVillage
+    public class VillageService : IVillageService
     {
         /// <summary>
         /// The unit of work used for accessing repositories and committing changes.

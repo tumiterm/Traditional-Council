@@ -18,7 +18,7 @@ namespace ForekBase.Application.Service
     /// <summary>
     /// Provides methods for managing village entities.
     /// </summary>
-    public interface IVillage
+    public interface IVillageService
     {
         /// <summary>
         /// Retrieves a specific village by its unique identifier.
