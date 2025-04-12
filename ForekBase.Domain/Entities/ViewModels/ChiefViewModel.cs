@@ -11,8 +11,6 @@ using ForekBase.Domain.Entities.Enums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 #endregion
 
 namespace ForekBase.Domain.Entities.ViewModels
@@ -57,7 +55,7 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// <summary>
         /// Gets or sets the collection of villages the Chief oversees.
         /// </summary>
-        public List<Village> Villages { get; set; } = new List<Village>();
+        public List<Entities.Village> Villages { get; set; } = new();
 
         /// <summary>
         /// Gets the total hectares of land managed by the Chief across all villages.

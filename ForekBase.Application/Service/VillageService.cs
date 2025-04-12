@@ -52,7 +52,6 @@ namespace ForekBase.Application.Service
             _context = context;
             _logger = logger;
             _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
-
         }
 
         /// <summary>
@@ -62,16 +61,35 @@ namespace ForekBase.Application.Service
         /// <returns>A task that represents the asynchronous operation. The task result contains a <see cref="ValidationResponse"/> indicating the result of the creation.</returns>
         public async Task<ValidationResponse> CreateVillageAsync(CreateVillageViewModel createVillageViewModel)
         {
-            var village = _mapper.Map<Village>(createVillageViewModel);
-
-            var result = await _context.Village.CreateEntityAsync(village);
-
-            if(result != null)
+            if (createVillageViewModel == null)
             {
-                return new ValidationResponse("Error: something wrong occured");
+                return new ValidationResponse("Input data is null");
             }
 
-            return new ValidationResponse();
+            var exists = await _context.Village.DoesEntityExistAsync<Village>(v => v.Name == createVillageViewModel.Name);
+
+            if(exists)
+            {
+                return new ValidationResponse("Village with this name already exists");
+            }
+
+            try
+            {
+                var village = _mapper.Map<Village>(createVillageViewModel);
+
+                var result = await _context.Village.CreateEntityAsync(village);
+
+                if (result == null)
+                {
+                    return new ValidationResponse("Something went wrong while creating the village");
+                }
+
+                return new ValidationResponse();
+
+            }catch (Exception ex)
+            {
+                throw new Exception(ex.Message);
+            }
         }
 
         /// <summary>
@@ -81,16 +99,24 @@ namespace ForekBase.Application.Service
         /// <returns>A task that represents the asynchronous operation. The task result contains a <see cref="ValidationResponse"/> indicating the result of the deletion.</returns>
         public async Task<ValidationResponse> DeleteVillageAsync(Guid id)
         {
-            var village = await _context.Village.GetEntityAsync<Village>(filter: v => v.Id == id);
-
-            if(village != null)
+            try
             {
-                throw new Exception("Village not found");
+                var village = await _context.Village.GetEntityAsync<Village>(v => v.Id == id);
+
+                if (village == null)
+                {
+                    return new ValidationResponse("Village not found");
+                }
+
+                await _context.Village.DeleteEntityAsync(village);
+
+                return new ValidationResponse(); 
             }
-
-            await _context.Village.DeleteEntityAsync(village);
-
-            return new ValidationResponse();
+            catch (Exception ex)
+            {
+                // Optional: log the exception
+                return new ValidationResponse($"Exception occurred: {ex.Message}");
+            }
         }
 
         /// <summary>
@@ -99,9 +125,31 @@ namespace ForekBase.Application.Service
         /// <returns>A task that represents the asynchronous operation. The task result contains a collection of <see cref="VillageViewModel"/> instances.</returns>
         public async Task<IEnumerable<VillageViewModel>> GetAllVillagesAsync()
         {
-            var villages = await _context.Village.GetAllAsync<Village>();
-            return _mapper.Map<IEnumerable<VillageViewModel>>(villages);
+            _logger.LogInformation("Retrieving all villages from database...");
+
+            try
+            {
+                var villages = await _context.Village.GetAllAsync<Village>();
+
+                if (villages == null || !villages.Any())
+                {
+                    _logger.LogWarning("No villages were found in the database.");
+                    return Enumerable.Empty<VillageViewModel>();
+                }
+
+                var mappedVillages = _mapper.Map<IEnumerable<VillageViewModel>>(villages);
+
+                _logger.LogInformation("{Count} villages successfully retrieved.", mappedVillages.Count());
+
+                return mappedVillages;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An error occurred while retrieving villages.");
+                throw;
+            }
         }
+
 
         /// <summary>
         /// Retrieves a specific village by its unique identifier.
@@ -110,14 +158,29 @@ namespace ForekBase.Application.Service
         /// <returns>A task that represents the asynchronous operation. The task result contains the <see cref="VillageViewModel"/> of the specified village.</returns>
         public async Task<VillageViewModel> GetVillageAsync(Guid id)
         {
-            var village = await _context.Village.GetEntityAsync<Village>(filter: v => v.Id == id);
+            _logger.LogInformation("Retrieving village with ID: {VillageId}", id);
 
-            if (village != null)
+            try
             {
-                throw new Exception("Village nor found!");
-            }
+                var village = await _context.Village.GetEntityAsync<Village>(v => v.Id == id);
 
-           return _mapper.Map<VillageViewModel>(village); 
+                if (village == null)
+                {
+                    _logger.LogWarning("Village with ID: {VillageId} was not found.", id);
+                    return null; 
+                }
+
+                var viewModel = _mapper.Map<VillageViewModel>(village);
+
+                _logger.LogInformation("Successfully retrieved village with ID: {VillageId}", id);
+
+                return viewModel;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An error occurred while retrieving village with ID: {VillageId}", id);
+                throw; 
+            }
         }
 
         /// <summary>
@@ -128,17 +191,31 @@ namespace ForekBase.Application.Service
         /// <returns>A task that represents the asynchronous operation. The task result contains a <see cref="ValidationResponse"/> indicating the result of the update.</returns>
         public async Task<ValidationResponse> UpdateVillageAsync(Guid id, UpdateVillageViewModel updateVillageViewModel)
         {
-            var village = await _context.Village.GetEntityAsync<Village>(filter: v => v.Id == id);
+            _logger.LogInformation("Attempting to update village with ID: {VillageId}", id);
 
-            if (village != null)
+            try
             {
-                throw new Exception("Village nor found!");
+                var village = await _context.Village.GetEntityAsync<Village>(v => v.Id == id);
+
+                if (village == null)
+                {
+                    _logger.LogWarning("Village with ID: {VillageId} was not found for update.", id);
+                    return new ValidationResponse("Village not found");
+                }
+
+                _mapper.Map(updateVillageViewModel, village);
+
+                await _context.Village.Update(village);
+
+                _logger.LogInformation("Successfully updated village with ID: {VillageId}", id);
+
+                return new ValidationResponse(); 
             }
-
-            _mapper.Map(updateVillageViewModel,village);
-            await _context.Village.Update(village);
-
-            return new ValidationResponse();
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An error occurred while updating village with ID: {VillageId}", id);
+                return new ValidationResponse($"Exception occurred: {ex.Message}");
+            }
         }
     }
 }
