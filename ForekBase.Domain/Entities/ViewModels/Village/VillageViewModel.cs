@@ -91,6 +91,10 @@ namespace ForekBase.Domain.Entities.ViewModels.Village
         /// Gets or sets the Province on the Village.
         /// </summary>
         public eProvince Province { get; set; }
+
+        public string? LogoUrl { get; set; }
+        public string? Moto { get; set; }
+        public IFormFile FileUrl { get; set; }
     }
 
 }

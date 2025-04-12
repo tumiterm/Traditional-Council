@@ -18,15 +18,42 @@ using System.Collections.Generic;
 
 namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
 {
+    /// <summary>
+    /// Controller responsible for managing village-related operations such as creating,
+    /// updating, retrieving, and viewing village information.
+    /// </summary>
     public class VillageController : Controller
     {
         #region Fields
+
+        /// <summary>
+        /// Provides access to the unit of work for data operations.
+        /// </summary>
         public readonly IUnitOfWork _unitOfWork;
+
+        /// <summary>
+        /// Provides access to the current HTTP context.
+        /// </summary>
         private readonly IHttpContextAccessor _contextAccessor;
+
+        /// <summary>
+        /// Logger for capturing controller-specific log entries.
+        /// </summary
         private readonly ILogger<VillageController> _logger;
+
+        /// <summary>
+        /// Service for performing village-related business logic.
+        /// </summary>
         private readonly IVillageService _villageService;
         #endregion
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="VillageController"/> class.
+        /// </summary>
+        /// <param name="unitOfWork">The unit of work instance.</param>
+        /// <param name="contextAccessor">Provides access to the HTTP context.</param>
+        /// <param name="logger">Logger instance for logging information.</param>
+        /// <param name="villageService">Village service instance for business logic.</param>
         public VillageController(IUnitOfWork unitOfWork, IHttpContextAccessor contextAccessor, ILogger<VillageController> logger, IVillageService villageService)
         {
             _unitOfWork = unitOfWork;
@@ -35,6 +62,10 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
             _villageService = villageService;
         }
 
+        /// <summary>
+        /// Displays the view for creating a new village.
+        /// </summary>
+        /// <returns>The create village view with chief dropdown list.</returns>
         [HttpGet]
         public async Task<IActionResult> CreateVillage()
         {
@@ -52,6 +83,11 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
             return View();
         }
 
+        /// <summary>
+        /// Handles the submission of the village creation form.
+        /// </summary>
+        /// <param name="model">The data for the new village.</param>
+        /// <returns>Redirects to village list on success, otherwise redisplays form with error.</returns>
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateVillage(CreateVillageViewModel model)
@@ -74,6 +110,12 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
             return RedirectToAction(nameof(RetrieveVillages));
         }
 
+        /// <summary>
+        /// Updates the village with the specified ID using the given data.
+        /// </summary>
+        /// <param name="id">The unique identifier of the village.</param>
+        /// <param name="model">The updated village data.</param>
+        /// <returns>Redirects to the index view on success, or redisplays the form with errors.</returns>
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateVillage(Guid id, UpdateVillageViewModel model)
@@ -96,6 +138,10 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
             return RedirectToAction(nameof(Index));
         }
 
+        /// <summary>
+        /// Retrieves a list of all villages and displays them.
+        /// </summary>
+        /// <returns>The view displaying all villages.</returns>
         [HttpGet]
         public async Task<IActionResult> RetrieveVillages()
         {
@@ -129,8 +175,13 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
             return View(vmList);
         }
 
+        /// <summary>
+        /// Displays detailed information about a specific village.
+        /// </summary>
+        /// <param name="id">The unique identifier of the village.</param>
+        /// <returns>The view displaying village details, or 404 if not found.</returns>
         [HttpGet]
-        public async Task<IActionResult> RetrieveVillage(Guid id)
+        public async Task<IActionResult> VillageInformation(Guid id)
         {
             var village = await _villageService.GetVillageAsync(id);
 
@@ -140,7 +191,11 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
                 return NotFound("The requested village could not be found.");
             }
 
+            ViewBag.ChiefNames = await _villageService.GetChiefNameById(village.ChiefId);
+
             return View(village);
         }
+
+       
     }
 }

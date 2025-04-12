@@ -99,6 +99,9 @@ namespace ForekBase.Domain.Entities
         /// </summary>
         public eProvince Coordinates { get; set; }
 
+        public string? LogoUrl { get; set; }    
+        public string? Moto { get; set; }
+
         #region IEntity
 
         /// <summary>
