@@ -182,9 +182,6 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<string>("FullName")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<Guid>("HouseholdId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -469,10 +466,25 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<Guid>("ChiefId1")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Code")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Coordinates")
+                        .HasColumnType("int");
+
                     b.Property<string>("CreatedBy")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Culture")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("FoundedDate")
                         .HasColumnType("datetime2");
 
                     b.Property<bool>("IsActive")
@@ -480,6 +492,9 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.Property<double>("LandHectares")
                         .HasColumnType("float");
+
+                    b.Property<int>("Language")
+                        .HasColumnType("int");
 
                     b.Property<string>("ModifiedBy")
                         .HasColumnType("nvarchar(max)");
@@ -493,13 +508,18 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<int>("Population")
                         .HasColumnType("int");
 
+                    b.Property<string>("Region")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Tribe")
+                        .HasColumnType("int");
+
                     b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ChiefId")
-                        .IsUnique();
+                    b.HasIndex("ChiefId");
 
                     b.HasIndex("ChiefId1");
 
@@ -652,9 +672,9 @@ namespace ForekBase.Infrastructure.Migrations
             modelBuilder.Entity("ForekBase.Domain.Entities.Village", b =>
                 {
                     b.HasOne("ForekBase.Domain.Entities.CommunityMember", "Chief")
-                        .WithOne()
-                        .HasForeignKey("ForekBase.Domain.Entities.Village", "ChiefId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .WithMany()
+                        .HasForeignKey("ChiefId")
+                        .OnDelete(DeleteBehavior.SetNull)
                         .IsRequired();
 
                     b.HasOne("ForekBase.Domain.Entities.Chief", null)

@@ -77,18 +77,6 @@ namespace ForekBase.Application.Service
             {
                 var village = _mapper.Map<Village>(createVillageViewModel);
 
-
-                ///will fix later
-                village.Id = Guid.NewGuid();
-                village.Population = 0;
-                village.LandHectares = 0;   
-                village.IsActive = true;
-                village.CreatedBy = "System";
-                village.CreatedOn = DateTime.UtcNow;
-                village.ModifiedBy = "System";
-                village.ModifiedOn = DateTime.UtcNow;
-                village.Version = "1.0.0";
-
                 var result = await _context.Village.CreateEntityAsync(village);
 
                 if (result == null)
@@ -97,10 +85,6 @@ namespace ForekBase.Application.Service
                 }
                 var finalResults = await _context.SaveChangesAsync();
 
-                if (finalResults.IsError)
-                {
-
-                }
                 return new ValidationResponse();
 
             }catch (Exception ex)
@@ -232,6 +216,41 @@ namespace ForekBase.Application.Service
             {
                 _logger.LogError(ex, "An error occurred while updating village with ID: {VillageId}", id);
                 return new ValidationResponse($"Exception occurred: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Retrieves the name of a chief by its unique identifier.
+        /// </summary>
+        /// <param name="id">The unique identifier of the chief.</param>
+        /// <returns>The name of the chief, or null if not found.</returns>
+        /// <exception cref="ArgumentException">Thrown when the ID is invalid.</exception>
+        /// <exception cref="Exception">Thrown when an unexpected error occurs during retrieval.</exception>
+        public async Task<string> GetChiefNameById(Guid? id)
+        {
+            _logger.LogInformation("Attempting to retrieve chief name for ID: {VillageId}", id);
+
+            try
+            {
+                if (id == Guid.Empty)
+                {
+                    _logger.LogWarning("Invalid chief ID provided: {VillageId}", id);
+                    throw new ArgumentException("chief ID cannot be empty.", nameof(id));
+                }
+
+                var chief = await _context.Chief.GetEntityAsync<Chief>(c => c.Id == id);
+
+                if (chief == null)
+                {
+                    _logger.LogWarning("Chief with ID: {VillageId} was not found.", id);
+                }
+
+                return $"{chief.Name} {chief.LastName}";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An error occurred while retrieving chief name for ID: {VillageId}", id);
+                throw;
             }
         }
     }

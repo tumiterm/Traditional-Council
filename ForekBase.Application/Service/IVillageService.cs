@@ -54,6 +54,13 @@ namespace ForekBase.Application.Service
         /// <param name="id">The unique identifier of the village to delete.</param>
         /// <returns>A task that represents the asynchronous operation. The task result contains a <see cref="ValidationResponse"/> indicating the result of the deletion.</returns>
         Task<ValidationResponse> DeleteVillageAsync(Guid id);
+
+        /// <summary>
+        /// Retrieves the name of a Chief by its unique identifier.
+        /// </summary>
+        /// <param name="id">The unique identifier of the chief.</param>
+        /// <returns>The name of the chief, or null if not found.</returns>
+        Task<string> GetChiefNameById(Guid? id);
     }
 
 }

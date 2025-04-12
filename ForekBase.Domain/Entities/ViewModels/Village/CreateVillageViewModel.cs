@@ -31,6 +31,32 @@ namespace ForekBase.Domain.Entities.ViewModels.Village
         /// Gets or sets the identifier of the chief associated with the village, if any.
         /// </summary>
         public Guid? ChiefId { get; set; }
+
+        /// <summary>
+		/// Gets or sets the population of the Village.
+		/// </summary>
+        public double Population { get; set; }
+
+        /// <summary>
+        /// Gets or sets the amount of land (in hectares) for the Village.
+        /// </summary>
+        public double LandHectares { get; set; }
+
+        /// <summary>
+        /// Gets or sets the Headsman appointed to the Village.
+        /// </summary>
+        public List<Headsman> Headsman { get; set; } = new();
+
+        /// <summary>
+        /// Gets or sets the Traditional Council appointed to the Village.
+        /// </summary>
+        public TraditionalCouncil TraditionalCouncil { get; set; }
+
+        /// <summary>
+        /// Gets or sets the families on the Village.
+        /// </summary>
+        public List<Family> Family { get; set; } = new();
+
     }
 
 }

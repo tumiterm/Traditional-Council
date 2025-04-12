@@ -6,6 +6,7 @@
 // Purpose:         Defines the VillageViewModel class
 
 #region Usings
+using ForekBase.Domain.Entities.Enums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -34,6 +35,62 @@ namespace ForekBase.Domain.Entities.ViewModels.Village
         /// Gets or sets the identifier of the chief associated with the village, if any.
         /// </summary>
         public Guid? ChiefId { get; set; }
+
+        /// <summary>
+        /// Gets or sets the the name(s) of the Chief.
+        /// </summary>
+        public string? ChiefNames { get; set; }
+
+
+        /// <summary>
+        /// Gets or sets the Description.
+        /// </summary>
+        public string? Description { get; set; }
+
+        /// <summary>
+		/// Gets or sets the Code.
+		/// </summary>
+        public string? Code { get; set; }
+
+        /// <summary>
+        /// Gets or sets the FoundedDate.
+        /// </summary>
+        public DateTime FoundedDate { get; set; }
+
+        /// <summary>
+        /// Gets or sets the Region.
+        /// </summary>
+        public string? Region { get; set; }
+
+        /// <summary>
+        /// Gets or sets the Village Language.
+        /// </summary>
+        public eLanguage Language { get; set; }
+
+        /// <summary>
+        /// Gets or sets the Village Culture.
+        /// </summary>
+        public eCulture Culture { get; set; }
+
+        /// <summary>
+        /// Gets or sets the Village Tribe.
+        /// </summary>
+        public eTribes Tribe { get; set; }
+
+        /// <summary>
+        /// Gets or sets the amount of land (in hectares) for the Village.
+        /// </summary>
+        public double LandHectares { get; set; }
+
+        /// <summary>
+        /// Gets or sets the population of the Village.
+        /// </summary>
+        public int Population { get; set; }
+
+        /// <summary>
+        /// Gets or sets the Province on the Village.
+        /// </summary>
+        public eProvince Province { get; set; }
     }
 
 }

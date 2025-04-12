@@ -94,4 +94,23 @@ namespace ForekBase.Domain.Entities.Enums
         Postal, Residential
     }
     #endregion
+
+    #region Language
+    public enum eLanguage
+    {
+        Setswana, Sepedi, Sesotho, IsiZulu, XiTsonga, IsiNdebele, TsiVhenda, IsiXhosa, IsiSwati
+    }
+    #endregion
+
+    #region Culture
+    public enum eCulture
+    {
+        Zulu, Xhosa, Sotho, Tswana, Venda, Tsonga, Ndebele, Swati, Afrikaner, Khoisan
+    }
+    #endregion
+
+    
+
+
+
 }

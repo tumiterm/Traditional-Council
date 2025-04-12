@@ -12,6 +12,7 @@ using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.ViewModels.Village;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using System.Collections.Generic;
 #endregion
 
 
@@ -103,10 +104,29 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
             if (villages == null || !villages.Any())
             {
                 _logger.LogWarning("No villages found.");
-                TempData["InfoMessage"] = "No villages available.";
+                TempData["error"] = "No villages available.";
+                return View(new List<VillageViewModel>());
             }
 
-            return View(villages);
+            var vmList = villages.Select(v => new VillageViewModel
+            {
+                Name = v.Name,
+                ChiefNames = _villageService.GetChiefNameById(v.ChiefId).GetAwaiter().GetResult(),
+                ChiefId = v.ChiefId,
+                Description = v.Description,
+                FoundedDate = v.FoundedDate,
+                Code = v.Code,
+                Culture = v.Culture,
+                Id = v.Id,
+                LandHectares = v.LandHectares,
+                Language = v.Language,
+                Population = v.Population,
+                Province = v.Province,
+                Region = v.Region,
+                Tribe = v.Tribe
+            }).ToList();
+
+            return View(vmList);
         }
 
         [HttpGet]
