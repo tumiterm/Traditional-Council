@@ -13,6 +13,7 @@ using ForekBase.Domain.Entities.ViewModels.Village;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using System.Collections.Generic;
+using System.Globalization;
 #endregion
 
 
@@ -185,6 +186,13 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
         {
             var village = await _villageService.GetVillageAsync(id);
 
+            var rawLat = village.Latitude.ToString();
+            var rawLong = village.Longitude.ToString();
+
+
+            var latitude = double.Parse(rawLat.Replace(',', '.'), CultureInfo.InvariantCulture);
+            var longitude = double.Parse(rawLong.Replace(',', '.'), CultureInfo.InvariantCulture);
+
             if (village == null)
             {
                 _logger.LogWarning("Village with ID {VillageId} not found.", id);
@@ -193,9 +201,62 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
 
             ViewBag.ChiefNames = await _villageService.GetChiefNameById(village.ChiefId);
 
-            return View(village);
+
+
+            VillageViewModel model = new VillageViewModel
+            {
+                Latitude = latitude,
+                Longitude = longitude,
+                ChiefNames = await _villageService.GetChiefNameById(village.ChiefId),
+                Description = village.Description,
+                FoundedDate = village.FoundedDate,
+                ChiefId = village.ChiefId,
+                Code = village.Code,
+                Culture = village.Culture,  
+                FileUrl = village.FileUrl,
+                //GoogleMapsUrl = village.GoogleMapsUrl,
+                Id = village.Id,
+                LandHectares = village.LandHectares,
+                Language = village.Language,
+                LogoUrl = village.LogoUrl,
+                Moto = village.Moto,
+                Name = village.Name,
+                PlaceName = GetPlaceName(village.Latitude, village.Longitude),
+                Population = village.Population,
+                Province = village.Province,
+                Tribe = village.Tribe,
+                Region = village.Region,
+        };
+
+            return View(model);
         }
 
-       
+
+        private string GetPlaceName(double lat, double lng)
+        {
+            try
+            {
+                using (var client = new HttpClient())
+                {
+                    client.DefaultRequestHeaders.Add("User-Agent", "MyApp/1.0"); // Nominatim requires a User-Agent
+                    string url = $"https://nominatim.openstreetmap.org/reverse?format=json&lat={lat}&lon={lng}";
+                    var response = client.GetAsync(url).Result;
+                    if (response.IsSuccessStatusCode)
+                    {
+                        var json = response.Content.ReadAsStringAsync().Result;
+                        dynamic data = Newtonsoft.Json.JsonConvert.DeserializeObject(json);
+                        return data.display_name ?? "Unknown Location";
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // Log the error if needed
+            }
+
+            return "Unknown Location";
+        }
+
+
     }
 }

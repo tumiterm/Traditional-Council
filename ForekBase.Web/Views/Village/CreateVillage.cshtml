@@ -11,25 +11,123 @@
                     </div>
                 </div>
                 <div class="card-body px-0 pb-2 m-2">
-                    <form role="form" asp-action="CreateVillage">
+                    <form role="form" asp-action="CreateVillage" enctype="multipart/form-data">
                         <div class="row">
-                            <div class="col-md-6">
+                            <div class="col-md-4">
                                 <div class="input-group input-group-outline mb-3">
                                     <label class="form-label">Village Name</label>
                                     <input asp-for="Name" type="text" required autocomplete="off" class="form-control">
                                 </div>
                             </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select asp-for="ChiefId" required class="form-control Type" asp-items="@ViewBag.ChiefId">
-                                    <option selected="selected" value=""></option>
-                                </select>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Region</label>
+                                    <input asp-for="Region" type="text" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                            <div class="input-group input-group-static mb-3">
+                             <label>Date Founded</label>
+                              <input asp-for="FoundedDate" type="date" class="form-control">
+                            </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-static mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="ChiefId" required class="form-control Type" asp-items="@ViewBag.ChiefId">
+                                        <option selected="selected" value="">Select Traditional Leader</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="input-group input-group-static mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="Language" required class="form-control Type" asp-items="Html.GetEnumSelectList<eLanguage>()">
+                                        <option selected="selected" value="">Select Language</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-static mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="Culture" required class="form-control Type" asp-items="Html.GetEnumSelectList<eCulture>()">
+                                        <option selected="selected" value="">Select Culture</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-static mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="Tribe" required class="form-control Type" asp-items="Html.GetEnumSelectList<eTribes>()">
+                                        <option selected="selected" value="">Select Tribe</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-static mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="Province" required class="form-control Type" asp-items="Html.GetEnumSelectList<eProvince>()">
+                                        <option selected="selected" value="">Select Province</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <input asp-for="LogoUrl" type="file" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Latititude</label>
+                                    <input asp-for="Latitude" type="number" required autocomplete="off" class="form-control" step="any">
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Longitude</label>
+                                    <input asp-for="Longitude" type="number" required autocomplete="off" class="form-control" step="any">
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Population</label>
+                                    <input asp-for="Population" type="number" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Hectares</label>
+                                    <input asp-for="LandHectares" type="number" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-12">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Moto/Slogan</label>
+                                    <input asp-for="Moto" type="text" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-12">
+                                <div class="input-group input-group-outline mb-3">
+                                    <div class="input-group input-group-outline mb-3">
+@*                                     <label class="form-label">About Village</label>
+ *@                                    <textarea asp-for="Description" type="text" class="form-control" placeholder="About the village" style="text-wrap:normal" type="text"></textarea>
+                                </div>
+                            </div>
                             </div>
                         </div>
-
-
                         <div>
                             <button type="submit" class="btn bg-gradient-dark"> Register</button>
                         </div>

@@ -1,0 +1,75 @@
+﻿// <copyright>
+//     Copyright © Forek ICT.
+// </copyright>
+// Created By:      IF Oliphant (on IFOliphantPC)
+// Created Date:    13/04/2025 13:32 PM
+// Purpose:         Defines the TraditionalCouncilOfficeController Class
+
+using ForekBase.Application.Common.Interfaces;
+using ForekBase.Application.Service;
+using ForekBase.Domain.Entities.ViewModels.Council;
+using ForekBase.Web.Controllers.Handlers.VillageHandlers;
+using Microsoft.AspNetCore.Mvc;
+
+namespace ForekBase.Web.Controllers.Handlers.CouncilOffice
+{
+    /// <summary>
+    /// Controller responsible for managing TraditionalCouncilOffice-related operations such as creating,
+    /// updating, retrieving, and viewing TraditionalCouncilOffice information.
+    /// </summary>
+    public class TraditionalCouncilOfficeController : Controller
+    {
+        #region Fields
+
+        /// <summary>
+        /// Provides access to the unit of work for data operations.
+        /// </summary>
+        public readonly IUnitOfWork _unitOfWork;
+
+        /// <summary>
+        /// Provides access to the current HTTP context.
+        /// </summary>
+        private readonly IHttpContextAccessor _contextAccessor;
+
+        /// <summary>
+        /// Logger for capturing controller-specific log entries.
+        /// </summary
+        private readonly ILogger<TraditionalCouncilOfficeController> _logger;
+
+        /// <summary>
+        /// Service for performing Traditional Council Office-related business logic.
+        /// </summary>
+        private readonly ITraditionalCouncilOfficeService _officeService;
+
+        #endregion
+
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="VillageController"/> class.
+        /// </summary>
+        /// <param name="unitOfWork">The unit of work instance.</param>
+        /// <param name="contextAccessor">Provides access to the HTTP context.</param>
+        /// <param name="logger">Logger instance for logging information.</param>
+        public TraditionalCouncilOfficeController(IUnitOfWork unitOfWork, IHttpContextAccessor contextAccessor, ILogger<TraditionalCouncilOfficeController> logger, ITraditionalCouncilOfficeService officeService)
+        {
+            _unitOfWork = unitOfWork;
+            _contextAccessor = contextAccessor;
+            _logger = logger;
+            _officeService = officeService;
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RegisterTraditionalOffice(TraditionalCouncilOfficeViewModel model)
+        {
+            if(!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+
+
+            return View();
+        }
+    }
+}

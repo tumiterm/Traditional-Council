@@ -27,6 +27,11 @@ namespace ForekBase.Application.Common.Interfaces
         IChiefRepository Chief { get; }
 
         /// <summary>
+        /// Gets the repository for managing the Traditional Office operations.
+        /// </summary>
+        ICouncilOffice Office { get; }
+
+        /// <summary>
         /// Gets the repository for managing question-related operations.
         /// </summary>
         IQuestionRepository Question { get; }

@@ -21,6 +21,11 @@ namespace ForekBase.Infrastructure.Repository
         public IChiefRepository Chief { get; private set; }
 
         /// <summary>
+        /// Gets the repository for Office entities.
+        /// </summary>
+        public ICouncilOffice Office { get; private set; }
+
+        /// <summary>
         /// Gets the repository for Family entities.
         /// </summary>
         public IFamilyRepository Family { get; private set; }
@@ -54,6 +59,7 @@ namespace ForekBase.Infrastructure.Repository
             Family = new FamilyRepository(_db);
             Village = new VillageRepository(_db);
             Chief = new ChiefRepository(_db);
+            Office = new CouncilOfficeRepository(_db);
         }
 
         /// <summary>

@@ -95,12 +95,35 @@ namespace ForekBase.Domain.Entities
         public List<Family> Family { get; set; } = new();
 
         /// <summary>
-        /// Gets or sets the Coordinates on the Village.
+        /// Gets or sets the Province on the Village.
         /// </summary>
-        public eProvince Coordinates { get; set; }
+        public eProvince Province { get; set; }
 
-        public string? LogoUrl { get; set; }    
+        /// <summary>
+        /// Gets or sets the Logo on the Village.
+        /// </summary>
+        public string? LogoUrl { get; set; }
+
+        /// <summary>
+        /// Gets or sets the slogan on the Village.
+        /// </summary>
         public string? Moto { get; set; }
+
+        /// <summary>
+        /// Gets or sets the Latitude on the Village.
+        /// </summary>
+        public double Latitude { get; set; }
+
+        /// <summary>
+        /// Gets or sets the Longitude on the Village.
+        /// </summary>
+        public double Longitude { get; set; }
+
+        /// <summary>
+        /// Helper property for navigating to the respective location.
+        /// </summary>
+        public string GoogleMapsUrl => $"https://www.google.com/maps?q={Latitude},{Longitude}";
+
 
         #region IEntity
 

@@ -92,8 +92,25 @@ namespace ForekBase.Domain.Entities.ViewModels.Village
         /// </summary>
         public eProvince Province { get; set; }
 
+        /// <summary>
+        /// Gets or sets the Latitude on the Village.
+        /// </summary>
+        public double Latitude { get; set; }
+
+        /// <summary>
+        /// Gets or sets the Longitude on the Village.
+        /// </summary>
+        public double Longitude { get; set; }
+
+        /// <summary>
+        /// Helper property for navigating to the respective location.
+        /// </summary>
+        public string GoogleMapsUrl => $"https://www.google.com/maps?q={Latitude},{Longitude}";
+
         public string? LogoUrl { get; set; }
         public string? Moto { get; set; }
+
+        public string PlaceName { get; set;}
         public IFormFile FileUrl { get; set; }
     }
 
