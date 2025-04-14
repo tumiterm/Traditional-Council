@@ -1,4 +1,6 @@
 ﻿@model ForekBase.Domain.Entities.ViewModels.Village.VillageViewModel;
+@using ForekBase.Domain.Entities.Enums
+
 
 <div class="col-md-12 mb-lg-0 mb-4">
     <div class="card mt-4">
@@ -152,72 +154,78 @@
 
 <div class="modal fade" id="exampleModal" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title font-weight-normal" id="exampleModalLabel">Council Office Registration</h5>
-                <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <div class="modal-body">
-                <div class="row">
-                <div class="col-md-3">
-                    <div class="input-group input-group-outline mb-3">
-                        <label class="form-label">Latititude</label>
-                        <input asp-for="Latitude" type="number" required autocomplete="off" class="form-control" step="any">
+
+        <form asp-action="RegisterTraditionalOffice" asp-controller="TraditionalCouncilOffice">
+
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title font-weight-normal" id="exampleModalLabel">Council Office Registration</h5>
+                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <input name="VillageId" type="text" required autocomplete="off" value="@Model.Id" class="form-control" hidden>
+                    <div class="col-md-12">
+                        <div class="input-group input-group-outline mb-3">
+                            <label class="form-label">Traditional Council Office Name</label>
+                            <input name="Name" required autocomplete="off" class="form-control">
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Street Line 1</label>
+                                <input name="StreetLine" autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-static mb-3">
+                                <label class="form-label"></label>
+                                <select asp-for="Province" required class="form-control Type" asp-items="Html.GetEnumSelectList<eProvince>()">
+                                    <option selected="selected" value="">Select Province</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Postal Code</label>
+                                <input name="PostalCode" type="number" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Cellphone Number</label>
+                                <input name="PrimaryCellphoneNumber" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Alternative Cellphone</label>
+                                <input name="SecondaryCellphoneNumber" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Email Address</label>
+                                <input name="Email" type="email" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
                     </div>
                 </div>
-                    <div class="col-md-3">
-                        <div class="input-group input-group-outline mb-3">
-                            <label class="form-label">Latititude</label>
-                            <input asp-for="Id" type="number" required autocomplete="off" class="form-control" step="any">
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="input-group input-group-outline mb-3">
-                            <label class="form-label">Latititude</label>
-                            <input name="PostalCode" type="number" required autocomplete="off" class="form-control" step="any">
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="input-group input-group-outline mb-3">
-                            <label class="form-label">Latititude</label>
-                            <input asp-for="Latitude" type="number" required autocomplete="off" class="form-control" step="any">
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="input-group input-group-outline mb-3">
-                            <label class="form-label">Latititude</label>
-                            <input asp-for="Latitude" type="number" required autocomplete="off" class="form-control" step="any">
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="input-group input-group-outline mb-3">
-                            <label class="form-label">Latititude</label>
-                            <input asp-for="Latitude" type="number" required autocomplete="off" class="form-control" step="any">
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="input-group input-group-outline mb-3">
-                            <label class="form-label">Latititude</label>
-                            <input asp-for="Latitude" type="number" required autocomplete="off" class="form-control" step="any">
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="input-group input-group-outline mb-3">
-                            <label class="form-label">Latititude</label>
-                            <input asp-for="Latitude" type="number" required autocomplete="off" class="form-control" step="any">
-                        </div>
-                    </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn bg-gradient-primary">Save changes</button>
                 </div>
+
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
-                <button type="button" class="btn bg-gradient-primary">Save changes</button>
-            </div>
-        </div>
+
+        </form>
     </div>
-</div>
+
 
 
 

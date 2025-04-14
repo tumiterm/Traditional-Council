@@ -436,6 +436,9 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<DateTime>("ModifiedOn")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Name")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<Guid>("TraditionalCouncilId")
                         .HasColumnType("uniqueidentifier");
 

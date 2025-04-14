@@ -17,13 +17,15 @@ namespace ForekBase.Domain.Entities.ViewModels.Council
 {
     public record TraditionalCouncilOfficeViewModel
     {
-        public Guid Id { get; set; }
+        public string Name { get; set; }
+        public Guid Id { get; set; } = Guid.NewGuid();
       //  public Guid TraditionalCouncilId { get; set; }
         public Guid VillageId { get; set; }
-        public Guid Address { get; set; }
+        public Guid AddressId { get; set; } = Guid.NewGuid();
         public int PostalCode { get; set; }
         public eProvince Province { get; set; }
-        public Guid ContactId { get; set; }
+        public string StreetLine { get; set; }
+        public Guid ContactId { get; set; } = Guid.NewGuid();
         public string PrimaryCellphoneNumber { get; set; }
         public string? SecondaryCellphoneNumber { get; set; }
         public string? Email { get; set; }

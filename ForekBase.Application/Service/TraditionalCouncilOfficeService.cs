@@ -61,7 +61,45 @@ namespace ForekBase.Application.Service
 
             try
             {
-                var offices = _mapper.Map<TraditionalCouncilOffice>(model);
+                //var offices = _mapper.Map<TraditionalCouncilOffice>(model);
+
+                TraditionalCouncilOffice offices = new()
+                {
+                    Id = model.Id,
+                    Name = model.Name,
+                    Address = new Address
+                    {
+                        StreetLine = model.StreetLine,
+                        AddressType = Domain.Entities.Enums.eAddressType.Postal,
+                        city = "",
+                        Id = Guid.NewGuid(),
+                        IsActive = true,
+                        Province = model.Province,
+                        PostalCode = model.PostalCode,
+                        CreatedBy = "System",
+                        CreatedOn = DateTime.UtcNow,
+                        ModifiedBy = "System",
+                        ModifiedOn = DateTime.UtcNow,
+                        Version = "1.0.0"
+
+                    },
+                    ContactDetails = new()
+                    {
+                        SecondaryCellphoneNumber = model.SecondaryCellphoneNumber,
+                        Email = model.Email,
+                        Id = Guid.NewGuid(),
+                        PrimaryCellphoneNumber = model.PrimaryCellphoneNumber,
+                    },
+                    TraditionalCouncilId = model.Id,
+                    CreatedBy = "System",
+                    CreatedOn = DateTime.UtcNow,
+                    IsActive = true,
+                    ModifiedBy= "System",
+                    ModifiedOn= DateTime.UtcNow,
+                    Version = "1.0.0" 
+   
+                };
+
 
                 var result = await _context.Office.CreateEntityAsync(offices);
 

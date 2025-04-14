@@ -5,6 +5,7 @@
 // Created Date:    13/04/2025 13:32 PM
 // Purpose:         Defines the TraditionalCouncilOfficeController Class
 
+using Azure;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Service;
 using ForekBase.Domain.Entities.ViewModels.Council;
@@ -67,7 +68,20 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilOffice
                 return View(model);
             }
 
+            model.AddressId = Guid.NewGuid();
+            model.ContactId = Guid.NewGuid();
+            model.Id = Guid.NewGuid();
 
+            var response = await _officeService.CreateOffice(model);
+
+            if (response.IsError)
+            {
+                TempData["error"] = response.Message;
+                ModelState.AddModelError(string.Empty, response.ErrorDescription ?? "An error occurred while creating the Office.");
+                return View(model);
+            }
+
+            TempData["success"] = "Office Registration successful!";
 
             return View();
         }
