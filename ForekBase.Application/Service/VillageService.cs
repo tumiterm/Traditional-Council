@@ -15,9 +15,10 @@ using ForekBase.Domain.Entities.ViewModels.Village;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
+
 #endregion
 
 namespace ForekBase.Application.Service
@@ -41,6 +42,7 @@ namespace ForekBase.Application.Service
         /// Auto-Mapper instance for for mapping.
         /// </summary
         private readonly IMapper _mapper;
+
 
         /// <summary>
         /// Initializes a new instance of the <see cref="VillageService"/> class.
@@ -253,5 +255,7 @@ namespace ForekBase.Application.Service
                 throw;
             }
         }
+
+        
     }
 }

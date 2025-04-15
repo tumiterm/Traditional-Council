@@ -10,9 +10,8 @@ using ForekBase.Domain.Entities.Enums;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.AspNetCore.Http;
 #endregion
 
 namespace ForekBase.Domain.Entities.ViewModels.Village
@@ -122,6 +121,9 @@ namespace ForekBase.Domain.Entities.ViewModels.Village
         /// Helper property for navigating to the respective location.
         /// </summary>
         public string GoogleMapsUrl => $"https://www.google.com/maps?q={Latitude},{Longitude}";
+
+        [NotMapped]
+        public IFormFile? LogoFile { get; set;}
 
 
 

@@ -25,6 +25,7 @@
   <ItemGroup>
     <Folder Include="wwwroot\CompanyLogo\" />
     <Folder Include="wwwroot\images\" />
+    <Folder Include="wwwroot\Logos\" />
   </ItemGroup>
   <ItemGroup>
     <None Include="wwwroot\BaseTheme\assets\css\material-dashboard.css.map" />

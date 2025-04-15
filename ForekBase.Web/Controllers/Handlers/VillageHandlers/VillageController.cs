@@ -12,7 +12,6 @@ using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.ViewModels.Village;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using System.Collections.Generic;
 using System.Globalization;
 #endregion
 
@@ -46,6 +45,8 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
         /// Service for performing village-related business logic.
         /// </summary>
         private readonly IVillageService _villageService;
+        private readonly IWebHostEnvironment _hostEnvironment;
+
         #endregion
 
         /// <summary>
@@ -55,12 +56,15 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
         /// <param name="contextAccessor">Provides access to the HTTP context.</param>
         /// <param name="logger">Logger instance for logging information.</param>
         /// <param name="villageService">Village service instance for business logic.</param>
-        public VillageController(IUnitOfWork unitOfWork, IHttpContextAccessor contextAccessor, ILogger<VillageController> logger, IVillageService villageService)
+        /// <param name="hostEnvironment">The web host environment for accessing server paths and files.</param>
+
+        public VillageController(IUnitOfWork unitOfWork, IHttpContextAccessor contextAccessor, ILogger<VillageController> logger, IVillageService villageService, IWebHostEnvironment hostEnvironment)
         {
             _unitOfWork = unitOfWork;
             _contextAccessor = contextAccessor;
             _logger = logger;
             _villageService = villageService;
+            _hostEnvironment = hostEnvironment;
         }
 
         /// <summary>
@@ -97,6 +101,8 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
             {
                 return View(model);
             }
+
+            await LogoUploader(model);
 
             var response = await _villageService.CreateVillageAsync(model);
 
@@ -170,7 +176,8 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
                 Population = v.Population,
                 Province = v.Province,
                 Region = v.Region,
-                Tribe = v.Tribe
+                Tribe = v.Tribe,
+                LogoUrl = v.LogoUrl,
             }).ToList();
 
             return View(vmList);
@@ -201,8 +208,6 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
 
             ViewBag.ChiefNames = await _villageService.GetChiefNameById(village.ChiefId);
 
-
-
             VillageViewModel model = new VillageViewModel
             {
                 Latitude = latitude,
@@ -213,7 +218,6 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
                 ChiefId = village.ChiefId,
                 Code = village.Code,
                 Culture = village.Culture,  
-                FileUrl = village.FileUrl,
                 //GoogleMapsUrl = village.GoogleMapsUrl,
                 Id = village.Id,
                 LandHectares = village.LandHectares,
@@ -226,19 +230,20 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
                 Province = village.Province,
                 Tribe = village.Tribe,
                 Region = village.Region,
+                FileUrl = village.FileUrl
         };
 
             return View(model);
         }
 
-
+        #region Private
         private string GetPlaceName(double lat, double lng)
         {
             try
             {
                 using (var client = new HttpClient())
                 {
-                    client.DefaultRequestHeaders.Add("User-Agent", "MyApp/1.0"); // Nominatim requires a User-Agent
+                    client.DefaultRequestHeaders.Add("User-Agent", "MyApp/1.0"); 
                     string url = $"https://nominatim.openstreetmap.org/reverse?format=json&lat={lat}&lon={lng}";
                     var response = client.GetAsync(url).Result;
                     if (response.IsSuccessStatusCode)
@@ -256,6 +261,38 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
 
             return "Unknown Location";
         }
+
+        /// <summary>
+        /// Uploads an attachment for an assessment by saving the provided file to the server.
+        /// </summary>
+        /// <param name="village">The attachment to be uploaded, containing the file and associated metadata.</param>
+        /// <returns>A task representing the asynchronous operation.</returns>
+        private async Task LogoUploader(CreateVillageViewModel village)
+        {
+            try
+            {
+                string wwwRootPath = _hostEnvironment.WebRootPath;
+
+                string fileName = Path.GetFileNameWithoutExtension(village.LogoFile.FileName);
+
+                string extension = Path.GetExtension(village.LogoFile.FileName);
+
+                village.LogoUrl = fileName = fileName + Guid.NewGuid() + extension;
+
+                string path = Path.Combine(wwwRootPath + "/Logos/", fileName);
+
+                using (var fileStream = new FileStream(path, FileMode.Create))
+                {
+                    await village.LogoFile.CopyToAsync(fileStream);
+                }
+            }
+            catch (Exception)
+            {
+                throw;
+            }
+        }
+        #endregion
+
 
 
     }
