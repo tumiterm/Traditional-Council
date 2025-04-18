@@ -8,6 +8,7 @@
 #region Usings
 using AutoMapper;
 using ForekBase.Domain.Entities;
+using ForekBase.Domain.Entities.ViewModels.Family;
 using ForekBase.Domain.Entities.ViewModels.Village;
 #endregion
 
@@ -31,6 +32,10 @@ namespace ForekBase.Web.Mappings
 
             /// <summary>Maps from <see cref="UpdateVillageViewModel"/> to <see cref="Village"/>.</summary>
             CreateMap<UpdateVillageViewModel, Village>();
+
+            /// <summary>Maps from <see cref="FamilyViewModel"/> to <see cref="Family"/>.</summary>
+            CreateMap<Family, FamilyViewModel>();
+
         }
     }
 

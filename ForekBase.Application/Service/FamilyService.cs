@@ -10,11 +10,12 @@ using AutoMapper;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
-using ForekBase.Domain.Entities.ViewModels;
+using ForekBase.Domain.Entities.ViewModels.Family;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 #endregion
 
@@ -104,6 +105,40 @@ namespace ForekBase.Application.Service
         }
 
         public async Task<ValidationResponse> DeleteFamilyAsync(Guid familyId)
+        {
+            throw new NotImplementedException();
+        }
+
+        public Task<IEnumerable<FamilyViewModel>> GetAllFamiliesAsync()
+        {
+            throw new NotImplementedException();
+        }
+
+        public async Task<IEnumerable<FamilyViewModel>> GetFamiliesByVillageIdAsync(Guid villageId)
+        {
+            if(villageId == Guid.Empty)
+            {
+                throw new ArgumentException("Village ID cannot be empty.", nameof(villageId));
+            }
+
+            var families = await _context.Family.GetAllAsync<Family>(v => v.VillageId == villageId);
+
+            if (families == null || !families.Any())
+            {
+                return Enumerable.Empty<FamilyViewModel>();
+            }
+
+            var viewModelList = _mapper.Map<IEnumerable<FamilyViewModel>>(families).ToList();
+
+            return viewModelList;
+        }
+
+        public Task<FamilyViewModel> GetFamily(Guid familyId)
+        {
+            throw new NotImplementedException();
+        }
+
+        public Task<ValidationResponse> UpdateFamilyAsync(FamilyViewModel familyViewModel)
         {
             throw new NotImplementedException();
         }

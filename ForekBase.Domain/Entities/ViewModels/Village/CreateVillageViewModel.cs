@@ -60,7 +60,7 @@ namespace ForekBase.Domain.Entities.ViewModels.Village
         /// <summary>
         /// Gets or sets the families on the Village.
         /// </summary>
-        public List<Family> Family { get; set; } = new();
+        public List<Entities.Family> Family { get; set; } = new();
 
         /// <summary>
         /// Gets or sets the Code.

@@ -236,13 +236,20 @@
                 </div>
                 <div class="modal-body">
                     <input name="VillageId" type="text" required autocomplete="off" value="@Model.Id" class="form-control" hidden>
-                    <div class="col-md-12">
+                    <div class="row">
+                    <div class="col-md-6">
                         <div class="input-group input-group-outline mb-3">
                             <label class="form-label">Surname</label>
                             <input name="Surname" required autocomplete="off" class="form-control">
                         </div>
                     </div>
-
+                    <div class="col-md-6">
+                        <div class="input-group input-group-outline mb-3">
+                            <label class="form-label">Ancestral Root</label>
+                            <input name="AncestralRoot" type="text" required autocomplete="off" class="form-control">
+                        </div>
+                    </div>
+                    </div>
                     <div class="row">
                         <div class="col-md-4">
                             <div class="input-group input-group-outline mb-3">
@@ -250,10 +257,11 @@
                                 <input name="FamilyIdentifier" autocomplete="off" class="form-control">
                             </div>
                         </div>
+                        
                         <div class="col-md-4">
                             <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Ancestral Root</label>
-                                <input name="AncestralRoot" type="text" required autocomplete="off" class="form-control">
+                                <label class="form-label">Traditional Title</label>
+                                <input name="TraditionalTitle" required autocomplete="off" class="form-control">
                             </div>
                         </div>
 
@@ -266,8 +274,7 @@
                         <div class="col-md-12">
                             <div class="input-group input-group-outline mb-3">
                                 <div class="input-group input-group-outline mb-3">
-                                    @*                                     <label class="form-label">About Village</label>
-                                    *@<textarea asp-for="Description" type="text" class="form-control" placeholder="About the family" style="text-wrap:normal" type="text"></textarea>
+                                   <textarea asp-for="Description" type="text" class="form-control" placeholder="About the family" style="text-wrap:normal" type="text"></textarea>
                                 </div>
                             </div>
                         </div>

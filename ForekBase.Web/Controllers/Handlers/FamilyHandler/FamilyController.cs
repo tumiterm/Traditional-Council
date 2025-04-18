@@ -9,7 +9,8 @@
 using Azure;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Service;
-using ForekBase.Domain.Entities.ViewModels;
+using ForekBase.Domain.Entities;
+using ForekBase.Domain.Entities.ViewModels.Family;
 using Microsoft.AspNetCore.Mvc;
 #endregion
 
@@ -61,8 +62,29 @@ namespace ForekBase.Web.Controllers.Handlers.FamilyHandler
 
             TempData["success"] = "Family registered successfully!";
 
-            return RedirectToAction("Name");
+            return RedirectToAction(nameof(GetVillageFamilies), new { villageId = model.VillageId});
 
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GetVillageFamilies(Guid villageId)
+        {
+            if (villageId == Guid.Empty)
+            {
+                ModelState.AddModelError("", "Invalid village selected.");
+                return View("Error");
+            }
+
+            var familyList = await _familyService.GetFamiliesByVillageIdAsync(villageId);
+
+            if (familyList == null || !familyList.Any())
+            {
+                ViewBag.Message = "No families found for the selected village.";
+
+                return View("NoFamilies");
+            }
+
+            return View(familyList);
         }
     }
 }
