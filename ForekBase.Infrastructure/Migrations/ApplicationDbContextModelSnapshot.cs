@@ -111,6 +111,9 @@ namespace ForekBase.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Biography")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("CreatedBy")
                         .HasColumnType("nvarchar(max)");
 
@@ -182,7 +185,13 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<string>("FullName")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("Gender")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsForeigner")
                         .HasColumnType("bit");
 
                     b.Property<string>("LastName")
@@ -243,10 +252,46 @@ namespace ForekBase.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("AncestralRoot")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ClanName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("FamilyIdentifier")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsHeadOfFamily")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Surname")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("TraditionalTitle")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<Guid>("VillageId")
@@ -293,6 +338,53 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasIndex("CommunityMemberId");
 
                     b.ToTable("Headsman", "MasterData");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.Qualification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("HasPostMatricQualification")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("HighSchoolName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("HighestGradePassed")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("QualificationFile")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Qualifications", "MasterData");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Question", b =>
@@ -399,12 +491,52 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<Guid>("CommunityMemberId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("AddressId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AppointmentDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ContactDetailsId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
                     b.HasKey("TraditionalCouncilId", "CommunityMemberId");
 
+                    b.HasIndex("AddressId");
+
                     b.HasIndex("CommunityMemberId");
+
+                    b.HasIndex("ContactDetailsId");
 
                     b.ToTable("CouncilMembers", "MasterData");
                 });
@@ -644,11 +776,19 @@ namespace ForekBase.Infrastructure.Migrations
 
             modelBuilder.Entity("ForekBase.Domain.Entities.TraditionalCouncilMembers", b =>
                 {
+                    b.HasOne("ForekBase.Domain.Entities.Address", "Address")
+                        .WithMany()
+                        .HasForeignKey("AddressId");
+
                     b.HasOne("ForekBase.Domain.Entities.CommunityMember", "CommunityMember")
                         .WithMany()
                         .HasForeignKey("CommunityMemberId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("ForekBase.Domain.Entities.ContactDetails", "ContactDetails")
+                        .WithMany()
+                        .HasForeignKey("ContactDetailsId");
 
                     b.HasOne("ForekBase.Domain.Entities.TraditionalCouncil", "TraditionalCouncil")
                         .WithMany("Members")
@@ -656,7 +796,11 @@ namespace ForekBase.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.Navigation("Address");
+
                     b.Navigation("CommunityMember");
+
+                    b.Navigation("ContactDetails");
 
                     b.Navigation("TraditionalCouncil");
                 });

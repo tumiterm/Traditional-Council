@@ -17,8 +17,8 @@
                         <a class="btn bg-gradient-success mb-0 me-2" href="javascript:;">
                             <i class="material-symbols-rounded text-sm">add</i>&nbsp;&nbsp;Council Members
                         </a>
-                        <a class="btn bg-gradient-danger mb-0" href="javascript:;">
-                            <i class="material-symbols-rounded text-sm">close</i>&nbsp;&nbsp;Exit
+                        <a class="btn bg-gradient-danger mb-0" data-bs-toggle="modal" data-bs-target="#familyModal">
+                            <i class="material-symbols-rounded text-sm">close</i>&nbsp;&nbsp;Families
                         </a>
                     </div>
                 </div>
@@ -119,7 +119,7 @@
                         <h4 class="mb-0">About <span class="text-danger">@Model.Name Village</span></h4>
                     </div>
                     <div class="icon icon-md icon-shape">
-                       <img src="~/Logos/@Model.LogoUrl" class="avatar avatar-sm me-3 border-radius-lg" alt="user1">
+                        <img src="~/Logos/@Model.LogoUrl" class="avatar avatar-sm me-3 border-radius-lg" alt="user1">
                     </div>
                 </div>
             </div>
@@ -154,9 +154,7 @@
 
 <div class="modal fade" id="exampleModal" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
-
         <form asp-action="RegisterTraditionalOffice" asp-controller="TraditionalCouncilOffice">
-
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title font-weight-normal" id="exampleModalLabel">Council Office Registration</h5>
@@ -222,9 +220,68 @@
                 </div>
 
             </div>
-
         </form>
     </div>
+</div>
+
+<div class="modal fade" id="familyModal" tabindex="-1" role="dialog" aria-labelledby="familyModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <form asp-action="CreateVillageFamily" asp-controller="Family">
+            <div class="modal-content">
+                <div class="modal-header text-dark">
+                    <h5 class="modal-title font-weight-normal" id="familyModalLabel">Register New Family</h5>
+                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <input name="VillageId" type="text" required autocomplete="off" value="@Model.Id" class="form-control" hidden>
+                    <div class="col-md-12">
+                        <div class="input-group input-group-outline mb-3">
+                            <label class="form-label">Surname</label>
+                            <input name="Surname" required autocomplete="off" class="form-control">
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Family Unique Code</label>
+                                <input name="FamilyIdentifier" autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Ancestral Root</label>
+                                <input name="AncestralRoot" type="text" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Clan Name</label>
+                                <input name="ClanName" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    @*                                     <label class="form-label">About Village</label>
+                                    *@<textarea asp-for="Description" type="text" class="form-control" placeholder="About the family" style="text-wrap:normal" type="text"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
+                        <button type="submit" class="btn bg-gradient-primary">Save changes</button>
+                    </div>
+
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
 
 
 

@@ -6,6 +6,7 @@
 // Purpose:         Defines the CommunityMember Class
 
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.Enums;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -30,12 +31,12 @@ namespace ForekBase.Domain.Entities
         public string FullName { get; set; }
         public string LastName { get; set; }
 
+        public eGender Gender { get; set; }
+        public bool IsForeigner { get; set; }
         public Guid ContactDetailsId { get; set; }
         public ContactDetails ContactDetails { get; set; }
-
         public Guid AddressId { get; set; }
         public Address Address { get; set; }
-
         public Guid FamilyId { get; set; }
         public Family Family { get; set; }
         public Guid? SpouseId { get; set; }

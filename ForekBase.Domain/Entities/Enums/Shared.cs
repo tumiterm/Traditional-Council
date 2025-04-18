@@ -16,17 +16,18 @@ using System.Threading.Tasks;
 
 namespace ForekBase.Domain.Entities.Enums
 {
-
-    #region QuestionType
-    public enum QuestionType
+    #region AddressType
+    public enum eAddressType
     {
-        MultipleChoice,
-        Rating,
-        OpenText
+        Postal, Residential
     }
-
     #endregion
-
+    #region Culture
+    public enum eCulture
+    {
+        Zulu, Xhosa, Sotho, Tswana, Venda, Tsonga, Ndebele, Swati, Afrikaner, Khoisan
+    }
+    #endregion
     #region Gender
     public enum eGender
     {
@@ -36,24 +37,21 @@ namespace ForekBase.Domain.Entities.Enums
     }
 
     #endregion
-
-    #region Tribes
-    public enum eTribes
+    #region Grade
+    public enum eGrade
     {
-        Xhosa,
-        Zulu,
-        Ndebele, Sotho, BaPedi, BaTswana, Tsonga, Swazi
+        [Display(Name = "No Formal Schooling")]
+        NoFormalSchooling,
+        Grade1, Grade2, Grade3, Grade4, Grade5, Grade6, Grade7, Grade8, Grade9, Grade10, Grade11, Grade12
     }
 
     #endregion
-
-    #region Titles
-    public enum eTitle
+    #region Language
+    public enum eLanguage
     {
-        Mr, Miss,Ms,Ps,Dr,Sir
+        Setswana, Sepedi, Sesotho, IsiZulu, XiTsonga, IsiNdebele, TsiVhenda, IsiXhosa, IsiSwati
     }
     #endregion
-
     #region MunicipalityCategory
 
     /// <summary>
@@ -67,11 +65,57 @@ namespace ForekBase.Domain.Entities.Enums
     }
 
     #endregion
+    #region Titles
+    public enum eTitle
+    {
+        Mr, Miss, Ms, Ps, Dr, Sir
+    }
+    #endregion
+    #region Traditional Members Positions
+    /// <summary>
+    /// Specifies the possible positions for a Traditional Council Member.
+    /// </summary>
+    public enum eTraditionalCouncilMemberPosition
+    {
+        /// <summary>
+        /// Represents a generic council member.
+        /// </summary>
+        Member,
 
+        /// <summary>
+        /// Represents the Chairperson of the Traditional Council.
+        /// </summary>
+        Chairperson,
+
+        /// <summary>
+        /// Represents the Deputy Chairperson of the Traditional Council.
+        /// </summary>
+        DeputyChairperson,
+
+        /// <summary>
+        /// Represents the Secretary of the Traditional Council.
+        /// </summary>
+        Secretary,
+
+        /// <summary>
+        /// Represents the Treasurer of the Traditional Council.
+        /// </summary>
+        Treasurer
+    }
+    #endregion
+    #region Tribes
+    public enum eTribes
+    {
+        Xhosa,
+        Zulu,
+        Ndebele, Sotho, BaPedi, BaTswana, Tsonga, Swazi
+    }
+
+    #endregion
     #region Provinces
     public enum eProvince
     {
-        Mpumalanga,Gauteng,Limpopo,
+        Mpumalanga, Gauteng, Limpopo,
         [Display(Name = "Free State")]
         FS,
         [Display(Name = "Western Cape")]
@@ -87,30 +131,24 @@ namespace ForekBase.Domain.Entities.Enums
 
     }
     #endregion
-
-    #region AddressType
-    public enum eAddressType
+    #region QuestionType
+    public enum QuestionType
     {
-        Postal, Residential
+        MultipleChoice,
+        Rating,
+        OpenText
     }
-    #endregion
 
-    #region Language
-    public enum eLanguage
+    #endregion
+    #region QualificationStatus
+    public enum eStatus
     {
-        Setswana, Sepedi, Sesotho, IsiZulu, XiTsonga, IsiNdebele, TsiVhenda, IsiXhosa, IsiSwati
+        NotApplicable,
+        Completed,
+        Pending,
+        Incomplete
     }
+
     #endregion
-
-    #region Culture
-    public enum eCulture
-    {
-        Zulu, Xhosa, Sotho, Tswana, Venda, Tsonga, Ndebele, Swati, Afrikaner, Khoisan
-    }
-    #endregion
-
-    
-
-
 
 }

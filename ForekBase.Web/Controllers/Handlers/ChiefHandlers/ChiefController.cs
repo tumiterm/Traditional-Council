@@ -15,10 +15,11 @@ using Microsoft.AspNetCore.Mvc;
 namespace ForekBase.Web.Controllers;
 public class ChiefController : Controller
 {
+    #region Private Fields
     public readonly IUnitOfWork _unitOfWork;
     private readonly IHttpContextAccessor _contextAccessor;
     private readonly ILogger<ChiefController> _logger;
-
+    #endregion
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ChiefController"/> class.

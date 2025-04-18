@@ -8,6 +8,7 @@
 #region Usings
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.ViewModels;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -18,6 +19,6 @@ namespace ForekBase.Application.Service
     public interface IFamilyService
     {
         Task<ValidationResponse> DeleteFamilyAsync(Guid familyId);
-        Task<ValidationResponse> AddFamilyAsync(Guid familyId, string surname, string identifier, List<CommunityMember> members);
+        Task<ValidationResponse> AddFamilyAsync(FamilyViewModel familyViewModel);
     }
 }

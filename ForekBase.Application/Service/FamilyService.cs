@@ -10,6 +10,8 @@ using AutoMapper;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.ViewModels;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -23,9 +25,11 @@ namespace ForekBase.Application.Service
     /// </summary>
     public class FamilyService : IFamilyService
     {
-        private readonly IUnitOfWork _unitOfWork;
+        #region Private Fields
+        private readonly IUnitOfWork _context;
         private readonly ILogger<FamilyService> _logger;
         private readonly IMapper _mapper;
+        #endregion
 
         /// <summary>
         /// Initializes a new instance of the <see cref="FamilyService"/> class.
@@ -34,15 +38,69 @@ namespace ForekBase.Application.Service
         /// <param name="logger">The logger instance.</param>
         /// <param name="mapper">The auto mapper instance.</param>
 
-        public FamilyService(IUnitOfWork unitOfWork, ILogger<FamilyService> logger, IMapper mapper)
+        public FamilyService(IUnitOfWork context, ILogger<FamilyService> logger, IMapper mapper)
         {
-            _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+            _context = context ?? throw new ArgumentNullException(nameof(context));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
         }
-        public async Task<ValidationResponse> AddFamilyAsync(Guid familyId, string surname, string identifier, List<CommunityMember> members)
+        public async Task<ValidationResponse> AddFamilyAsync(FamilyViewModel familyViewModel)
         {
-            throw new NotImplementedException();
+            if (familyViewModel == null)
+            {
+                return new ValidationResponse("Input data is null");
+            }
+
+            if (string.IsNullOrWhiteSpace(familyViewModel.FamilyIdentifier))
+            {
+                return new ValidationResponse("FamilyIdentifier cannot be empty.");
+            }
+
+            var exists = await _context.Family.DoesEntityExistAsync<Family>(f => f.Surname == familyViewModel.Surname);
+
+            if (exists)
+            {
+                return new ValidationResponse("Family with this name already exists");
+            }
+
+            try
+            {
+                Family family = new()
+                {
+                    Id = Guid.NewGuid(),
+                    FamilyIdentifier = familyViewModel.FamilyIdentifier,
+                    Surname = familyViewModel.Surname,
+                    VillageId = familyViewModel.VillageId,
+                    Name = familyViewModel.Surname + familyViewModel.FamilyIdentifier,
+                    Description = familyViewModel.Description,
+                    AncestralRoot = familyViewModel.AncestralRoot,
+                    ClanName = familyViewModel.ClanName,
+                    IsHeadOfFamily = familyViewModel.IsHeadOfFamily,
+                    TraditionalTitle = familyViewModel.TraditionalTitle,                   
+                    IsActive = true,
+                    CreatedOn = DateTime.UtcNow,
+                    CreatedBy = "System",
+                    ModifiedBy = "System",
+                    ModifiedOn = DateTime.UtcNow,
+                    Version = "1.0.0",
+                };
+
+                var results = await _context.Family.CreateEntityAsync(family);
+
+                if (results == null)
+                {
+                    return new ValidationResponse("Something went wrong while creating the Family"); //overload == failure;
+                }
+                var finalResults = await _context.SaveChangesAsync();
+
+                return new ValidationResponse(); //no overload == success;
+
+            }
+            catch (Exception ex)
+            {
+                throw new Exception(ex.Message);
+
+            }
         }
 
         public async Task<ValidationResponse> DeleteFamilyAsync(Guid familyId)

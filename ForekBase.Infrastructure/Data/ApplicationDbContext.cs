@@ -26,9 +26,7 @@ namespace ForekBase.Infrastructure.Data
 
         #region DbSets
         public DbSet<Address> addresses { get; set; }
-
         public DbSet<ContactDetails> Contacts { get; set; }
-
         public DbSet<Survey> Surveys { get; set; }
         public DbSet<Question> Questions { get; set; }
         public DbSet<Chief> Chief { get; set; }
@@ -38,8 +36,8 @@ namespace ForekBase.Infrastructure.Data
         public DbSet<TraditionalCouncilMembers> CouncilMembers { get; set; }
         public DbSet<Family> Families { get; set; }
         public DbSet<Headsman> Headsmen { get; set; }
+        public DbSet<Qualification> Qualifications { get; set; }
         public DbSet<Village> Villages { get; set; }
-
 
         #endregion
 

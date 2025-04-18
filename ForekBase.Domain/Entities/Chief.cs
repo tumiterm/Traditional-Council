@@ -73,6 +73,8 @@ namespace ForekBase.Domain.Entities
 		/// </summary>
 		public int TotalPopulation => Villages.Sum(v => v.Population);
 
+        public string Biography { get; set; }
+
         #region IEntity
         public string CreatedBy {  get; set; }
         public DateTime CreatedOn { get; set; }
