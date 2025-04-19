@@ -6,31 +6,52 @@
 // Purpose:         Defines the FamilyController
 
 #region Usings
-using Azure;
-using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Service;
-using ForekBase.Domain.Entities;
+using ForekBase.Application.Service.Fam;
 using ForekBase.Domain.Entities.ViewModels.Family;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 #endregion
 
 namespace ForekBase.Web.Controllers.Handlers.FamilyHandler
 
 {
+    /// <summary>
+    /// Controller responsible for handling family-related operations,
+    /// including creating families, searching, and retrieving families by village.
+    /// </summary>
     public class FamilyController : Controller
     {
         #region Private Fields
-        public readonly IFamilyService _familyService;
+        private readonly IFamilyService _familyService;
+        private readonly IVillageService _villageService;
         private readonly IHttpContextAccessor _contextAccessor;
         private readonly ILogger<FamilyController> _logger;
         #endregion
-        public FamilyController(IFamilyService familyService, IHttpContextAccessor contextAccessor, ILogger<FamilyController> logger)
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="FamilyController"/> class.
+        /// </summary>
+        /// <param name="familyService">Service for managing family-related operations.</param>
+        /// <param name="contextAccessor">Provides access to the current HTTP context.</param>
+        /// <param name="logger">Logger instance for logging family controller events.</param>
+        /// <param name="villageService">Service for retrieving and managing village-related data.</param>
+        public FamilyController(IFamilyService familyService, IHttpContextAccessor contextAccessor, ILogger<FamilyController> logger, IVillageService villageService)
         {
             _familyService = familyService;
             _contextAccessor = contextAccessor;
             _logger = logger;
+            _villageService = villageService;
         }
 
+        /// <summary>
+        /// Creates a new family record in a specific village.
+        /// </summary>
+        /// <param name="model">The family view model containing family details.</param>
+        /// <returns>
+        /// An <see cref="IActionResult"/> that represents the result of the create operation.
+        /// Redirects to the list of village families if successful; otherwise, returns the view with error messages.
+        /// </returns> 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateVillageFamily(FamilyViewModel model)
@@ -66,25 +87,45 @@ namespace ForekBase.Web.Controllers.Handlers.FamilyHandler
 
         }
 
+        /// <summary>
+        /// Displays the search view for locating a family across villages.
+        /// </summary>
+        /// <returns>
+        /// An <see cref="IActionResult"/> that renders the search form for families,
+        /// including a list of all available villages for selection.
+        /// </returns>
         [HttpGet]
-        public async Task<IActionResult> GetVillageFamilies(Guid villageId)
+        public async Task<IActionResult> SearchFamily()
         {
-            if (villageId == Guid.Empty)
+            var villages = await _villageService.GetAllVillagesAsync();
+
+            var villageList = villages.Select(v => new SelectListItem
             {
-                ModelState.AddModelError("", "Invalid village selected.");
-                return View("Error");
-            }
+                Value = v.Id.ToString(),
+                Text = $"{v.Name} - {v.Province}"
+            });
 
-            var familyList = await _familyService.GetFamiliesByVillageIdAsync(villageId);
+            ViewBag.VillageId = new SelectList(villageList, "Value", "Text");
 
-            if (familyList == null || !familyList.Any())
-            {
-                ViewBag.Message = "No families found for the selected village.";
+            return View();
+        }
 
-                return View("NoFamilies");
-            }
+        /// <summary>
+        /// Retrieves a list of families for a specified village and optional family identifier.
+        /// </summary>
+        /// <param name="villageId">The ID of the village to filter families by.</param>
+        /// <param name="familyIdentifier">An optional identifier to further filter the family list.</param>
+        /// <returns>
+        /// An <see cref="IActionResult"/> that renders the view displaying the filtered list of families.
+        /// </returns>
+        [HttpGet]
+        public async Task<IActionResult> GetVillageFamilies(Guid villageId,string? familyIdentifier)
+        {
+            var families = await _familyService.GetFamiliesAsync(villageId == Guid.Empty ? null : villageId,string.IsNullOrWhiteSpace(familyIdentifier) ? null : familyIdentifier.Trim());
 
-            return View(familyList);
+            var model = families?.ToList() ?? new List<FamilyViewModel>();
+
+            return View(model);
         }
     }
 }

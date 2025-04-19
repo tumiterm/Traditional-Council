@@ -11,7 +11,6 @@ using ForekBase.Application.Common.Interfaces;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.ViewModels.Family;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -19,7 +18,7 @@ using System.Linq;
 using System.Threading.Tasks;
 #endregion
 
-namespace ForekBase.Application.Service
+namespace ForekBase.Application.Service.Fam
 {
     /// <summary>
     /// Service responsible for managing family operations.
@@ -38,13 +37,20 @@ namespace ForekBase.Application.Service
         /// <param name="context">The database context.</param>
         /// <param name="logger">The logger instance.</param>
         /// <param name="mapper">The auto mapper instance.</param>
-
         public FamilyService(IUnitOfWork context, ILogger<FamilyService> logger, IMapper mapper)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
         }
+
+        /// <summary>
+        /// Adds a new family to the system after validating the input data.
+        /// </summary>
+        /// <param name="familyViewModel">The family data to be added.</param>
+        /// <returns>
+        /// A <see cref="ValidationResponse"/> indicating success or failure of the operation.
+        /// </returns>
         public async Task<ValidationResponse> AddFamilyAsync(FamilyViewModel familyViewModel)
         {
             if (familyViewModel == null)
@@ -77,7 +83,7 @@ namespace ForekBase.Application.Service
                     AncestralRoot = familyViewModel.AncestralRoot,
                     ClanName = familyViewModel.ClanName,
                     IsHeadOfFamily = familyViewModel.IsHeadOfFamily,
-                    TraditionalTitle = familyViewModel.TraditionalTitle,                   
+                    TraditionalTitle = familyViewModel.TraditionalTitle,
                     IsActive = true,
                     CreatedOn = DateTime.UtcNow,
                     CreatedBy = "System",
@@ -104,40 +110,58 @@ namespace ForekBase.Application.Service
             }
         }
 
+        /// <summary>
+        /// Deletes a family record based on the provided unique identifier.
+        /// </summary>
+        /// <param name="familyId">The unique identifier of the family to delete.</param>
+        /// <returns>
+        /// A <see cref="ValidationResponse"/> indicating the result of the deletion operation.
+        /// </returns>
         public async Task<ValidationResponse> DeleteFamilyAsync(Guid familyId)
         {
             throw new NotImplementedException();
         }
 
-        public Task<IEnumerable<FamilyViewModel>> GetAllFamiliesAsync()
+        /// <summary>
+        /// Retrieves a list of families, optionally filtered by village ID or family identifier.
+        /// </summary>
+        /// <param name="villageId">Optional village ID to filter families.</param>
+        /// <param name="familyIdentifier">Optional family identifier to filter families.</param>
+        /// <returns>
+        /// A list of <see cref="FamilyViewModel"/> representing the matching families.
+        /// </returns>
+        public async Task<IEnumerable<FamilyViewModel>> GetFamiliesAsync(Guid? villageId = null, string familyIdentifier = null)
         {
-            throw new NotImplementedException();
-        }
+            IEnumerable<Family> families;
 
-        public async Task<IEnumerable<FamilyViewModel>> GetFamiliesByVillageIdAsync(Guid villageId)
-        {
-            if(villageId == Guid.Empty)
+            if (!string.IsNullOrWhiteSpace(familyIdentifier))
             {
-                throw new ArgumentException("Village ID cannot be empty.", nameof(villageId));
+                families = await _context.Family.GetAllAsync<Family>(f => f.FamilyIdentifier == familyIdentifier);
             }
-
-            var families = await _context.Family.GetAllAsync<Family>(v => v.VillageId == villageId);
+            else if (villageId.HasValue && villageId.Value != Guid.Empty)
+            {
+                families = await _context.Family.GetAllAsync<Family>(f => f.VillageId == villageId.Value);
+            }
+            else
+            {
+                families = await _context.Family.GetAllAsync<Family>();
+            }
 
             if (families == null || !families.Any())
             {
                 return Enumerable.Empty<FamilyViewModel>();
             }
 
-            var viewModelList = _mapper.Map<IEnumerable<FamilyViewModel>>(families).ToList();
-
-            return viewModelList;
+            return _mapper.Map<IEnumerable<FamilyViewModel>>(families);
         }
 
-        public Task<FamilyViewModel> GetFamily(Guid familyId)
-        {
-            throw new NotImplementedException();
-        }
-
+        /// <summary>
+        /// Updates the details of an existing family.
+        /// </summary>
+        /// <param name="familyViewModel">The updated family data.</param>
+        /// <returns>
+        /// A <see cref="ValidationResponse"/> indicating the result of the update operation.
+        /// </returns>
         public Task<ValidationResponse> UpdateFamilyAsync(FamilyViewModel familyViewModel)
         {
             throw new NotImplementedException();
