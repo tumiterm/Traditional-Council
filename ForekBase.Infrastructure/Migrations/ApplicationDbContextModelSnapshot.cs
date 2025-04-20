@@ -472,10 +472,16 @@ namespace ForekBase.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("AddressId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("CreatedBy")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("EstablishedDate")
                         .HasColumnType("datetime2");
 
                     b.Property<bool>("IsActive")
@@ -490,6 +496,9 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<string>("Name")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Region")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
 
@@ -497,6 +506,8 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AddressId");
 
                     b.HasIndex("VillageId")
                         .IsUnique();
@@ -786,11 +797,19 @@ namespace ForekBase.Infrastructure.Migrations
 
             modelBuilder.Entity("ForekBase.Domain.Entities.TraditionalCouncil", b =>
                 {
+                    b.HasOne("ForekBase.Domain.Entities.Address", "Address")
+                        .WithMany()
+                        .HasForeignKey("AddressId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("ForekBase.Domain.Entities.Village", "Village")
                         .WithOne("TraditionalCouncil")
                         .HasForeignKey("ForekBase.Domain.Entities.TraditionalCouncil", "VillageId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Address");
 
                     b.Navigation("Village");
                 });

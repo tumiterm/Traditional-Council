@@ -39,6 +39,8 @@ namespace ForekBase.Web.Mappings
 
             /// <summary>Maps from <see cref="TraditionalCouncilViewModel"/> to <see cref="Domain.Entities.TraditionalCouncil"/>.</summary>
             CreateMap<Domain.Entities.TraditionalCouncil, TraditionalCouncilViewModel>();
+            CreateMap<TraditionalCouncilViewModel, Domain.Entities.TraditionalCouncil>();
+
 
         }
     }

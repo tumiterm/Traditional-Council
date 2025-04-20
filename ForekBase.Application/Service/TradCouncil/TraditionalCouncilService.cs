@@ -79,7 +79,38 @@ namespace ForekBase.Application.Service.TradCouncil
 
             try
             {
-                var traditionalCouncil = _mapper.Map<Domain.Entities.TraditionalCouncil>(model);
+                Guid key = Guid.NewGuid();
+
+                Domain.Entities.TraditionalCouncil traditionalCouncil = new()
+                {
+                    Name = model.Name,
+                    EstablishedDate = DateTime.UtcNow,
+                    Region = model.Region,
+                    AddressId = key,
+                    VillageId = model.VillageId,
+                    Address = new()
+                    {
+                        AddressType = model.AddressType,
+                        city = model.city,
+                        Province = model.Province,
+                        PostalCode = model.PostalCode,
+                        StreetLine = model.StreetLine,
+                        CreatedBy = "System",
+                        CreatedOn = DateTime.UtcNow,
+                        Id = Guid.NewGuid(),
+                        IsActive = true,
+                        ModifiedBy = "System",
+                        ModifiedOn = DateTime.UtcNow,
+                        Version = "1.0.0"
+                    },
+                    Id = key,
+                    IsActive = true,
+                    CreatedOn = DateTime.UtcNow,
+                    CreatedBy = "System",
+                    ModifiedBy = "System",
+                    ModifiedOn = DateTime.UtcNow,
+                    Version = "1.0.0"
+                };
 
                 var result = await _context.TraditionalCouncil.CreateEntityAsync(traditionalCouncil);
 
@@ -94,7 +125,8 @@ namespace ForekBase.Application.Service.TradCouncil
             }
             catch (Exception ex)
             {
-                throw new Exception(ex.Message);
+                _logger.LogError(ex, "Failed to add Traditional Council");
+                return new ValidationResponse("An unexpected error occurred.");
             }
         }
 

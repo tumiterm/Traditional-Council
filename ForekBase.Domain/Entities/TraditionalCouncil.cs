@@ -20,6 +20,10 @@ namespace ForekBase.Domain.Entities
         public Village Village { get; set; }
         public List<TraditionalCouncilMembers> Members { get; set; } = new();
         public TraditionalCouncilOffice Office { get; set; }
+        public string Region { get; set; }
+        public DateTime EstablishedDate { get; set; }
+        public Guid AddressId { get; set; }
+        public Address Address { get; set; }
 
         #region IEntity
 

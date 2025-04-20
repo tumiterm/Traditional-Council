@@ -11,11 +11,11 @@
                 </div>
                 <div class="col-6 text-end">
                     <div class="d-flex justify-content-end">
+                        <a class="btn bg-gradient-success mb-0 me-2" data-bs-toggle="modal" data-bs-target="#councilModal">
+                            <i class="material-symbols-rounded text-sm">add</i>&nbsp;&nbsp;Traditional Council
+                        </a>
                         <a class="btn bg-gradient-dark mb-0 me-2" data-bs-toggle="modal" data-bs-target="#exampleModal">
                             <i class="material-symbols-rounded text-sm">add</i>&nbsp;&nbsp;Council Office
-                        </a>
-                        <a class="btn bg-gradient-success mb-0 me-2" href="javascript:;">
-                            <i class="material-symbols-rounded text-sm">add</i>&nbsp;&nbsp;Council Members
                         </a>
                         <a class="btn bg-gradient-danger mb-0" data-bs-toggle="modal" data-bs-target="#familyModal">
                             <i class="material-symbols-rounded text-sm">close</i>&nbsp;&nbsp;Families
@@ -237,18 +237,18 @@
                 <div class="modal-body">
                     <input name="VillageId" type="text" required autocomplete="off" value="@Model.Id" class="form-control" hidden>
                     <div class="row">
-                    <div class="col-md-6">
-                        <div class="input-group input-group-outline mb-3">
-                            <label class="form-label">Surname</label>
-                            <input name="Surname" required autocomplete="off" class="form-control">
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Surname</label>
+                                <input name="Surname" required autocomplete="off" class="form-control">
+                            </div>
                         </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="input-group input-group-outline mb-3">
-                            <label class="form-label">Ancestral Root</label>
-                            <input name="AncestralRoot" type="text" required autocomplete="off" class="form-control">
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Ancestral Root</label>
+                                <input name="AncestralRoot" type="text" required autocomplete="off" class="form-control">
+                            </div>
                         </div>
-                    </div>
                     </div>
                     <div class="row">
                         <div class="col-md-4">
@@ -257,7 +257,7 @@
                                 <input name="FamilyIdentifier" autocomplete="off" class="form-control">
                             </div>
                         </div>
-                        
+
                         <div class="col-md-4">
                             <div class="input-group input-group-outline mb-3">
                                 <label class="form-label">Traditional Title</label>
@@ -274,7 +274,7 @@
                         <div class="col-md-12">
                             <div class="input-group input-group-outline mb-3">
                                 <div class="input-group input-group-outline mb-3">
-                                   <textarea asp-for="Description" type="text" class="form-control" placeholder="About the family" style="text-wrap:normal" type="text"></textarea>
+                                    <textarea asp-for="Description" type="text" class="form-control" placeholder="About the family" style="text-wrap:normal" type="text"></textarea>
                                 </div>
                             </div>
                         </div>
@@ -285,6 +285,81 @@
                     </div>
 
                 </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="councilModal" tabindex="-1" role="dialog" aria-labelledby="councilModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <form asp-action="RegisterTraditionalCouncil" asp-controller="TraditionalCouncil">
+            <div class="modal-content">
+                <div class="modal-header" style="background-color: darkblue">
+                    <h5 class="modal-title font-weight-normal" id="councilModalLabel">Council Office Registration</h5>
+                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <input name="VillageId" type="text" required autocomplete="off" value="@Model.Id" class="form-control" hidden>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Traditional Council Name</label>
+                                <input name="Name" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Region</label>
+                                <input name="Region" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-static mb-3">
+                                <label class="form-label">Established Date</label>
+                                <input name="EstablishedDate" type="date" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-3">
+                            <div class="input-group input-group-static mb-3">
+                                <label class="form-label"></label>
+                                <select name="AddressType" required class="form-control Type" asp-items="Html.GetEnumSelectList<eAddressType>()">
+                                    <option selected="selected" value="">Select Address Type</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group input-group-static mb-3">
+                                <label class="form-label"></label>
+                                <select name="Province" required class="form-control Type" asp-items="Html.GetEnumSelectList<eProvince>()">
+                                    <option selected="selected" value="">Select Province</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Address Line 1</label>
+                                <input name="StreetLine" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Postal Code</label>
+                                <input name="PostalCode" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn bg-gradient-primary">Save changes</button>
+                </div>
+
             </div>
         </form>
     </div>
