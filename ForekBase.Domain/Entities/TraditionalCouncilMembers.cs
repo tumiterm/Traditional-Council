@@ -1,4 +1,10 @@
-﻿
+﻿// <copyright>
+//     Copyright © Forek ICT.
+// </copyright>
+// Created By:      IF Oliphant (on IFOliphantPC)
+// Created Date:    20/04/2025 12:25 PM
+// Purpose:         Defines the TraditionalCouncilMembers Class
+
 #region Usings
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;

@@ -1,20 +1,73 @@
-﻿using System;
+﻿// <copyright>
+//     Copyright © Forek ICT.
+// </copyright>
+// Created By:      IF Oliphant (on IFOliphantPC)
+// Created Date:    20/04/2025 12:24 PM
+// Purpose:         Defines the TraditionalCouncil Class
+
+#region Usings
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+#endregion
 
 namespace ForekBase.Domain.Entities
 {
     [Table("TraditionalCouncil", Schema = "MasterData")]
 
+
+    // - Ingwengwe Traditional Council
+    // - Ingwengwe Traditional Office
+    // - Traditional Council Members
     public class TraditionalCouncil
     {
-        public Guid Id { get; set; }
         public Guid VillageId { get; set; }
         public Village Village { get; set; }
         public List<TraditionalCouncilMembers> Members { get; set; } = new();
         public TraditionalCouncilOffice Office { get; set; }
+
+        #region IEntity
+
+        /// <summary>
+        /// Gets or sets the unique identifier for the Village.
+        /// </summary>
+        public Guid Id { get; set; } = Guid.NewGuid();
+
+        /// <summary>
+        /// Gets or sets the name of the Village.
+        /// </summary>
+        public string Name { get; set; }
+
+        /// <summary>
+        /// The username or identifier of the user who created the village record.
+        /// </summary>
+        public string CreatedBy { get; set; } = "System";
+
+        /// <summary>
+        /// The date and time when the village record was created.
+        /// </summary>
+        public DateTime CreatedOn { get; set; } = DateTime.UtcNow;
+
+        /// <summary>
+        /// The username or identifier of the user who last modified the village record.
+        /// </summary>
+        public string ModifiedBy { get; set; } = "System";
+
+        /// <summary>
+        /// The date and time when the village record was last modified.
+        /// </summary>
+
+        public DateTime ModifiedOn { get; set; } = DateTime.UtcNow;
+
+        /// <summary>
+        /// Indicates whether the village record is currently active.
+        /// </summary>
+        public bool IsActive { get; set; } = true;
+
+        /// <summary>
+        /// The version identifier for tracking changes or updates to the village record.
+        /// </summary>
+        public string Version { get; set; } = "1.0.0";
+        #endregion
     }
 }

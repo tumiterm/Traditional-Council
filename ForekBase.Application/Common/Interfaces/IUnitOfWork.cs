@@ -47,6 +47,11 @@ namespace ForekBase.Application.Common.Interfaces
         ISurveyRepository Survey {  get; }
 
         /// <summary>
+        /// Gets the repository for managing traditional council-related operations.
+        /// </summary>
+        ITraditionalCouncilRepository TraditionalCouncil { get; }
+
+        /// <summary>
         /// Gets the repository for managing the Village-related operations.
         /// </summary>
         IVillageRepository Village { get; }

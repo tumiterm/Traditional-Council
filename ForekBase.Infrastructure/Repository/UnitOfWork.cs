@@ -41,6 +41,11 @@ namespace ForekBase.Infrastructure.Repository
         public ISurveyRepository Survey { get; private set; }
 
         /// <summary>
+        /// Gets the repository for Traditional Council entities.
+        /// </summary>
+        public ITraditionalCouncilRepository TraditionalCouncil { get; private set; }
+
+        /// <summary>
         /// Gets the repository for Village entities.
         /// </summary>
         public IVillageRepository Village { get; private set; }
@@ -60,6 +65,7 @@ namespace ForekBase.Infrastructure.Repository
             Village = new VillageRepository(_db);
             Chief = new ChiefRepository(_db);
             Office = new CouncilOfficeRepository(_db);
+            TraditionalCouncil = new TraditionalCouncilRepository(_db);
         }
 
         /// <summary>
