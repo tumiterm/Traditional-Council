@@ -2,6 +2,8 @@
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Service;
 using ForekBase.Application.Service.Fam;
+using ForekBase.Application.Service.TradCouncil;
+using ForekBase.Domain.Entities;
 using ForekBase.Infrastructure.Data;
 using ForekBase.Infrastructure.Repository;
 using ForekBase.Web.Mappings;
@@ -18,11 +20,10 @@ builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<IVillageService, VillageService>();
 builder.Services.AddScoped<ITraditionalCouncilOfficeService, TraditionalCouncilOfficeService>();
 builder.Services.AddScoped<IFamilyService, FamilyService>();
+builder.Services.AddScoped<ITraditionalCouncilService, TraditionalCouncilService>();
 builder.Services.AddAutoMapper(typeof(MappingProfiles));
 builder.Services.AddHttpContextAccessor();
-
 #endregion
-
 
 var app = builder.Build();
 

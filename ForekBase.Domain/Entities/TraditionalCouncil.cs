@@ -14,11 +14,6 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace ForekBase.Domain.Entities
 {
     [Table("TraditionalCouncil", Schema = "MasterData")]
-
-
-    // - Ingwengwe Traditional Council
-    // - Ingwengwe Traditional Office
-    // - Traditional Council Members
     public class TraditionalCouncil
     {
         public Guid VillageId { get; set; }

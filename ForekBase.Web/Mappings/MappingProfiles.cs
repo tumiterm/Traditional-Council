@@ -9,6 +9,7 @@
 using AutoMapper;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.ViewModels.Family;
+using ForekBase.Domain.Entities.ViewModels.TradCouncil;
 using ForekBase.Domain.Entities.ViewModels.Village;
 #endregion
 
@@ -35,6 +36,9 @@ namespace ForekBase.Web.Mappings
 
             /// <summary>Maps from <see cref="FamilyViewModel"/> to <see cref="Family"/>.</summary>
             CreateMap<Family, FamilyViewModel>();
+
+            /// <summary>Maps from <see cref="TraditionalCouncilViewModel"/> to <see cref="Domain.Entities.TraditionalCouncil"/>.</summary>
+            CreateMap<Domain.Entities.TraditionalCouncil, TraditionalCouncilViewModel>();
 
         }
     }
