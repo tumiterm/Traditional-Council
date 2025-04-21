@@ -6,6 +6,7 @@
 // Purpose:         Defines the IUnitOfWork Class
 
 #region Usings
+using ForekBase.Application.Common.Interfaces.Community;
 using ForekBase.Domain.Entities.Common;
 using System;
 using System.Collections.Generic;
@@ -25,6 +26,11 @@ namespace ForekBase.Application.Common.Interfaces
         /// Gets the repository for managing the Chief-related operations.
         /// </summary>
         IChiefRepository Chief { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the CommunityMembers-related operations.
+        /// </summary>
+        ICommunityMembersRepository CommunityMembers { get; }
 
         /// <summary>
         /// Gets the repository for managing the Familyy-related operations.

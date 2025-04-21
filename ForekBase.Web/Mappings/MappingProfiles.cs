@@ -38,8 +38,18 @@ namespace ForekBase.Web.Mappings
             CreateMap<Family, FamilyViewModel>();
 
             /// <summary>Maps from <see cref="TraditionalCouncilViewModel"/> to <see cref="Domain.Entities.TraditionalCouncil"/>.</summary>
-            CreateMap<Domain.Entities.TraditionalCouncil, TraditionalCouncilViewModel>();
-            CreateMap<TraditionalCouncilViewModel, Domain.Entities.TraditionalCouncil>();
+            CreateMap<Domain.Entities.TraditionalCouncil, TraditionalCouncilViewModel>()
+                     .ForMember(dest => dest.PostalCode, opt => opt.MapFrom(src => src.Address.PostalCode))
+                     .ForMember(dest => dest.StreetLine, opt => opt.MapFrom(src => src.Address.StreetLine))
+                     .ForMember(dest => dest.Province, opt => opt.MapFrom(src => src.Address.Province))
+                     .ForMember(dest => dest.AddressType, opt => opt.MapFrom(src => src.Address.AddressType))
+            ;
+
+
+
+
+
+
 
 
         }

@@ -1,16 +1,13 @@
 ﻿<!--
 =========================================================
-* Material Dashboard 3 - v3.2.0
+* Tribal System 2025
 =========================================================
 
-* Product Page: https://www.creative-tim.com/product/material-dashboard
-* Copyright 2024 Creative Tim (https://www.creative-tim.com)
-* Licensed under MIT (https://www.creative-tim.com/license)
-* Coded by Creative Tim
+* Copyright 2025 Forek ICT Services (https://www.forekict.com)
+* Coded by Forek ICT Services
 
 =========================================================
 
-* The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 -->
 <!DOCTYPE html>
 <html lang="en">
@@ -55,33 +52,33 @@
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link text-dark" href="../pages/tables.html">
+                    <a class="nav-link text-dark" asp-action="Register" asp-controller="Chief">
                         <i class="material-symbols-rounded opacity-5">table_view</i>
-                        <span class="nav-link-text ms-1">Tables</span>
+                        <span class="nav-link-text ms-1">Traditional Leader</span>
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link text-dark" href="../pages/billing.html">
+                   <a class="nav-link text-dark" asp-action="CreateVillage" asp-controller="Village">
                         <i class="material-symbols-rounded opacity-5">receipt_long</i>
-                        <span class="nav-link-text ms-1">Billing</span>
+                        <span class="nav-link-text ms-1">Register Village</span>
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link text-dark" href="../pages/virtual-reality.html">
+                <a class="nav-link text-dark" asp-action="RetrieveVillages" asp-controller="Village">
                         <i class="material-symbols-rounded opacity-5">view_in_ar</i>
-                        <span class="nav-link-text ms-1">Virtual Reality</span>
+                <span class="nav-link-text ms-1">Village List</span>
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link text-dark" href="../pages/rtl.html">
-                        <i class="material-symbols-rounded opacity-5">format_textdirection_r_to_l</i>
-                        <span class="nav-link-text ms-1">RTL</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link text-dark" href="../pages/notifications.html">
+                    <a class="nav-link text-dark" asp-action="TraditionalCouncilList" asp-controller="TraditionalCouncil">
                         <i class="material-symbols-rounded opacity-5">notifications</i>
-                        <span class="nav-link-text ms-1">Notifications</span>
+                        <span class="nav-link-text ms-1">Traditional Council</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-dark" asp-action="SearchFamily" asp-controller="Family">
+                        <i class="material-symbols-rounded opacity-5">format_textdirection_r_to_l</i>
+                        <span class="nav-link-text ms-1">Families Per Village</span>
                     </a>
                 </li>
                 <li class="nav-item mt-3">

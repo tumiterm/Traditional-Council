@@ -161,13 +161,13 @@ namespace ForekBase.Application.Service.TradCouncil
         /// Retrieves all Traditional Councils.
         /// </summary>
         /// <returns>A task that represents the asynchronous operation. The task result contains a collection of <see cref="TraditionalCouncilViewModel"/> instances.</returns>
-        public async Task<IEnumerable<TraditionalCouncilViewModel>> GetTraditionalCouncilAsync(TraditionalCouncilViewModel model)
+        public async Task<IEnumerable<TraditionalCouncilViewModel>> GetTraditionalCouncilAsync()
         {
             _logger.LogInformation("Retrieving all Traditional Council from database...");
 
             try
             {
-                var traditionalCouncils = await _context.TraditionalCouncil.GetAllAsync<Domain.Entities.TraditionalCouncil>();
+                var traditionalCouncils = await _context.TraditionalCouncil.GetAllAsync<Domain.Entities.TraditionalCouncil>(filter:null,includes: "Address");
 
                 if (traditionalCouncils == null || !traditionalCouncils.Any())
                 {

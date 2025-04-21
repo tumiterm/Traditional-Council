@@ -57,7 +57,6 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
         /// <param name="logger">Logger instance for logging information.</param>
         /// <param name="villageService">Village service instance for business logic.</param>
         /// <param name="hostEnvironment">The web host environment for accessing server paths and files.</param>
-
         public VillageController(IUnitOfWork unitOfWork, IHttpContextAccessor contextAccessor, ILogger<VillageController> logger, IVillageService villageService, IWebHostEnvironment hostEnvironment)
         {
             _unitOfWork = unitOfWork;

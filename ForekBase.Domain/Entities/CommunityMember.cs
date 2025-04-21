@@ -5,11 +5,13 @@
 // Created Date:    06/12/2024 21:33 PM
 // Purpose:         Defines the CommunityMember Class
 
+#region Usings
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
+#endregion
 
 namespace ForekBase.Domain.Entities
 {
@@ -30,11 +32,15 @@ namespace ForekBase.Domain.Entities
         /// </summary>
         public string FullName { get; set; }
         public string LastName { get; set; }
-
         public eGender Gender { get; set; }
+        public eTitle Title { get; set; }
+        public string IDNumber { get; set; }
         public bool IsForeigner { get; set; }
+        public bool IsDisabled { get; set; }
         public Guid ContactDetailsId { get; set; }
         public ContactDetails ContactDetails { get; set; }
+        public Guid QualificationId { get; set; }
+        public Qualification Qualification { get; set; }
         public Guid AddressId { get; set; }
         public Address Address { get; set; }
         public Guid FamilyId { get; set; }
@@ -42,6 +48,8 @@ namespace ForekBase.Domain.Entities
         public Guid? SpouseId { get; set; }
         public CommunityMember Spouse { get; set; }
         public List<CommunityMember> Children { get; set; } = new();
+        public bool IsEmployed { get; set; }
+        public string? Occupation { get; set; }
 
         /// <summary>
         /// Gets or sets the date of birth of the Community Member.

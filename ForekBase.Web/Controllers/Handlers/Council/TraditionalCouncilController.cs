@@ -12,6 +12,9 @@ using ForekBase.Web.Controllers.Handlers.FamilyHandler;
 using Microsoft.AspNetCore.Mvc;
 using ForekBase.Domain.Entities.ViewModels.TradCouncil;
 using ForekBase.Application.Service.TradCouncil;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using AutoMapper;
+using ForekBase.Domain.Entities;
 #endregion
 
 namespace ForekBase.Web.Controllers.Handlers.Council
@@ -26,6 +29,7 @@ namespace ForekBase.Web.Controllers.Handlers.Council
         private readonly ITraditionalCouncilService _councilService;
         private readonly IHttpContextAccessor _contextAccessor;
         private readonly ILogger<TraditionalCouncilController> _logger;
+        private readonly IMapper _mapper;
         #endregion
 
         /// <summary>
@@ -34,11 +38,12 @@ namespace ForekBase.Web.Controllers.Handlers.Council
         /// <param name="contextAccessor">Provides access to the current HTTP context.</param>
         /// <param name="logger">Logger instance for logging trad council controller events.</param>
         /// <param name="councilService">Service for retrieving and managing trad council-related data.</param>
-        public TraditionalCouncilController(ITraditionalCouncilService councilService, IHttpContextAccessor contextAccessor, ILogger<TraditionalCouncilController> logger)
+        public TraditionalCouncilController(ITraditionalCouncilService councilService, IHttpContextAccessor contextAccessor, ILogger<TraditionalCouncilController> logger, IMapper mapper)
         {
             _councilService = councilService;
             _contextAccessor = contextAccessor;
             _logger = logger;
+            _mapper = mapper;
         }
 
         /// <summary>
@@ -82,9 +87,33 @@ namespace ForekBase.Web.Controllers.Handlers.Council
 
             return View();
         }
-        public IActionResult Index()
+
+        /// <summary>
+        /// Displays a list of Traditional Councils. If no data is found, a warning message is logged and a fallback message is displayed to the user.
+        /// </summary>
+        /// <returns>Returns a view displaying the list of traditional councils.</returns>
+        [HttpGet]
+        public async Task<IActionResult> TraditionalCouncilList()
         {
-            return View();
+            try
+            {
+                var councilList = await _councilService.GetTraditionalCouncilAsync();
+
+                if (councilList == null || !councilList.Any())
+                {
+                    _logger.LogWarning("No TraditionalCouncils found.");
+                    TempData["error"] = "No TraditionalCouncils available.";
+                    return View(new List<TraditionalCouncilViewModel>());
+                }
+
+                return View(councilList);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to retrieve traditional council list.");
+                TempData["Error"] = "An error occurred while loading traditional councils.";
+                return View(new List<TraditionalCouncilViewModel>());
+            }
         }
     }
 }

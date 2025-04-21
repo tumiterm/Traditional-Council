@@ -1,4 +1,13 @@
-﻿using AutoMapper;
+﻿// <copyright file="TraditionalCouncilOfficeService.cs" company="Forek ICT Services">
+//     Copyright © Forek ICT Services.
+// </copyright>
+// Created By:      Itumeleng Oliphant - (on DESKTOP-72504AI)
+// Created Date:    21/04/2025 09:27 AM
+// Purpose:         Defines the TraditionalCouncilOfficeService service
+
+
+#region Usings
+using AutoMapper;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
@@ -10,6 +19,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+#endregion
 
 namespace ForekBase.Application.Service
 {
@@ -99,7 +109,6 @@ namespace ForekBase.Application.Service
                     Version = "1.0.0" 
    
                 };
-
 
                 var result = await _context.Office.CreateEntityAsync(offices);
 

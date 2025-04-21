@@ -1,8 +1,10 @@
 ﻿
 #region Using Directives
 using ForekBase.Application.Common.Interfaces;
+using ForekBase.Application.Common.Interfaces.Community;
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Infrastructure.Data;
+using ForekBase.Infrastructure.Repository.Community;
 using System.Threading.Tasks;
 #endregion
 
@@ -19,6 +21,11 @@ namespace ForekBase.Infrastructure.Repository
         /// Gets the repository for Chief entities.
         /// </summary>
         public IChiefRepository Chief { get; private set; }
+
+        /// <summary>
+        /// Gets the repository for CommunityMember entities.
+        /// </summary>
+        public ICommunityMembersRepository CommunityMembers { get; private set; }
 
         /// <summary>
         /// Gets the repository for Office entities.
@@ -66,6 +73,7 @@ namespace ForekBase.Infrastructure.Repository
             Chief = new ChiefRepository(_db);
             Office = new CouncilOfficeRepository(_db);
             TraditionalCouncil = new TraditionalCouncilRepository(_db);
+            CommunityMembers = new CommunityMemberRepository(_db);
         }
 
         /// <summary>

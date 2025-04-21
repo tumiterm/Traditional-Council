@@ -188,7 +188,16 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<int>("Gender")
                         .HasColumnType("int");
 
+                    b.Property<string>("IDNumber")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDisabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsEmployed")
                         .HasColumnType("bit");
 
                     b.Property<bool>("IsForeigner")
@@ -203,8 +212,17 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<DateTime>("ModifiedOn")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Occupation")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("QualificationId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid?>("SpouseId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Title")
+                        .HasColumnType("int");
 
                     b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
@@ -218,6 +236,8 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasIndex("ContactDetailsId");
 
                     b.HasIndex("FamilyId");
+
+                    b.HasIndex("QualificationId");
 
                     b.HasIndex("SpouseId")
                         .IsUnique()
@@ -740,6 +760,12 @@ namespace ForekBase.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ForekBase.Domain.Entities.Qualification", "Qualification")
+                        .WithMany()
+                        .HasForeignKey("QualificationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("ForekBase.Domain.Entities.CommunityMember", "Spouse")
                         .WithOne()
                         .HasForeignKey("ForekBase.Domain.Entities.CommunityMember", "SpouseId")
@@ -750,6 +776,8 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("ContactDetails");
 
                     b.Navigation("Family");
+
+                    b.Navigation("Qualification");
 
                     b.Navigation("Spouse");
                 });
