@@ -1,6 +1,8 @@
 #region Usings
 using ForekBase.Application.Common.Interfaces;
+using ForekBase.Application.Common.Interfaces.Community;
 using ForekBase.Application.Service;
+using ForekBase.Application.Service.Community;
 using ForekBase.Application.Service.Fam;
 using ForekBase.Application.Service.TradCouncil;
 using ForekBase.Domain.Entities;
@@ -21,6 +23,7 @@ builder.Services.AddScoped<IVillageService, VillageService>();
 builder.Services.AddScoped<ITraditionalCouncilOfficeService, TraditionalCouncilOfficeService>();
 builder.Services.AddScoped<IFamilyService, FamilyService>();
 builder.Services.AddScoped<ITraditionalCouncilService, TraditionalCouncilService>();
+builder.Services.AddScoped<ICommunityMembersService, CommunityMembersService>();
 builder.Services.AddAutoMapper(typeof(MappingProfiles));
 builder.Services.AddHttpContextAccessor();
 #endregion

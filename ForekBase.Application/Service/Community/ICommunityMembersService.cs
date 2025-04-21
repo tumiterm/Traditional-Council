@@ -1,0 +1,53 @@
+﻿// <copyright file="IVillage.cs" company="Forek ICT Services">
+//     Copyright © Forek ICT Services.
+// </copyright>
+// Created By:      Itumeleng Oliphant - (on DESKTOP-72504AI)
+// Created Date:    21/04/2025 17:54 PM
+// Purpose:         Defines the ICommunityMembersService service
+
+#region Usings
+using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.ViewModels.Community;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+#endregion
+
+namespace ForekBase.Application.Service.Community
+{
+    /// <summary>
+    /// Defines the contract for community member-related operations.
+    /// </summary>
+    public interface ICommunityMembersService
+    {
+        /// <summary>
+        /// Adds a new community member to the system.
+        /// </summary>
+        Task<ValidationResponse> AddCommunityMemberAsync(CreateCommunityMemberRequestViewModel request);
+
+        /// <summary>
+        /// Retrieves all community members with their related details.
+        /// </summary>
+        /// <returns>A collection of community member view models.</returns>
+        Task<IEnumerable<CommunityMemberViewModel>> GetAllCommunityMembersAsync();
+
+        /// <summary>
+        /// Retrieves a community member by their unique identifier.
+        /// </summary>
+        /// <param name="id">The unique identifier of the community member.</param>
+        /// <returns>The community member view model if found; otherwise, null.</returns>
+        Task<CommunityMemberViewModel> GetCommunityMemberByIdAsync(Guid id);
+
+        /// <summary>
+        /// Retrieves a specific community member by their ID number.
+        /// </summary>
+        Task<CommunityMemberViewModel> GetCommunityMemberByIdNumberAsync(string idNumber);
+
+        /// <summary>
+        /// Deletes a community member from the system.
+        /// </summary>
+        Task<bool> DeleteCommunityMemberAsync(Guid id);
+    }
+}

@@ -8,6 +8,7 @@
 #region Usings
 using AutoMapper;
 using ForekBase.Domain.Entities;
+using ForekBase.Domain.Entities.ViewModels.Community;
 using ForekBase.Domain.Entities.ViewModels.Family;
 using ForekBase.Domain.Entities.ViewModels.TradCouncil;
 using ForekBase.Domain.Entities.ViewModels.Village;
@@ -42,15 +43,25 @@ namespace ForekBase.Web.Mappings
                      .ForMember(dest => dest.PostalCode, opt => opt.MapFrom(src => src.Address.PostalCode))
                      .ForMember(dest => dest.StreetLine, opt => opt.MapFrom(src => src.Address.StreetLine))
                      .ForMember(dest => dest.Province, opt => opt.MapFrom(src => src.Address.Province))
-                     .ForMember(dest => dest.AddressType, opt => opt.MapFrom(src => src.Address.AddressType))
-            ;
+                     .ForMember(dest => dest.AddressType, opt => opt.MapFrom(src => src.Address.AddressType));
+            //Fix this mapping
+            CreateMap<CommunityMember, CommunityMemberViewModel>()
+            .ForMember(dest => dest.PhoneNumber, opt => opt.MapFrom(src => src.ContactDetails.PrimaryCellphoneNumber))
+            .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.ContactDetails.Email))
+            .ForMember(dest => dest.StreetLine, opt => opt.MapFrom(src => src.Address.StreetLine))
+            .ForMember(dest => dest.City, opt => opt.MapFrom(src => src.Address.city))
+            .ForMember(dest => dest.Province, opt => opt.MapFrom(src => src.Address.Province))
+            .ForMember(dest => dest.PostalCode, opt => opt.MapFrom(src => src.Address.PostalCode))
+            .ForMember(dest => dest.LastName, opt => opt.MapFrom(src => src.Family.Surname))
+            .ForMember(dest => dest.FullName, opt => opt.MapFrom(src => src.Spouse != null ? src.Spouse.FullName : null))
 
-
-
-
-
-
-
+            CreateMap<CreateCommunityMemberRequestViewModel, CommunityMember>()
+            .ForMember(dest => dest.Id, opt => opt.Ignore()) 
+            .ForMember(dest => dest.Children, opt => opt.Ignore()) 
+            .ForMember(dest => dest.Spouse, opt => opt.Ignore())   
+            .ForMember(dest => dest.Family, opt => opt.Ignore())
+            .ForMember(dest => dest.ContactDetails, opt => opt.Ignore())
+            .ForMember(dest => dest.Address, opt => opt.Ignore());
 
         }
     }
