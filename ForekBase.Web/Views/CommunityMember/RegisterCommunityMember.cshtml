@@ -1,0 +1,74 @@
+﻿@using ForekBase.Domain.Entities.Enums
+@model ForekBase.Domain.Entities.ViewModels.Community.CreateCommunityMemberRequestViewModel
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">Registration of a Community Member</h6>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-2 m-2">
+                    <form role="form" asp-action="RegisterCommunityMember">
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select name="Tribe" required class="form-control Type" asp-items="Html.GetEnumSelectList<eTitle>()">
+                                        <option selected="selected" value="">Select Title</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Name</label>
+                                    <input name="Name" type="text" autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Surname</label>
+                                    <input asp-for="LastName" autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">ID Number</label>
+                                    <input asp-for="IDNumber" autocomplete="off" type="number" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select name="Tribe" required class="form-control Type" asp-items="Html.GetEnumSelectList<eTribes>()">
+                                        <option selected="selected" value="">Select Tribe</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select name="Tribe" required class="form-control Type" asp-items="Html.GetEnumSelectList<eTribes>()">
+                                        <option selected="selected" value="">Select Gender</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-check form-check-info text-start ps-0">
+                            <input class="form-check-input" type="checkbox" value="" id="flexCheckDefault" checked>
+                            <label class="form-check-label" for="flexCheckDefault">
+                                I agree the <a href="javascript:;" class="text-dark font-weight-bolder">Terms and Conditions</a>
+                            </label>
+                        </div>
+                        <div>
+                            <button type="submit" class="btn bg-gradient-dark"> Register</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

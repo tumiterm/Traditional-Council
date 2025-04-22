@@ -74,12 +74,13 @@ namespace ForekBase.Web.Controllers.Handlers.FamilyHandler
 
                var response = await _familyService.AddFamilyAsync(model);
 
-                if(response.IsSuccess)
+                if(response.IsError)
                 {
-                    TempData["error"] = response.Message;
-                    ModelState.AddModelError(string.Empty, response.ErrorDescription ?? "An error occurred while creating the family.");
-                    return View(model);
-                }
+                var errors = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage);
+                _logger.LogError("Validation failed for family registration. Errors: {Errors}", string.Join(", ", errors));
+                TempData["error"] = "Error: Validation Error";
+                return View(model);
+            }
 
             TempData["success"] = "Family registered successfully!";
 
