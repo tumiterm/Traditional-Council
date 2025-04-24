@@ -218,6 +218,9 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<Guid>("QualificationId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("Race")
+                        .HasColumnType("int");
+
                     b.Property<Guid?>("SpouseId")
                         .HasColumnType("uniqueidentifier");
 
@@ -226,6 +229,9 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("YearOfDwellership")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 

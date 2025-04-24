@@ -14,6 +14,7 @@ namespace ForekBase.Domain.Entities.ViewModels.Community
 {
     public class CreateCommunityMemberRequestViewModel
     {
+        public eTitle Title { get; set; }
         public string FullName { get; set; }
         public string LastName { get; set; }
         public eGender Gender { get; set; }

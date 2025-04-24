@@ -25,7 +25,7 @@ namespace ForekBase.Application.Service.Community
         /// <summary>
         /// Adds a new community member to the system.
         /// </summary>
-        Task<ValidationResponse> AddCommunityMemberAsync(CreateCommunityMemberRequestViewModel request);
+        Task<ValidationResponse> AddCommunityMemberAsync(CommunityMemberViewModel request);
 
         /// <summary>
         /// Retrieves all community members with their related details.

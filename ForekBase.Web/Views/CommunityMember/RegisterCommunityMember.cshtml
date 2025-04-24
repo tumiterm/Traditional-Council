@@ -1,5 +1,5 @@
 ﻿@using ForekBase.Domain.Entities.Enums
-@model ForekBase.Domain.Entities.ViewModels.Community.CreateCommunityMemberRequestViewModel
+@model ForekBase.Domain.Entities.ViewModels.Community.CommunityMemberViewModel
 
 <div class="container-fluid py-2">
     <div class="row">
@@ -16,16 +16,15 @@
                             <div class="col-md-3">
                                 <div class="input-group input-group-outline mb-3">
                                     <label class="form-label"></label>
-                                    <select name="Tribe" required class="form-control Type" asp-items="Html.GetEnumSelectList<eTitle>()">
+                                    <select asp-for="Title" required class="form-control Type" asp-items="Html.GetEnumSelectList<eTitle>()">
                                         <option selected="selected" value="">Select Title</option>
                                     </select>
                                 </div>
                             </div>
-
                             <div class="col-md-3">
                                 <div class="input-group input-group-outline mb-3">
                                     <label class="form-label">Name</label>
-                                    <input name="Name" type="text" autocomplete="off" class="form-control">
+                                    <input asp-for="FullName" type="text" autocomplete="off" class="form-control">
                                 </div>
                             </div>
                             <div class="col-md-3">
@@ -40,28 +39,126 @@
                                     <input asp-for="IDNumber" autocomplete="off" type="number" class="form-control">
                                 </div>
                             </div>
-                            <div class="col-md-6">
+
+                            <div class="col-md-3">
                                 <div class="input-group input-group-outline mb-3">
                                     <label class="form-label"></label>
-                                    <select name="Tribe" required class="form-control Type" asp-items="Html.GetEnumSelectList<eTribes>()">
-                                        <option selected="selected" value="">Select Tribe</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label"></label>
-                                    <select name="Tribe" required class="form-control Type" asp-items="Html.GetEnumSelectList<eTribes>()">
+                                    <select asp-for="Gender" required class="form-control Type" asp-items="Html.GetEnumSelectList<eGender>()">
                                         <option selected="selected" value="">Select Gender</option>
                                     </select>
                                 </div>
                             </div>
-                        </div>
-                        <div class="form-check form-check-info text-start ps-0">
-                            <input class="form-check-input" type="checkbox" value="" id="flexCheckDefault" checked>
-                            <label class="form-check-label" for="flexCheckDefault">
-                                I agree the <a href="javascript:;" class="text-dark font-weight-bolder">Terms and Conditions</a>
-                            </label>
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Date-of-Birth</label>
+                                    <input asp-for="DateOfBirth" autocomplete="off" type="date" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="Race" required class="form-control Type" asp-items="Html.GetEnumSelectList<eSouthAfricanRace>()">
+                                        <option selected="selected" value="">Select Race</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Year of Dwellership</label>
+                                    <input asp-for="YearOfOccupancy" autocomplete="off" type="number" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Email Address</label>
+                                    <input asp-for="Email" autocomplete="off" type="email" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Primary CellPhone Number</label>
+                                    <input asp-for="PhoneNumber" autocomplete="off" type="number" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Secondary CellPhone Number</label>
+                                    <input name="SecondaryCellphoneNumber" autocomplete="off" type="number" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Enter Country</label>
+                                    <input asp-for="Country" autocomplete="off" type="text" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="Province" required class="form-control Type" asp-items="Html.GetEnumSelectList<eProvince>()">
+                                        <option selected="selected" value="">Select Province</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Enter Occupation</label>
+                                    <input asp-for="Occupation" autocomplete="off" type="text" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">StreetLine (Address Line)</label>
+                                    <input asp-for="StreetLine" autocomplete="off" type="text" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Line 2 / Suburb</label>
+                                    <input asp-for="Suburb" autocomplete="off" type="text" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">City / Line 3</label>
+                                    <input asp-for="City" autocomplete="off" type="text" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Postal Code</label>
+                                    <input asp-for="PostalCode" autocomplete="off" type="text" class="form-control">
+                                </div>
+                            </div>
+
+
+                            <div class="col-md-12">
+                                <div class="form-check form-check-info text-start ps-0">
+                                    <input asp-for="IsEmployed" class="form-check-input" type="checkbox" value="" id="flexCheckDefault" checked>
+                                    <label class="form-check-label" for="flexCheckDefault">
+                                        <a href="javascript:;" class="text-dark font-weight-bolder">Is employed ?</a>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-12">
+                                <div class="form-check form-check-info text-start ps-0">
+                                    <input asp-for="IsDisabled" class="form-check-input" type="checkbox" value="" id="flexCheckDefault" checked>
+                                    <label class="form-check-label" for="flexCheckDefault">
+                                        <a href="javascript:;" class="text-dark font-weight-bolder">Is Disables ?</a>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-12">
+                            <div class="form-check form-check-info text-start ps-0">
+                                <input asp-for="IsForeigner" class="form-check-input" type="checkbox" value="" id="flexCheckDefault" checked>
+                                <label class="form-check-label" for="flexCheckDefault">
+                                   <a href="javascript:;" class="text-dark font-weight-bolder">Is Foreigner ?</a>
+                                </label>
+                            </div>
+                            </div>
                         </div>
                         <div>
                             <button type="submit" class="btn bg-gradient-dark"> Register</button>

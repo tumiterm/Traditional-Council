@@ -150,5 +150,15 @@ namespace ForekBase.Domain.Entities.Enums
     }
 
     #endregion
+    #region Race
+    public enum eSouthAfricanRace
+    {
+        BlackAfrican,
+        Coloured,
+        IndianOrAsian,
+        White,
+        Other
+    }
 
+    #endregion
 }

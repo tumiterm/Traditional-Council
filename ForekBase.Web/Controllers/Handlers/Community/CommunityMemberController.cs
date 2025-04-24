@@ -57,7 +57,7 @@ namespace ForekBase.Web.Controllers.Handlers.Community
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> RegisterCommunityMember(CreateCommunityMemberRequestViewModel model)
+        public async Task<IActionResult> RegisterCommunityMember(CommunityMemberViewModel model)
         {
             if (model == null)
             {

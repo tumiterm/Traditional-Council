@@ -42,6 +42,9 @@ namespace ForekBase.Domain.Entities
         public Guid QualificationId { get; set; }
         public Qualification Qualification { get; set; }
         public Guid AddressId { get; set; }
+        public int YearOfDwellership { get; set; }
+        public eSouthAfricanRace Race { get; set; }
+
         public Address Address { get; set; }
         public Guid FamilyId { get; set; }
         public Family Family { get; set; }

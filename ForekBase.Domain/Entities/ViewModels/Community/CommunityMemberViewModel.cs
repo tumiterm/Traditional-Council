@@ -38,6 +38,11 @@ namespace ForekBase.Domain.Entities.ViewModels.Community
         public eGender Gender { get; set; }
 
         /// <summary>
+        /// Gets or sets the race of the community member.
+        /// </summary>
+        public eSouthAfricanRace Race { get; set; }
+
+        /// <summary>
         /// Gets or sets a value indicating whether the community member is a foreigner.
         /// </summary>
         public bool IsForeigner { get; set; }
@@ -132,6 +137,12 @@ namespace ForekBase.Domain.Entities.ViewModels.Community
         /// Gets or sets the employment status of the community member.
         /// </summary>
         public bool IsEmployed { get; set; }
+
+        /// <summary>
+        /// Gets or sets the Year the member started staying in the village.
+        /// </summary>
+        public int YearOfOccupancy { get; set; }
+
 
         /// <summary>
         /// Gets or sets the occupation of the community member.

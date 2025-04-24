@@ -56,7 +56,7 @@ namespace ForekBase.Application.Service.Community
             _logger = logger;
             _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
         }
-        public async Task<ValidationResponse> AddCommunityMemberAsync(CreateCommunityMemberRequestViewModel request)
+        public async Task<ValidationResponse> AddCommunityMemberAsync(CommunityMemberViewModel request)
         {
             _logger.LogInformation("Adding new community member...");
 
@@ -67,7 +67,7 @@ namespace ForekBase.Application.Service.Community
 
             try
             {
-                var exists = await _context.Village.DoesEntityExistAsync<CommunityMember>(cm => cm.IDNumber == request.IDNumber);
+                var exists = await _context.CommunityMembers.DoesEntityExistAsync<CommunityMember>(cm => cm.IDNumber == request.IDNumber);
 
                 if (exists)
                 {
