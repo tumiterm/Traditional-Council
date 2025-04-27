@@ -10,6 +10,7 @@ using AutoMapper;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels.Community;
 using ForekBase.Domain.Entities.ViewModels.Village;
 using Microsoft.Extensions.Logging;
@@ -74,8 +75,80 @@ namespace ForekBase.Application.Service.Community
                     return new ValidationResponse("Member already exists");
                 }
 
-                var entity = _mapper.Map<CommunityMember>(request);
-                var result = await _context.CommunityMembers.CreateEntityAsync(entity);
+                request.Id = Guid.NewGuid();
+                Guid addressId = Guid.NewGuid();
+                Guid contactId = Guid.NewGuid();
+                Guid qualificationId = Guid.NewGuid();
+
+                //var entity = _mapper.Map<CommunityMember>(request);
+
+                CommunityMember communityMember = new()
+                {
+                    Address = new()
+                    {
+                        StreetLine = request.StreetLine,    
+                        AddressType = eAddressType.Residential,
+                        city = request.City,
+                        Province = request.Province,
+                        PostalCode = request.PostalCode,
+                        IsActive = true,
+                        CreatedBy = "System",
+                        CreatedOn = DateTime.Now,
+                        Id = addressId,
+                        ModifiedBy = "System",
+                        ModifiedOn = DateTime.Now,  
+                        Version ="1.0.0"
+                    },
+                    AddressId = addressId,
+                    ContactDetails = new()
+                    {
+                        Id = contactId,
+                        SecondaryCellphoneNumber = request.PhoneNumber,
+                        PrimaryCellphoneNumber = request.PhoneNumber,
+                        Email = request.Email,
+                    },
+                    DateOfBirth = request.DateOfBirth,
+                    ContactDetailsId = contactId,
+                    FullName = request.FullName,
+                    LastName = request.LastName,
+                    Gender = request.Gender,
+                    IDNumber = request.IDNumber,
+                    IsEmployed = request.IsEmployed,
+                    IsForeigner = request.IsForeigner,
+                    IsDisabled = request.IsDisabled,    
+                    Occupation = request.Occupation,
+                    Race = request.Race,
+                    Title = request.Title,
+                    YearOfDwellership = request.YearOfOccupancy,
+                    IsActive = true,
+                    CreatedBy = "System",
+                    CreatedOn = DateTime.UtcNow,
+                    ModifiedBy = "System",
+                    ModifiedOn = DateTime.UtcNow,
+                    Id = request.Id,   
+                    FamilyId = request.FamilyId,
+                    Version = "1.0.0",
+                    QualificationId = qualificationId,
+                    Qualification = new()
+                    {
+                        HighSchoolName = "",
+                        Status = eStatus.Completed,
+                        HasPostMatricQualification = true,
+                        HighestGradePassed = eGrade.Grade12,
+                        Name = "NAME",
+                        CreatedBy = "System",
+                        CreatedOn = DateTime.UtcNow,
+                        IsActive = true,
+                        ModifiedBy = "System",
+                        ModifiedOn = DateTime.UtcNow,
+                        Version = "1.0.0",
+                        Id = qualificationId,
+                        QualificationFile = "File"
+
+                    },
+                };
+
+                var result = await _context.CommunityMembers.CreateEntityAsync(communityMember);
 
                 if (result == null)
                 {

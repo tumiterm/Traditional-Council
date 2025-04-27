@@ -84,12 +84,12 @@ namespace ForekBase.Domain.Entities.ViewModels.Community
         /// <summary>
         /// Gets or sets the postal code of the community member's address.
         /// </summary>
-        public string PostalCode { get; set; }
+        public int PostalCode { get; set; }
 
         /// <summary>
         /// Gets or sets the province of the community member's address.
         /// </summary>
-        public string Province { get; set; }
+        public eProvince Province { get; set; }
 
         /// <summary>
         /// Gets or sets the country of the community member's address.

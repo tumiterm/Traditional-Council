@@ -12,6 +12,7 @@
                 </div>
                 <div class="card-body px-0 pb-2 m-2">
                     <form role="form" asp-action="RegisterCommunityMember">
+                        <input asp-for="FamilyId" hidden />
                         <div class="row">
                             <div class="col-md-3">
                                 <div class="input-group input-group-outline mb-3">
@@ -48,12 +49,14 @@
                                     </select>
                                 </div>
                             </div>
+
                             <div class="col-md-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label">Date-of-Birth</label>
-                                    <input asp-for="DateOfBirth" autocomplete="off" type="date" class="form-control">
-                                </div>
-                            </div>
+                               <div class="input-group input-group-static mb-3">
+         <label>Date-Of-Birth</label>
+         <input asp-for="DateOfBirth" type="date" class="form-control">
+     </div>
+                             </div>
+
                             <div class="col-md-3">
                                 <div class="input-group input-group-outline mb-3">
                                     <label class="form-label"></label>
@@ -137,31 +140,31 @@
 
                             <div class="col-md-12">
                                 <div class="form-check form-check-info text-start ps-0">
-                                    <input asp-for="IsEmployed" class="form-check-input" type="checkbox" value="" id="flexCheckDefault" checked>
-                                    <label class="form-check-label" for="flexCheckDefault">
-                                        <a href="javascript:;" class="text-dark font-weight-bolder">Is employed ?</a>
+                                    <input asp-for="IsEmployed" class="form-check-input" type="checkbox" value="" id="employedChkbx">
+                                    <label class="form-check-label" for="employedChkbx">
+                                        Is employed ?
                                     </label>
                                 </div>
                             </div>
                             <div class="col-md-12">
                                 <div class="form-check form-check-info text-start ps-0">
-                                    <input asp-for="IsDisabled" class="form-check-input" type="checkbox" value="" id="flexCheckDefault" checked>
-                                    <label class="form-check-label" for="flexCheckDefault">
-                                        <a href="javascript:;" class="text-dark font-weight-bolder">Is Disables ?</a>
+                                    <input asp-for="IsDisabled" class="form-check-input" type="checkbox" value="" id="disabledChkbx">
+                                    <label class="form-check-label" for="disabledChkbx">
+                                        Is Disabled ?
                                     </label>
                                 </div>
                             </div>
                             <div class="col-md-12">
                             <div class="form-check form-check-info text-start ps-0">
-                                <input asp-for="IsForeigner" class="form-check-input" type="checkbox" value="" id="flexCheckDefault" checked>
-                                <label class="form-check-label" for="flexCheckDefault">
-                                   <a href="javascript:;" class="text-dark font-weight-bolder">Is Foreigner ?</a>
+                                <input asp-for="IsForeigner" class="form-check-input" type="checkbox" value="" id="foreignerChkbx">
+                                    <label class="form-check-label" for="foreignerChkbx">
+                                   Is Foreigner ?
                                 </label>
                             </div>
                             </div>
                         </div>
                         <div>
-                            <button type="submit" class="btn bg-gradient-dark"> Register</button>
+                            <button type="submit" class="btn bg-gradient-dark"> Save</button>
                         </div>
                     </form>
                 </div>

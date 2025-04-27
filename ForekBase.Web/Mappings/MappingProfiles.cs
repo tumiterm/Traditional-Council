@@ -53,7 +53,8 @@ namespace ForekBase.Web.Mappings
             .ForMember(dest => dest.Province, opt => opt.MapFrom(src => src.Address.Province))
             .ForMember(dest => dest.PostalCode, opt => opt.MapFrom(src => src.Address.PostalCode))
             .ForMember(dest => dest.LastName, opt => opt.MapFrom(src => src.Family.Surname))
-            .ForMember(dest => dest.FullName, opt => opt.MapFrom(src => src.Spouse != null ? src.Spouse.FullName : null));
+            .ForMember(dest => dest.FullName, opt => opt.MapFrom(src => src.Spouse != null ? src.Spouse.FullName : null)).ReverseMap();
+
 
             CreateMap<CreateCommunityMemberRequestViewModel, CommunityMember>()
             .ForMember(dest => dest.Id, opt => opt.Ignore()) 
