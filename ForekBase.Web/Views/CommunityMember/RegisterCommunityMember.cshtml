@@ -137,6 +137,34 @@
                                 </div>
                             </div>
 
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">High School Name</label>
+                                    <input asp-for="HighSchoolName" autocomplete="off" type="text" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="HighestGradePassed" required class="form-control Type" asp-items="Html.GetEnumSelectList<eGrade>()">
+                                        <option selected="selected" value="">Highest Grade Passed</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Highest Qualification</label>
+                                    <input asp-for="QualificationName" autocomplete="off" type="text" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="Status" required class="form-control Type" asp-items="Html.GetEnumSelectList<eStatus>()">
+                                        <option selected="selected" value="">Qualification Status</option>
+                                    </select>
+                                </div>
+                            </div>
 
                             <div class="col-md-12">
                                 <div class="form-check form-check-info text-start ps-0">
@@ -161,6 +189,14 @@
                                    Is Foreigner ?
                                 </label>
                             </div>
+                            </div>
+                            <div class="col-md-12">
+                                <div class="form-check form-check-info text-start ps-0">
+                                    <input asp-for="HasPostMatricQualification" class="form-check-input" type="checkbox" value="" id="postMatricChkbx">
+                                    <label class="form-check-label" for="postMatricChkbx">
+                                        Has Post Matric Qualification ?
+                                    </label>
+                                </div>
                             </div>
                         </div>
                         <div>

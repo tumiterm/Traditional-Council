@@ -75,12 +75,12 @@ namespace ForekBase.Application.Service.Community
                     return new ValidationResponse("Member already exists");
                 }
 
+                #region Global Id's
                 request.Id = Guid.NewGuid();
                 Guid addressId = Guid.NewGuid();
                 Guid contactId = Guid.NewGuid();
                 Guid qualificationId = Guid.NewGuid();
-
-                //var entity = _mapper.Map<CommunityMember>(request);
+                #endregion
 
                 CommunityMember communityMember = new()
                 {
@@ -131,11 +131,11 @@ namespace ForekBase.Application.Service.Community
                     QualificationId = qualificationId,
                     Qualification = new()
                     {
-                        HighSchoolName = "",
-                        Status = eStatus.Completed,
-                        HasPostMatricQualification = true,
-                        HighestGradePassed = eGrade.Grade12,
-                        Name = "NAME",
+                        HighSchoolName = request.HighSchoolName,
+                        Status = request.Status,
+                        HasPostMatricQualification = request.HasPostMatricQualification,
+                        HighestGradePassed = request.HighestGradePassed,
+                        Name = request.QualificationName,
                         CreatedBy = "System",
                         CreatedOn = DateTime.UtcNow,
                         IsActive = true,

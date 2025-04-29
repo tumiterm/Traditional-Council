@@ -149,6 +149,34 @@ namespace ForekBase.Domain.Entities.ViewModels.Community
         /// </summary>
         public string? Occupation { get; set; }
 
+        // ----- Qualification Details -----
+
+        /// <summary>
+        /// Gets or sets the QualificationName of the community member.
+        /// </summary>
+        public string QualificationName { get; set; }
+
+        /// <summary>
+        /// Gets or sets the Qualification Status of the community member.
+        /// </summary>
+        public eStatus Status { get; set; }
+
+        /// <summary>
+        /// Gets or sets the whether the member has a post matric qualification.
+        /// </summary>
+        public bool HasPostMatricQualification { get; set; }
+
+        /// <summary>
+        /// Gets or sets the highest grade passed of the community member.
+        /// </summary>
+        public eGrade HighestGradePassed { get; set; }
+
+        /// <summary>
+        /// Gets or sets the high school name of the community member.
+        /// </summary>
+        public string HighSchoolName { get; set; }
+
+
     }
 
 }
