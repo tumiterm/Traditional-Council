@@ -74,8 +74,14 @@
                                             <span class="badge badge-sm bg-gradient-success">Active</span>
                                         </td>
 
-                                        <td class="align-middle text-center text-sm">
-                                            <a></a>
+                                        <td class="align-middle">
+                                            <a href="#"
+                                               class="text-danger"
+                                               data-bs-toggle="modal"
+                                               data-bs-target="#hearingModal"
+                                               data-id="@item.Id">
+                                                Hearing
+                                            </a>
                                         </td>
 
                                     </tr>
@@ -89,12 +95,12 @@
     </div>
 </div>
 
-<div class="modal fade" id="councilModal" tabindex="-1" role="dialog" aria-labelledby="councilModalLabel" aria-hidden="true">
+<div class="modal fade" id="hearingModal" tabindex="-1" role="dialog" aria-labelledby="councilModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
         <form asp-action="CreateDisputeHearing" asp-controller="Dispute">
             <div class="modal-content">
                 <div class="modal-header" style="background-color: darkblue">
-                    <h5 class="modal-title font-weight-normal" id="councilModalLabel">Add Dispute Hearing</h5>
+                    <h5 class="modal-title font-weight-normal text-white" id="councilModalLabel">Add Dispute Hearing</h5>
                     <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
@@ -102,7 +108,8 @@
 
                 <div class="modal-body">
 @*                     <input name="VillageId" type="text" required autocomplete="off" value="@Model.Id" class="form-control" hidden>
- *@              
+ *@                    <input type="hidden" id="hiddenRecordId" />
+                    <p>Record Id: <span id="recordId"></span></p>
                         <div class="col-md-4">
                             <div class="input-group input-group-static mb-3">
                                 <label class="form-label">Hearing Date</label>
@@ -127,3 +134,14 @@
         </form>
     </div>
 </div>
+<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+<script>
+    var myModal = document.getElementById('myModal');
+    myModal.addEventListener('show.bs.modal', function (event) {
+        var button = event.relatedTarget;
+        var recordId = button.getAttribute('data-id');
+
+        document.getElementById('recordId').textContent = recordId;
+        document.getElementById('hiddenRecordId').value = recordId;
+    });
+</script>

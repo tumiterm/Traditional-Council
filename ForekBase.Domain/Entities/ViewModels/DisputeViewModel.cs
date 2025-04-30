@@ -9,6 +9,7 @@ namespace ForekBase.Domain.Entities.ViewModels
 {
     public record DisputeViewModel
     {
+        public Guid Id { get; set; }
         public string Name { get; set; }
         public Guid CommunityMemberId { get; set; }
         public string OffenseDescription { get; set; }

@@ -84,7 +84,7 @@ namespace ForekBase.Web.Controllers.Handlers.Community
                 }
 
                 TempData["success"] = "Member registered successfully!";
-                return RedirectToAction("");
+                return RedirectToAction(nameof(GetCommunityMembers));
             }
             catch (Exception ex)
             {
@@ -93,6 +93,12 @@ namespace ForekBase.Web.Controllers.Handlers.Community
                 return View(model);
             }
 
+        }
+        public async Task<IActionResult> GetCommunityMembers()
+        {
+            var commityMembers = await _context.GetAllCommunityMembersAsync();
+
+            return View(commityMembers);
         }
     }
 }
