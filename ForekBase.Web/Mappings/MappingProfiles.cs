@@ -8,6 +8,7 @@
 #region Usings
 using AutoMapper;
 using ForekBase.Domain.Entities;
+using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities.ViewModels.Community;
 using ForekBase.Domain.Entities.ViewModels.Family;
 using ForekBase.Domain.Entities.ViewModels.TradCouncil;
@@ -37,6 +38,8 @@ namespace ForekBase.Web.Mappings
 
             /// <summary>Maps from <see cref="FamilyViewModel"/> to <see cref="Family"/>.</summary>
             CreateMap<Family, FamilyViewModel>();
+
+            CreateMap<DisputeViewModel, Dispute>().ReverseMap();
 
             /// <summary>Maps from <see cref="TraditionalCouncilViewModel"/> to <see cref="Domain.Entities.TraditionalCouncil"/>.</summary>
             CreateMap<Domain.Entities.TraditionalCouncil, TraditionalCouncilViewModel>()

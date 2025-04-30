@@ -12,6 +12,7 @@ using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels.Community;
+using ForekBase.Domain.Entities.ViewModels.Family;
 using ForekBase.Domain.Entities.ViewModels.Village;
 using Microsoft.Extensions.Logging;
 using System;
@@ -177,12 +178,53 @@ namespace ForekBase.Application.Service.Community
             throw new NotImplementedException();
         }
 
-        public Task<IEnumerable<CommunityMemberViewModel>> GetAllCommunityMembersAsync()
+        public async Task<IEnumerable<CommunityMemberViewModel>> GetAllCommunityMembersAsync()
         {
-            throw new NotImplementedException();
+            var members = await _context.CommunityMembers.GetAllAsync<CommunityMember>(filter:null,includes: "ContactDetails,Qualification,Address");
+
+            if(members == null || !members.Any())
+            {
+                return Enumerable.Empty<CommunityMemberViewModel>();
+            }
+
+            return members.Select(m => new CommunityMemberViewModel
+            {
+                DateOfBirth = m.DateOfBirth,
+                IDNumber = m.IDNumber,
+                IsDisabled = m.IsDisabled,
+                FullName = m.FullName,
+                LastName = m.LastName,
+                IsEmployed = m.IsEmployed,
+                FamilyId = m.FamilyId,
+                Title = m.Title,
+                Race = m.Race,
+                Gender = m.Gender,
+                Occupation = m.Occupation,
+                YearOfOccupancy = m.YearOfDwellership,
+                IsForeigner = m.IsForeigner,
+                Id = m.Id,
+                SpouseId = m.SpouseId,
+                City = m.Address.city,
+                PostalCode = m.Address.PostalCode,
+                Province = m.Address.Province,
+                StreetLine = m.Address.StreetLine,
+                HighestGradePassed = m.Qualification.HighestGradePassed,
+                QualificationId = m.QualificationId,
+                HasPostMatricQualification = m.Qualification.HasPostMatricQualification,
+                QualificationName = m.Qualification.Name,
+                Email = m.ContactDetails.Email,
+                PhoneNumber = m.ContactDetails.PrimaryCellphoneNumber,
+                HighSchoolName = m.Qualification.HighSchoolName,
+                Status = m.Qualification.Status,
+                
+            }).ToList();
+
         }
 
-        public Task<CommunityMemberViewModel> GetCommunityMemberByIdAsync(Guid id)
+
+    
+
+    public Task<CommunityMemberViewModel> GetCommunityMemberByIdAsync(Guid id)
         {
             throw new NotImplementedException();
         }

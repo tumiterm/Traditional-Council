@@ -65,6 +65,18 @@ namespace ForekBase.Domain.Entities.Enums
     }
 
     #endregion
+    #region OffenceDegree
+
+    /// <summary>
+    /// Represents the different categories of municipalities in South Africa.
+    /// </summary>
+    public enum eOffenceDegree
+    {
+        NotSerious,
+        Local
+    }
+
+    #endregion
     #region Titles
     public enum eTitle
     {
@@ -161,4 +173,17 @@ namespace ForekBase.Domain.Entities.Enums
     }
 
     #endregion
+    #region Verdict
+    public enum eVerdict
+    {
+        Started,
+        Guilty,
+        NotGuilty,
+        InsufficientEvidence,
+        Dissolved,
+        Other
+    }
+
+    #endregion
+
 }

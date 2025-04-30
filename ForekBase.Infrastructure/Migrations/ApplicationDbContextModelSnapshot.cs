@@ -272,6 +272,108 @@ namespace ForekBase.Infrastructure.Migrations
                     b.ToTable("Contacts", "MasterData");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.DisciplinaryAction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ActionTaken")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("CommunityMemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DateImposed")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("HearingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CommunityMemberId");
+
+                    b.HasIndex("HearingId")
+                        .IsUnique();
+
+                    b.ToTable("DisciplinaryAction", "Legal");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.Dispute", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CommunityMemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DateSummoned")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DisciplinaryAction")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("HearingDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("OffenseDescription")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Verdict")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Dispute", "Legal");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.Family", b =>
                 {
                     b.Property<Guid>("Id")
@@ -364,6 +466,47 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasIndex("CommunityMemberId");
 
                     b.ToTable("Headsman", "MasterData");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.Hearing", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("DisputeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("HearingDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Outcome")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Hearing", "Legal");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Qualification", b =>
@@ -788,6 +931,25 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("Spouse");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.DisciplinaryAction", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.CommunityMember", "CommunityMember")
+                        .WithMany()
+                        .HasForeignKey("CommunityMemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ForekBase.Domain.Entities.Hearing", "Hearing")
+                        .WithOne("DisciplinaryAction")
+                        .HasForeignKey("ForekBase.Domain.Entities.DisciplinaryAction", "HearingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CommunityMember");
+
+                    b.Navigation("Hearing");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.Family", b =>
                 {
                     b.HasOne("ForekBase.Domain.Entities.Village", "Village")
@@ -932,6 +1094,11 @@ namespace ForekBase.Infrastructure.Migrations
             modelBuilder.Entity("ForekBase.Domain.Entities.Family", b =>
                 {
                     b.Navigation("CommunityMembers");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.Hearing", b =>
+                {
+                    b.Navigation("DisciplinaryAction");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Question", b =>

@@ -2,9 +2,11 @@
 #region Using Directives
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Common.Interfaces.Community;
+using ForekBase.Application.Common.Interfaces.Legal;
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Infrastructure.Data;
 using ForekBase.Infrastructure.Repository.Community;
+using ForekBase.Infrastructure.Repository.Legal;
 using System.Threading.Tasks;
 #endregion
 
@@ -23,9 +25,24 @@ namespace ForekBase.Infrastructure.Repository
         public IChiefRepository Chief { get; private set; }
 
         /// <summary>
+        /// Gets the repository for Dispute entities.
+        /// </summary>
+        public IDisputeRepository Dispute { get; private set; }
+
+        /// <summary>
+        /// Gets the repository for Disciplinary Action entities.
+        /// </summary>
+        public IDisciplinaryActionRepository DisciplinaryAction { get; private set; }
+
+        /// <summary>
         /// Gets the repository for CommunityMember entities.
         /// </summary>
         public ICommunityMembersRepository CommunityMembers { get; private set; }
+
+        /// <summary>
+        /// Gets the repository for Hearing entities.
+        /// </summary>
+        public IHearingRepository Hearing { get; private set; }
 
         /// <summary>
         /// Gets the repository for Office entities.
@@ -74,6 +91,9 @@ namespace ForekBase.Infrastructure.Repository
             Office = new CouncilOfficeRepository(_db);
             TraditionalCouncil = new TraditionalCouncilRepository(_db);
             CommunityMembers = new CommunityMemberRepository(_db);
+            Dispute = new DisputeRepository(_db);
+            DisciplinaryAction = new DisiplinaryActionRepository(_db);
+            Hearing = new HearingRepository(_db);
         }
 
         /// <summary>

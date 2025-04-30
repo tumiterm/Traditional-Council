@@ -7,6 +7,7 @@
 
 #region Usings
 using ForekBase.Application.Common.Interfaces.Community;
+using ForekBase.Application.Common.Interfaces.Legal;
 using ForekBase.Domain.Entities.Common;
 using System;
 using System.Collections.Generic;
@@ -61,6 +62,21 @@ namespace ForekBase.Application.Common.Interfaces
         /// Gets the repository for managing the Village-related operations.
         /// </summary>
         IVillageRepository Village { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the Dispute-related operations.
+        /// </summary>
+        IDisputeRepository Dispute { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the DisciplinaryAction-related operations.
+        /// </summary>
+        IDisciplinaryActionRepository DisciplinaryAction { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the Hearing-Related operations.
+        /// </summary>
+        IHearingRepository Hearing { get; }
 
         /// <summary>
         /// Commits all changes made within the unit of work to the database asynchronously.

@@ -38,6 +38,9 @@ namespace ForekBase.Infrastructure.Data
         public DbSet<Headsman> Headsmen { get; set; }
         public DbSet<Qualification> Qualifications { get; set; }
         public DbSet<Village> Villages { get; set; }
+        public DbSet<Dispute> Disputes { get; set; }
+        public DbSet<DisciplinaryAction> DisciplinaryActions { get; set; }
+        public DbSet<Hearing> Hearing { get; set; }
 
         #endregion
 
