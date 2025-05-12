@@ -17,20 +17,33 @@ using ForekBase.Domain.Entities;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using ForekBase.Domain.Entities.ViewModels.Legal;
 #endregion
-
+ 
 namespace ForekBase.Web.Controllers.Handlers.Legal
 {
+    /// <summary>
+    /// Handles the operations related to community dispute management, including creating disputes and scheduling hearings.
+    /// </summary>
     public class DisputeController : Controller
     {
         #region Private Fields
+
         private readonly IDisputeService _context;
         private readonly IHearingService _hearingService;
         private readonly IHttpContextAccessor _contextAccessor;
         private readonly ILogger<DisputeController> _logger;
-        private readonly ICommunityMembersService _communityMembersService; 
+        private readonly ICommunityMembersService _communityMembersService;
+
         #endregion
 
-        public DisputeController(IDisputeService context, IHttpContextAccessor contextAccessor, ILogger<DisputeController> logger, ICommunityMembersService communityMembersService, IHearingService hearingService)
+        /// <summary>
+        /// Initializes a new instance of the <see cref="DisputeController"/> class.
+        /// </summary>
+        /// <param name="context">The dispute service used to handle dispute operations.</param>
+        /// <param name="contextAccessor">Provides access to the current HTTP context.</param>
+        /// <param name="logger">Logger instance for logging information and errors.</param>
+        /// <param name="communityMembersService">Service for retrieving community member data.</param>
+        /// <param name="hearingService">Service for managing hearings related to disputes.</param>
+        public DisputeController(IDisputeService context,IHttpContextAccessor contextAccessor,ILogger<DisputeController> logger,ICommunityMembersService communityMembersService,IHearingService hearingService)
         {
             _context = context;
             _contextAccessor = contextAccessor;
@@ -39,6 +52,10 @@ namespace ForekBase.Web.Controllers.Handlers.Legal
             _hearingService = hearingService;
         }
 
+        /// <summary>
+        /// Displays the view to create a new dispute case.
+        /// </summary>
+        /// <returns>The CreateDisputeCase view with a list of community members.</returns>
         [HttpGet]
         public async Task<IActionResult> CreateDisputeCase()
         {
@@ -55,11 +72,15 @@ namespace ForekBase.Web.Controllers.Handlers.Legal
             return View();
         }
 
+        /// <summary>
+        /// Handles the submission of a new dispute case.
+        /// </summary>
+        /// <param name="model">The dispute case data submitted by the user.</param>
+        /// <returns>Redirects to the dispute case list if successful, otherwise returns the same view with validation messages.</returns>
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateDisputeCase(DisputeViewModel model)
         {
-
             if (model == null)
             {
                 _logger.LogError("{Method} received a null model.", nameof(CreateDisputeCase));
@@ -81,7 +102,8 @@ namespace ForekBase.Web.Controllers.Handlers.Legal
                 if (response.IsError)
                 {
                     TempData["error"] = response.Message;
-                    ModelState.AddModelError(string.Empty, response.ErrorDescription ?? "An error occurred while registering the community member."); return View(model);
+                    ModelState.AddModelError(string.Empty, response.ErrorDescription ?? "An error occurred while registering the community member.");
+                    return View(model);
                 }
 
                 TempData["success"] = "Dispute Logged successfully!";
@@ -95,6 +117,11 @@ namespace ForekBase.Web.Controllers.Handlers.Legal
             }
         }
 
+        /// <summary>
+        /// Handles the submission of a new hearing for an existing dispute.
+        /// </summary>
+        /// <param name="model">The hearing details associated with the dispute.</param>
+        /// <returns>Redirects to the dispute case list if successful, otherwise returns the same view with validation messages.</returns>
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateDisputeHearing(HearingViewModel model)
@@ -120,7 +147,8 @@ namespace ForekBase.Web.Controllers.Handlers.Legal
                 if (response.IsError)
                 {
                     TempData["error"] = response.Message;
-                    ModelState.AddModelError(string.Empty, response.ErrorDescription ?? "An error occurred while registering the community member."); return View(model);
+                    ModelState.AddModelError(string.Empty, response.ErrorDescription ?? "An error occurred while registering the community member.");
+                    return View(model);
                 }
 
                 TempData["success"] = "Dispute Hearing Logged successfully!";
@@ -134,12 +162,18 @@ namespace ForekBase.Web.Controllers.Handlers.Legal
             }
         }
 
+        /// <summary>
+        /// Retrieves and displays a list of all logged dispute cases.
+        /// </summary>
+        /// <returns>The view showing the list of disputes.</returns>
         [HttpGet]
         public async Task<IActionResult> GetDisputeCases()
         {
             var disputeList = await _context.GetDisputesAsync();
-
             return View(disputeList);
         }
     }
+
+
+
 }

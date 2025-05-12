@@ -1,15 +1,20 @@
-﻿using AutoMapper;
+﻿// <copyright file="HearingService.cs" company="Forek ICT Services">
+//     Copyright © Forek ICT Services.
+// </copyright>
+// Created By:      Itumeleng Oliphant - (on DESKTOP-72504AI)
+// Created Date:    29/04/2025 16:41 PM
+// Purpose:         Defines the HearingService implementation
+
+#region Usings
+using AutoMapper;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
-using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities.ViewModels.Legal;
 using Microsoft.Extensions.Logging;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
+#endregion
 
 namespace ForekBase.Application.Service.Legal
 {
@@ -31,7 +36,7 @@ namespace ForekBase.Application.Service.Legal
         {
             if (hearingViewModel == null)
             {
-                return new ValidationResponse("Error: dispute cannot be empty or null");
+                return new ValidationResponse("Error: hearing cannot be empty or null");
             }
 
             var exists = await _context.Hearing.DoesEntityExistAsync<Hearing>(h => h.DisputeId == hearingViewModel.DisputeId);

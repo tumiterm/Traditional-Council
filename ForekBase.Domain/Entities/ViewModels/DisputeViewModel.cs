@@ -1,5 +1,4 @@
 ﻿
-
 #region Usings
 using ForekBase.Domain.Entities.Enums;
 using System;

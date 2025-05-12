@@ -22,16 +22,43 @@ namespace ForekBase.Domain.Entities
     [Table("Dispute", Schema = "Legal")]
 
     /// <summary>
-    /// Represents an incident or wrongdoing.
+    /// Represents a disciplinary dispute involving a community member.
     /// </summary>
     public class Dispute : IEntity
     {
+        /// <summary>
+        /// Gets or sets the unique identifier of the community member involved in the dispute.
+        /// </summary>
         public Guid CommunityMemberId { get; set; }
+
+        /// <summary>
+        /// Gets or sets the description of the offense committed by the community member.
+        /// </summary>
         public string OffenseDescription { get; set; }
+
+        /// <summary>
+        /// Gets or sets the date the community member was summoned for the dispute.
+        /// </summary>
         public DateTime DateSummoned { get; set; }
+
+        /// <summary>
+        /// Gets or sets the date the hearing for the dispute is scheduled to take place.
+        /// </summary>
         public DateTime HearingDate { get; set; }
-        public eVerdict Verdict {  get; set; }
+
+        /// <summary>
+        /// Gets or sets the verdict given in the dispute.
+        /// </summary>
+        public eVerdict Verdict { get; set; }
+
+        /// <summary>
+        /// Gets or sets the disciplinary action taken as a result of the dispute.
+        /// </summary>
         public string DisciplinaryAction { get; set; }
+
+        /// <summary>
+        /// Gets or sets any additional notes regarding the dispute.
+        /// </summary>
         public string Notes { get; set; }
 
         #region IEntity
@@ -78,4 +105,5 @@ namespace ForekBase.Domain.Entities
         public string Version { get; set; } = "1.0.0";
         #endregion
     }
+
 }

@@ -1,6 +1,4 @@
-﻿using ForekBase.Domain.Entities.Common;
-using System;
-// <copyright>
+﻿// <copyright>
 //     Copyright © Forek ICT.
 // </copyright>
 // Created By:      IF Oliphant (on IFOliphantPC)
@@ -8,25 +6,50 @@ using System;
 // Purpose:         Defines the DisciplinaryAction Class
 
 #region Usings
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using ForekBase.Domain.Entities.Common;
+using System;
 #endregion
 
 namespace ForekBase.Domain.Entities
 {
     [Table("DisciplinaryAction", Schema = "Legal")]
 
+    /// <summary>
+    /// Represents a disciplinary action taken against a community member following a hearing.
+    /// </summary>
     public class DisciplinaryAction : IEntity
     {
+        /// <summary>
+        /// Gets or sets the description of the action taken as a result of the disciplinary hearing.
+        /// </summary>
         public string ActionTaken { get; set; }
+
+        /// <summary>
+        /// Gets or sets the date the disciplinary action was officially imposed.
+        /// </summary>
         public DateTime DateImposed { get; set; }
+
+        /// <summary>
+        /// Gets or sets the unique identifier of the hearing associated with this disciplinary action.
+        /// </summary>
         public Guid HearingId { get; set; }
+
+        /// <summary>
+        /// Gets or sets the hearing associated with this disciplinary action.
+        /// </summary>
         public Hearing Hearing { get; set; }
+
+        /// <summary>
+        /// Gets or sets the unique identifier of the community member subjected to the disciplinary action.
+        /// </summary>
         public Guid CommunityMemberId { get; set; }
-        public CommunityMember CommunityMember { set; get; }
+
+        /// <summary>
+        /// Gets or sets the community member associated with this disciplinary action.
+        /// </summary>
+        public CommunityMember CommunityMember { get; set; }
+
         #region IEntity
 
         /// <summary>
@@ -71,4 +94,5 @@ namespace ForekBase.Domain.Entities
         public string Version { get; set; } = "1.0.0";
         #endregion
     }
+
 }
