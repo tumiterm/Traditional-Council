@@ -37,8 +37,6 @@
                                             <p class="text-xs font-weight-bold mb-0">@item.EstablishedDate</p>
                                             <p class="text-xs text-secondary mb-0">@item.Province</p>
                                         </td>
-
-
                                         <td>
                                             <p class="text-xs font-weight-bold mb-0">@item.StreetLine</p>
                                             <p class="text-xs text-secondary mb-0">@item.PostalCode</p>
@@ -47,12 +45,12 @@
                                             <span class="badge badge-sm bg-gradient-success">Active</span>
                                         </td>
 
-                                        @*                                         <td class="align-middle">
-                                    <a asp-action="VillageInformation" asp-route-id="@item.Id" class="text-secondary font-weight-bold text-xs" data-toggle="tooltip" data-original-title="Edit user">
-                                    Information
-                                    </a>
+                                      <td class="align-middle">
+                                            <a asp-action="TraditionalCouncilDetail" asp-route-id="@item.Id" class="text-secondary font-weight-bold text-xs fw-bold">
+                                             Information
+                                         </a>
                                     </td>
-                                    *@
+                                   
                                     </tr>
                                 }
                             </tbody>

@@ -66,7 +66,7 @@
                 </div>
                 <hr class="dark horizontal my-0">
                 <div class="card-footer p-2 ps-3">
-                    <p class="mb-0 text-sm"><span class="text-success font-weight-bolder">+55% </span>than last week</p>
+                    <p class="mb-0 text-sm"><span class="text-success font-weight-bolder">+10% </span>More than last year</p>
                 </div>
             </div>
         </div>
@@ -85,7 +85,7 @@
                 </div>
                 <hr class="dark horizontal my-0">
                 <div class="card-footer p-2 ps-3">
-                    <p class="mb-0 text-sm"><span class="text-danger font-weight-bolder">-2% </span>than yesterday</p>
+                    <p class="mb-0 text-sm"><span class="text-danger font-weight-bolder">Includes </span>agric land</p>
                 </div>
             </div>
         </div>
@@ -104,7 +104,7 @@
                 </div>
                 <hr class="dark horizontal my-0">
                 <div class="card-footer p-2 ps-3">
-                    <p class="mb-0 text-sm"><span class="text-success font-weight-bolder">+5% </span>than yesterday</p>
+                    <p class="mb-0 text-sm"><span class="text-success font-weight-bolder">RSA </span>South Africa</p>
                 </div>
             </div>
         </div>
@@ -125,12 +125,12 @@
             </div>
             <hr class="dark horizontal my-0">
             <div class="card-footer p-2 ps-3">
-                <p class="mb-0 text-sm"><span class="text-success font-weight-bolder">+5% </span>@Model.Description</p>
+                <p class="mb-0 text-sm"><span class="text-success font-weight-bolder"><i class="fa fa-info-circle"></i> </span>@Model.Description</p>
                 <p class="mb-0 text-sm">
-                    <span class="text-success font-weight-bolder">+5% </span>
+                    <span class="text-success font-weight-bolder"><i class="fa fa-info-circle"></i> </span>
 
                     <a href="@Model.GoogleMapsUrl" target="_blank" class="text-danger fw-bold">
-                        🔗 Take Me There!
+                        Take Me There!
                     </a>
                 </p>
                 @if (Model.Latitude != 0 && Model.Longitude != 0)
@@ -154,7 +154,7 @@
 
 <div class="modal fade" id="exampleModal" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
-        <form asp-action="RegisterTraditionalOffice" asp-controller="TraditionalCouncilOffice">
+        <form asp-action="RegisterTraditionalOffice" asp-controller="TraditionalCouncilOffice" method="post">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title font-weight-normal" id="exampleModalLabel">Council Office Registration</h5>
@@ -179,6 +179,7 @@
                                 <input name="StreetLine" autocomplete="off" class="form-control">
                             </div>
                         </div>
+
                         <div class="col-md-4">
                             <div class="input-group input-group-static mb-3">
                                 <label class="form-label"></label>
@@ -331,8 +332,9 @@
                                 </select>
                             </div>
                         </div>
+
                         <div class="col-md-3">
-                            <div class="input-group input-group-static mb-3">
+                            <div class="input-group input-group-outline mb-3">
                                 <label class="form-label"></label>
                                 <select name="Province" required class="form-control Type" asp-items="Html.GetEnumSelectList<eProvince>()">
                                     <option selected="selected" value="">Select Province</option>

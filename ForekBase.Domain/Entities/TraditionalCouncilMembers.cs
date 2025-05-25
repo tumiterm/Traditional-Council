@@ -9,6 +9,7 @@
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
 using System;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 #endregion
 
@@ -18,10 +19,13 @@ namespace ForekBase.Domain.Entities
 
     public class TraditionalCouncilMembers : IEntity
     {
+        /// <summary>
+        /// Gets or sets the unique identifier for the Village.
+        /// </summary>
+        [Key]
+        public Guid Id { get; set; }
         public Guid TraditionalCouncilId { get; set; }
         public TraditionalCouncil TraditionalCouncil { get; set; }
-        public Guid CommunityMemberId { get; set; }
-        public CommunityMember CommunityMember { get; set; }
 
         /// <summary>
         /// Gets or sets the date when the Traditional Council Member was appointed.
@@ -41,11 +45,6 @@ namespace ForekBase.Domain.Entities
         public Address Address { get; set; }
 
         #region IEntity
-
-        /// <summary>
-        /// Gets or sets the unique identifier for the Village.
-        /// </summary>
-        public Guid Id { get; set; } = Guid.NewGuid();
 
         /// <summary>
         /// Gets or sets the name of the Village.

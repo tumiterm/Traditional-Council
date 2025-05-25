@@ -63,7 +63,7 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("addresses");
+                    b.ToTable("Addresses", "Location");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Answer", b =>
@@ -102,7 +102,7 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.HasIndex("QuestionId");
 
-                    b.ToTable("Answer");
+                    b.ToTable("Answer", "Test");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Chief", b =>
@@ -686,10 +686,8 @@ namespace ForekBase.Infrastructure.Migrations
 
             modelBuilder.Entity("ForekBase.Domain.Entities.TraditionalCouncilMembers", b =>
                 {
-                    b.Property<Guid>("TraditionalCouncilId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("CommunityMemberId")
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("AddressId")
@@ -706,9 +704,6 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
-
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uniqueidentifier");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -728,16 +723,19 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<int>("Position")
                         .HasColumnType("int");
 
+                    b.Property<Guid>("TraditionalCouncilId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
 
-                    b.HasKey("TraditionalCouncilId", "CommunityMemberId");
+                    b.HasKey("Id");
 
                     b.HasIndex("AddressId");
 
-                    b.HasIndex("CommunityMemberId");
-
                     b.HasIndex("ContactDetailsId");
+
+                    b.HasIndex("TraditionalCouncilId");
 
                     b.ToTable("CouncilMembers", "MasterData");
                 });
@@ -796,10 +794,10 @@ namespace ForekBase.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid>("ChiefId")
+                    b.Property<Guid>("AssociativeChiefId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid>("ChiefId1")
+                    b.Property<Guid?>("ChiefId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Code")
@@ -868,8 +866,6 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ChiefId");
-
-                    b.HasIndex("ChiefId1");
 
                     b.ToTable("Villages", "MasterData");
                 });
@@ -1016,12 +1012,6 @@ namespace ForekBase.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("AddressId");
 
-                    b.HasOne("ForekBase.Domain.Entities.CommunityMember", "CommunityMember")
-                        .WithMany()
-                        .HasForeignKey("CommunityMemberId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.HasOne("ForekBase.Domain.Entities.ContactDetails", "ContactDetails")
                         .WithMany()
                         .HasForeignKey("ContactDetailsId");
@@ -1033,8 +1023,6 @@ namespace ForekBase.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Address");
-
-                    b.Navigation("CommunityMember");
 
                     b.Navigation("ContactDetails");
 
@@ -1066,17 +1054,9 @@ namespace ForekBase.Infrastructure.Migrations
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Village", b =>
                 {
-                    b.HasOne("ForekBase.Domain.Entities.CommunityMember", "Chief")
-                        .WithMany()
-                        .HasForeignKey("ChiefId")
-                        .OnDelete(DeleteBehavior.SetNull)
-                        .IsRequired();
-
-                    b.HasOne("ForekBase.Domain.Entities.Chief", null)
+                    b.HasOne("ForekBase.Domain.Entities.Chief", "Chief")
                         .WithMany("Villages")
-                        .HasForeignKey("ChiefId1")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("ChiefId");
 
                     b.Navigation("Chief");
                 });

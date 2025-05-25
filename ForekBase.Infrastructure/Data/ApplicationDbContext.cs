@@ -49,17 +49,17 @@ namespace ForekBase.Infrastructure.Data
             // CommunityMember to Family relationship
 
             modelBuilder.Entity<CommunityMember>()
-                .HasOne(cm => cm.Family)
-                .WithMany(f => f.CommunityMembers)
-                .HasForeignKey(cm => cm.FamilyId)
-                .OnDelete(DeleteBehavior.Restrict);
+                     .HasOne(cm => cm.Family)
+                     .WithMany(f => f.CommunityMembers)
+                     .HasForeignKey(cm => cm.FamilyId)
+                     .OnDelete(DeleteBehavior.Restrict);
 
             // Village to Chief (CommunityMember) relationship
-            modelBuilder.Entity<Village>()
-                .HasOne(v => v.Chief)
-                .WithMany()
-                .HasForeignKey(v => v.ChiefId)
-                .OnDelete(DeleteBehavior.SetNull);
+            //modelBuilder.Entity<Village>()
+            //    .HasOne(v => v.Chief)
+            //    .WithMany()
+            //    .HasForeignKey(v => v.AssociativeChiefId)
+            //    .OnDelete(DeleteBehavior.SetNull);
 
             // CommunityMember self-reference for Spouse
             modelBuilder.Entity<CommunityMember>()
@@ -89,15 +89,6 @@ namespace ForekBase.Infrastructure.Data
                 .HasOne(tc => tc.Village)
                 .WithOne(v => v.TraditionalCouncil)
                 .HasForeignKey<Domain.Entities.TraditionalCouncil>(tc => tc.VillageId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<TraditionalCouncilMembers>()
-                .HasKey(tcm => new { tcm.TraditionalCouncilId, tcm.CommunityMemberId });
-
-            modelBuilder.Entity<TraditionalCouncilMembers>()
-                .HasOne(tcm => tcm.CommunityMember)
-                .WithMany()
-                .HasForeignKey(tcm => tcm.CommunityMemberId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<TraditionalCouncilOffice>()

@@ -61,13 +61,12 @@ namespace ForekBase.Domain.Entities
         /// <summary>
 		/// Gets or sets the ChiefId FK.
 		/// </summary>
-        [ForeignKey(nameof(Chief))]
-        public Guid ChiefId { get; set; }
+        public Guid AssociativeChiefId { get; set; }
 
         /// <summary>
         /// Gets or sets the ChiefId navigation property.
         /// </summary>
-        public CommunityMember Chief { get; set; }
+        public Chief Chief { get; set; }
 
         /// <summary>
         /// Gets or sets the amount of land (in hectares) for the Village.

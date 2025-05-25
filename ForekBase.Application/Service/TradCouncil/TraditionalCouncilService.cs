@@ -161,7 +161,7 @@ namespace ForekBase.Application.Service.TradCouncil
         /// Retrieves all Traditional Councils.
         /// </summary>
         /// <returns>A task that represents the asynchronous operation. The task result contains a collection of <see cref="TraditionalCouncilViewModel"/> instances.</returns>
-        public async Task<IEnumerable<TraditionalCouncilViewModel>> GetTraditionalCouncilAsync()
+        public async Task<IEnumerable<TraditionalCouncilViewModel>> GetTraditionalCouncilsAsync()
         {
             _logger.LogInformation("Retrieving all Traditional Council from database...");
 
@@ -220,6 +220,22 @@ namespace ForekBase.Application.Service.TradCouncil
                 _logger.LogError(ex, "An error occurred while updating Tradition Council with Id: {TraditionCouncilId}", model.Id);
                 return new ValidationResponse($"Exception occurred: {ex.Message}");
             }
+        }
+        public async Task<Domain.Entities.TraditionalCouncil> GetTraditionalCouncilAsync(Guid id)
+        {
+            if (id == Guid.Empty)
+            {
+                throw new ArgumentNullException(nameof(id));
+            }
+
+            var council = await _context.TraditionalCouncil.GetEntityAsync<Domain.Entities.TraditionalCouncil?>(c => c.Id == id,includes: "Address,Village");
+
+            if (council == null)
+            {
+                throw new ArgumentNullException(nameof(council));
+            }
+
+            return council;
         }
     }
 }

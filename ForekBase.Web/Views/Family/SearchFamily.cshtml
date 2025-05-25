@@ -19,14 +19,14 @@
 
           <form asp-action="GetVillageFamilies" asp-controller="Family" method="get">
           <div class="row">
-                <div class="col-md-4">
-                    <div class="input-group input-group-static mb-3">
-                        <label class="form-label"></label>
-                        <select name="villageId" class="form-control Type" asp-items="@ViewBag.VillageId">
-                            <option selected="selected" value="">Select Village</option>
-                        </select>
+                    <div class="col-md-4">
+                        <div class="input-group input-group-outline mb-3">
+                            <label class="form-label"></label>
+                            <select name="villageId" class="form-control Type" asp-items="@ViewBag.VillageId">
+                                <option selected="selected" value="">Select Village</option>
+                            </select>
+                        </div>
                     </div>
-                </div>
 
                 <div class="col-md-4">
                     <div class="input-group input-group-outline mb-3">
@@ -35,14 +35,15 @@
                     </div>
                 </div>
 
-                <div class="col-md-4">
-                    <div class="input-group input-group-static mb-3">
-                        <label class="form-label"></label>
-                        <select name="Province" class="form-control Type" asp-items="Html.GetEnumSelectList<eProvince>()">
-                            <option selected="selected" value="">Select Province</option>
-                        </select>
+                    <div class="col-md-4">
+                        <div class="input-group input-group-outline mb-3">
+                            <label class="form-label"></label>
+                            <select name="Province" required class="form-control Type" asp-items="Html.GetEnumSelectList<eProvince>()">
+                                <option selected="selected" value="">Select Province</option>
+                            </select>
+                        </div>
                     </div>
-                </div>
+
 
           </div>
           
@@ -56,55 +57,3 @@
     </div>
 </div>
 
-
-
-
-      <div class="row">
-        <div class="col-md-12 mt-4">
-          <div class="card">
-            <div class="card-header pb-0 px-3">
-              <h6 class="mb-0">Family Information</h6>
-            </div>
-            <div class="card-body pt-4 p-3">
-              <ul class="list-group">
-                <li class="list-group-item border-0 d-flex p-4 mb-2 bg-gray-100 border-radius-lg">
-                  <div class="d-flex flex-column">
-                    <h6 class="mb-3 text-sm">Oliver Liam</h6>
-                    <span class="mb-2 text-xs">Company Name: <span class="text-dark font-weight-bold ms-sm-2">Viking Burrito</span></span>
-                    <span class="mb-2 text-xs">Email Address: <span class="text-dark ms-sm-2 font-weight-bold">oliver@burrito.com</span></span>
-                    <span class="text-xs">VAT Number: <span class="text-dark ms-sm-2 font-weight-bold">FRB1235476</span></span>
-                  </div>
-                  <div class="ms-auto text-end">
-                    <a class="btn btn-link text-danger text-gradient px-3 mb-0" href="javascript:;"><i class="material-symbols-rounded text-sm me-2">delete</i>Delete</a>
-                    <a class="btn btn-link text-dark px-3 mb-0" href="javascript:;"><i class="material-symbols-rounded text-sm me-2">edit</i>Edit</a>
-                  </div>
-                </li>
-                <li class="list-group-item border-0 d-flex p-4 mb-2 mt-3 bg-gray-100 border-radius-lg">
-                  <div class="d-flex flex-column">
-                    <h6 class="mb-3 text-sm">Lucas Harper</h6>
-                    <span class="mb-2 text-xs">Company Name: <span class="text-dark font-weight-bold ms-sm-2">Stone Tech Zone</span></span>
-                    <span class="mb-2 text-xs">Email Address: <span class="text-dark ms-sm-2 font-weight-bold">lucas@stone-tech.com</span></span>
-                    <span class="text-xs">VAT Number: <span class="text-dark ms-sm-2 font-weight-bold">FRB1235476</span></span>
-                  </div>
-                  <div class="ms-auto text-end">
-                    <a class="btn btn-link text-danger text-gradient px-3 mb-0" href="javascript:;"><i class="material-symbols-rounded text-sm me-2">delete</i>Delete</a>
-                    <a class="btn btn-link text-dark px-3 mb-0" href="javascript:;"><i class="material-symbols-rounded text-sm me-2">edit</i>Edit</a>
-                  </div>
-                </li>
-                <li class="list-group-item border-0 d-flex p-4 mb-2 mt-3 bg-gray-100 border-radius-lg">
-                  <div class="d-flex flex-column">
-                    <h6 class="mb-3 text-sm">Ethan James</h6>
-                    <span class="mb-2 text-xs">Company Name: <span class="text-dark font-weight-bold ms-sm-2">Fiber Notion</span></span>
-                    <span class="mb-2 text-xs">Email Address: <span class="text-dark ms-sm-2 font-weight-bold">ethan@fiber.com</span></span>
-                    <span class="text-xs">VAT Number: <span class="text-dark ms-sm-2 font-weight-bold">FRB1235476</span></span>
-                  </div>
-                  <div class="ms-auto text-end">
-                    <a class="btn btn-link text-danger text-gradient px-3 mb-0" href="javascript:;"><i class="material-symbols-rounded text-sm me-2">delete</i>Delete</a>
-                    <a class="btn btn-link text-dark px-3 mb-0" href="javascript:;"><i class="material-symbols-rounded text-sm me-2">edit</i>Edit</a>
-                  </div>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
-     </div>

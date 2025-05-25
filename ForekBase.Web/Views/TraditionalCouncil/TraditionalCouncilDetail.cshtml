@@ -1,0 +1,117 @@
+﻿@model ForekBase.Domain.Entities.TraditionalCouncil
+
+<div class="container-fluid py-2">
+    <div class="col-md-12 mt-4">
+        <div class="card">
+            <div class="card-header pb-0 px-3">
+                <h6 class="mb-0">Traditional Council Office Details & Memeber Registration</h6>
+            </div>
+            <div class="card-body pt-4 p-3">
+                <ul class="list-group">
+                    <li class="list-group-item border-0 d-flex p-4 mb-2 bg-gray-100 border-radius-lg">
+                        <div class="d-flex flex-column">
+                            <h6 class="mb-3 text-sm">@Model.Name</h6>
+                            <span class="mb-2 text-xs">Village Name<span class="text-dark font-weight-bold ms-sm-2">@Model.Village.Name</span></span>
+                            <span class="mb-2 text-xs">Region: <span class="text-dark ms-sm-2 font-weight-bold">@Model.Region</span></span>
+                            <span class="mb-2 text-xs">Date Established: <span class="text-dark ms-sm-2 font-weight-bold">@Model.EstablishedDate</span></span>
+                            <span class="mb-2 text-xs">Address: <span class="text-dark ms-sm-2 font-weight-bold">@Model.Address.Province | @Model.Address.StreetLine | @Model.Address.PostalCode </span></span>
+
+                        </div>
+                        <div class="ms-auto text-end">
+                            <a class="btn btn-link text-dark px-3 mb-0" data-bs-toggle="modal" data-bs-target="#councilModal"><i class="fa fa-plus-circle"></i> Add</a>
+                            <a class="btn btn-link text-danger text-gradient px-3 mb-0"><i class="material-symbols-rounded text-sm me-2">delete</i>Delete</a>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+</div>
+<div class="container-fluid py-2">
+    <div class="col-md-12 mt-4">
+        <div class="card">
+            <div class="card-header pb-0 px-3">
+                <h6 class="mb-0">Traditional Council's Audit Details</h6>
+            </div>
+            <div class="card-body pt-4 p-3">
+                <ul class="list-group">
+                    <li class="list-group-item border-0 d-flex p-4 mb-2 bg-gray-100 border-radius-lg">
+                        <div class="d-flex flex-column">
+                            <h6 class="mb-3 text-sm text-danger">Account Information</h6>
+                            <span class="mb-2 text-xs">Account Created On: <span class="text-dark font-weight-bold ms-sm-2">@Model.CreatedOn</span></span>
+                            <span class="mb-2 text-xs">Account Created By: <span class="text-dark ms-sm-2 font-weight-bold">@Model.CreatedBy</span></span>
+                            <span class="mb-2 text-xs">Is Account Active: <span class="text-dark ms-sm-2 font-weight-bold">@Model.IsActive</span></span>
+                        </div>
+                        <div class="ms-auto text-end">
+                            <a class="btn btn-link text-danger text-gradient px-3 mb-0" href="javascript:;"><i class="material-symbols-rounded text-sm me-2">delete</i>Delete</a>
+                            <a class="btn btn-link text-dark px-3 mb-0" href="javascript:;"><i class="material-symbols-rounded text-sm me-2">edit</i>Edit</a>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+
+<div class="modal fade" id="councilModal" tabindex="-1" role="dialog" aria-labelledby="councilModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <form asp-action="RegisterTraditionalCouncil" asp-controller="TraditionalCouncil">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title font-weight-normal" id="councilModalLabel">Traditional Council Members Registration</h5>
+                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <input name="VillageId" type="text" required autocomplete="off" value="@Model.Id" class="form-control" hidden>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Traditional Council Name</label>
+                                <input name="Name" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Region</label>
+                                <input name="Region" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-static mb-3">
+                                <label class="form-label">Established Date</label>
+                                <input name="EstablishedDate" type="date" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Address Line 1</label>
+                                <input name="StreetLine" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Postal Code</label>
+                                <input name="PostalCode" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn bg-gradient-primary">Save changes</button>
+                </div>
+
+            </div>
+        </form>
+    </div>
+</div>
+

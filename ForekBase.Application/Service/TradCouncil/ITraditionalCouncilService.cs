@@ -57,6 +57,7 @@ namespace ForekBase.Application.Service.TradCouncil
         /// <returns>
         /// A task representing the asynchronous operation, with a collection of <see cref="TraditionalCouncilViewModel"/> as the result.
         /// </returns>
-        Task<IEnumerable<TraditionalCouncilViewModel>> GetTraditionalCouncilAsync();
+        Task<IEnumerable<TraditionalCouncilViewModel>> GetTraditionalCouncilsAsync();
+        Task<Domain.Entities.TraditionalCouncil> GetTraditionalCouncilAsync(Guid id);
     }
 }

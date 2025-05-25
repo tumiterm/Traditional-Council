@@ -77,6 +77,7 @@ namespace ForekBase.Application.Service
             try
             {
                 var village = _mapper.Map<Village>(createVillageViewModel);
+                village.AssociativeChiefId = createVillageViewModel.ChiefId.Value;
 
                 var result = await _context.Village.CreateEntityAsync(village);
 

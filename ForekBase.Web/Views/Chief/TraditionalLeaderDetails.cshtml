@@ -1,0 +1,59 @@
+﻿@model ForekBase.Domain.Entities.Chief
+
+<div class="container-fluid py-2">
+    <div class="col-md-12 mt-4">
+        <div class="card">
+            <div class="card-header pb-0 px-3">
+                <h6 class="mb-0">Traditional Leader Information</h6>
+            </div>
+            <div class="card-body pt-4 p-3">
+                <ul class="list-group">
+                    <li class="list-group-item border-0 d-flex p-4 mb-2 bg-gray-100 border-radius-lg">
+                        <div class="d-flex flex-column">
+                            <h6 class="mb-3 text-sm">@Model.Title @Model.Name</h6>
+                            <span class="mb-2 text-xs">Surname: <span class="text-dark font-weight-bold ms-sm-2">@Model.LastName</span></span>
+                            <span class="mb-2 text-xs">RSA ID Number: <span class="text-dark ms-sm-2 font-weight-bold">@Model.IDNumber</span></span>
+                            <span class="mb-2 text-xs">Gender: <span class="text-dark ms-sm-2 font-weight-bold">@Model.Gender</span></span>
+                            <span class="mb-2 text-xs">Tribe: <span class="text-dark ms-sm-2 font-weight-bold">@Model.Tribe</span></span>
+                            <span class="mb-2 text-xs">About: <span class="text-dark ms-sm-2 font-weight-bold">@Model.Biography</span></span>
+
+                        </div>
+                        <div class="ms-auto text-end">
+                            <a class="btn btn-link text-danger text-gradient px-3 mb-0" href="javascript:;"><i class="material-symbols-rounded text-sm me-2">delete</i>Delete</a>
+                            <a class="btn btn-link text-dark px-3 mb-0" href="javascript:;"><i class="material-symbols-rounded text-sm me-2">edit</i>Edit</a>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    </div>
+<div class="container-fluid py-2">
+    <div class="col-md-12 mt-4">
+        <div class="card">
+            <div class="card-header pb-0 px-3">
+                <h6 class="mb-0">Traditional Leader's Account Details</h6>
+            </div>
+            <div class="card-body pt-4 p-3">
+                <ul class="list-group">
+                    <li class="list-group-item border-0 d-flex p-4 mb-2 bg-gray-100 border-radius-lg">
+                        <div class="d-flex flex-column">
+                            <h6 class="mb-3 text-sm text-danger">Account Information</h6>
+                            <span class="mb-2 text-xs">Account Created On: <span class="text-dark font-weight-bold ms-sm-2">@Model.CreatedOn</span></span>
+                            <span class="mb-2 text-xs">Account Created By: <span class="text-dark ms-sm-2 font-weight-bold">@Model.CreatedBy</span></span>
+                            <span class="mb-2 text-xs">Is Account Active: <span class="text-dark ms-sm-2 font-weight-bold">@Model.IsActive</span></span>
+                        </div>
+                        <div class="ms-auto text-end">
+                            <a class="btn btn-link text-danger text-gradient px-3 mb-0" href="javascript:;"><i class="material-symbols-rounded text-sm me-2">delete</i>Delete</a>
+                            <a class="btn btn-link text-dark px-3 mb-0" href="javascript:;"><i class="material-symbols-rounded text-sm me-2">edit</i>Edit</a>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+

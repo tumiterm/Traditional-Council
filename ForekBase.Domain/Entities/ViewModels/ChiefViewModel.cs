@@ -66,5 +66,11 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// Gets the total population across all villages the Chief oversees.
         /// </summary>
         public int TotalPopulation => Villages.Sum(v => v.Population);
+
+
+        /// <summary>
+        /// Gets the biography of the Traditional Leader.
+        /// </summary>
+        public string Biography { get; set; }
     }
 }

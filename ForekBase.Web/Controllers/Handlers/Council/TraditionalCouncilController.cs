@@ -76,7 +76,7 @@ namespace ForekBase.Web.Controllers.Handlers.Council
 
             var response = await _councilService.AddTraditionalCouncilAsync(traditionalCouncilViewModel);
 
-            if (response.IsSuccess)
+            if (!response.IsSuccess)
             {
                 TempData["error"] = response.Message;
                 ModelState.AddModelError(string.Empty, response.ErrorDescription ?? "An error occurred while creating the family.");
@@ -85,7 +85,7 @@ namespace ForekBase.Web.Controllers.Handlers.Council
 
             TempData["success"] = "Traditional Council registered successfully!";
 
-            return View();
+            return RedirectToAction(nameof(TraditionalCouncilList));
         }
 
         /// <summary>
@@ -97,7 +97,7 @@ namespace ForekBase.Web.Controllers.Handlers.Council
         {
             try
             {
-                var councilList = await _councilService.GetTraditionalCouncilAsync();
+                var councilList = await _councilService.GetTraditionalCouncilsAsync();
 
                 if (councilList == null || !councilList.Any())
                 {
@@ -114,6 +114,14 @@ namespace ForekBase.Web.Controllers.Handlers.Council
                 TempData["Error"] = "An error occurred while loading traditional councils.";
                 return View(new List<TraditionalCouncilViewModel>());
             }
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> TraditionalCouncilDetail(Guid id)
+        {
+            var council = await _councilService.GetTraditionalCouncilAsync(id);
+
+            return View(council);
         }
     }
 }

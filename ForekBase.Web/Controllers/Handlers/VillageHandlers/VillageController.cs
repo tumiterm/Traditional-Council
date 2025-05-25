@@ -163,8 +163,8 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
             var vmList = villages.Select(v => new VillageViewModel
             {
                 Name = v.Name,
-                ChiefNames = _villageService.GetChiefNameById(v.ChiefId).GetAwaiter().GetResult(),
-                ChiefId = v.ChiefId,
+                ChiefNames = _villageService.GetChiefNameById(v.AssociativeChiefId).GetAwaiter().GetResult(),
+                AssociativeChiefId = v.AssociativeChiefId,
                 Description = v.Description,
                 FoundedDate = v.FoundedDate,
                 Code = v.Code,
@@ -177,6 +177,7 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
                 Region = v.Region,
                 Tribe = v.Tribe,
                 LogoUrl = v.LogoUrl,
+                
             }).ToList();
 
             return View(vmList);
@@ -205,16 +206,16 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
                 return NotFound("The requested village could not be found.");
             }
 
-            ViewBag.ChiefNames = await _villageService.GetChiefNameById(village.ChiefId);
+            ViewBag.ChiefNames = await _villageService.GetChiefNameById(village.AssociativeChiefId);
 
             VillageViewModel model = new VillageViewModel
             {
                 Latitude = latitude,
                 Longitude = longitude,
-                ChiefNames = await _villageService.GetChiefNameById(village.ChiefId),
+                ChiefNames = await _villageService.GetChiefNameById(village.AssociativeChiefId),
                 Description = village.Description,
                 FoundedDate = village.FoundedDate,
-                ChiefId = village.ChiefId,
+                AssociativeChiefId = village.AssociativeChiefId,
                 Code = village.Code,
                 Culture = village.Culture,  
                 //GoogleMapsUrl = village.GoogleMapsUrl,

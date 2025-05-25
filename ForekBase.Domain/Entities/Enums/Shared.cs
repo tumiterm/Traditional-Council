@@ -32,7 +32,7 @@ namespace ForekBase.Domain.Entities.Enums
     public enum eGender
     {
         Male,
-        Femlale,
+        Female,
         Other
     }
 

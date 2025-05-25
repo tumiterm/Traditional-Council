@@ -94,7 +94,7 @@ public class ChiefController : Controller
 
             TempData["success"] = "Chief registered successfully.";
 
-            return RedirectToAction("Index");
+            return RedirectToAction(nameof(TraditionalLeaderDetails), new {chiefId = chief.Id});
         }
         catch (Exception ex)
         {
@@ -104,6 +104,24 @@ public class ChiefController : Controller
 
             return StatusCode(500, new { Error = "An unexpected error occurred." });
         }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> TraditionalLeaderDetails(Guid chiefId)
+    {
+        if(chiefId == Guid.Empty)
+        {
+            throw new ArgumentNullException(nameof(chiefId));   
+        }
+
+        var chief = await _unitOfWork.Chief.GetEntityAsync<Chief>(c => c.Id == chiefId);
+
+        if(chief == null)
+        {
+            throw new ArgumentNullException(nameof(chief));
+        }
+
+        return View(chief);
     }
 
     #region Private
@@ -144,6 +162,8 @@ public class ChiefController : Controller
             IDNumber = model.IDNumber,
             Tribe = model.Tribe,
             Villages = model.Villages,
+            Biography = model.Biography,
+            Title = model.Title,
 
             #region IEntity Properties
             ModifiedOn = DateTime.UtcNow,

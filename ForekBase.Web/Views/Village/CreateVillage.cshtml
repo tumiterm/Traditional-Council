@@ -35,15 +35,16 @@
                             </div>
 
                             <div class="col-md-4">
-                                <div class="input-group input-group-static mb-3">
+                                <div class="input-group input-group-outline mb-3">
                                     <label class="form-label"></label>
                                     <select asp-for="ChiefId" required class="form-control Type" asp-items="@ViewBag.ChiefId">
                                         <option selected="selected" value="">Select Traditional Leader</option>
                                     </select>
                                 </div>
                             </div>
+
                             <div class="col-md-4">
-                                <div class="input-group input-group-static mb-3">
+                                <div class="input-group input-group-outline mb-3">
                                     <label class="form-label"></label>
                                     <select asp-for="Language" required class="form-control Type" asp-items="Html.GetEnumSelectList<eLanguage>()">
                                         <option selected="selected" value="">Select Language</option>
@@ -52,7 +53,7 @@
                             </div>
 
                             <div class="col-md-4">
-                                <div class="input-group input-group-static mb-3">
+                                <div class="input-group input-group-outline mb-3">
                                     <label class="form-label"></label>
                                     <select asp-for="Culture" required class="form-control Type" asp-items="Html.GetEnumSelectList<eCulture>()">
                                         <option selected="selected" value="">Select Culture</option>
@@ -61,7 +62,7 @@
                             </div>
 
                             <div class="col-md-4">
-                                <div class="input-group input-group-static mb-3">
+                                <div class="input-group input-group-outline mb-3">
                                     <label class="form-label"></label>
                                     <select asp-for="Tribe" required class="form-control Type" asp-items="Html.GetEnumSelectList<eTribes>()">
                                         <option selected="selected" value="">Select Tribe</option>
@@ -70,7 +71,7 @@
                             </div>
 
                             <div class="col-md-4">
-                                <div class="input-group input-group-static mb-3">
+                                <div class="input-group input-group-outline mb-3">
                                     <label class="form-label"></label>
                                     <select asp-for="Province" required class="form-control Type" asp-items="Html.GetEnumSelectList<eProvince>()">
                                         <option selected="selected" value="">Select Province</option>

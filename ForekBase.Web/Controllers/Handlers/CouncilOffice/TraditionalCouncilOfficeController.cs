@@ -83,7 +83,7 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilOffice
 
             TempData["success"] = "Office Registration successful!";
 
-            return View();
+            return RedirectToAction("TraditionalCouncilList", "TraditionalCouncil");
         }
     }
 }

@@ -10,6 +10,7 @@ using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -17,6 +18,8 @@ using System.Threading.Tasks;
 
 namespace ForekBase.Domain.Entities
 {
+    [Table("Addresses", Schema = "Location")]
+
     /// <summary>
     /// Represents an address entity.
     /// </summary>

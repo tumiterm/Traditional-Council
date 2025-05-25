@@ -1,12 +1,14 @@
 ﻿using ForekBase.Domain.Entities.Common;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
 namespace ForekBase.Domain.Entities
 {
+    [Table("Answer", Schema = "Test")]
     public class Answer : IEntity
     {
         public int Id { get; set; }
