@@ -109,6 +109,27 @@ namespace ForekBase.Domain.Entities.Enums
         Zulu, Xhosa, Sotho, Tswana, Venda, Tsonga, Ndebele, Swati, Afrikaner, Khoisan
     }
     #endregion
+    #region Cultural Ceremony
+    public enum eCulturalCeremonyType
+    {
+        Initiation,
+        Wedding,
+        AncestralRitual,
+        ComingOfAge,
+        HarvestCelebration,
+        RoyalInstallation,
+        ClanMeeting,
+        ConflictResolution,
+        Memorial,
+        Other
+    }
+    #endregion
+    #region Cultural Significance
+    public enum eCulturalSignificance
+    {
+       High, Medium, Low
+    }
+    #endregion
     #region CouncillorType
     public enum eCouncillorType
     {
@@ -131,6 +152,16 @@ namespace ForekBase.Domain.Entities.Enums
         [Display(Name = "Laid-Off")]
         LaidOff = 5,
         Terminated = 6,
+    }
+    #endregion
+    #region EventStatus
+    public enum eEventStatus
+    {
+        Draft,
+        Scheduled,
+        Completed,
+        Cancelled,
+        Postponed
     }
     #endregion
     #region Facility
@@ -392,6 +423,20 @@ namespace ForekBase.Domain.Entities.Enums
         Hawking
     }
 
+    #endregion
+    #region Target Audience
+    public enum eTargetAudience
+    {
+        WholeCommunity,
+        Elders,
+        Women,
+        Men,
+        Youth,
+        Children,
+        ChiefsAndLeaders,
+        InvitedGuests,
+        Other
+    }
     #endregion
     #region Titles
     public enum eTitle
