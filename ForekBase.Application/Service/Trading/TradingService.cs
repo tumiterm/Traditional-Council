@@ -166,7 +166,7 @@ namespace ForekBase.Application.Service.Trading
         {
             try
             {
-                var spazaHawkers = await _context.SpazaHawker.GetAllAsync<SpazaHawker>();
+                var spazaHawkers = await _context.SpazaHawker.GetAllAsync<SpazaHawker>(includes: "Address,ServiceProvider,Contact,CommunityMember,Ward");
 
                 if (spazaHawkers == null || !spazaHawkers.Any())
                 {

@@ -76,6 +76,22 @@ namespace ForekBase.Web.Controllers.Handlers.Trade
             }
         }
 
+        public async Task<IActionResult> SpazaHawkerList()
+        {
+            try
+            {
+                var hawkers = await _tradingService.GetAllSpazaHawkersAsync();
+                return View(hawkers);
+
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to retrieve all spaza/hawkers service providers.");
+                TempData["error"] = "An unexpected error occurred while retrieving spaza/hawkers service providers.";
+                return View(Enumerable.Empty<SpazaHawkerViewModel>());
+            }
+        }
+
         /// <summary>
         /// Asynchronously retrieves a list of wards associated with the specified municipality
         /// and returns them as a JSON result.
