@@ -3,7 +3,7 @@
 // </copyright>
 // Created By:      IF Oliphant (on IFOliphantPC)
 // Created Date:    12/04/2025 04:48 AM
-// Purpose:         Defines the VillageController Class
+// Purpose:         Defines the VillageController 
 
 #region Usings
 using ForekBase.Application.Common.Interfaces;
@@ -14,7 +14,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using System.Globalization;
 #endregion
-
 
 namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
 {
@@ -163,7 +162,7 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
             var vmList = villages.Select(v => new VillageViewModel
             {
                 Name = v.Name,
-                ChiefNames = _villageService.GetChiefNameById(v.AssociativeChiefId).GetAwaiter().GetResult(),
+                ChiefNames = _villageService.GetChiefNameByIdAsync(v.TraditionalCouncil.ChiefId).GetAwaiter().GetResult(),
                 AssociativeChiefId = v.AssociativeChiefId,
                 Description = v.Description,
                 FoundedDate = v.FoundedDate,
@@ -177,7 +176,11 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
                 Region = v.Region,
                 Tribe = v.Tribe,
                 LogoUrl = v.LogoUrl,
-                
+                HeadsmenId = v.HeadsmenId,
+                Headsmen = v.Headsmen,
+                TraditionalCouncil = v.TraditionalCouncil,
+                TraditionalCouncilId = v.TraditionalCouncilId,
+
             }).ToList();
 
             return View(vmList);
@@ -196,7 +199,6 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
             var rawLat = village.Latitude.ToString();
             var rawLong = village.Longitude.ToString();
 
-
             var latitude = double.Parse(rawLat.Replace(',', '.'), CultureInfo.InvariantCulture);
             var longitude = double.Parse(rawLong.Replace(',', '.'), CultureInfo.InvariantCulture);
 
@@ -206,18 +208,18 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
                 return NotFound("The requested village could not be found.");
             }
 
-            ViewBag.ChiefNames = await _villageService.GetChiefNameById(village.AssociativeChiefId);
+            ViewBag.ChiefNames = await _villageService.GetChiefNameByIdAsync(village.TraditionalCouncil.ChiefId);
 
             VillageViewModel model = new VillageViewModel
             {
                 Latitude = latitude,
                 Longitude = longitude,
-                ChiefNames = await _villageService.GetChiefNameById(village.AssociativeChiefId),
+                ChiefNames = await _villageService.GetChiefNameByIdAsync(village.TraditionalCouncil.ChiefId),
                 Description = village.Description,
                 FoundedDate = village.FoundedDate,
                 AssociativeChiefId = village.AssociativeChiefId,
                 Code = village.Code,
-                Culture = village.Culture,  
+                Culture = village.Culture,
                 //GoogleMapsUrl = village.GoogleMapsUrl,
                 Id = village.Id,
                 LandHectares = village.LandHectares,
@@ -231,19 +233,37 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
                 Tribe = village.Tribe,
                 Region = village.Region,
                 FileUrl = village.FileUrl
-        };
+            };
+
+            ViewBag.TraditionalCouncilId = await GetCouncilSelectListAsync();
 
             return View(model);
         }
 
+        public IActionResult VillageStats()
+        {
+            return View(); 
+        }
+
         #region Private
+        private async Task<SelectList> GetCouncilSelectListAsync()
+        {
+            var chiefs = await _unitOfWork.TraditionalCouncil.GetAllAsync<Domain.Entities.TraditionalCouncil>(includes: "Villages,Chief");
+            var chiefList = chiefs.Select(c => new SelectListItem
+            {
+                Value = c.Id.ToString(),
+                Text = $"{c.Name} | {c.Region} "
+            });
+            return new SelectList(chiefList, "Value", "Text");
+        }
+
         private string GetPlaceName(double lat, double lng)
         {
             try
             {
                 using (var client = new HttpClient())
                 {
-                    client.DefaultRequestHeaders.Add("User-Agent", "MyApp/1.0"); 
+                    client.DefaultRequestHeaders.Add("User-Agent", "MyApp/1.0");
                     string url = $"https://nominatim.openstreetmap.org/reverse?format=json&lat={lat}&lon={lng}";
                     var response = client.GetAsync(url).Result;
                     if (response.IsSuccessStatusCode)
@@ -263,7 +283,7 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
         }
 
         /// <summary>
-        /// Uploads an attachment for an assessment by saving the provided file to the server.
+        /// Uploads a logo for the village by saving the provided file to the server.
         /// </summary>
         /// <param name="village">The attachment to be uploaded, containing the file and associated metadata.</param>
         /// <returns>A task representing the asynchronous operation.</returns>
@@ -292,8 +312,5 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
             }
         }
         #endregion
-
-
-
     }
 }

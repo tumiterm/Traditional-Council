@@ -5,8 +5,12 @@
 // Created Date:    20/04/2025 20:04 PM
 // Purpose:         Defines the TraditionalCouncilViewModel
 
+#region Usings
 using ForekBase.Domain.Entities.Enums;
+using Microsoft.AspNetCore.Http;
 using System;
+using System.Collections.Generic;
+#endregion
 
 namespace ForekBase.Domain.Entities.ViewModels.TradCouncil
 {
@@ -14,14 +18,8 @@ namespace ForekBase.Domain.Entities.ViewModels.TradCouncil
     {
         public Guid Id { get; set; }
         public string Name { get; set; }
-        public Guid VillageId { get; set; }
         public string Region { get; set; }
         public DateTime EstablishedDate { get; set; }
-
-        /// <summary>
-        /// Gets or sets the unique identifier for the address.
-        /// </summary>
-        public Guid AddressId { get; set; }
 
         /// <summary>
         /// Gets or sets the postal code of the address.
@@ -34,19 +32,20 @@ namespace ForekBase.Domain.Entities.ViewModels.TradCouncil
         public eProvince Province { get; set; }
 
         /// <summary>
-        /// Gets or sets the type of address (e.g., Residential, Business).
-        /// </summary>
-        public eAddressType AddressType { get; set; }
-
-        /// <summary>
         /// Gets or sets the street line of the address.
         /// </summary>
         public string StreetLine { get; set; }
 
-        /// <summary>
-        /// Gets or sets the city of the address. This field is optional.
-        /// </summary>
-        public string? city { get; set; }
-
+        public string? District { get; set; }
+        public Guid MunicipalityId { get; set; }
+        public Guid ChiefId { get; set; }
+        public Chief Chief { get; set; }
+        public ICollection<Entities.Village> Villages { get; set; }
+        public Municipality Municipality { get; set; }
+        public string? Logo { get; set; }
+        public IFormFile? LogoFile { get; set; }
+        public string PhoneNumber { get; set; }
+        public string Email { get; set; }
+        public Guid? ContactId { get; set; }
     }
 }

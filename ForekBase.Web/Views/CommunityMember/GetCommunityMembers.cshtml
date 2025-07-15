@@ -12,14 +12,14 @@
                 </div>
                 <div class="card-body px-0 pb-2">
                     <div class="table-responsive p-0">
-                        <table class="table align-items-center mb-0" id="datatablesSimple">
+                        <table class="table align-items-center mb-0" id="forekBaseDT">
                             <thead>
                                 <tr>
                                     <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Full Name</th>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">ID Number</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">ID Number</th>
                                     <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">IsActive</th>
-                                    <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Gender</th>
-                                    <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7"></th>
+@*                                     <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Gender</th>
+ *@                                    <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7"></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -41,14 +41,13 @@
                                         <td class="align-middle text-center text-sm">
                                             <span class="badge badge-sm bg-gradient-success">Active</span>
                                         </td>
-
                                         <td>
                                             <p class="text-xs font-weight-bold mb-0">@item.Gender</p>
                                             <p class="text-xs text-secondary mb-0">@item.Email</p>
                                         </td>
 
                                         <td class="align-middle">
-                                            <a asp-action="RegisterCommunityMember" asp-controller="CommunityMember" asp-route-villageId="@item.Id" asp-route-FamilyId="@item.Id" class="text-dark font-weight-bold text-xs" data-toggle="tooltip" data-original-title="Edit user">
+                                            <a asp-action="GetCommunityMember" asp-controller="CommunityMember" asp-route-villageId="@item.Id" asp-route-id="@item.Id" class="text-warning fw-bold text-xs" data-toggle="tooltip" data-original-title="Edit user">
                                                 Open
                                             </a>
                                         </td>

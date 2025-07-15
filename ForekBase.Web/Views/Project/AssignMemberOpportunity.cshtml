@@ -1,0 +1,72 @@
+﻿@using ForekBase.Domain.Entities.Enums
+@model ForekBase.Domain.Entities.ViewModels.Projects.AddListCommunityMemberOpportunityViewModel
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">Opportunities Linked to Community Members</h6>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-2 m-2">
+                    <form role="form" asp-action="AssignMemberOpportunity">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="CommunityMemberOpportunity.OpportunityId" required class="form-control Type" asp-items="@ViewBag.OpportunityId">
+                                        <option selected="selected" value="">Select Applicable Opportunity</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="CommunityMemberOpportunity.CommunityMemberId " required class="form-control Type" asp-items="@ViewBag.CommunityMemberId ">
+                                        <option selected="selected" value="">Select Community Member</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Role/Position</label>
+                                    <input asp-for="CommunityMemberOpportunity.Role" type="text" class="form-control">
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Link</button>
+                            <button type="reset" class="btn bg-gradient-warning"><i class="fa fa-undo"></i> Reset</button>
+                            <button type="reset" class="btn bg-gradient-danger float-end"><i class="fa fa-window-close"></i> Exit</button>
+                        </div>
+                    </form>
+                </div>
+
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Community Member</th>
+                            <th>Opportunity</th>
+                            <th>Current Role</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.ListCommMembersOpportunity)
+                        {
+                            <tr>
+                                <td>@item.CommunityMember.FullName @item.CommunityMember.LastName</td>
+                                <td>@item.Opportunity.Name</td>
+                                <td>@item.Role</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+
+
+            </div>
+        </div>
+    </div>
+</div>

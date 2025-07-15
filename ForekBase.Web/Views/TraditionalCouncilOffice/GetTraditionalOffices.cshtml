@@ -1,0 +1,136 @@
+﻿@using ForekBase.Domain.Entities.Enums
+@model IEnumerable<ForekBase.Domain.Entities.ViewModels.Council.TraditionalCouncilOfficeViewModel>
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">Registered Traditional Offices</h6>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-2">
+                    <div class="table-responsive p-0">
+                        <table class="table align-items-center mb-0" id="datatablesSimple">
+                            <thead>
+                                <tr>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Office Name</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Address</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Email</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Contact</th>
+                                    <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">IsActive</th>
+                                    <th class="text-secondary opacity-7"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div class="d-flex px-2 py-1">
+                                                <div class="d-flex flex-column justify-content-center">
+                                                    <h6 class="mb-0 text-sm">@item.Name</h6>
+                                                    <p class="text-xs text-secondary mb-0">(@item.Province)</p>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <p class="text-xs font-weight-bold mb-0">@item.StreetLine</p>
+                                            <p class="text-xs text-secondary mb-0">@item.PostalCode</p>
+                                        </td>
+                                        <td>
+                                            <p class="text-xs font-weight-bold mb-0 text-success">
+                                                <a href="mailto:@item.Email">@item.Email</a>
+                                            </p>
+                                        </td>
+                                        <td>
+                                            <p class="text-xs font-weight-bold mb-0">@item.PrimaryCellphoneNumber</p>
+                                            <p class="text-xs font-weight-bold mb-0 text-danger">@item.SecondaryCellphoneNumber</p>
+                                        </td>
+                                        <td class="align-middle text-center text-sm">
+                                            <span class="badge badge-sm bg-gradient-success">Active</span>
+                                        </td>
+
+                                        <td class="align-middle">
+                                            <a href="#"
+                                               class="text-secondary font-weight-bold text-xs fw-bold"
+                                               data-bs-toggle="modal"
+                                               data-bs-target="#councilMembers"
+                                               data-id="@item.TraditionalCouncilId">
+                                                Add
+                                            </a>
+                                        </td>
+
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="councilMembers" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="councilMembersLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="councilMembersLabel">Council Members Registration</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form asp-action="RegisterTraditionalCouncilMember" asp-controller="CouncilMembers">
+                <input type="hidden" name="TraditionalCouncilId" id="TraditionalCouncilId" />
+                <div class="modal-body">
+                    <div class="col-md-12">
+                        <div class="input-group input-group-outline mb-3">
+                            <label class="form-label">Full Name(s)</label>
+                            <input name="Name" type="text" class="form-control" required />
+                        </div>
+                    </div>
+                    <div class="col-md-12">
+                        <div class="input-group input-group-outline mb-3">
+                            <label class="form-label">Appointment Date</label>
+                            <input name="AppointmentDate" type="date" class="form-control" required />
+                        </div>
+                    </div>
+                    <div class="col-md-12">
+                        <div class="input-group input-group-outline mb-3">
+@*                             <label class="form-label">Position</label>
+ *@                            <select name="Position" required class="form-control Type" asp-items="Html.GetEnumSelectList<eTraditionalCouncilMemberPosition>()">
+                                <option selected="selected" value="">Select Position</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-12">
+                        <div class="input-group input-group-outline mb-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <textarea name="Notes" type="text" class="form-control" placeholder="Add Notes Here..." style="text-wrap:normal" type="text"></textarea>
+                            </div>
+                        </div>
+                    </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="submit" class="btn btn-primary">Save</button>
+            </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+<script>
+    var councilMembersModal = document.getElementById('councilMembers');
+
+    councilMembersModal.addEventListener('show.bs.modal', function (event) {
+        var button = event.relatedTarget; // Button that triggered the modal
+        var councilId = button.getAttribute('data-id'); // Extract info from data-* attributes
+
+        // Update the modal's input field
+        var input = councilMembersModal.querySelector('#TraditionalCouncilId');
+        input.value = councilId;
+    });
+</script>
+

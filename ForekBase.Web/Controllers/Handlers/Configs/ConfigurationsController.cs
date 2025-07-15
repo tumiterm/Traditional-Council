@@ -1,0 +1,125 @@
+﻿// <copyright>
+//     Copyright © Forek ICT.
+// </copyright>
+// Created By:      IF Oliphant (on IFOliphantPC)
+// Created Date:    29/05/2025 16:10 PM
+// Purpose:         Defines the ConfigurationsController
+
+#region Usings
+using ForekBase.Application.Common.Interfaces;
+using ForekBase.Application.Service;
+using ForekBase.Application.Service.Municipal;
+using ForekBase.Application.Service.TradCouncil;
+using ForekBase.Application.Service.TraditionalLeaders;
+using ForekBase.Domain.Entities;
+using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.ViewModels.Municipal;
+using ForekBase.Domain.Entities.ViewModels.TradCouncil;
+using ForekBase.Domain.Entities.ViewModels.Village;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.Extensions.Hosting;
+#endregion
+
+namespace ForekBase.Web.Controllers.Handlers.Configs
+{
+    /// <summary>
+    /// Controller responsible for managing system configuration tasks such as initial setup
+    /// for traditional councils, municipalities, wards, chiefs, and headsmen.
+    /// </summary>
+    public class ConfigurationsController : Controller
+    {
+        #region Private Fields
+        private readonly ITraditionalCouncilService _councilService;
+        private readonly IMunicipalityService _municipalityService;
+        private readonly IWardService _wardService;
+        private readonly IHeadsmenService _headsmenService;
+        private ILogger<ConfigurationsController> _logger;
+        public readonly IUnitOfWork _unitOfWork;
+        #endregion
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ConfigurationsController"/> class.
+        /// </summary>
+        /// <param name="councilService">Service for managing traditional councils.</param>
+        /// <param name="logger">Logger instance for logging activity and errors.</param>
+        /// <param name="unitOfWork">Unit of work for shared data access.</param>
+        /// <param name="municipalityService">Service for managing municipalities.</param>
+        /// <param name="headsmenService">Service for managing headsmen.</param>
+        /// <param name="wardService">Service for managing wards.</param>
+        public ConfigurationsController(ITraditionalCouncilService councilService, ILogger<ConfigurationsController> logger, IUnitOfWork unitOfWork, IMunicipalityService municipalityService, IHeadsmenService headsmenService, IWardService wardService)
+        {
+            _councilService = councilService ?? throw new ArgumentNullException(nameof(councilService));
+            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+            _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+            _municipalityService = municipalityService ?? throw new ArgumentNullException(nameof(municipalityService));
+            _headsmenService = headsmenService ?? throw new ArgumentNullException(nameof(headsmenService));
+            _wardService = wardService ?? throw new ArgumentNullException(nameof(wardService));
+        }
+
+        /// <summary>
+        /// Loads the Initial Setup view with the necessary reference data.
+        /// </summary>
+        /// <returns>The InitialSetup view populated with select lists.</returns>
+        public async Task<IActionResult> InitialSetup()
+        {
+            try
+            {
+                var traditionalCouncils = await _councilService.GetTraditionalCouncilsAsync();
+                var chiefs = await _unitOfWork.Chief.GetAllAsync<Chief>();
+                var municipalities = await _municipalityService.GetAllMunicipalities();
+                var headsmen = await _headsmenService.GetHeadsmenAsync();
+                var wards = await _wardService.GetAllWardsAsync();
+
+                ViewBag.TraditionalCouncilId = CreateSelectList(traditionalCouncils,
+                        c => c.Id.ToString(),
+                        c => $"{c.Name} | {c.Province} | <<{c.Municipality.Name}>>");
+
+                ViewBag.ChiefId = CreateSelectList(chiefs,
+                    c => c.Id.ToString(),
+                    c => $"{c.Title} {c.Name} {c.LastName} <<Since {c.InstalledDate.ToShortDateString()}>>");
+
+                ViewBag.MunicipalityId = CreateSelectList(municipalities,
+                    c => c.Id.ToString(),
+                    c => $"{c.Name} Municipality | {c.Province}");
+
+                ViewBag.HeadsmenId = CreateSelectList(headsmen,
+                    h => h.Id.ToString(),
+                    h => $"{h.Title} {h.FullName} - {h.LastName}");
+
+                ViewBag.WardId = CreateSelectList(wards,
+                    w => w.Id.ToString(),
+                    w => $"{w.Description} | <<{w.Municipality.Name} Municipality>>");
+
+                return View();
+            }
+            catch(Exception ex)
+            {
+                _logger.LogError(ex, "Failed to load Initial Setup configuration view.");
+                return View("Error", new { message = "An error occurred while loading configuration setup." });
+            }
+        }
+
+        #region Private Methods
+
+        /// <summary>
+        /// Generates a SelectList for dropdowns using a collection of items and selector functions.
+        /// </summary>
+        /// <typeparam name="T">The type of the items in the list.</typeparam>
+        /// <param name="items">The source collection of items.</param>
+        /// <param name="valueSelector">Function to extract the value field.</param>
+        /// <param name="textSelector">Function to extract the display text.</param>
+        /// <returns>A SelectList to be used in a dropdown.</returns>
+        private static SelectList CreateSelectList<T>(IEnumerable<T> items,Func<T, string> valueSelector,Func<T, string> textSelector)
+        {
+            var selectListItems = items.Select(item => new SelectListItem
+            {
+                Value = valueSelector(item),
+                Text = textSelector(item)
+            });
+
+            return new SelectList(selectListItems, "Value", "Text");
+        }
+        #endregion
+    }
+}

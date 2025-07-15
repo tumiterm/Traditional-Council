@@ -1,0 +1,99 @@
+﻿@using ForekBase.Domain.Entities.Enums
+@model ForekBase.Domain.Entities.ViewModels.Projects.ProjectSubcontractorViewModel
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">Add Project Subcontractor Details</h6>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-2 m-2">
+                    <form role="form" asp-action="AddProjectSubcontractor" method="post">
+                        <div class="row">
+                            <!-- Project and ServiceProvider dropdowns -->
+                            <div class="col-md-6 mb-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <select asp-for="ProjectId" class="form-control" asp-items="@ViewBag.ProjectId" required>
+                                        <option value="">Select Applicable Project</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <select asp-for="ServiceProviderId" class="form-control" asp-items="@ViewBag.ServiceProviderId" required>
+                                        <option value="">Select Service Provider</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Work details -->
+                            <div class="col-md-6 mb-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Type of Work</label>
+                                    <input asp-for="TypeOfWork" type="text" class="form-control" required />
+                                </div>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Number of People to Hire</label>
+                                    <input asp-for="NumberOfPeopleToHire" type="number" class="form-control" required />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Save</button>
+                            <button type="reset" class="btn bg-gradient-warning"><i class="fa fa-undo"></i> Reset</button>
+                            <a asp-action="Index" class="btn bg-gradient-danger float-end"><i class="fa fa-window-close"></i> Exit</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@* <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+<script>
+    let opportunityIndex = 1;
+
+    document.getElementById("addOpportunity").addEventListener("click", function () {
+        const container = document.getElementById("opportunityContainer");
+
+        const template = `
+                                <div class="row opportunity-item mb-3">
+                                    <div class="col-md-3">
+                                        <div class="input-group input-group-outline mb-3">
+                                            <input name="Opportunities[${opportunityIndex}].Title" class="form-control" placeholder="Title" required />
+                                    </div>
+                                  </div>
+                                    <div class="col-md-3">
+                                     <div class="input-group input-group-outline mb-3">
+                                        <input name="Opportunities[${opportunityIndex}].Quantity" type="number" class="form-control" placeholder="Number of People" required />
+                                    </div>
+                                         </div>
+                                    <div class="col-md-3">
+                                      <div class="input-group input-group-outline mb-3">
+                                        <input name="Opportunities[${opportunityIndex}].Requirements" class="form-control" placeholder="Requirements" />
+                                    </div>
+                                        </div>
+                                    <div class="col-md-1 d-flex align-items-center">
+                                        <button type="button" class="btn btn-danger btn-sm remove-opportunity" title="Remove"><i class="fa fa-trash"></i></button>
+                                    </div>
+                                </div>
+                            `;
+
+        container.insertAdjacentHTML('beforeend', template);
+        opportunityIndex++;
+    });
+
+    document.addEventListener("click", function (e) {
+        if (e.target.closest(".remove-opportunity")) {
+            e.target.closest(".opportunity-item").remove();
+        }
+    });
+</script> *@
+

@@ -1,14 +1,20 @@
-﻿using ForekBase.Domain.Entities.Enums;
+﻿// <copyright>
+//     Copyright © Forek ICT.
+// </copyright>
+// Created By:      IF Oliphant (on IFOliphantPC)
+// Created Date:    25/May/2025 17:05 PM
+// Purpose:         Defines the TraditionalCouncilMember ViewModel
+
+#region Usings
+using ForekBase.Domain.Entities.Enums;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+#endregion
 
 namespace ForekBase.Domain.Entities.ViewModels
 {
     public record TraditionalCouncilMemberViewModel
     {
+        public string Name { get; set; }
         public Guid TraditionalCouncilId { get; set; }
 
         /// <summary>

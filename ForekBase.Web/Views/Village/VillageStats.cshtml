@@ -1,0 +1,270 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Village Statistics Dashboard</title>
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+
+        .stat-card {
+            background-color: whitesmoke; /* softer grayish-white */
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 100%;
+            border-top-width: 2px;
+            border-top-color: black
+        }
+
+        .stat-info {
+            flex-grow: 1;
+        }
+
+        .stat-icon {
+            width: 50px;
+            height: 50px;
+            background-color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            color: #333;
+        }
+
+        h6 {
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+            color: black;
+        }
+
+        h4 {
+            margin: 0;
+            font-weight: 600;
+/*             color: white;
+ */        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid py-2">
+        <div class="row">
+            <div class="col-12">
+                <div class="card my-4">
+                    <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                        <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                            <h6 class="text-white text-capitalize ps-3">Village Statistics for - Boipatong Cultural Village</h6>
+                        </div>
+                    </div>
+                    <div class="card-body px-0 pb-2 m-2">
+                        <div class="row">
+                            <div class="row g-3">
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <div class="stat-info">
+                                            <h6>Total Population</h6>
+                                            <h4>1,234</h4>
+                                        </div>
+                                        <div class="stat-icon"><i class="fas fa-users"></i></div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <div class="stat-info">
+                                            <h6>Youth (≤35)</h6>
+                                            <h4>456</h4>
+                                        </div>
+                                        <div class="stat-icon"><i class="fas fa-child"></i></div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <div class="stat-info">
+                                            <h6>Children (≤12)</h6>
+                                            <h4>145</h4>
+                                        </div>
+                                        <div class="stat-icon"><i class="fas fa-baby"></i></div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <div class="stat-info">
+                                            <h6>Elderly (>60)</h6>
+                                            <h4>612</h4>
+                                        </div>
+                                        <div class="stat-icon"><i class="fas fa-user"></i></div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <div class="stat-info">
+                                            <h6>Young Adults (>=18 & <=35)</h6>
+                                            <h4>128</h4>
+                                        </div>
+                                        <div class="stat-icon"><i class="fas fa-female"></i></div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <div class="stat-info">
+                                            <h6>Adults (>= 36 and <= 60)</h6>
+                                            <h4>365</h4>
+                                        </div>
+                                        <div class="stat-icon"><i class="fas fa-female"></i></div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <div class="stat-info">
+                                            <h6>Females</h6>
+                                            <h4>622</h4>
+                                        </div>
+                                        <div class="stat-icon"><i class="fas fa-female"></i></div>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <div class="stat-info">
+                                            <h6>Males</h6>
+                                            <h4>514</h4>
+                                        </div>
+                                        <div class="stat-icon"><i class="fas fa-male"></i></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <div class="stat-info">
+                                            <h6>Eligible to vote</h6>
+                                            <h4>1002</h4>
+                                        </div>
+                                        <div class="stat-icon"><i class="fas fa-id-card"></i></div>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <div class="stat-info">
+                                            <h6>Total Foreigners</h6>
+                                            <h4>1002</h4>
+                                        </div>
+                                        <div class="stat-icon"><i class="fas fa-id-card"></i></div>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <div class="stat-info">
+                                            <h6>People with disabilities</h6>
+                                            <h4>1002</h4>
+                                        </div>
+                                        <div class="stat-icon"><i class="fas fa-wheelchair"></i></div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <div class="stat-info">
+                                            <h6>People with Chronic Illnesses</h6>
+                                            <h4>1002</h4>
+                                        </div>
+                                        <div class="stat-icon"><i class="fas fa-disease"></i></div>
+                                    </div>
+                                </div>
+
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <div class="stat-info">
+                                            <h6>Completed High School</h6>
+                                            <h4>320</h4>
+                                        </div>
+                                        <div class="stat-icon"><i class="fas fa-user-graduate"></i></div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <div class="stat-info">
+                                            <h6>Tertiary Qualified</h6>
+                                            <h4>89</h4>
+                                        </div>
+                                        <div class="stat-icon"><i class="fas fa-university"></i></div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <div class="stat-info">
+                                            <h6>Dropped Out</h6>
+                                            <h4>89</h4>
+                                        </div>
+                                        <div class="stat-icon"><i class="fas fa-university"></i></div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <div class="stat-info">
+                                            <h6>No formal education</h6>
+                                            <h4>89</h4>
+                                        </div>
+                                        <div class="stat-icon"><i class="fas fa-university"></i></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                                <div class="row g-3">
+                                    <div class="col-md-3">
+                                        <div class="stat-card">
+                                            <div class="stat-info">
+                                                <h6>Married</h6>
+                                                <h4>150</h4>
+                                            </div>
+                                            <div class="stat-icon"><i class="fas fa-ring"></i></div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="stat-card">
+                                            <div class="stat-info">
+                                                <h6>Single</h6>
+                                                <h4>300</h4>
+                                            </div>
+                                            <div class="stat-icon"><i class="fas fa-user"></i></div>
+                                        </div>
+                                    </div>
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <div class="stat-info">
+                                            <h6>Divorced</h6>
+                                            <h4>300</h4>
+                                        </div>
+                                        <div class="stat-icon"><i class="fas fa-user"></i></div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <div class="stat-info">
+                                            <h6>Misconduct Reports</h6>
+                                            <h4>12</h4>
+                                        </div>
+                                        <div class="stat-icon"><i class="fas fa-gavel"></i></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Bootstrap JS -->
+</body>
+</html>

@@ -42,27 +42,18 @@ namespace ForekBase.Domain.Entities
         /// Gets or sets the Gender of the Chief.
         /// </summary>
         public eGender Gender { get; set; }
+        public DateTime InstalledDate { get; set; }
+        public bool IsGovernmentRecognized { get; set; }
+        public DateTime? RecognitionDate { get; set; }
+        public string ClanName { get; set; }
+        public string Lineage { get; set; }
+        public eAppointmentStatus AppointmentStatus { get; set; }
+        public List<Headsman> Headmen { get; set; } = new();
 
         /// <summary>
         /// Gets or sets the Tribe of the Chief.
         /// </summary>
         public eTribes Tribe { get; set; }
-
-        /// <summary>
-        /// Gets or sets the collection of villages the Chief oversees.
-        /// </summary>
-        public List<Village> Villages { get; set; } = new List<Village>();
-
-		/// <summary>
-		/// Gets the total hectares of land managed by the Chief across all villages.
-		/// </summary>
-		public double TotalLandHectares => Villages.Sum(v => v.LandHectares);
-
-		/// <summary>
-		/// Gets the total population across all villages the Chief oversees.
-		/// </summary>
-		public int TotalPopulation => Villages.Sum(v => v.Population);
-
         public string Biography { get; set; }
 
         #region IEntity

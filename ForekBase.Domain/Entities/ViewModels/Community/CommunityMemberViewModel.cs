@@ -96,13 +96,6 @@ namespace ForekBase.Domain.Entities.ViewModels.Community
         /// </summary>
         public string Country { get; set; }
 
-        // ----- Related References -----
-
-        /// <summary>
-        /// Gets or sets the identifier of the family this community member belongs to.
-        /// </summary>
-        public Guid FamilyId { get; set; }
-
         /// <summary>
         /// Gets or sets the identifier of the spouse of this community member, if any.
         /// </summary>
@@ -143,7 +136,6 @@ namespace ForekBase.Domain.Entities.ViewModels.Community
         /// </summary>
         public int YearOfOccupancy { get; set; }
 
-
         /// <summary>
         /// Gets or sets the occupation of the community member.
         /// </summary>
@@ -175,6 +167,16 @@ namespace ForekBase.Domain.Entities.ViewModels.Community
         /// Gets or sets the high school name of the community member.
         /// </summary>
         public string HighSchoolName { get; set; }
+        public Guid WardId { get; set; }
+        public Ward Ward { get; set; }
+        public Guid VillageId { get; set; }
+        public Entities.Village Village { get; set; }
+        public Qualification Qualification { get; set; }
+
+        /// <summary>
+        /// Indicates whether the community member is deceased.
+        /// </summary>
+        public bool IsDeceased { get; set; } = false;
 
 
     }

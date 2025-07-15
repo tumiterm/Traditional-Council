@@ -1,0 +1,350 @@
+﻿@model ForekBase.Domain.Entities.ViewModels.CemeteryViewModel
+@using ForekBase.Domain.Entities.Enums
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">Burial Management Section</h6>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-2 m-2">
+                    <div class="container mt-4">
+                        <div class="row g-3">
+
+                            <!-- Cemeteries -->
+                            <div class="col-6 col-md-3">
+                                <div class="d-flex justify-content-between align-items-center p-3 rounded shadow-sm bg-white border">
+                                    <div class="d-flex align-items-center">
+                                        <i class="fas fa-tree fa-lg text-success me-3"></i>
+                                        <div>
+                                            <div class="fw-bold small text-success">Cemeteries</div>
+                                            <div class="fs-5 text-dark">12</div>
+                                        </div>
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#cemeteryBackdrop">
+                                        <i class="fas fa-cog text-success"> Manage</i>
+                                    </button>
+                                </div>
+                            </div>
+                            <!-- Burial Sites -->
+                            <div class="col-6 col-md-3">
+                                <div class="d-flex justify-content-between align-items-center p-3 rounded shadow-sm bg-white border">
+                                    <div class="d-flex align-items-center">
+                                        <i class="fas fa-cross fa-lg text-primary me-3"></i>
+                                        <div>
+                                            <div class="fw-bold small text-danger">Burial Sites</div>
+                                            <div class="fs-5 text-dark">234</div>
+                                        </div>
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#burialSiteBackdrop">
+                                        <i class="fas fa-cog text-danger"> Manage</i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Death Reports -->
+                            <div class="col-6 col-md-3">
+                                <div class="d-flex justify-content-between align-items-center p-3 rounded shadow-sm bg-white border">
+                                    <div class="d-flex align-items-center">
+                                        <i class="fas fa-skull-crossbones fa-lg text-danger me-3"></i>
+                                        <div>
+                                            <div class="fw-bold small text-danger">Death Reports</div>
+                                            <div class="fs-5 text-dark">19</div>
+                                        </div>
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deathReportBackdrop">
+                                        <i class="fas fa-cog text-danger"> Manage</i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Yard Approvals -->
+                            <div class="col-6 col-md-3">
+                                <div class="d-flex justify-content-between align-items-center p-3 rounded shadow-sm bg-white border">
+                                    <div class="d-flex align-items-center">
+                                        <i class="fas fa-home fa-lg text-warning me-3"></i>
+                                        <div>
+                                            <div class="fw-bold small text-warning">Yard-Burials</div>
+                                            <div class="fs-5 text-dark">7</div>
+                                        </div>
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-warning">
+                                        <i class="fas fa-cog text-warning"> Manage</i>
+                                    </button>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                    <div class="container mt-4">
+                        <div class="p-4 mb-3 bg-white border rounded shadow-sm">
+                            <h5 class="mb-2">Cemetery & Burial Management</h5>
+                            <p class="mb-0 text-muted">
+                                This module allows you to configure and manage <strong>cemeteries</strong>, assign and track <strong>burial sites</strong>,
+                                and <strong>report deaths</strong> within your community. You can also review yard burial requests and issue approvals.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="cemeteryBackdrop" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="staticBackdropLabel">Cemetery Management</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+             <form role="form" method="post" asp-action="CreateCemetery">
+            <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select asp-for="VillageId" required class="form-control Type" asp-items="@ViewBag.VillageId">
+                                    <option selected="selected" value="">Select Applicable Village</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Cemetery</label>
+                                <input asp-for="Name" type="text" class="form-control" required />
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Location Description</label>
+                                <input asp-for="LocationDescription" type="text" class="form-control" />
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Total Capacity</label>
+                                <input asp-for="TotalCapacity" type="text" class="form-control" />
+                            </div>
+                        </div>
+
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Size (Sq Meters)</label>
+                                <input asp-for="SizeSqMeters" type="number" step="0.01" class="form-control" />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Plots Allocated</label>
+                                <input asp-for="PlotsAllocated" type="number" class="form-control" />
+                            </div>
+                        </div>
+
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select asp-for="CemeteryType" required class="form-control Type" asp-items="Html.GetEnumSelectList<eCemeteryType>()">
+                                    <option selected="selected" value="">Cemetery Type</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Established Date</label>
+                                <input asp-for="EstablishedDate" type="date" class="form-control" />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" asp-for="IsRegisteredWithMunicipality" />
+                                <label class="form-check-label">Registered with Municipality</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Contact Person</label>
+                                <input asp-for="ContactPerson" type="text" class="form-control" />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Contact Number</label>
+                                <input asp-for="ContactNumber" type="number" class="form-control" />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Burial Fee</label>
+                                <input asp-for="BurialFee" type="number" step="0.01" class="form-control" />
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                @*                                     <label class="form-label">Remarks</label>
+                                *@                                    <textarea asp-for="Remarks" class="form-control" rows="2" placeholder="Add remarks here..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+            </div>
+            <div class="modal-footer">
+                 <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Save</button>
+                <button type="button" class="btn btn-danger" data-bs-dismiss="modal"><i class="fa fa-window-close"></i> Close</button>
+            </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="burialSiteBackdrop" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="staticBackdropLabel">Cemetery Management</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form role="form" method="post" asp-action="AddBurialSite" asp-controller="BurialSite">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="CemeteryId" required class="form-control Type" asp-items="@ViewBag.CemeteryId">
+                                    <option selected="selected" value="">Select Cemetery</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Plot Number</label>
+                                <input name="PlotNumber" type="text" class="form-control" required />
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Price</label>
+                                <input name="Price" autocomplete="off" type="text" class="form-control" />
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Section" required class="form-control Type" asp-items="Html.GetEnumSelectList<eBurialSection>()">
+                                    <option selected="selected" value="">Select Burial Section</option>
+                                </select>
+                            </div>
+                        </div>                 
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Save</button>
+                    <button type="button" class="btn btn-danger" data-bs-dismiss="modal"><i class="fa fa-window-close"></i> Close</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="deathReportBackdrop" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="staticBackdropLabel">Report a deceased</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form role="form" method="post" asp-action="LogDeathReport" asp-controller="DeathReport">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="CommunityMemberId" required class="form-control Type" asp-items="@ViewBag.CommunityMemberId">
+                                    <option selected="selected" value="">Select Community Member</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="ServiceProvidersId" required class="form-control Type" asp-items="@ViewBag.ServiceProvidersId">
+                                    <option selected="selected" value="">Select Funeral Palour</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-static mb-3">
+                                <label>Date of Death</label>
+                                <input name="DateOfDeath" type="date" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-static mb-3">
+                                <label>Burial Date</label>
+                                <input name="BurialDate" type="date" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="BurialPreference" required class="form-control Type" asp-items="Html.GetEnumSelectList<eBurialPreference>()">
+                                    <option selected="selected" value="">Select Burial Preference</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="BurialType" required class="form-control Type" asp-items="Html.GetEnumSelectList<eBurialType>()">
+                                    <option selected="selected" value="">Select Burial Type</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="BurialSiteId" required class="form-control Type" asp-items="@ViewBag.BurialSiteId">
+                                    <option selected="selected" value="">Select Burial Site</option>
+                                </select>
+                            </div>
+                        </div>
+
+
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                @*                                     <label class="form-label">Remarks</label>
+                                *@                                    <textarea name="Notes" class="form-control" rows="2" placeholder="Add any additional notes here..."></textarea>
+                            </div>
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                @*                                     <label class="form-label">Remarks</label>
+                                *@                                    <textarea name="CeremonyDetails" class="form-control" rows="2" placeholder="Add any funeral information here..."></textarea>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Save</button>
+                    <button type="button" class="btn btn-danger" data-bs-dismiss="modal"><i class="fa fa-window-close"></i> Close</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+
+

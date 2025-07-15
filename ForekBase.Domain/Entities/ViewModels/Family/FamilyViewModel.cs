@@ -37,6 +37,9 @@ namespace ForekBase.Domain.Entities.ViewModels.Family
         /// </summary>
         public Guid VillageId { get; set; }
 
+        public Entities.Village Village { get; set; }
+
+
         /// <summary>
         /// Gets or sets the description of the family's ancestral origin, if available.
         /// </summary>

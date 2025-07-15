@@ -1,0 +1,159 @@
+﻿@model ForekBase.Domain.Entities.ViewModels.Projects.ProjectSubcontractorViewModel;
+@using ForekBase.Domain.Entities.Enums
+
+
+<div class="container-fluid py-2">
+    <div class="col-md-12 mt-4">
+        <div class="card">
+            <div class="card-header pb-0 px-3">
+                <h6 class="mb-0">Project Subcontractor Details</h6>
+            </div>
+            <div class="card-body pt-4 p-3">
+                <ul class="list-group">
+                    <li class="list-group-item border-0 d-flex p-4 mb-2 bg-gray-100 border-radius-lg">
+                        <div class="d-flex flex-column">
+                            <h6 class="mb-3 text-sm">@Model.ServiceProvider.Name (@Model.ServiceProvider.BusinessType Business Type)</h6>
+                            <span class="mb-2 text-xs">Project: <span class="text-dark font-weight-bold ms-sm-2">@Model.Project.Name</span></span>
+                            <span class="mb-2 text-xs">Openings: <span class="text-dark ms-sm-2 font-weight-bold"></span>@Model.NumberOfPeopleToHire</span>
+                            <span class="mb-2 text-xs">Work Type: <span class="text-dark ms-sm-2 font-weight-bold">@Model.TypeOfWork</span></span>
+                            <span class="mb-2 text-xs">IsActive?: <span class="text-dark ms-sm-2 font-weight-bold">@Model.Project.IsActive</span></span>
+
+                        </div>
+                        <div class="ms-auto text-end">
+                            <a class="btn btn-link text-danger text-gradient px-3 mb-0" href="javascript:;"><i class="material-symbols-rounded text-sm me-2">delete</i>Delete</a>
+                            <a class="btn btn-link text-dark px-3 mb-0" data-bs-toggle="modal" data-bs-target="#opportunitiesModal"><i class="fa fa-plus-circle"></i> Add</a>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="container-fluid py-2">
+    <div class="col-md-12 mt-4">
+        <div class="card">
+            <div class="card-header pb-0 px-3">
+                <h6 class="mb-0">Project Creation Details</h6>
+            </div>
+            <div class="card-body pt-4 p-3">
+                <ul class="list-group">
+                    <li class="list-group-item border-0 d-flex p-4 mb-2 bg-gray-100 border-radius-lg">
+                        <div class="d-flex flex-column">
+                            <span class="mb-2 text-xs">Project Started On: <span class="text-dark font-weight-bold ms-sm-2">@Model.Project.CreatedOn</span></span>
+                            <span class="mb-2 text-xs">Project Manager: <span class="text-dark ms-sm-2 font-weight-bold">@Model.Project.ProjectManager (@Model.Project.ProjectManagerCellphone)</span></span>
+                            <span class="mb-2 text-xs">Project Budget: <span class="text-dark ms-sm-2 font-weight-bold">R @Model.Project.Budget</span></span>
+                            <span class="mb-2 text-xs">More Info: <span class="text-dark ms-sm-2 font-weight-bold">@Model.Project.Description</span></span>
+                        </div>
+                        <div class="ms-auto text-end">
+                            <a class="btn btn-link text-danger text-gradient px-3 mb-0" href="javascript:;"><i class="material-symbols-rounded text-sm me-2">delete</i>Delete</a>
+                            <a class="btn btn-link text-dark px-3 mb-0" href="javascript:;"><i class="material-symbols-rounded text-sm me-2">edit</i>Edit</a>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="modal fade" id="opportunitiesModal" tabindex="-1" role="dialog" aria-labelledby="councilModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <form asp-action="AddProjectOpportunity" asp-controller="Project">
+            <div class="modal-content">
+                <div class="modal-header" style="background-color: darkblue">
+                    <h5 class="modal-title text-white font-weight-normal" id="councilModalLabel">Add Opportunities for - @Model.Project.Name</h5>
+                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="ProjectId" required class="form-control Type" asp-items="@ViewBag.ProjectId">
+                                    <option selected="selected" value="">Select Applicable Project</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="ProjectSubcontractorId" required class="form-control Type" asp-items="@ViewBag.ProjectSubcontractorId">
+                                    <option selected="selected" value="">Select Project Subcontractor</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Opportunity Name</label>
+                                <input name="Name" type="text" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Type" required class="form-control Type" asp-items="Html.GetEnumSelectList<eOpportunityType>()">
+                                    <option selected="selected" value="">Select Opportunity Type</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Duration (Months)</label>
+                                <input name="Duration" type="number" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">No. of Posts</label>
+                                <input name="AvailableSlots" type="number" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-static mb-3">
+                                <label>Deadline</label>
+                                <input name="Deadline" type="date" required class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-static mb-3">
+                                <label>Start Date</label>
+                                <input name="StartDate" type="date" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-static mb-3">
+                                <label>End Date</label>
+                                <input name="EndDate" type="date" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    @*                                     <label class="form-label">About Village</label>
+                                    *@                                    <textarea name="Description" type="text" class="form-control" placeholder="Add requirements here...." style="text-wrap:normal" type="text"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn bg-gradient-primary">Save changes</button>
+                </div>
+
+            </div>
+        </form>
+    </div>
+</div>

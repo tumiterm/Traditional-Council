@@ -7,11 +7,13 @@
 
 #region Usings
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities.ViewModels.Community;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 #endregion
 
@@ -49,5 +51,27 @@ namespace ForekBase.Application.Service.Community
         /// Deletes a community member from the system.
         /// </summary>
         Task<bool> DeleteCommunityMemberAsync(Guid id);
+
+        /// <summary>
+        /// Updates an existing community member asynchronously.
+        /// </summary>
+        /// <param name="communityMemberViewModel">The community member view model containing updated community member details.</param>
+        /// <returns>
+        /// A <see cref="ValidationResponse"/> indicating the result of the operation, including any validation errors.
+        /// </returns>
+        Task<ValidationResponse> UpdateCommunityMemberAsync(CommunityMemberViewModel communityMemberViewModel);
+
+        /// <summary>
+        /// Asynchronously retrieves a collection of all contact information.
+        /// </summary>
+        /// <returns>
+        /// A task that represents the asynchronous operation. The task result contains a collection of <see cref="ContactViewModel"/> instances.
+        /// </returns>
+        Task<ICollection<ContactViewModel>> GetAllContactInfoAsync();
+
+        /// <summary>
+        /// Retrieves a simplified list of community members for dropdown usage.
+        /// </summary>
+        Task<IEnumerable<SelectViewModel>> GetCommunityMembersForSelectAsync(CancellationToken cancellationToken = default);
     }
 }

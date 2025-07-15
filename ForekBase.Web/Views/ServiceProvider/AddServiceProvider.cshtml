@@ -1,0 +1,109 @@
+﻿@using ForekBase.Domain.Entities.Enums
+@model ForekBase.Domain.Entities.ViewModels.ServiceProviderViewModel
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">Registration of a Service Provider</h6>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-2 m-2">
+                    <form role="form" asp-action="AddServiceProvider" enctype="multipart/form-data">
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Service Provider Name</label>
+                                    <input asp-for="Name" type="text" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="ServiceProviderType" required class="form-control Type" asp-items="Html.GetEnumSelectList<eServiceProviderType>()">
+                                        <option selected="selected" value="">Select Service Provider Type</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Year(s) of Experience</label>
+                                    <input asp-for="YearsOfExperience" type="number" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="form-group form-file-upload form-file-simple mb-3">
+                                    <input readonly type="text" class="form-control inputFileVisible" placeholder="Upload Permit">
+                                    <input name="PermitFile" type="file" class="inputFileHidden">
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="BusinessType" required class="form-control Type" asp-items="Html.GetEnumSelectList<eBusinessType>()">
+                                        <option selected="selected" value="">Select Service Provider Business Type</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Registration Number</label>
+                                    <input asp-for="RegistrationNumber" type="text" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Contact Person</label>
+                                    <input asp-for="ContactPerson" type="text" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Cellphone Number</label>
+                                    <input asp-for="PrimaryCellphoneNumber" type="number" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Alternative Number</label>
+                                    <input asp-for="SecondaryCellphoneNumber" type="number" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Email Address</label>
+                                    <input asp-for="Email" type="email" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-12">
+                                <div class="input-group input-group-outline mb-3">
+                                    <div class="input-group input-group-outline mb-3">
+                                        @*                                     <label class="form-label">About Village</label>
+                                        *@                                    <textarea asp-for="Description" type="text" class="form-control" placeholder="Add service provided and details about the types of services offered here...." style="text-wrap:normal" type="text"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Save</button>
+                            <button type="reset" class="btn bg-gradient-warning"><i class="fa fa-undo"></i> Reset</button>
+                            <button type="reset" class="btn bg-gradient-danger float-end"><i class="fa fa-window-close"></i> Exit</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

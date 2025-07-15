@@ -1,0 +1,118 @@
+﻿@model IEnumerable<ForekBase.Domain.Entities.ViewModels.BurialSiteViewModel>
+
+<style>
+    .plot-tile {
+        width: 60px;
+        height: 60px;
+        margin: 5px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.9rem;
+        font-weight: bold;
+        border-radius: 5px;
+        color: #fff;
+    }
+
+    .plot-available {
+        background-color: #28a745; /* Green */
+    }
+
+    .plot-reserved {
+        background-color: #dc3545; /* Red */
+    }
+
+    .plot-used {
+        background-color: #6c757d; /* Gray */
+    }
+
+    .plot-container {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+    }
+
+    .legend span {
+        display: inline-block;
+        width: 15px;
+        height: 15px;
+        margin-right: 5px;
+        border-radius: 3px;
+    }
+</style>
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">@Model.First().Cemetery.Name - Burial Sites</h6>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-2 m-2">
+                    <div class="container mt-4">
+                        <!-- Legend -->
+                        <div class="mb-3">
+                            <strong>Legend:</strong>
+                            <span class="legend">
+                                <span style="background-color:#28a745;"></span> Available
+                                <span class="ms-3" style="background-color:#dc3545;"></span> Reserved
+                                <span class="ms-3" style="background-color:#6c757d;"></span> Sold
+                            </span>
+                        </div>
+
+                        <!-- Section: Children -->
+                        <h6 class="mb-2">Children Section</h6>
+                        <div class="plot-container mb-4">
+                            @foreach (var plot in Model.Where(p => p.PlotNumber.StartsWith("A")))
+                            {
+                                var statusClass = plot.BurialPlotStatus.ToString() switch
+                                {
+                                    "Available" => "plot-available",
+                                    "Reserved" => "plot-reserved",
+                                    "Sold" => "plot-used",
+                                    _ => "plot-available"
+                                };
+                                <div class="plot-tile @statusClass">@plot.PlotNumber</div>
+                            }
+                        </div>
+
+                        <!-- Section: Adults -->
+                        <h6 class="mb-2">Adult Section</h6>
+                        <div class="plot-container mb-4">
+                            @foreach (var plot in Model.Where(p => p.PlotNumber.StartsWith("B")))
+                            {
+                                var statusClass = plot.BurialPlotStatus.ToString() switch
+                                {
+                                    "Available" => "plot-available",
+                                    "Reserved" => "plot-reserved",
+                                    "Sold" => "plot-used",
+                                    _ => "plot-available"
+                                };
+                                <div class="plot-tile @statusClass">@plot.PlotNumber</div>
+                            }
+                        </div>
+
+                        <!-- Section: VIP -->
+                        <h6 class="mb-2">VIP Section</h6>
+                        <div class="plot-container">
+                            @foreach (var plot in Model.Where(p => p.PlotNumber.StartsWith("C")))
+                            {
+                                var statusClass = plot.BurialPlotStatus.ToString() switch
+                                {
+                                    "Available" => "plot-available",
+                                    "Reserved" => "plot-reserved",
+                                    "Sold" => "plot-used",
+                                    _ => "plot-available"
+                                };
+                                <div class="plot-tile @statusClass">@plot.PlotNumber</div>
+                            }
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

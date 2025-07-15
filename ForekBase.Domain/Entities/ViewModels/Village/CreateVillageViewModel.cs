@@ -50,17 +50,15 @@ namespace ForekBase.Domain.Entities.ViewModels.Village
         /// <summary>
         /// Gets or sets the Headsman appointed to the Village.
         /// </summary>
-        public List<Headsman> Headsman { get; set; } = new();
+        public Headsman Headsman { get; set; } = new();
+        public Guid HeadsmenId { get; set; }
 
         /// <summary>
         /// Gets or sets the Traditional Council appointed to the Village.
         /// </summary>
         public TraditionalCouncil TraditionalCouncil { get; set; }
+        public Guid TraditionalCouncilId { get; set; }
 
-        /// <summary>
-        /// Gets or sets the families on the Village.
-        /// </summary>
-        public List<Entities.Family> Family { get; set; } = new();
 
         /// <summary>
         /// Gets or sets the Code.

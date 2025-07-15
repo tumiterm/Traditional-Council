@@ -1,0 +1,140 @@
+﻿@model ForekBase.Domain.Entities.ViewModels.CommunityMemberResidenceLetterViewModel
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Proof of Residence</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 40px;
+            color: #333;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid #ccc;
+            padding-bottom: 10px;
+            margin-bottom: 30px;
+        }
+
+        .header-block {
+            display: flex;
+            align-items: flex-start;
+        }
+
+        .logo {
+            height: 80px;
+            margin-right: 15px;
+        }
+
+        .info {
+            font-size: 14px;
+            max-width: 220px;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 28px;
+            text-transform: uppercase;
+            margin-bottom: 40px;
+        }
+
+        .content {
+            font-size: 16px;
+            line-height: 1.7;
+        }
+
+        .highlight {
+            font-weight: bold;
+        }
+
+        .signature {
+            margin-top: 60px;
+            font-size: 14px;
+        }
+
+        footer {
+            border-top: 1px solid #ccc;
+            margin-top: 60px;
+            padding-top: 20px;
+            font-size: 12px;
+            text-align: center;
+            color: #777;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <!-- Municipality Logo & Info (Left) -->
+        <div class="header-block">
+            <img src="~/Logos/@(Model.MunicipalLogo ?? "tshwane3.png")" alt="Municipality Logo" />
+            <div class="info">
+                <strong>@Model.MunicipalityName</strong><br />
+                123 Unity Street, Makholokoeng<br />
+                Phone: 012 345 6789<br />
+                Email: info@makholokoeng.gov.za
+            </div>
+        </div>
+
+        <!-- Tribal Council Logo & Info (Right) -->
+        <div class="header-block">
+            <div class="info" style="text-align: right;">
+                <strong>Makholokoeng Tribal Council</strong><br />
+                Stand 456, Royal Kraal<br />
+                Phone: 010 111 2222<br />
+                Email: royalcouncil@makholokoeng.org
+            </div>
+            <img src="~/Logos/@(Model.MunicipalLogo ?? "tshwane3.png")" alt="Municipality Logo" />
+        </div>
+    </header>
+
+    <h1>Proof of Residence</h1>
+
+    <div class="content">
+        <p>To whom it may concern,</p>
+
+        <p>
+            This letter serves to confirm that <span class="highlight">@Model.FullName</span>,
+            holder of South African ID number <span class="highlight">@Model.IDNumber</span>, is a resident
+            within Ward <span class="highlight">12</span> under the jurisdiction of
+            <span class="highlight">@Model.MunicipalityName</span>.
+        </p>
+
+        <p>The resident currently resides at:</p>
+
+        <p>
+            <span class="highlight">@Model.AddressLine1</span><br />
+            <span class="highlight">@Model.AddressLine2</span><br />
+            <span class="highlight">@Model.PostalCode</span><br />
+            <span class="highlight">@Model.VillageName</span>
+        </p>
+
+        <p>
+            Contact Details:<br />
+            Cellphone: <span class="highlight">082 456 7890</span><br />
+            Email: <span class="highlight">thandeka.ndlovu@example.com</span>
+        </p>
+
+        <p>
+            This proof of residence is issued on request and may be used for any legal or administrative purposes
+            where such confirmation is required.
+        </p>
+    </div>
+
+    <div class="signature">
+        ___________________________<br />
+        Ward Councillor<br />
+        Date: 14 June 2025
+    </div>
+
+    <footer>
+        Makholokoeng Municipality | 123 Unity Street | PO Box 456 | 9700<br />
+        www.makholokoeng.gov.za
+    </footer>
+</body>
+</html>
+

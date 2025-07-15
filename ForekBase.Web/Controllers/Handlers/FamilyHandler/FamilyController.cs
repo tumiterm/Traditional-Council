@@ -72,10 +72,10 @@ namespace ForekBase.Web.Controllers.Handlers.FamilyHandler
                 return View(model);
             }
 
-               var response = await _familyService.AddFamilyAsync(model);
+            var response = await _familyService.AddFamilyAsync(model);
 
-                if(response.IsError)
-                {
+            if (response.IsError)
+            {
                 var errors = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage);
                 _logger.LogError("Validation failed for family registration. Errors: {Errors}", string.Join(", ", errors));
                 TempData["error"] = "Error: Validation Error";
@@ -84,7 +84,7 @@ namespace ForekBase.Web.Controllers.Handlers.FamilyHandler
 
             TempData["success"] = "Family registered successfully!";
 
-            return RedirectToAction(nameof(GetVillageFamilies), new { villageId = model.VillageId});
+            return RedirectToAction(nameof(GetVillageFamilies), new { villageId = model.VillageId });
 
         }
 
@@ -120,13 +120,27 @@ namespace ForekBase.Web.Controllers.Handlers.FamilyHandler
         /// An <see cref="IActionResult"/> that renders the view displaying the filtered list of families.
         /// </returns>
         [HttpGet]
-        public async Task<IActionResult> GetVillageFamilies(Guid villageId,string? familyIdentifier)
+        public async Task<IActionResult> GetVillageFamilies(Guid villageId, string? familyIdentifier)
         {
-            var families = await _familyService.GetFamiliesAsync(villageId == Guid.Empty ? null : villageId,string.IsNullOrWhiteSpace(familyIdentifier) ? null : familyIdentifier.Trim());
+            var families = await _familyService.GetFamiliesAsync(villageId == Guid.Empty ? null : villageId, string.IsNullOrWhiteSpace(familyIdentifier) ? null : familyIdentifier.Trim());
 
             var model = families?.ToList() ?? new List<FamilyViewModel>();
 
             return View(model);
         }
+
+        [HttpGet]
+        public async Task<IActionResult> GetFamilyDetails(Guid familyId)
+        {
+            if(familyId == Guid.Empty)
+            {
+                throw new ArgumentNullException(nameof(familyId));
+            }
+
+            var family = await _familyService.GetFamilyAsync(familyId);
+
+            return View(family);
+        }
+        
     }
 }

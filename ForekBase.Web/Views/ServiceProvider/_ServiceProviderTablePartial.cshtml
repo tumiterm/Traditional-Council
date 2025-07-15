@@ -1,0 +1,155 @@
+﻿@using ForekBase.Domain.Entities.Enums
+@model IEnumerable<ForekBase.Domain.Entities.ViewModels.ServiceProviderViewModel>
+
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">List of Service Providers</h6>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-2">
+                    <div class="table-responsive p-0">
+                        <table class="table align-items-center mb-0" id="forekBaseDT">
+                            <thead>
+                                <tr>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Company</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Type</th>
+                                    <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Status</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Contact</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">File</th>
+                                    <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div class="d-flex px-2 py-1">
+                                                <div class="d-flex flex-column justify-content-center">
+                                                    <h6 class="mb-0 text-sm">@item.Name</h6>
+                                                    <p class="text-xs text-secondary mb-0">(@item.ServiceProviderType)</p>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <p class="text-xs font-weight-bold mb-0">@item.BusinessType</p>
+                                            <p class="text-xs text-secondary mb-0">(@item.RegistrationNumber)</p>
+                                        </td>
+                                        <td class="align-middle text-center text-sm">
+                                            <select class="form-select form-select-sm status-dropdown" name="OperationalStatus" data-id="@item.Id">
+                                                @foreach (var status in Enum.GetValues(typeof(eServiceProviderOperationStatus)))
+                                                {
+                                                    <option value="@status" selected="@(status.ToString() == item.OperationalStatus.ToString() ? "selected" : null)">
+                                                        @status
+                                                    </option>
+
+                                                }
+                                            </select>
+                                        </td>
+
+                                        @* <td class="align-middle text-center text-sm">
+                                            <span class="badge badge-sm bg-gradient-success">@item.OperationalStatus</span>
+                                        </td> *@
+
+                                        <td>
+                                            <div class="d-flex px-2 py-1">
+                                                <div class="d-flex flex-column justify-content-center">
+                                                    <h6 class="mb-0 text-sm">@item.ContactPerson</h6>
+                                                    <p class="text-xs text-secondary mb-0">(@item.ContactDetails.PrimaryCellphoneNumber)</p>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <a asp-action="DownloadMedicalCert" asp-route-file="@item.OperatingLicense">
+                                                <i class="fa fa-download text-danger"></i>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="InitiateBackdrop" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <form role="form" asp-action="UpdateInitiate">
+            <input type="hidden" name="Id" id="Id" />
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title font-weight-normal" id="exampleModalLabel">Update Initiate Information</h5>
+                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Status" required class="form-control Type" asp-items="Html.GetEnumSelectList<eInitiationOutcomes>()">
+                                    <option selected="selected" value="">Select Status</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <input readonly name="FullName" type="text" required autocomplete="off" class="form-control" id="fullNameField">
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <input readonly name="School" type="text" required autocomplete="off" class="form-control" id="schoolField">
+                            </div>
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <input readonly name="IdNumber" type="text" required autocomplete="off" class="form-control" id="idNumberField">
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn bg-gradient-primary">Save changes</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+    $(document).ready(function () {
+        $('.status-dropdown').change(function () {
+            var selectedStatus = $(this).val();
+            var serviceProviderId = $(this).data('id');
+
+            $.ajax({
+                url: '/ServiceProvider/EditServiceProvider',
+                type: 'POST',
+                data: {
+                    id: serviceProviderId,
+                    status: selectedStatus
+                },
+                success: function (response) {
+                    alert('Status updates successfully, an email will be sent to the provider with an update on this.');
+                },
+                error: function () {
+                    alert('Error: Failed to update status. Something went wrong!');
+                }
+            });
+        });
+    });
+</script>
+
+

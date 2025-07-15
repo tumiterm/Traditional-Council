@@ -7,11 +7,18 @@
 
 #region Usings
 using AutoMapper;
+using ForekBase.Domain;
 using ForekBase.Domain.Entities;
+using ForekBase.Domain.Entities.Authentication;
+using ForekBase.Domain.Entities.Finance;
+using ForekBase.Domain.Entities.Trading;
 using ForekBase.Domain.Entities.ViewModels;
+using ForekBase.Domain.Entities.ViewModels.Authentication;
 using ForekBase.Domain.Entities.ViewModels.Community;
 using ForekBase.Domain.Entities.ViewModels.Family;
+using ForekBase.Domain.Entities.ViewModels.Projects;
 using ForekBase.Domain.Entities.ViewModels.TradCouncil;
+using ForekBase.Domain.Entities.ViewModels.Trading;
 using ForekBase.Domain.Entities.ViewModels.Village;
 #endregion
 
@@ -27,26 +34,52 @@ namespace ForekBase.Web.Mappings
         /// </summary>
         public MappingProfiles()
         {
-            /// <summary>Maps from <see cref="Village"/> to <see cref="VillageViewModel"/>.</summary>
             CreateMap<Village, VillageViewModel>();
 
-            /// <summary>Maps from <see cref="CreateVillageViewModel"/> to <see cref="Village"/>.</summary>
             CreateMap<CreateVillageViewModel, Village>();
 
-            /// <summary>Maps from <see cref="UpdateVillageViewModel"/> to <see cref="Village"/>.</summary>
             CreateMap<UpdateVillageViewModel, Village>();
 
-            /// <summary>Maps from <see cref="FamilyViewModel"/> to <see cref="Family"/>.</summary>
             CreateMap<Family, FamilyViewModel>();
 
             CreateMap<DisputeViewModel, Dispute>().ReverseMap();
 
-            /// <summary>Maps from <see cref="TraditionalCouncilViewModel"/> to <see cref="Domain.Entities.TraditionalCouncil"/>.</summary>
-            CreateMap<Domain.Entities.TraditionalCouncil, TraditionalCouncilViewModel>()
-                     .ForMember(dest => dest.PostalCode, opt => opt.MapFrom(src => src.Address.PostalCode))
-                     .ForMember(dest => dest.StreetLine, opt => opt.MapFrom(src => src.Address.StreetLine))
-                     .ForMember(dest => dest.Province, opt => opt.MapFrom(src => src.Address.Province))
-                     .ForMember(dest => dest.AddressType, opt => opt.MapFrom(src => src.Address.AddressType));
+            CreateMap<UserAccountViewModel, UserAccount>().ReverseMap();
+
+            CreateMap<ProjectViewModel, Project>().ReverseMap();
+
+            CreateMap<OpportunityViewModel, Opportunity>().ReverseMap();
+
+            CreateMap<ServiceProviderViewModel, ServiceProviders>().ReverseMap();
+
+            CreateMap<ProjectSubcontractorViewModel, ProjectSubcontractor>().ReverseMap();
+
+            CreateMap<CommunityMemberOpportunityViewModel, CommunityMemberOpportunity>().ReverseMap();
+
+            CreateMap<TraditionalCouncilViewModel, Domain.Entities.TraditionalCouncil>().ReverseMap();
+
+            CreateMap<WardViewModel, Ward>().ReverseMap();
+
+            CreateMap<CemeteryViewModel, Cemetery>().ReverseMap();
+
+            CreateMap<BurialSiteViewModel, BurialSite>().ReverseMap();
+
+            CreateMap<DeathReportViewModel, DeathReport>().ReverseMap();
+
+            CreateMap<BurialRecordViewModel, BurialRecord>().ReverseMap();
+
+            CreateMap<InitiationSchoolViewModel, InitiationSchool>().ReverseMap();
+
+            CreateMap<CircumcisionInitiateViewModel, CircumcisionInitiate>().ReverseMap();
+
+            CreateMap<LevyViewModel, Levy>().ReverseMap();
+
+            CreateMap<PaymentViewModel, Payment>().ReverseMap();
+
+            CreateMap<CommunityMemberLevyViewModel, CommunityMemberLevy>().ReverseMap();
+            CreateMap<SpazaHawkerViewModel, SpazaHawker>().ReverseMap();
+
+
             //Fix this mapping
             CreateMap<CommunityMember, CommunityMemberViewModel>()
             .ForMember(dest => dest.PhoneNumber, opt => opt.MapFrom(src => src.ContactDetails.PrimaryCellphoneNumber))
@@ -55,18 +88,14 @@ namespace ForekBase.Web.Mappings
             .ForMember(dest => dest.City, opt => opt.MapFrom(src => src.Address.city))
             .ForMember(dest => dest.Province, opt => opt.MapFrom(src => src.Address.Province))
             .ForMember(dest => dest.PostalCode, opt => opt.MapFrom(src => src.Address.PostalCode))
-            .ForMember(dest => dest.LastName, opt => opt.MapFrom(src => src.Family.Surname))
             .ForMember(dest => dest.FullName, opt => opt.MapFrom(src => src.Spouse != null ? src.Spouse.FullName : null)).ReverseMap();
-
 
             CreateMap<CreateCommunityMemberRequestViewModel, CommunityMember>()
             .ForMember(dest => dest.Id, opt => opt.Ignore()) 
             .ForMember(dest => dest.Children, opt => opt.Ignore()) 
             .ForMember(dest => dest.Spouse, opt => opt.Ignore())   
-            .ForMember(dest => dest.Family, opt => opt.Ignore())
             .ForMember(dest => dest.ContactDetails, opt => opt.Ignore())
             .ForMember(dest => dest.Address, opt => opt.Ignore());
-
         }
     }
 

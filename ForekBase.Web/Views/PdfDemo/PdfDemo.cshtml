@@ -1,0 +1,22 @@
+﻿@model string
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>PDF Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 40px;
+        }
+        h1 {
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+    <h1>Hello, Forek Base!</h1>
+    <p>This PDF was generated on @DateTime.Now.ToString("dddd, dd MMMM yyyy HH:mm:ss")</p>
+    <p>Message from server: @Model</p>
+</body>
+</html>

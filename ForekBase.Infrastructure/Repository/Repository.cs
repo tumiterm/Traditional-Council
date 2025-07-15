@@ -115,6 +115,56 @@ namespace ForekBase.Infrastructure.Repository
         }
 
         /// <summary>
+        /// Asynchronously retrieves a collection of projected results based on specified filters, includes, sorting, and tracking options.
+        /// </summary>
+        /// <typeparam name="TEntity">The entity type to query.</typeparam>
+        /// <typeparam name="TSelect">
+        /// The type of the result to project to (e.g., a string, anonymous type, or DTO).
+        /// </typeparam>
+        /// <param name="filter">Optional expression to filter the query (e.g., x => x.IsActive).</param>
+        /// <param name="selector">
+        /// Required expression to project the query result to <typeparamref name="TSelect"/> (e.g., x => x.Name).
+        /// </param>
+        /// <param name="sort">Optional function to apply ordering (e.g., q => q.OrderBy(x => x.DateCreated)).</param>
+        /// <param name="includes">Comma-separated list of navigation properties to include (e.g., "Orders,Profile").</param>
+        /// <param name="asNoTracking">If true, disables entity tracking for better read performance.</param>
+        /// <param name="isDirtyRead">If true, uses "WITH (NOLOCK)" to allow dirty reads.</param>
+        /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+        /// <returns>
+        /// A task that represents the asynchronous operation. The task result contains a collection of projected data of type <typeparamref name="TSelect"/>.
+        /// </returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="selector"/> is null.</exception>
+        public async Task<ICollection<TSelect>> GetAllByAsync<TEntity, TSelect>(Expression<Func<TEntity, bool>> filter = null,Expression<Func<TEntity, TSelect>> selector = null,Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>> sort = null,string includes = null,bool? asNoTracking = null,bool isDirtyRead = false,CancellationToken cancellationToken = default) where TEntity : class
+        {
+            if (selector == null)
+                throw new ArgumentNullException(nameof(selector), "Selector must be provided to project the result.");
+
+            IQueryable<TEntity> query = _db.Set<TEntity>();
+
+            if (asNoTracking ?? true)
+                query = query.AsNoTracking();
+
+            if (isDirtyRead)
+                query = query.TagWith("WITH (NOLOCK)");
+
+            if (!string.IsNullOrWhiteSpace(includes))
+            {
+                foreach (var include in includes.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                    query = query.Include(include.Trim());
+            }
+
+            if (filter != null)
+                query = query.Where(filter);
+
+            if (sort != null)
+                query = sort(query);
+
+            var projectedQuery = query.Select(selector);
+
+            return await projectedQuery.ToListAsync(cancellationToken);
+        }
+
+        /// <summary>
         /// Deletes an entity, either by soft delete or hard delete.
         /// </summary>
         /// <param name="entity">The entity to delete.</param>

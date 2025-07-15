@@ -59,16 +59,6 @@ namespace ForekBase.Domain.Entities
         public eTribes Tribe { get; set; } 
 
         /// <summary>
-		/// Gets or sets the ChiefId FK.
-		/// </summary>
-        public Guid AssociativeChiefId { get; set; }
-
-        /// <summary>
-        /// Gets or sets the ChiefId navigation property.
-        /// </summary>
-        public Chief Chief { get; set; }
-
-        /// <summary>
         /// Gets or sets the amount of land (in hectares) for the Village.
         /// </summary>
         public double LandHectares { get; set; }
@@ -77,26 +67,6 @@ namespace ForekBase.Domain.Entities
 		/// Gets or sets the population of the Village.
 		/// </summary>
 		public int Population { get; set; }
-
-        /// <summary>
-        /// Gets or sets the Headsman appointed to the Village.
-        /// </summary>
-        public List<Headsman> Headsman { get; set; } = new();
-
-        /// <summary>
-        /// Gets or sets the Traditional Council appointed to the Village.
-        /// </summary>
-        public TraditionalCouncil TraditionalCouncil { get; set; }
-
-        /// <summary>
-        /// Gets or sets the families on the Village.
-        /// </summary>
-        public List<Family> Family { get; set; } = new();
-
-        /// <summary>
-        /// Gets or sets the Province on the Village.
-        /// </summary>
-        public eProvince Province { get; set; }
 
         /// <summary>
         /// Gets or sets the Logo on the Village.
@@ -118,11 +88,16 @@ namespace ForekBase.Domain.Entities
         /// </summary>
         public double Longitude { get; set; }
 
+        public Guid TraditionalCouncilId {  get; set; }
+        public TraditionalCouncil TraditionalCouncil { get; set;}
+
+        public Guid? HeadsmenId { get; set; }
+        public Headsman Headsmen { get; set; }
+
         /// <summary>
         /// Helper property for navigating to the respective location.
         /// </summary>
         public string GoogleMapsUrl => $"https://www.google.com/maps?q={Latitude},{Longitude}";
-
 
         #region IEntity
 

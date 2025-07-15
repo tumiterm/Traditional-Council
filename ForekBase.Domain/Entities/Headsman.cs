@@ -9,6 +9,7 @@
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
 #endregion
 
@@ -21,14 +22,18 @@ namespace ForekBase.Domain.Entities
     [Table("Headsman", Schema = "MasterData")]
     public class Headsman : IEntity
 	{
-		/// <summary>
-		/// Gets or sets the unique identifier for the Headsman.
-		/// </summary>
-		public Guid Id { get; set; }
-        public Guid VillageId { get; set; }
-        public Village Village { get; set; }
-        public Guid CommunityMemberId { get; set; }
-        public CommunityMember CommunityMember { get; set; }
+        /// <summary>
+        /// Gets or sets the unique identifier for the Headsman.
+        /// </summary>
+        public Guid Id { get; set; }
+        public eTitle Title { get; set; }
+        public string FullName { get; set; }
+        public string LastName { get; set; }
+        public DateTime AppointedDate { get; set; }
+        public eAppointmentStatus AppointmentStatus { get; set; }
+        public List<Village> Villages { get; set; }
+        public Guid ChiefId { get; set; }
+        public Chief Chief { get; set; }
 
         #region IEntity
         public string CreatedBy { get; set; }

@@ -1,12 +1,25 @@
-﻿using System;
+﻿// <copyright>
+//     Copyright © Forek ICT.
+// </copyright>
+// Created By:      IF Oliphant (on IFOliphantPC)
+// Created Date:    15/12/2025 14:13 PM
+// Purpose:         Defines the Cemetery Class
+
+#region Usings
+using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.Enums;
+using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+#endregion
 
 namespace ForekBase.Domain.Entities
 {
-    public class Cemetery
+    [Table("Cemetery", Schema = "VillageBurial")]
+    public class Cemetery : IEntity
     {
         public Guid Id { get; set; }
 
@@ -21,19 +34,9 @@ namespace ForekBase.Domain.Entities
         public string LocationDescription { get; set; }
 
         /// <summary>
-        /// Coordinates or GPS location for mapping.
-        /// </summary>
-        public string GpsCoordinates { get; set; }
-
-        /// <summary>
         /// Size of the cemetery in square meters.
         /// </summary>
         public decimal SizeSqMeters { get; set; }
-
-        /// <summary>
-        /// Total number of burial plots available.
-        /// </summary>
-        public int TotalPlots { get; set; }
 
         /// <summary>
         /// Number of plots currently allocated or occupied.
@@ -43,7 +46,7 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Type of cemetery: Public, Private, Tribal, Faith-based, etc.
         /// </summary>
-        public string CemeteryType { get; set; }
+        public eCemeteryType CemeteryType { get; set; }
 
         /// <summary>
         /// Date the cemetery was established or registered.
@@ -81,13 +84,48 @@ namespace ForekBase.Domain.Entities
         public bool IsActive { get; set; }
 
         /// <summary>
-        /// Traditional Council ID (if under tribal jurisdiction).
+        /// Total capacity of burial plots.
         /// </summary>
-        public Guid? TraditionalCouncilId { get; set; }
+        public int TotalCapacity { get; set; }
 
         /// <summary>
-        /// Navigation property (optional).
+        /// Village Id.
         /// </summary>
-        public TraditionalCouncil? TraditionalCouncil { get; set; }
+        public Guid VillageId { get; set; }
+
+        /// <summary>
+        /// Navigation property.
+        /// </summary>
+        public Village Village { get; set; }
+        public ICollection<BurialSite> BurialSites { get; set; }
+
+        #region IEntity
+
+        /// <summary>
+        /// The username or identifier of the user who created the village record.
+        /// </summary>
+        public string CreatedBy { get; set; } = "System";
+
+        /// <summary>
+        /// The date and time when the village record was created.
+        /// </summary>
+        public DateTime CreatedOn { get; set; } = DateTime.UtcNow;
+
+        /// <summary>
+        /// The username or identifier of the user who last modified the village record.
+        /// </summary>
+        public string ModifiedBy { get; set; } = "System";
+
+        /// <summary>
+        /// The date and time when the village record was last modified.
+        /// </summary>
+
+        public DateTime ModifiedOn { get; set; } = DateTime.UtcNow;
+
+        /// <summary>
+        /// The version identifier for tracking changes or updates to the village record.
+        /// </summary>
+        public string Version { get; set; } = "1.0.0";
+        #endregion
     }
 }

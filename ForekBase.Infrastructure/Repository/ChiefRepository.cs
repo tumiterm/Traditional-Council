@@ -1,7 +1,7 @@
 ﻿//     Copyright © Forek ICT.
 // </copyright>
 // Created By:      IF Oliphant (on IFOliphantPC)
-// Created Date:    12/Apr/2025 16:41 AM
+// Created Date:    12/Apr/2025 16:41 PM
 // Purpose:         Defines the ChiefRepository.
 
 #region Usings
@@ -18,7 +18,6 @@ namespace ForekBase.Infrastructure.Repository
     /// </summary>
     public class ChiefRepository : Repository<Chief>, IChiefRepository
     {
-
         /// <summary>
         /// The application database context.
         /// </summary>
@@ -32,7 +31,7 @@ namespace ForekBase.Infrastructure.Repository
         /// <summary>
         /// Updates an existing chief model in the repository.
         /// </summary>
-        /// <param name="family">The chief model to be updated.</param>
+        /// <param name="chief">The chief model to be updated.</param>
         public async Task<Chief> Update(Chief chief)
         {
             _context.Chief.Update(chief);

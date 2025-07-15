@@ -1,0 +1,65 @@
+﻿@model ForekBase.Domain.Entities.ViewModels.Trading.SpazaHawkerViewModel
+
+@for (int i = 0; i < Model.BusinessHours.Count; i++)
+{
+    var hour = @Model.BusinessHours[i];
+
+    <div class="row align-items-center">
+        <div class="col-md-2 fw-bold">
+            @Model.BusinessHours[i].Day
+            <input type="hidden" name="BusinessHours[@i].Day" />
+            <input type="hidden" name="BusinessHours[@i].BusinessHourId" />
+        </div>
+
+        <div class="col-md-3">
+            <label class="form-label fw-bold">Open Time</label>
+            <input value="08:00" type="time" class="form-control open-time" name="BusinessHours[@i].OpenTime" />
+        </div>
+
+        <div class="col-md-3">
+            <label class="form-label fw-bold text-danger">Close Time</label>
+            <input value="17:00" type="time" class="form-control close-time" name="BusinessHours[@i].CloseTime" />
+        </div>
+        <div class="col-md-2">
+            <div class="form-check form-switch mb-3">
+                <input class="form-check-input" type="checkbox" name="BusinessHours[@i].IsClosed" style="background-color:red" data-index="@i" />
+                <label class="form-check-label">IsClosed</label>
+            </div>
+        </div>
+    </div>
+}
+
+
+<script>
+    $(document).ready(function () {
+        $('.is-closed-toggle').change(function () {
+            var index = $(this).data('index');
+            var isChecked = $(this).is(':checked');
+
+            var openInput = $('input[name="BusinessHours[' + index + '].OpenTime"]');
+            var closeInput = $('input[name="BusinessHours[' + index + '].CloseTime"]');
+
+            if (isChecked) {
+                openInput.val("00:00").prop('disabled', true);
+                closeInput.val("00:00").prop('disabled', true);
+            } else {
+                openInput.prop('disabled', false);
+                closeInput.prop('disabled', false);
+            }
+        });
+
+        $('.open-time, .close-time').each(function () {
+            var name = $(this).attr('name');
+                if (asp -for.includes("OpenTime")) {
+                    var index = asp -for.match(/\[(\d+)\]/)[1];
+                    var openVal = $(this).val();
+                    var closeVal = $('input[name="BusinessHours[' + index + '].CloseTime"]').val();
+                    if (openVal === "00:00" && closeVal === "00:00") {
+                        $('.is-closed-toggle[data-index="' + index + '"]').prop('checked', true);
+                        $(this).prop('disabled', true);
+                        $('input[name="BusinessHours[' + index + '].CloseTime"]').prop('disabled', true);
+                    }
+                }
+        });
+    });
+</script>

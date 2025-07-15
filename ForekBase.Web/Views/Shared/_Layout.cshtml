@@ -17,11 +17,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
     <link rel="apple-touch-icon" sizes="76x76" href="~/BaseTheme/assets/img/apple-icon.png">
     <link rel="icon" type="image/png" href="~/BaseTheme/assets/img/favicon.png">
+    <link href="https://cdn.datatables.net/2.3.2/css/dataTables.dataTables.min.css" rel="stylesheet" />
+
     <title>
         Tribal System
     </title>
     <!--     Fonts and icons     -->
     <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Inter:300,400,500,600,700,900" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+
     <!-- Nucleo Icons -->
     <link href="~/BaseTheme/assets/css/nucleo-icons.css" rel="stylesheet" />
     <link href="~/BaseTheme/assets/css/nucleo-svg.css" rel="stylesheet" />
@@ -37,7 +41,7 @@
     <aside class="sidenav navbar navbar-vertical navbar-expand-xs border-radius-lg fixed-start ms-2  bg-white my-2" id="sidenav-main">
         <div class="sidenav-header">
             <i class="fas fa-times p-3 cursor-pointer text-dark opacity-5 position-absolute end-0 top-0 d-none d-xl-none" aria-hidden="true" id="iconSidenav"></i>
-            <a class="navbar-brand px-4 py-3 m-0" href=" https://demos.creative-tim.com/material-dashboard/pages/dashboard " target="_blank">
+            <a class="navbar-brand px-4 py-3 m-0" href="https://forekict.com" target="_blank">
                 <img src="~/BaseTheme/assets/img/logo-ct-dark.png" class="navbar-brand-img" width="26" height="26" alt="main_logo">
                 <span class="ms-1 text-sm text-dark">Tribal</span>
             </a>
@@ -52,35 +56,85 @@
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link text-dark" asp-action="Register" asp-controller="Chief">
+                    <a class="nav-link text-dark" asp-action="InitialSetup" asp-controller="Configurations">
                         <i class="material-symbols-rounded opacity-5">table_view</i>
-                        <span class="nav-link-text ms-1">Traditional Leader</span>
+                        <span class="nav-link-text ms-1">System Configuration</span>
                     </a>
                 </li>
+
                 <li class="nav-item">
-                   <a class="nav-link text-dark" asp-action="CreateVillage" asp-controller="Village">
-                        <i class="material-symbols-rounded opacity-5">receipt_long</i>
-                        <span class="nav-link-text ms-1">Register Village</span>
+                    <a class="nav-link text-dark" asp-action="RegisterCommunityMember" asp-controller="CommunityMember">
+                        <i class="material-symbols-rounded opacity-5">table_view</i>
+                        <span class="nav-link-text ms-1">Community Member</span>
                     </a>
                 </li>
+                
                 <li class="nav-item">
-                <a class="nav-link text-dark" asp-action="RetrieveVillages" asp-controller="Village">
-                        <i class="material-symbols-rounded opacity-5">view_in_ar</i>
-                <span class="nav-link-text ms-1">Village List</span>
+                    <a class="nav-link text-dark" asp-action="SearchCommunityMember" asp-controller="CommunityMember">
+                        <i class="opacity-5 fa fa-search"></i>
+                        <span class="nav-link-text ms-1">Search Member</span>
                     </a>
                 </li>
+
                 <li class="nav-item">
-                    <a class="nav-link text-dark" asp-action="TraditionalCouncilList" asp-controller="TraditionalCouncil">
-                        <i class="material-symbols-rounded opacity-5">notifications</i>
-                        <span class="nav-link-text ms-1">Traditional Council</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link text-dark" asp-action="SearchFamily" asp-controller="Family">
+                    <a class="nav-link text-dark" asp-action="ProjectInitiation" asp-controller="Project">
                         <i class="material-symbols-rounded opacity-5">format_textdirection_r_to_l</i>
-                        <span class="nav-link-text ms-1">Families Per Village</span>
+                        <span class="nav-link-text ms-1">Projects</span>
                     </a>
                 </li>
+
+                <li class="nav-item">
+                    <a class="nav-link text-dark" asp-action="AssignMemberOpportunity" asp-controller="Project">
+                        <i class="material-symbols-rounded opacity-5">format_textdirection_r_to_l</i>
+                        <span class="nav-link-text ms-1">Employment Link</span>
+                    </a>
+                </li>
+
+                <li class="nav-item">
+                    <a class="nav-link text-dark" asp-action="Index" asp-controller="InitiationSchool">
+                        <i class="material-symbols-rounded opacity-5">format_textdirection_r_to_l</i>
+                        <span class="nav-link-text ms-1">Initiation Section</span>
+                    </a>
+                </li>
+
+                <li class="nav-item">
+                    <a class="nav-link text-dark" asp-action="VillageStats" asp-controller="Village">
+                        <i class="material-symbols-rounded opacity-5">format_textdirection_r_to_l</i>
+                        <span class="nav-link-text ms-1">Reports</span>
+                    </a>
+                </li>
+
+                <li class="nav-item">
+                    <a class="nav-link text-dark" data-bs-toggle="collapse" href="#systemConfigSubmenu" role="button" aria-expanded="false" aria-controls="systemConfigSubmenu">
+                        <i class="material-symbols-rounded opacity-5">table_view</i>
+                        <span class="nav-link-text ms-1">Finance</span>
+                    </a>
+                    <div class="collapse" id="systemConfigSubmenu">
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="AddLevy" asp-controller="Levy">Levies</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="AddCommunityMemberLevy" asp-controller="Levy">Members Levies</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="ActionPayment" asp-controller="Levy">Payments</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="SearchPayments" asp-controller="Levy">Search</a>
+                            </li>
+                        </ul>
+                    </div>
+                </li>
+
+                <li class="nav-item">
+                    <a class="nav-link text-dark" asp-action="Manage" asp-controller="Trade">
+                        <i class="material-symbols-rounded opacity-5">format_textdirection_r_to_l</i>
+                        <span class="nav-link-text ms-1">Trade Management</span>
+                    </a>
+                </li>
+
+               
                 <li class="nav-item mt-3">
                     <h6 class="ps-4 ms-2 text-uppercase text-xs text-dark font-weight-bolder opacity-5">Additional</h6>
                 </li>
@@ -97,9 +151,9 @@
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link text-dark" asp-action="CreateCemetery" asp-controller="Cemetery">
+                    <a class="nav-link text-dark" asp-action="ConfigureVillageBurials" asp-controller="Cemetery">
                         <i class="material-symbols-rounded opacity-5">assignment</i>
-                        <span class="nav-link-text ms-1">Cemetery Management</span>
+                        <span class="nav-link-text ms-1">Burial Management</span>
                     </a>
                 </li>
             </ul>
@@ -148,79 +202,6 @@
                             <a href="javascript:;" class="nav-link text-body p-0">
                                 <i class="material-symbols-rounded fixed-plugin-button-nav">settings</i>
                             </a>
-                        </li>
-                        <li class="nav-item dropdown pe-3 d-flex align-items-center">
-                            <a href="javascript:;" class="nav-link text-body p-0" id="dropdownMenuButton" data-bs-toggle="dropdown" aria-expanded="false">
-                                <i class="material-symbols-rounded">notifications</i>
-                            </a>
-                            <ul class="dropdown-menu  dropdown-menu-end  px-2 py-3 me-sm-n4" aria-labelledby="dropdownMenuButton">
-                                <li class="mb-2">
-                                    <a class="dropdown-item border-radius-md" href="javascript:;">
-                                        <div class="d-flex py-1">
-                                            <div class="my-auto">
-                                                <img src="~/BaseTheme/assets/img/team-2.jpg" class="avatar avatar-sm  me-3 ">
-                                            </div>
-                                            <div class="d-flex flex-column justify-content-center">
-                                                <h6 class="text-sm font-weight-normal mb-1">
-                                                    <span class="font-weight-bold">New message</span> from Laur
-                                                </h6>
-                                                <p class="text-xs text-secondary mb-0">
-                                                    <i class="fa fa-clock me-1"></i>
-                                                    13 minutes ago
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </a>
-                                </li>
-                                <li class="mb-2">
-                                    <a class="dropdown-item border-radius-md" href="javascript:;">
-                                        <div class="d-flex py-1">
-                                            <div class="my-auto">
-                                                <img src="~/BaseTheme/assets/img/small-logos/logo-spotify.svg" class="avatar avatar-sm bg-gradient-dark  me-3 ">
-                                            </div>
-                                            <div class="d-flex flex-column justify-content-center">
-                                                <h6 class="text-sm font-weight-normal mb-1">
-                                                    <span class="font-weight-bold">New album</span> by Travis Scott
-                                                </h6>
-                                                <p class="text-xs text-secondary mb-0">
-                                                    <i class="fa fa-clock me-1"></i>
-                                                    1 day
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </a>
-                                </li>
-                                <li>
-                                    <a class="dropdown-item border-radius-md" href="javascript:;">
-                                        <div class="d-flex py-1">
-                                            <div class="avatar avatar-sm bg-gradient-secondary  me-3  my-auto">
-                                                <svg width="12px" height="12px" viewBox="0 0 43 36" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-                                                    <title>credit-card</title>
-                                                    <g stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
-                                                        <g transform="translate(-2169.000000, -745.000000)" fill="#FFFFFF" fill-rule="nonzero">
-                                                            <g transform="translate(1716.000000, 291.000000)">
-                                                                <g transform="translate(453.000000, 454.000000)">
-                                                                    <path class="color-background" d="M43,10.7482083 L43,3.58333333 C43,1.60354167 41.3964583,0 39.4166667,0 L3.58333333,0 C1.60354167,0 0,1.60354167 0,3.58333333 L0,10.7482083 L43,10.7482083 Z" opacity="0.593633743"></path>
-                                                                    <path class="color-background" d="M0,16.125 L0,32.25 C0,34.2297917 1.60354167,35.8333333 3.58333333,35.8333333 L39.4166667,35.8333333 C41.3964583,35.8333333 43,34.2297917 43,32.25 L43,16.125 L0,16.125 Z M19.7083333,26.875 L7.16666667,26.875 L7.16666667,23.2916667 L19.7083333,23.2916667 L19.7083333,26.875 Z M35.8333333,26.875 L28.6666667,26.875 L28.6666667,23.2916667 L35.8333333,23.2916667 L35.8333333,26.875 Z"></path>
-                                                                </g>
-                                                            </g>
-                                                        </g>
-                                                    </g>
-                                                </svg>
-                                            </div>
-                                            <div class="d-flex flex-column justify-content-center">
-                                                <h6 class="text-sm font-weight-normal mb-1">
-                                                    Payment successfully completed
-                                                </h6>
-                                                <p class="text-xs text-secondary mb-0">
-                                                    <i class="fa fa-clock me-1"></i>
-                                                    2 days
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </a>
-                                </li>
-                            </ul>
                         </li>
                         <li class="nav-item d-flex align-items-center">
                             <a href="../pages/sign-in.html" class="nav-link text-body font-weight-bold px-0">
@@ -565,10 +546,12 @@
             Scrollbar.init(document.querySelector('#sidenav-scrollbar'), options);
         }
     </script>
+    <script src="~/BaseTheme/assets/js/material-dashboard.min.js?v=3.2.0"></script>
+    <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+    <script src="https://cdn.datatables.net/2.3.2/js/dataTables.min.js"></script>
     <!-- Github buttons -->
     <script async defer src="https://buttons.github.io/buttons.js"></script>
     <!-- Control Center for Material Dashboard: parallax effects, scripts for the example pages etc -->
-    <script src="~/BaseTheme/assets/js/material-dashboard.min.js?v=3.2.0"></script>
 </body>
 
 </html>

@@ -7,10 +7,12 @@
 
 #region Usings
 using AutoMapper;
+using ForekBase.Application.Common.GuardClauses;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
+using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities.ViewModels.Community;
 using ForekBase.Domain.Entities.ViewModels.Family;
 using ForekBase.Domain.Entities.ViewModels.Village;
@@ -19,12 +21,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 #endregion
 
 namespace ForekBase.Application.Service.Community
 {
-
     /// <summary>
     /// Provides implementation for CommunityMembers-related operations.
     /// </summary>
@@ -87,7 +89,7 @@ namespace ForekBase.Application.Service.Community
                 {
                     Address = new()
                     {
-                        StreetLine = request.StreetLine,    
+                        StreetLine = request.StreetLine,
                         AddressType = eAddressType.Residential,
                         city = request.City,
                         Province = request.Province,
@@ -97,8 +99,8 @@ namespace ForekBase.Application.Service.Community
                         CreatedOn = DateTime.Now,
                         Id = addressId,
                         ModifiedBy = "System",
-                        ModifiedOn = DateTime.Now,  
-                        Version ="1.0.0"
+                        ModifiedOn = DateTime.Now,
+                        Version = "1.0.0"
                     },
                     AddressId = addressId,
                     ContactDetails = new()
@@ -116,7 +118,7 @@ namespace ForekBase.Application.Service.Community
                     IDNumber = request.IDNumber,
                     IsEmployed = request.IsEmployed,
                     IsForeigner = request.IsForeigner,
-                    IsDisabled = request.IsDisabled,    
+                    IsDisabled = request.IsDisabled,
                     Occupation = request.Occupation,
                     Race = request.Race,
                     Title = request.Title,
@@ -126,8 +128,7 @@ namespace ForekBase.Application.Service.Community
                     CreatedOn = DateTime.UtcNow,
                     ModifiedBy = "System",
                     ModifiedOn = DateTime.UtcNow,
-                    Id = request.Id,   
-                    FamilyId = request.FamilyId,
+                    Id = request.Id,
                     Version = "1.0.0",
                     QualificationId = qualificationId,
                     Qualification = new()
@@ -147,6 +148,8 @@ namespace ForekBase.Application.Service.Community
                         QualificationFile = "File"
 
                     },
+                    WardId = request.WardId,
+                    VillageId = request.VillageId,
                 };
 
                 var result = await _context.CommunityMembers.CreateEntityAsync(communityMember);
@@ -158,7 +161,7 @@ namespace ForekBase.Application.Service.Community
 
                 var finalResults = await _context.SaveChangesAsync();
 
-                if(!finalResults.IsError)
+                if (!finalResults.IsError)
                 {
                     return new ValidationResponse();
                 }
@@ -172,17 +175,15 @@ namespace ForekBase.Application.Service.Community
                 return new ValidationResponse("An unexpected error occurred.");
             }
         }
-
         public Task<bool> DeleteCommunityMemberAsync(Guid id)
         {
             throw new NotImplementedException();
         }
-
         public async Task<IEnumerable<CommunityMemberViewModel>> GetAllCommunityMembersAsync()
         {
-            var members = await _context.CommunityMembers.GetAllAsync<CommunityMember>(filter:null,includes: "ContactDetails,Qualification,Address");
+            var members = await _context.CommunityMembers.GetAllAsync<CommunityMember>(filter: cm => !cm.IsDeceased, includes: "ContactDetails,Qualification,Address,Village,Ward");
 
-            if(members == null || !members.Any())
+            if (members == null || !members.Any())
             {
                 return Enumerable.Empty<CommunityMemberViewModel>();
             }
@@ -195,7 +196,6 @@ namespace ForekBase.Application.Service.Community
                 FullName = m.FullName,
                 LastName = m.LastName,
                 IsEmployed = m.IsEmployed,
-                FamilyId = m.FamilyId,
                 Title = m.Title,
                 Race = m.Race,
                 Gender = m.Gender,
@@ -216,22 +216,160 @@ namespace ForekBase.Application.Service.Community
                 PhoneNumber = m.ContactDetails.PrimaryCellphoneNumber,
                 HighSchoolName = m.Qualification.HighSchoolName,
                 Status = m.Qualification.Status,
-                
+                Ward = m.Ward,
+                WardId = m.WardId,
+                Qualification = m.Qualification,
+                Village = m.Village,
+                VillageId = m.VillageId,
+
             }).ToList();
 
         }
-
-
-    
-
-    public Task<CommunityMemberViewModel> GetCommunityMemberByIdAsync(Guid id)
+        public async Task<CommunityMemberViewModel> GetCommunityMemberByIdAsync(Guid id)
         {
-            throw new NotImplementedException();
+            if(id == Guid.Empty)
+            {
+                throw new ArgumentNullException(nameof(id));
+            }
+
+            var member = await _context.CommunityMembers.GetEntityAsync<CommunityMember>(cm => cm.Id == id, includes: "ContactDetails,Qualification,Address,Ward,Village");
+
+            CommunityMemberViewModel memberViewModel = new()
+            {
+                City = member.Address.city,
+                Province = member.Address.Province,
+                PostalCode = member.Address.PostalCode,
+                StreetLine = member.Address.StreetLine,
+                Title = member.Title,
+                FullName = member.FullName,
+                LastName = member.LastName,
+                IDNumber = member.IDNumber,
+                Id = member.Id,
+                HighSchoolName = member.Qualification.HighSchoolName,
+                HasPostMatricQualification = member.Qualification.HasPostMatricQualification,
+                DateOfBirth = member.DateOfBirth,
+                Email = member.ContactDetails.Email,    
+                PhoneNumber = member.ContactDetails.PrimaryCellphoneNumber,
+                HighestGradePassed = member.Qualification.HighestGradePassed,
+                IsDisabled = member.IsDisabled,
+                Race = member.Race,
+                Occupation = member.Occupation,
+                YearOfOccupancy = member.YearOfDwellership,
+                Gender = member.Gender,
+                IsEmployed = member.IsEmployed,
+                QualificationId = member.QualificationId,
+                QualificationName = member.Qualification.Name,
+                IsForeigner = member.IsForeigner, 
+                Ward = member.Ward,
+                WardId = member.WardId,
+                Village = member.Village,
+                VillageId = member.VillageId,
+                Qualification = member.Qualification,
+            };
+
+            return memberViewModel;
+        }
+        public async Task<CommunityMemberViewModel> GetCommunityMemberByIdNumberAsync(string idNumber)
+        {
+            Guard.AgainstNullOrEmpty(idNumber, nameof(idNumber));
+
+            try
+            {
+                var member = await _context.CommunityMembers.GetEntityAsync<CommunityMember>(cm => cm.IDNumber == idNumber, includes: "ContactDetails,Qualification,Address,Ward,Village");
+                Guard.AgainstNull(member, nameof(member));
+
+                var getMember = _mapper.Map<CommunityMemberViewModel>(member);
+
+                return getMember;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex.Message, ex);
+                throw new Exception(ex.StackTrace);
+            }
         }
 
-        public Task<CommunityMemberViewModel> GetCommunityMemberByIdNumberAsync(string idNumber)
+        /// <summary>
+        /// Asynchronously retrieves contact information for all community members 
+        /// who have either an email address or a primary cellphone number.
+        /// </summary>
+        /// <returns>
+        /// A task that represents the asynchronous operation. The task result contains a collection of <see cref="ContactViewModel"/> instances.
+        /// </returns>
+        public async Task<ICollection<ContactViewModel>> GetAllContactInfoAsync()
         {
-            throw new NotImplementedException();
+            var contacts = await _context.CommunityMembers.GetAllByAsync<CommunityMember, ContactViewModel>(
+                includes: "ContactDetails",
+                filter: m =>
+                    !string.IsNullOrEmpty(m.ContactDetails.Email) ||
+                    !string.IsNullOrEmpty(m.ContactDetails.PrimaryCellphoneNumber),
+                        selector: m => new ContactViewModel
+                        {
+                            Email = m.ContactDetails.Email,
+                            CellphoneNumber = m.ContactDetails.PrimaryCellphoneNumber
+                        }
+            );
+
+            return contacts;
+        }
+
+        /// <summary>
+        /// Asynchronously retrieves a collection of community members formatted for selection controls.
+        /// </summary>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>
+        /// A task that represents the asynchronous operation. The task result contains a collection of <see cref="SelectViewModel"/> instances.
+        /// </returns>
+        public async Task<IEnumerable<SelectViewModel>> GetCommunityMembersForSelectAsync(CancellationToken cancellationToken = default)
+        {
+            return await _context.CommunityMembers.GetAllByAsync<CommunityMember, SelectViewModel>(selector: cm => new SelectViewModel
+            {
+                Id = cm.Id,
+                DisplayText = $"{cm.Title} {cm.FullName} {cm.LastName}"
+            });       
+        }
+
+        /// <summary>
+        /// Asynchronously updates an existing community-member in the database.
+        /// </summary>
+        /// <param name="communityMemberViewModel">The view model containing the updated community-member details.</param>
+        /// <returns>A <see cref="ValidationResponse"/> indicating success or containing an error message if the operation fails.</returns>
+        /// <exception cref="Exception">Thrown if an unexpected error occurs during the operation.</exception>
+        public async Task<ValidationResponse> UpdateCommunityMemberAsync(CommunityMemberViewModel communityMemberViewModel)
+        {
+            Guard.AgainstNull(communityMemberViewModel, nameof(communityMemberViewModel));
+            Guard.AgainstEmptyGuid(communityMemberViewModel.Id, nameof(communityMemberViewModel.Id));   
+
+            try
+            {
+                var existingCommunityMember = await _context.CommunityMembers.GetEntityAsync<CommunityMember>(cm => cm.Id == communityMemberViewModel.Id && (!cm.IsDeceased));
+
+                if (existingCommunityMember == null)
+                {
+                    string errorMessage = "Community-member not found";
+                    _logger.LogError(errorMessage);
+                    return new ValidationResponse(errorMessage);
+                }
+
+                _mapper.Map(communityMemberViewModel, existingCommunityMember);
+                var member = await _context.ServiceProvider.UpdateEntityAsync(existingCommunityMember);
+
+                if (member != null)
+                {
+                    return new ValidationResponse();
+                }
+                else
+                {
+                    string errorMessage = "Failed to update the Community-member";
+                    _logger.LogError(errorMessage);
+                    return new ValidationResponse(errorMessage);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An error occurred while updating the Community-member");
+                return new ValidationResponse("An error occurred while updating the Community-member");
+            }
         }
     }
 }

@@ -17,8 +17,5 @@ namespace ForekBase.Domain.Entities
         public string PrimaryCellphoneNumber { get; set; }
         public string? SecondaryCellphoneNumber { get; set; }
         public string? Email {  get; set; }
-
-
-
     }
 }

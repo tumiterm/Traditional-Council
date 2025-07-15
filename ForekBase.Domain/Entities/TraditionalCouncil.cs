@@ -6,6 +6,7 @@
 // Purpose:         Defines the TraditionalCouncil Class
 
 #region Usings
+using ForekBase.Domain.Entities.Enums;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -16,14 +17,21 @@ namespace ForekBase.Domain.Entities
     [Table("TraditionalCouncil", Schema = "MasterData")]
     public class TraditionalCouncil
     {
-        public Guid VillageId { get; set; }
-        public Village Village { get; set; }
-        public List<TraditionalCouncilMembers> Members { get; set; } = new();
         public TraditionalCouncilOffice Office { get; set; }
-        public string Region { get; set; }
+        public eProvince Province { get; set; }
+        public string? District { get; set; }
+        public Guid MunicipalityId { get; set; }
+        public Municipality Municipality { get; set; }
+        public Guid ChiefId { get; set; }
+        public Chief Chief { get; set; }
+        public string Region { get; set; } //Ehlanzeni
+        public string Area { get; set; }
         public DateTime EstablishedDate { get; set; }
-        public Guid AddressId { get; set; }
-        public Address Address { get; set; }
+        public ICollection<TraditionalCouncilMembers> CouncilMembers { get; set; }
+        public ICollection<Village> Villages { get; set; }
+        public string? Logo { get; set; }
+        public Contact Contact { get; set; }
+        public Guid? ContactId { get; set; }
 
         #region IEntity
 

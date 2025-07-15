@@ -1,0 +1,196 @@
+﻿@using ForekBase.Domain.Entities.Enums
+<style>
+    .card-with-top-border {
+        position: relative;
+        overflow: hidden;
+    }
+
+        .card-with-top-border::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 5px;
+            width: 100%;
+        }
+
+    .border-primary::before {
+        background-color: #0d6efd;
+    }
+
+    .border-success::before {
+        background-color: #198754;
+    }
+
+    .border-warning::before {
+        background-color: #ffc107;
+    }
+
+    .border-danger::before {
+        background-color: #dc3545;
+    }
+</style>
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">Project Management Section</h6>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-2 m-2">
+                    <div class="container py-4">
+                        <div class="row g-4">
+
+                            <!-- Project Card -->
+                            <div class="col-md-6 col-lg-3">
+                                <div class="card card-with-top-border border-primary shadow-sm">
+                                    <div class="card position-relative shadow-sm border-0">
+                                        <div class="position-absolute top-0 end-0 p-2">
+                                            <i class="fas fa-diagram-project fa-lg text-primary"></i>
+                                        </div>
+                                        <div class="card-body">
+                                            <h5 class="card-title">Projects</h5>
+                                            <div class="d-flex gap-2 mb-3">
+                                                <a asp-action="AddProject" class="btn btn-outline-primary btn-sm">
+                                                    <i class="fas fa-plus me-1"></i> Add
+                                                </a>
+                                                <button class="btn btn-outline-secondary btn-sm">
+                                                    <i class="fas fa-eye me-1"></i> View
+                                                </button>
+                                            </div>
+                                            <p class="text-muted small">Total: <span class="fw-bold">--</span></p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Service Provider Card -->
+                            <div class="col-md-6 col-lg-3">
+                                <div class="card card-with-top-border border-success shadow-sm">
+                                    <div class="card position-relative shadow-sm border-0">
+                                        <div class="position-absolute top-0 end-0 p-2">
+                                            <i class="fas fa-handshake fa-lg text-success"></i>
+                                        </div>
+                                        <div class="card-body">
+                                            <h5 class="card-title">Service Providers</h5>
+                                            <div class="d-flex gap-2 mb-3">
+                                                <a asp-action="AddServiceProvider" asp-controller="ServiceProvider" class="btn btn-outline-primary btn-sm">
+                                                    <i class="fas fa-plus me-1"></i> Add
+                                                </a>
+                                                <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#listProvidersBackdrop">
+                                                    <i class="fas fa-eye me-1"></i> View
+                                                </button>
+                                            </div>
+                                            <p class="text-muted small">Total: <span class="fw-bold">--</span></p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Opportunities Card -->
+                            <div class="col-md-6 col-lg-3">
+                                <div class="card card-with-top-border border-warning shadow-sm">
+                                    <div class="card position-relative shadow-sm border-0">
+                                        <div class="position-absolute top-0 end-0 p-2">
+                                            <i class="fas fa-bullseye fa-lg text-warning"></i>
+                                        </div>
+                                        <div class="card-body">
+                                            <h5 class="card-title">Opportunities</h5>
+                                            <div class="d-flex gap-2 mb-3">
+                                                <button class="btn btn-outline-primary btn-sm">
+                                                    <i class="fas fa-plus me-1"></i> Add
+                                                </button>
+                                                <a asp-action="GetOpportunities" class="btn btn-outline-secondary btn-sm">
+                                                    <i class="fas fa-eye me-1"></i> View
+                                                </a>
+                                            </div>
+                                            <p class="text-muted small">Total: <span class="fw-bold">--</span></p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Project Subcontractors Card -->
+                            <div class="col-md-6 col-lg-3">
+                                <div class="card card-with-top-border border-danger shadow-sm">
+                                    <div class="card position-relative shadow-sm border-0">
+                                        <div class="position-absolute top-0 end-0 p-2">
+                                            <i class="fas fa-people-carry-box fa-lg text-danger"></i>
+                                        </div>
+                                        <div class="card-body">
+                                            <h5 class="card-title">Project Subcontractors</h5>
+                                            <div class="d-flex gap-2 mb-3">
+                                                <a asp-action="AddProjectSubcontractor" class="btn btn-outline-primary btn-sm">
+                                                    <i class="fas fa-plus me-1"></i> Add
+                                                </a>
+                                                <a asp-action="GetProjectSubcontractors" class="btn btn-outline-secondary btn-sm">
+                                                    <i class="fas fa-eye me-1"></i> View
+                                                </a>
+                                            </div>
+                                            <p class="text-muted small">Total: <span class="fw-bold">--</span></p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-body pt-4 p-3">
+                            <ul class="list-group">
+                                <li class="list-group-item border-0 d-flex p-4 mb-2 bg-gray-100 border-radius-lg">
+                                    <div class="d-flex flex-column">
+                                        <p class="text-muted">
+                                            This is the project section where you are able to get and set all the project-related information. From adding new projects and managing service providers to viewing subcontractors and tracking opportunities — this section provides all the core tools you need to successfully handle every aspect of your project ecosystem.
+                                        </p>
+                                    </div>
+                                </li>
+                            </ul>
+                        </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+<div class="modal fade" id="listProvidersBackdrop" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Service Providers</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="serviceProviderModalBody">
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+<script>
+    $(document).ready(function () {
+            $.ajax({
+                url: '/ServiceProvider/GetAllServiceProviders',
+                type: 'GET',
+                success: function (response) {
+                    // Step 2: Inject the response
+                    $('#serviceProviderModalBody').html(response);
+
+                    // Step 3: Show modal ONLY after content is ready
+                    var modal = new bootstrap.Modal(document.getElementById('serviceProviderModal'));
+                    modal.show();
+                },
+                error: function (xhr, status, error) {
+                    console.error("AJAX Error:", error);
+                    $('#serviceProviderModalBody').html('<div class="alert alert-danger">Failed to load data.</div>');
+
+                    var modal = new bootstrap.Modal(document.getElementById('serviceProviderModal'));
+                    modal.show();
+                }
+            });
+        });
+</script>
+
+

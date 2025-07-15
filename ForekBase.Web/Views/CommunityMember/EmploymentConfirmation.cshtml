@@ -1,0 +1,91 @@
+﻿<head>
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            font-size: 14px;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .letter-header {
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .section-title {
+            font-weight: 600;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+
+@model ForekBase.Domain.Entities.ViewModels.EmploymentConfirmationViewModel
+
+@{
+    ViewData["Title"] = "Employment Confirmation Letter";
+    var today = DateTime.Today;
+    var hasStarted = Model.StartDate <= today;
+    var hasEnded = Model.EndDate < today;
+}
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">Employment Confirmation Letter</h6>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-2 m-2">
+
+                    <div class="container mt-4">
+                        <p style="text-align:right">@DateTime.UtcNow.ToShortDateString()</p>
+                        <div style='background-color: #f0f0f0; padding: 10px; font-family: Arial, sans-serif;'>
+                            <div style='margin-top: 10px;'>
+                                <strong>Street Line 1: </strong>@Model.StreetLine1<br />
+                                <strong>Line 2: </strong>@Model.StreetLine2<br />
+                                <strong>Village: </strong>@Model.Village<br />
+                                <strong>Postal Code: </strong>@Model.PostalCode<br />
+                                <strong>Province: </strong>@Model.Province
+                            </div>
+                        </div>
+                        <h2 class="text-center" style="background-color: darkgreen; color: white; padding-left: 1rem; text-align:center;">Employment Confirmation Letter</h2>
+
+                        <p>To whom it may concern,</p>
+
+                        <p>
+                            This letter is to confirm that <strong>@Model.FullName</strong>, with ID Number <strong>@Model.IdNumber</strong>,
+                            residing at <strong>@Model.StreetLine1 @Model.StreetLine2</strong> in the village of <strong>@Model.Village</strong>,
+                            has been appointed to the position of <strong>@Model.Position</strong> on the project titled
+                            <strong>@Model.OpportunityName</strong> under the @Model.TraditionalCouncil Traditional Council.
+                        </p>
+                        <p>This opportunity is presented by <strong>@Model.ImplementingAgency</strong> under the <strong>@Model.ProjectName</strong> project.</p>
+
+                        @if (!hasStarted)
+                        {
+                            <p>The employment is about to start on <strong>@Model.StartDate.ToString("dd MMMM yyyy")</strong>.</p>
+                        }
+                        else if (hasStarted && !hasEnded)
+                        {
+                            <p>The employment started on <strong>@Model.StartDate.ToString("dd MMMM yyyy")</strong>.</p>
+                            <p>The employment will end on <strong style="color:orange">@Model.EndDate.ToString("dd MMMM yyyy")</strong>.</p>
+                        }
+                        else if (hasEnded)
+                        {
+                            <p>The employment ended on <strong style="color:red">@Model.EndDate.ToString("dd MMMM yyyy")</strong>.</p>
+                        }
+
+                        <p>This appointment has been verified by Headsmen: <strong>@Model.Headsmen</strong>, in their capacity as a representative of the @Model.TraditionalCouncil Traditional Council.</p>
+                        <p>This appointment can further be verified by: <strong>@Model.ProjectManagerName</strong>, in their capacity as a Project Manager of the @Model.ProjectName Project on <strong>(@Model.ProjectManagerContact).</strong></p>
+
+                        <p>Sincerely,</p>
+                        <p><strong>@Model.SignedBy</strong><br />@Model.PositionTitle</p>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

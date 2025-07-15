@@ -60,7 +60,7 @@ namespace ForekBase.Application.Service
         /// </summary>
         /// <param name="id">The unique identifier of the chief.</param>
         /// <returns>The name of the chief, or null if not found.</returns>
-        Task<string> GetChiefNameById(Guid? id);
+        Task<string> GetChiefNameByIdAsync(Guid? id);
     }
 
 }

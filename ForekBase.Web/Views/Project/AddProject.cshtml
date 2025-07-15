@@ -1,0 +1,119 @@
+﻿@using ForekBase.Domain.Entities.Enums
+@model ForekBase.Domain.Entities.ViewModels.Projects.ProjectViewModel
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">Addition of Village Projects Section</h6>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-2 m-2">
+                    <form role="form" asp-action="AddProject">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="VillageId" required class="form-control Type" asp-items="@ViewBag.VillageId">
+                                        <option selected="selected" value="">Select Applicable Village</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Project Name</label>
+                                    <input asp-for="Name" type="text" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Implementing Agency</label>
+                                    <input asp-for="ImplementingAgency" type="text" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Project Budget</label>
+                                    <input asp-for="Budget" type="text" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Potential Number of Opportunies</label>
+                                    <input asp-for="OpportunitiesCreated" type="number" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-static mb-3">
+                                    <label>Start Date</label>
+                                    <input asp-for="StartDate" type="date" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-static mb-3">
+                                    <label>End Date</label>
+                                    <input asp-for="EndDate" type="date" class="form-control">
+                                </div>
+                            </div>
+                             <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Project Manager</label>
+                                    <input asp-for="ProjectManager" type="text" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Project Manager Contact</label>
+                                    <input asp-for="ProjectManagerCellphone" type="text" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="Status" required class="form-control Type" asp-items="Html.GetEnumSelectList<eProjectStatus>()">
+                                        <option selected="selected" value="">Select Project Status</option>
+                                    </select>
+                                </div>
+                            </div>
+                           
+                            <div class="col-md-12">
+                                <div class="input-group input-group-outline mb-3">
+                                    <div class="input-group input-group-outline mb-3">
+                                        @*                                     <label class="form-label">About Village</label>
+                                        *@                                    <textarea asp-for="Description" type="text" class="form-control" placeholder="Add Project Description here...." style="text-wrap:normal" type="text"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" asp-for="IsSubContracting"  style="background-color:red"/>
+                                    <label class="form-check-label">Is Sub-Contracting?</label>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" asp-for="IsDirectlyEmploying" style="background-color:red" />
+                                    <label class="form-check-label">Is Directly Employing?</label>
+                                </div>
+                            </div>
+
+                        </div>
+                        <div>
+                            <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Save</button>
+                            <button type="reset" class="btn bg-gradient-warning"><i class="fa fa-undo"></i> Reset</button>
+                            <button type="reset" class="btn bg-gradient-danger float-end"><i class="fa fa-window-close"></i> Exit</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

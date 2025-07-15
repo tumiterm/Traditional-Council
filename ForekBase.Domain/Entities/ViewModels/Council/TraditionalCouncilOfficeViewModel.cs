@@ -18,9 +18,8 @@ namespace ForekBase.Domain.Entities.ViewModels.Council
     public record TraditionalCouncilOfficeViewModel
     {
         public string Name { get; set; }
-        public Guid Id { get; set; } = Guid.NewGuid();
+        public Guid Id { get; set; }
         public Guid TraditionalCouncilId { get; set; }
-        public Guid VillageId { get; set; }
         public Guid AddressId { get; set; } = Guid.NewGuid();
         public int PostalCode { get; set; }
         public eProvince Province { get; set; }

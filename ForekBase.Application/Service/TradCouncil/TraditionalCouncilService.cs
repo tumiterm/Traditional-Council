@@ -7,12 +7,15 @@
 
 #region Usings
 using AutoMapper;
+using ForekBase.Application.Common.GuardClauses;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Service.Fam;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities.ViewModels.TradCouncil;
 using ForekBase.Domain.Entities.ViewModels.Village;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -59,7 +62,7 @@ namespace ForekBase.Application.Service.TradCouncil
         }
 
         /// <summary>
-        /// Creates a new village.
+        /// Creates a new Traditional Council.
         /// </summary>
         /// <param name="model">The data required to create a new Traditional Council.</param>
         /// <returns>A task that represents the asynchronous operation. The task result contains a <see cref="ValidationResponse"/> indicating the result of the creation.</returns>
@@ -86,42 +89,36 @@ namespace ForekBase.Application.Service.TradCouncil
                     Name = model.Name,
                     EstablishedDate = DateTime.UtcNow,
                     Region = model.Region,
-                    AddressId = key,
-                    VillageId = model.VillageId,
-                    Address = new()
+                    ChiefId = model.ChiefId,
+                    MunicipalityId = model.MunicipalityId,
+                    Province = model.Province,
+                    District = model.District,
+                    Logo = model.Logo,
+                    ContactId = key,
+                    Contact = new()
                     {
-                        AddressType = model.AddressType,
-                        city = model.city,
-                        Province = model.Province,
-                        PostalCode = model.PostalCode,
-                        StreetLine = model.StreetLine,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow,
-                        Id = Guid.NewGuid(),
-                        IsActive = true,
-                        ModifiedBy = "System",
-                        ModifiedOn = DateTime.UtcNow,
-                        Version = "1.0.0"
+                        Name = "Contact",
+                        PhoneNumber = model.PhoneNumber,
+                        Email = model.Email,
                     },
-                    Id = key,
-                    IsActive = true,
-                    CreatedOn = DateTime.UtcNow,
-                    CreatedBy = "System",
-                    ModifiedBy = "System",
-                    ModifiedOn = DateTime.UtcNow,
-                    Version = "1.0.0"
                 };
+
+                var doesExist = await _context.TraditionalCouncil.DoesEntityExistAsync<Domain.Entities.TraditionalCouncil>(c => c.ChiefId == model.ChiefId);
+
+                if(doesExist) 
+                {
+                    return new ValidationResponse("Error: A chief can only belong to one Tribal Council");
+                }
 
                 var result = await _context.TraditionalCouncil.CreateEntityAsync(traditionalCouncil);
 
                 if (result == null)
                 {
-                    return new ValidationResponse("Something went wrong while creating the village");
+                    return new ValidationResponse("Something went wrong while creating the Traditional Council");
                 }
                 var finalResults = await _context.SaveChangesAsync();
 
                 return new ValidationResponse();
-
             }
             catch (Exception ex)
             {
@@ -167,7 +164,7 @@ namespace ForekBase.Application.Service.TradCouncil
 
             try
             {
-                var traditionalCouncils = await _context.TraditionalCouncil.GetAllAsync<Domain.Entities.TraditionalCouncil>(filter:null,includes: "Address");
+                var traditionalCouncils = await _context.TraditionalCouncil.GetAllAsync<Domain.Entities.TraditionalCouncil>(filter:null,includes: "Municipality,Chief,Villages");
 
                 if (traditionalCouncils == null || !traditionalCouncils.Any())
                 {
@@ -175,7 +172,23 @@ namespace ForekBase.Application.Service.TradCouncil
                     return Enumerable.Empty<TraditionalCouncilViewModel>();
                 }
 
-                var mappedTraditionalCouncil = _mapper.Map<IEnumerable<TraditionalCouncilViewModel>>(traditionalCouncils);
+                //var mappedTraditionalCouncil = _mapper.Map<IEnumerable<TraditionalCouncilViewModel>>(traditionalCouncils);
+
+                var mappedTraditionalCouncil = traditionalCouncils.Select(tc => new TraditionalCouncilViewModel
+                {
+                    EstablishedDate = tc.EstablishedDate,
+                    Id = tc.Id,
+                    Name = tc.Name,
+                    Province = tc.Province,
+                    Region = tc.Region,
+                    ChiefId = tc.ChiefId,
+                    MunicipalityId = tc.MunicipalityId,
+                    Villages = tc.Villages,
+                    District = tc.District,
+                    Municipality = tc.Municipality,
+                    Chief = tc.Chief,
+                });
+                
 
                 _logger.LogInformation("{Count} traditionalCouncils successfully retrieved.", mappedTraditionalCouncil.Count());
 
@@ -221,21 +234,57 @@ namespace ForekBase.Application.Service.TradCouncil
                 return new ValidationResponse($"Exception occurred: {ex.Message}");
             }
         }
-        public async Task<Domain.Entities.TraditionalCouncil> GetTraditionalCouncilAsync(Guid id)
+
+        /// <summary>
+        /// Asynchronously retrieves a Traditional Council by its unique identifier.
+        /// </summary>
+        /// <param name="id">The unique identifier of the Traditional Council to retrieve.</param>
+        /// <returns>A <see cref="TraditionalCouncilViewModel"/> representing the Traditional Council, or null if not found.</returns>
+        /// <exception cref="Exception">Thrown if an unexpected error occurs during the retrieval process.</exception>
+        public async Task<TraditionalCouncilViewModel> GetTraditionalCouncilAsync(Guid id)
         {
-            if (id == Guid.Empty)
+            Guard.AgainstEmptyGuid(id, nameof(id));
+
+            try
             {
-                throw new ArgumentNullException(nameof(id));
+                var council = await _context.TraditionalCouncil.GetEntityAsync<Domain.Entities.TraditionalCouncil?>(c => c.Id == id, includes: "Office,Chief,Villages,Municipality");
+
+                Guard.AgainstNull(council, nameof(council));
+
+                return _mapper.Map<TraditionalCouncilViewModel>(council);
+
             }
-
-            var council = await _context.TraditionalCouncil.GetEntityAsync<Domain.Entities.TraditionalCouncil?>(c => c.Id == id,includes: "Address,Village");
-
-            if (council == null)
+            catch (Exception ex)
             {
-                throw new ArgumentNullException(nameof(council));
+                _logger.LogError(ex, "An error occurred while retrieving the Traditional Council");
+                throw;
             }
+        }
 
-            return council;
+        /// <summary>
+        /// Asynchronously retrieves a Traditional Council by its village unique identifier.
+        /// </summary>
+        /// <param name="villageId">The unique identifier of the village to retrieve.</param>
+        /// <returns>A <see cref="TraditionalCouncilViewModel"/> representing the Traditional Council, or null if not found.</returns>
+        /// <exception cref="Exception">Thrown if an unexpected error occurs during the retrieval process.</exception>
+        public async Task<TraditionalCouncilViewModel> GetTraditionalCouncilByVillageIdAsync(Guid villageId)
+        {
+            Guard.AgainstEmptyGuid(villageId, nameof(villageId));
+
+            try
+            {
+                var council = await _context.TraditionalCouncil.GetEntityAsync<Domain.Entities.TraditionalCouncil?>(tc => tc.Villages.Any(v => v.Id == villageId), includes: "Office,Chief,Villages,Municipality");
+
+                Guard.AgainstNull(council, nameof(council));
+
+                return _mapper.Map<TraditionalCouncilViewModel>(council);
+
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An error occurred while retrieving the Traditional Council");
+                throw;
+            }
         }
     }
 }

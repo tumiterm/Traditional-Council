@@ -1,0 +1,95 @@
+﻿@using ForekBase.Domain.Entities.Enums
+@model ForekBase.Domain.Entities.ViewModels.Projects.OpportunityViewModel
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">Addition of Project Opportunities</h6>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-2 m-2">
+                    <form role="form" asp-action="AddProjectOpportunity">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="ProjectId" required class="form-control Type" asp-items="@ViewBag.ProjectId">
+                                        <option selected="selected" value="">Select Applicable Project</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Duration (Months)</label>
+                                    <input asp-for="Duration" type="number" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Opportunity Name</label>
+                                    <input asp-for="Name" type="text" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="Type" required class="form-control Type" asp-items="Html.GetEnumSelectList<eOpportunityType>()">
+                                        <option selected="selected" value="">Select Opportunity Type</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">No. of Posts</label>
+                                    <input asp-for="AvailableSlots" type="number" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-static mb-3">
+                                    <label>Deadline</label>
+                                    <input asp-for="Deadline" type="date" required class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-static mb-3">
+                                    <label>Start Date</label>
+                                    <input asp-for="StartDate" type="date" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-static mb-3">
+                                    <label>End Date</label>
+                                    <input asp-for="EndDate" type="date" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-12">
+                                <div class="input-group input-group-outline mb-3">
+                                    <div class="input-group input-group-outline mb-3">
+                                        @*                                     <label class="form-label">About Village</label>
+                                        *@                                    <textarea asp-for="Description" type="text" class="form-control" placeholder="Add Project Description here...." style="text-wrap:normal" type="text"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Save</button>
+                            <button type="reset" class="btn bg-gradient-warning"><i class="fa fa-undo"></i> Reset</button>
+                            <button type="reset" class="btn bg-gradient-danger float-end"><i class="fa fa-window-close"></i> Exit</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -12,8 +12,26 @@
                 </div>
                 <div class="card-body px-0 pb-2 m-2">
                     <form role="form" asp-action="RegisterCommunityMember">
-                        <input asp-for="FamilyId" hidden />
                         <div class="row">
+
+                            <div class="col-md-6">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="VillageId" required class="form-control Type" asp-items="@ViewBag.VillageId">
+                                        <option selected="selected" value="">Select Applicable Village</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="WardId" required class="form-control Type" asp-items="@ViewBag.WardId">
+                                        <option selected="selected" value="">Select Applicable Ward</option>
+                                    </select>
+                                </div>
+                            </div>
+
                             <div class="col-md-3">
                                 <div class="input-group input-group-outline mb-3">
                                     <label class="form-label"></label>
@@ -37,7 +55,7 @@
                             <div class="col-md-3">
                                 <div class="input-group input-group-outline mb-3">
                                     <label class="form-label">ID Number</label>
-                                    <input asp-for="IDNumber" autocomplete="off" type="number" class="form-control">
+                                    <input id="IdNumber" asp-for="IDNumber" autocomplete="off" type="number" class="form-control">
                                 </div>
                             </div>
 
@@ -53,7 +71,7 @@
                             <div class="col-md-3">
                                <div class="input-group input-group-static mb-3">
                              <label>Date-Of-Birth</label>
-                                 <input asp-for="DateOfBirth" type="date" class="form-control">
+                                    <input id="DateOfBirth" asp-for="DateOfBirth" type="date" class="form-control">
                              </div>     
                              </div>
 
@@ -157,7 +175,7 @@
                                     <input asp-for="QualificationName" autocomplete="off" type="text" class="form-control">
                                 </div>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-12">
                                 <div class="input-group input-group-outline mb-3">
                                     <label class="form-label"></label>
                                     <select asp-for="Status" required class="form-control Type" asp-items="Html.GetEnumSelectList<eStatus>()">
@@ -166,41 +184,37 @@
                                 </div>
                             </div>
 
-                            <div class="col-md-12">
-                                <div class="form-check form-check-info text-start ps-0">
-                                    <input asp-for="IsEmployed" class="form-check-input" type="checkbox" value="" id="employedChkbx">
-                                    <label class="form-check-label" for="employedChkbx">
-                                        Is employed ?
-                                    </label>
+                            <div class="col-md-3">
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" asp-for="IsEmployed" style="background-color:red" />
+                                    <label class="form-check-label">Is Employed?</label>
                                 </div>
                             </div>
-                            <div class="col-md-12">
-                                <div class="form-check form-check-info text-start ps-0">
-                                    <input asp-for="IsDisabled" class="form-check-input" type="checkbox" value="" id="disabledChkbx">
-                                    <label class="form-check-label" for="disabledChkbx">
-                                        Is Disabled ?
-                                    </label>
+
+                            <div class="col-md-3">
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" asp-for="IsDisabled" style="background-color:red" />
+                                    <label class="form-check-label">Is Disabled?</label>
                                 </div>
                             </div>
-                            <div class="col-md-12">
-                            <div class="form-check form-check-info text-start ps-0">
-                                <input asp-for="IsForeigner" class="form-check-input" type="checkbox" value="" id="foreignerChkbx">
-                                    <label class="form-check-label" for="foreignerChkbx">
-                                   Is Foreigner ?
-                                </label>
-                            </div>
-                            </div>
-                            <div class="col-md-12">
-                                <div class="form-check form-check-info text-start ps-0">
-                                    <input asp-for="HasPostMatricQualification" class="form-check-input" type="checkbox" value="" id="postMatricChkbx">
-                                    <label class="form-check-label" for="postMatricChkbx">
-                                        Has Post Matric Qualification ?
-                                    </label>
+                            
+                            <div class="col-md-3">
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" asp-for="IsForeigner" style="background-color:red" />
+                                    <label class="form-check-label">Is Foreigner?</label>
                                 </div>
                             </div>
+
+                            <div class="col-md-3">
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" asp-for="HasPostMatricQualification" style="background-color:red" />
+                                    <label class="form-check-label">Has PostMatric Qualification?</label>
+                                </div>
+                            </div>
+
                         </div>
                         <div>
-                            <button type="submit" class="btn bg-gradient-dark"> Save</button>
+                            <button type="submit" class="btn bg-gradient-dark"> Register</button>
                         </div>
                     </form>
                 </div>
@@ -208,3 +222,30 @@
         </div>
     </div>
 </div>
+
+<script>
+    document.getElementById('IdNumber').addEventListener('input', function () {
+        const id = this.value;
+        if (id.length >= 6) {
+            const yy = parseInt(id.substring(0, 2));
+            const mm = parseInt(id.substring(2, 4)) - 1; // JS months are 0-indexed
+            const dd = parseInt(id.substring(4, 6));
+
+            // Guess century (assumes people under 100 years old)
+            const currentYear = new Date().getFullYear() % 100;
+            const century = yy <= currentYear ? 2000 : 1900;
+            const fullYear = century + yy;
+
+            const dateObj = new Date(fullYear, mm, dd);
+            if (!isNaN(dateObj)) {
+                const yyyy = dateObj.getFullYear();
+                const mmStr = String(dateObj.getMonth() + 1).padStart(2, '0');
+                const ddStr = String(dateObj.getDate()).padStart(2, '0');
+                const formatted = `${yyyy}-${mmStr}-${ddStr}`;
+
+                document.getElementById('DateOfBirth').value = formatted;
+            }
+        }
+    });
+</script>
+

@@ -18,7 +18,7 @@ namespace ForekBase.Application.Common.Interfaces
 {
 
     /// <summary>
-    /// Represents a repository for managing <see cref="TraditionalCouncil"/> entities.
+    /// Represents a repository for managing <see cref="ITraditionalCouncilRepository"/> entities.
     /// Extends the generic <see cref="IRepository{T}"/> interface for additional operations specific to Traditional Councils.
     /// </summary>
     public interface ITraditionalCouncilRepository : IRepository<Domain.Entities.TraditionalCouncil>

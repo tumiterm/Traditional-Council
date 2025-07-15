@@ -53,11 +53,11 @@ namespace ForekBase.Application.Service.TradCouncil
         /// <summary>
         /// Retrieves a list of Traditional Council.
         /// </summary>
-        /// <param name="model">A Traditional Council model.</param>
         /// <returns>
         /// A task representing the asynchronous operation, with a collection of <see cref="TraditionalCouncilViewModel"/> as the result.
         /// </returns>
         Task<IEnumerable<TraditionalCouncilViewModel>> GetTraditionalCouncilsAsync();
-        Task<Domain.Entities.TraditionalCouncil> GetTraditionalCouncilAsync(Guid id);
+        Task<TraditionalCouncilViewModel> GetTraditionalCouncilAsync(Guid id);
+        Task<TraditionalCouncilViewModel> GetTraditionalCouncilByVillageIdAsync(Guid villageId);
     }
 }

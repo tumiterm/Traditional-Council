@@ -10,6 +10,7 @@ using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq;
 using System.Net;
 using System.Text;
@@ -21,6 +22,7 @@ namespace ForekBase.Domain.Entities
     /// <summary>
     /// Represents a municipality in South Africa.
     /// </summary>
+    [Table("Municipality", Schema = "Location")]
     public class Municipality : IEntity
     {
         /// <summary>
@@ -41,12 +43,20 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Gets or sets the address of the municipality.
         /// </summary>
-        public Address Address { get; set; } = new Address();
+        public Address Address { get; set; } = new();
 
         /// <summary>
         /// Gets or sets the province where the municipality is located.
         /// </summary>
-        public string Province { get; set; } = string.Empty;
+        public eProvince Province { get; set; }
+
+        public string DistrictName { get; set; }
+        public string Region { get; set; }
+        public string Description { get; set; }
+        public string Mayor { get; set; }
+        public double AreaSquareMeter { get; set; }
+        public int NumberOfWards { get; set; }
+        public string? Logo { get; set; }
 
         /// <summary>
         /// Gets or sets the unique municipal code.
@@ -54,29 +64,11 @@ namespace ForekBase.Domain.Entities
         public string Code { get; set; } = string.Empty;
 
         /// <summary>
-        /// Gets or sets the estimated population of the municipality.
-        /// </summary>
-        public int Population { get; set; }
-
-        /// <summary>
-        /// Gets or sets the number of wards in the municipality.
-        /// </summary>
-        public int Wards { get; set; }
-
-        /// <summary>
-        /// Gets or sets the official website URL of the municipality.
-        /// </summary>
-        public string? Website { get; set; }
-
-        /// <summary>
         /// Gets or sets the contact details for the municipality.
         /// </summary>
         public Contact ContactDetails { get; set; } = new();
-
-        /// <summary>
-        /// Gets or sets the type of governance system used in the municipality.
-        /// </summary>
-        public string GovernanceType { get; set; } = string.Empty;
+        public ICollection<Ward> Wards { get; set; } = new List<Ward>();
+        public ICollection<Councillor> Councillors { get; set; } = new List<Councillor>();
 
         #region IEntity
         public string CreatedBy { get; set; }

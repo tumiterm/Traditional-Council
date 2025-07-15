@@ -2,21 +2,49 @@
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Common.Interfaces.Community;
 using ForekBase.Application.Service;
+using ForekBase.Application.Service.Authentication;
+using ForekBase.Application.Service.Burial;
 using ForekBase.Application.Service.Community;
+using ForekBase.Application.Service.CouncilMembers;
 using ForekBase.Application.Service.Fam;
+using ForekBase.Application.Service.Finance;
+using ForekBase.Application.Service.Initiation;
 using ForekBase.Application.Service.Legal;
+using ForekBase.Application.Service.Municipal;
+using ForekBase.Application.Service.Opportunitys;
+using ForekBase.Application.Service.Projects;
 using ForekBase.Application.Service.TradCouncil;
+using ForekBase.Application.Service.Trading;
+using ForekBase.Application.Service.TraditionalLeaders;
 using ForekBase.Domain.Entities;
 using ForekBase.Infrastructure.Data;
 using ForekBase.Infrastructure.Repository;
+using ForekBase.Web.Hubs;
 using ForekBase.Web.Mappings;
+using ForekBase.Web.ReportConfigs;
+using ForekBase.Web.UIHelper;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 #endregion
 
 var builder = WebApplication.CreateBuilder(args);
+License.LicenseKey = "IRONSUITE.INFO.FOREK.CO.ZA.23182-4B0A93EDED-P6VMP-EK7XVGDLX5MJ-X5RS6FGQNSRT-7VMZRY5BZOTX-VBTX2PRSIO2Q-HBCTOJJVHB3J-YQX6FJYLB23Q-OXRM5X-TMZW2QERKRWPUA-DEPLOYMENT.TRIAL-UVKRBU.TRIAL.EXPIRES.12.JUL.2025";
+
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(option =>
+{
+    option.LoginPath = "/Auth/SignIn";
+    option.Cookie.Name = "TribalAppCookie";
+});
 
 #region Service Registration
 builder.Services.AddControllersWithViews();
+
+builder.Services.AddSession(s =>
+{
+    s.IdleTimeout = TimeSpan.FromHours(10);
+});
+
+
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
                                                     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -27,8 +55,32 @@ builder.Services.AddScoped<IHearingService, HearingService>();
 builder.Services.AddScoped<IDisputeService, DisputeService>();
 builder.Services.AddScoped<ITraditionalCouncilService, TraditionalCouncilService>();
 builder.Services.AddScoped<ICommunityMembersService, CommunityMembersService>();
+builder.Services.AddScoped<IMunicipalityService, MunicipalityService>();
+builder.Services.AddScoped<IHeadsmenService, HeadsmenService>();
+builder.Services.AddScoped<IWardService, WardService>();
+builder.Services.AddScoped<IOpportunityService, OpportunityService>();
+builder.Services.AddScoped<ICommunityMemberOpportunityService, CommunityMemberOpportunityService>();
+builder.Services.AddScoped<IProjectService, ProjectService>();
+builder.Services.AddScoped<ICouncillorService, CouncillorService>();
+builder.Services.AddScoped<IUserAccountService, UserAccountService>();
+builder.Services.AddScoped<IPdfService, PdfService>();
+builder.Services.AddScoped<IChiefService, ChiefService>();
+builder.Services.AddScoped<IServiceProviderService, ServiceProviderService>();
+builder.Services.AddScoped<IProjectSubcontractorService, ProjectSubcontractorService>();
+builder.Services.AddScoped<ITraditionalCouncilMembersService, TraditionalCouncilMembersService>();
+builder.Services.AddScoped<ICemeteryService, CemeteryService>();
+builder.Services.AddScoped<IBurialSiteService, BurialSiteService>();
+builder.Services.AddScoped<IDeathReportService, DeathReportService>();
+builder.Services.AddScoped<IBurialRecordService, BurialRecordService>();
+builder.Services.AddScoped<IInitiationSchoolService, InitiationSchoolService>();
+builder.Services.AddScoped<ICircumcisionInitiateService, CircumcisionInitiateService>();
+builder.Services.AddScoped<ILevyService, LevyService>();
+builder.Services.AddScoped<IPaymentService, PaymentService>();
+builder.Services.AddScoped<ITradingService, TradingService>();
+builder.Services.AddScoped<ICommunityMemberLevyService, CommunityMemberLevyService>();
 builder.Services.AddAutoMapper(typeof(MappingProfiles));
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddSignalR();
 #endregion
 
 var app = builder.Build();
@@ -45,11 +97,15 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 
 app.UseRouting();
-
+app.UseAuthentication();
 app.UseAuthorization();
+app.UseSession();
+app.UseCookiePolicy();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}");
+    pattern: "{controller=Auth}/{action=SignIn}/{id?}");
 
+app.MapHub<UserHub>("/hubs/userCount");
+HostingEnvironmentHelper.Initialize(app.Services.GetRequiredService<IWebHostEnvironment>());
 app.Run();

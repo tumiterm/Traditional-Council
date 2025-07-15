@@ -25,12 +25,22 @@ namespace ForekBase.Domain.Entities
         [Key]
         public Guid Id { get; set; }
         public Guid TraditionalCouncilId { get; set; }
-        public TraditionalCouncil TraditionalCouncil { get; set; }
+        public TraditionalCouncil TraditionalCouncil { get; set; } //name
 
         /// <summary>
         /// Gets or sets the date when the Traditional Council Member was appointed.
         /// </summary>
         public DateTime AppointmentDate { get; set; }
+
+        /// <summary>
+        /// Gets or sets the start date when the Traditional Council Member was appointed.
+        /// </summary>
+        public DateTime? TermStart {  get; set; }
+
+        /// <summary>
+        /// Gets or sets end the date when the Traditional Council Member's tenure.
+        /// </summary>
+        public DateTime? TermEnd { get; set; }
 
         /// <summary>
         /// Gets or sets additional notes or remarks about the Traditional Council Member.

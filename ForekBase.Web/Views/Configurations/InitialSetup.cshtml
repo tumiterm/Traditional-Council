@@ -1,0 +1,1063 @@
+﻿@using ForekBase.Domain.Entities.Enums
+
+<style>
+    .scrolling-wrapper {
+        overflow-x: auto;
+        white-space: nowrap;
+        scroll-behavior: smooth;
+    }
+
+    .card-scroll {
+        display: inline-block;
+        min-width: 250px;
+        max-width: 280px;
+        margin-right: 1rem;
+        vertical-align: top;
+    }
+
+    .scroll-buttons {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1rem;
+    }
+
+    .scroll-btn {
+        border: none;
+        background-color: transparent;
+        font-size: 1.5rem;
+        color: #6c757d;
+        cursor: pointer;
+    }
+
+        .scroll-btn:hover {
+            color: #343a40;
+        }
+
+    .scrolling-wrapper::-webkit-scrollbar {
+        height: 8px;
+    }
+
+    .scrolling-wrapper::-webkit-scrollbar-thumb {
+        background: #dee2e6;
+        border-radius: 4px;
+    }
+</style>
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">Tribal System Configurations</h6>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-2 m-2">
+                    <div class="row g-4">
+                        <div class="container py-5">
+                            <div class="scroll-buttons">
+                                <button class="scroll-btn" onclick="scrollLeft()"><i class="fas fa-chevron-left"></i></button>
+                                <button class="scroll-btn" onclick="scrollRight()"><i class="fas fa-chevron-right"></i></button>
+                            </div>
+                            <div id="cardScrollContainer" class="scrolling-wrapper px-2">
+                                <div class="card card-scroll shadow-sm border-0 text-center">
+                                    <div class="card-body">
+                                        <i class="fas fa-users fa-2x text-dark mb-2"></i>
+                                        <h6 class="fw-semibold">Traditional Council</h6>
+                                        <p class="text-muted small">Manage the coucil</p>
+                                        <a class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#TradCouncilBackdrop"><i class="fa fa-plus-circle"></i> Add</a>
+                                        <a asp-action="TraditionalCouncilList" asp-controller="TraditionalCouncil" class="btn btn-sm btn-outline-success"><i class="fa fa-eye"></i>View</a>
+                                    </div>
+                                </div>
+                                <div class="card card-scroll shadow-sm border-0 text-center">
+                                    <div class="card-body">
+                                        <i class="fas fa-university fa-2x text-danger mb-2"></i>
+                                        <h6 class="fw-semibold">Office(s)</h6>
+                                        <p class="text-muted small">Council Office</p>
+                                        <a class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#OfficesBackdrop"><i class="fa fa-plus-circle"></i> Add</a>
+                                        <a asp-action="GetTraditionalOffices" asp-controller="TraditionalCouncilOffice" class="btn btn-sm btn-outline-warning">View</a>
+                                    </div>
+                                </div>
+                                <div class="card card-scroll shadow-sm border-0 text-center">
+                                    <div class="card-body">
+                                        <i class="fas fa-crown fa-2x text-warning mb-2"></i>
+                                        <h6 class="fw-semibold">Chief</h6>
+                                        <p class="text-muted small">Main authority</p>
+                                        <a class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#ChiefBackdrop"><i class="fa fa-plus-circle"></i> Add</a>
+                                        <a href="#" class="btn btn-sm btn-outline-warning">View</a>
+                                    </div>
+                                </div>
+                                <div class="card card-scroll shadow-sm border-0 text-center">
+                                    <div class="card-body">
+                                        <i class="fas fa-house-user fa-2x text-success mb-2"></i>
+                                        <h6 class="fw-semibold">Villages</h6>
+                                        <p class="text-muted small">Manage villages</p>
+                                        <a class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#VillageBackdrop"><i class="fa fa-plus-circle"></i> Add</a>
+                                        <a asp-action="RetrieveVillages" asp-controller="Village" class="btn btn-sm btn-outline-success">View</a>
+                                    </div>
+                                </div>
+                                <div class="card card-scroll shadow-sm border-0 text-center">
+                                    <div class="card-body">
+                                        <i class="fas fa-user-shield fa-2x text-danger mb-2"></i>
+                                        <h6 class="fw-semibold">Headsmen</h6>
+                                        <p class="text-muted small">Village leaders</p>
+                                        <a class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#HeadsmenBackdrop"><i class="fa fa-plus-circle"></i> Add</a>
+                                        <a href="#"  class="btn btn-sm btn-outline-danger">View</a>
+                                    </div>
+                                </div>
+                                <div class="card card-scroll shadow-sm border-0 text-center">
+                                    <div class="card-body">
+                                        <i class="fas fa-city fa-2x text-primary mb-2"></i>
+                                        <h6 class="fw-semibold">Municipalities</h6>
+                                        <p class="text-muted small">Control areas</p>
+                                        <a class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#MunicipalityBackdrop"><i class="fa fa-plus-circle"></i> Add</a>
+                                        <a href="#" class="btn btn-sm btn-outline-danger">View</a>
+
+                                    </div>
+                                </div>
+                                <div class="card card-scroll shadow-sm border-0 text-center">
+                                    <div class="card-body">
+                                        <i class="fas fa-city fa-2x text-secondary mb-2"></i>
+                                        <h6 class="fw-semibold">Wards</h6>
+                                        <p class="text-muted small">Control Wards</p>
+                                        <a class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#WardBackdrop"><i class="fa fa-plus-circle"></i> Add</a>
+                                        <a href="#" class="btn btn-sm btn-outline-primary">View</a>
+                                    </div>
+                                </div>
+                                <div class="card card-scroll shadow-sm border-0 text-center">
+                                    <div class="card-body">
+                                        <i class="fas fa-user-tie fa-2x text-warning mb-2"></i>
+                                        <h6 class="fw-semibold">Councilors</h6>
+                                        <p class="text-muted small">Controls Councilors</p>
+                                        <a class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#CouncillorBackdrop"><i class="fa fa-plus-circle"></i> Add</a>
+                                        <a href="#" class="btn btn-sm btn-outline-danger">View</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+<script>
+    const scrollContainer = document.getElementById('cardScrollContainer');
+    function scrollLeft() {
+        scrollContainer.scrollBy({ left: -300, behavior: 'smooth' });
+    }
+    function scrollRight() {
+        scrollContainer.scrollBy({ left: 300, behavior: 'smooth' });
+    }
+</script>
+
+<div class="modal fade" id="MunicipalityBackdrop" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="staticBackdropLabel">Add Municipality</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form asp-action="AddMunicipality" asp-controller="Municipality" enctype="multipart/form-data" method="post">
+                <div class="modal-body">
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Municipal Name</label>
+                                <input name="Name" type="text" class="form-control" required />
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Category" required class="form-control Type" asp-items="Html.GetEnumSelectList<eMunicipalityCategory>()">
+                                    <option selected="selected" value="">Select Category</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Street Line 1</label>
+                                <input name="StreetLine" type="text" class="form-control" required />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Province" required class="form-control Type" asp-items="Html.GetEnumSelectList<eProvince>()">
+                                    <option selected="selected" value="">Select Province</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">District</label>
+                                <input name="DistrictName" type="text" class="form-control" required />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Region</label>
+                                <input name="Region" type="text" class="form-control" required />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Phone Number</label>
+                                <input name="PhoneNumber" type="number" class="form-control" required />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Email</label>
+                                <input name="Email" type="email" class="form-control" required />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Social Media Handle</label>
+                                <input name="SocialMediaHandle" type="text" class="form-control" required />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Website</label>
+                                <input name="Website" type="url" class="form-control" required />
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Mayor</label>
+                                <input name="Mayor" type="text" class="form-control" required />
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Area Square-Meter</label>
+                                <input name="AreaSquareMeter" type="number" class="form-control" required />
+                            </div>
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Municipal Logo</label>
+                                <input name="LogoFile" type="file" class="form-control" required />
+                            </div>
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <textarea name="Description" type="text" class="form-control" placeholder="About the Municipality" style="text-wrap:normal" type="text"></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Code</label>
+                                <input name="Code" type="text" class="form-control" required />
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">PostalCode</label>
+                                <input name="PostalCode" type="number" class="form-control" required />
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Number of Wards</label>
+                                <input name="NumberOfWards" type="number" class="form-control" required />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Save</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="ChiefBackdrop" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="staticBackdropLabel">Add Traditional Leader</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form asp-action="Register" asp-controller="Chief" method="post">
+                <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select name="Title" required class="form-control Type" asp-items="Html.GetEnumSelectList<eTitle>()">
+                                        <option selected="selected" value="">Select Title</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Name</label>
+                                    <input name="Name" type="text" autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Surname</label>
+                                    <input name="LastName" autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">ID Number</label>
+                                    <input name="IDNumber" autocomplete="off" type="number" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select name="Tribe" required class="form-control Type" asp-items="Html.GetEnumSelectList<eTribes>()">
+                                        <option selected="selected" value="">Select Tribe</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select name="Gender" required class="form-control Type" asp-items="Html.GetEnumSelectList<eGender>()">
+                                        <option selected="selected" value="">Select Gender</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-static mb-3">
+                                <label>Installed Date</label>
+                                <input name="InstalledDate" type="date" class="form-control" />
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" name="IsGovernmentRecognized" />
+                                <label class="form-check-label">Is Government Recognized?</label>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-static mb-3">
+                                <label>Recognition Date</label>
+                                <input name="RecognitionDate" type="date" class="form-control" />
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-4">
+                                <label class="form-label">Clan</label>
+                                <input name="ClanName" autocomplete="off" type="text" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Lineage</label>
+                                <input name="Lineage" autocomplete="off" type="text" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="AppointmentStatus" required class="form-control Type" asp-items="Html.GetEnumSelectList<eAppointmentStatus>()">
+                                    <option selected="selected" value="">Select Appointment Status</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        </div>
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    @*                                     <label class="form-label">About Village</label>
+                                    *@                                    <textarea name="Biography" type="text" class="form-control" placeholder="Write biography here..." style="text-wrap:normal" type="text"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Save</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="OfficesBackdrop" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <form asp-action="RegisterTraditionalOffice" asp-controller="TraditionalCouncilOffice" method="post">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title font-weight-normal" id="exampleModalLabel">Council Office Registration</h5>
+                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="col-md-12">
+                        <div class="input-group input-group-outline mb-3">
+                            <label class="form-label">Traditional Council Office Name</label>
+                            <input name="Name" required autocomplete="off" class="form-control">
+                        </div>
+                    </div>
+
+                    <div class="col-md-12">
+                        <div class="input-group input-group-outline mb-3">
+                            <label class="form-label"></label>
+                            <select name="TraditionalCouncilId" required class="form-control Type" asp-items="@ViewBag.TraditionalCouncilId">
+                                <option selected="selected" value="">Select Traditional Council</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Street Line 1</label>
+                                <input name="StreetLine" autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Province" required class="form-control Type" asp-items="Html.GetEnumSelectList<eProvince>()">
+                                    <option selected="selected" value="">Select Province</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Postal Code</label>
+                                <input name="PostalCode" type="number" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Cellphone Number</label>
+                                <input name="PrimaryCellphoneNumber" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Alternative Cellphone</label>
+                                <input name="SecondaryCellphoneNumber" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Email Address</label>
+                                <input name="Email" type="email" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn bg-gradient-primary">Save changes</button>
+                </div>
+
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="TradCouncilBackdrop" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <form asp-action="RegisterTraditionalCouncil" asp-controller="TraditionalCouncil" method="post" enctype="multipart/form-data">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title font-weight-normal" id="exampleModalLabel">Add Traditional Council</h5>
+                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                    <div class="col-md-6">
+                        <div class="input-group input-group-outline mb-3">
+                            <label class="form-label">Traditional Council Name</label>
+                            <input name="Name" required autocomplete="off" class="form-control">
+                        </div>
+                    </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-static mb-3">
+                                <label>Date Founded</label>
+                                <input name="EstablishedDate" type="date" class="form-control">
+                            </div>
+                        </div>
+
+                    <div class="col-md-6">
+                        <div class="input-group input-group-outline mb-3">
+                            <label class="form-label"></label>
+                            <select name="MunicipalityId" required class="form-control Type" asp-items="@ViewBag.MunicipalityId">
+                                <option selected="selected" value="">Select Municipality</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="input-group input-group-outline mb-3">
+                            <label class="form-label">District</label>
+                            <input name="District" required autocomplete="off" class="form-control">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                            <label class="form-label"></label>
+                            <select name="Province" required class="form-control Type" asp-items="Html.GetEnumSelectList<eProvince>()">
+                                <option selected="selected" value="">Select Province</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="input-group input-group-outline mb-3">
+                            <label class="form-label"></label>
+                            <select name="ChiefId" required class="form-control Type" asp-items="@ViewBag.ChiefId">
+                                <option selected="selected" value="">Select Traditional Leader</option>
+                            </select>
+                        </div>
+                    </div>
+
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Phone Number</label>
+                                <input name="PhoneNumber" required autocomplete="off" type="number" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Email Address</label>
+                                <input name="Email" required autocomplete="off" type="email" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Tribal Logo</label>
+                                <input name="LogoFile" type="file" class="form-control" required />
+                            </div>
+                        </div>
+                </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn bg-gradient-primary">Save changes</button>
+                </div>
+
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="VillageBackdrop" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <form role="form" asp-action="CreateVillage" asp-controller="Village" enctype="multipart/form-data">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title font-weight-normal" id="exampleModalLabel">Add Village(s)</h5>
+                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Village Name</label>
+                                <input name="Name" type="text" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Region</label>
+                                <input name="Region" type="text" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-static mb-3">
+                                <label>Date Founded</label>
+                                <input name="FoundedDate" type="date" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Language" required class="form-control Type" asp-items="Html.GetEnumSelectList<eLanguage>()">
+                                    <option selected="selected" value="">Select Language</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Culture" required class="form-control Type" asp-items="Html.GetEnumSelectList<eCulture>()">
+                                    <option selected="selected" value="">Select Culture</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Tribe" required class="form-control Type" asp-items="Html.GetEnumSelectList<eTribes>()">
+                                    <option selected="selected" value="">Select Tribe</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Province" required class="form-control Type" asp-items="Html.GetEnumSelectList<eProvince>()">
+                                    <option selected="selected" value="">Select Province</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <input name="LogoFile" type="file" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Latititude</label>
+                                <input name="Latitude" type="number" required autocomplete="off" class="form-control" step="any">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Longitude</label>
+                                <input name="Longitude" type="number" required autocomplete="off" class="form-control" step="any">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Population</label>
+                                <input name="Population" type="number" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Hectares</label>
+                                <input name="LandHectares" type="number" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="HeadsmenId" required class="form-control Type" asp-items="@ViewBag.HeadsmenId">
+                                    <option selected="selected" value="">Select Headsmen</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="TraditionalCouncilId" required class="form-control Type" asp-items="@ViewBag.TraditionalCouncilId">
+                                    <option selected="selected" value="">Select Traditional Council</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Moto/Slogan</label>
+                                <input name="Moto" type="text" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    @*                                     <label class="form-label">About Village</label>
+                                    *@                                    <textarea name="Description" type="text" class="form-control" placeholder="About the village" style="text-wrap:normal" type="text"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn bg-gradient-primary">Save changes</button>
+                </div>
+
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="HeadsmenBackdrop" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <form role="form" asp-action="AddHeadsmen" asp-controller="Headsmen" enctype="multipart/form-data">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title font-weight-normal" id="exampleModalLabel">Add Village Headsmen</h5>
+                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Title" required class="form-control Type" asp-items="Html.GetEnumSelectList<eTitle>()">
+                                    <option selected="selected" value="">Select Title</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Full Name</label>
+                                <input name="FullName" type="text" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Last Name</label>
+                                <input name="LastName" type="text" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="input-group input-group-static mb-3">
+                                <label>Appointed Date</label>
+                                <input name="AppointedDate" type="date" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="AppointmentStatus" required class="form-control Type" asp-items="Html.GetEnumSelectList<eAppointmentStatus>()">
+                                    <option selected="selected" value="">Select Appointment Status</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="ChiefId" required class="form-control Type" asp-items="@ViewBag.ChiefId">
+                                    <option selected="selected" value="">Select Traditional Leader</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn bg-gradient-primary">Save changes</button>
+                </div>
+
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="WardBackdrop" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <form role="form" asp-action="AddMunicipalWard" asp-controller="Ward">
+            <div class="modal-content">
+                <div class="modal-header text-white fw-bold" style="background-color: grey">
+                    <h5 class="modal-title font-weight-normal text-white" id="exampleModalLabel">Add Municipal Ward(s)</h5>
+                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Ward Name</label>
+                                <input name="Description" type="text" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Ward Number</label>
+                                <input name="Number" type="number" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="MunicipalityId" required class="form-control Type" asp-items="@ViewBag.MunicipalityId">
+                                    <option selected="selected" value="">Select Ward Municipality</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn bg-gradient-primary">Save changes</button>
+                </div>
+
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="CouncillorBackdrop" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <form role="form" asp-action="AddCouncillor" asp-controller="Councillor">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title font-weight-normal" id="exampleModalLabel">Add Councillor</h5>
+                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Title" required class="form-control Type" asp-items="Html.GetEnumSelectList<eTitle>()">
+                                    <option selected="selected" value="">Select Title</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Full Name</label>
+                                <input name="FullName" type="text" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Last Name</label>
+                                <input name="LastName" type="text" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Id Number</label>
+                                <input name="IdNumber" type="number" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Gender" required class="form-control Type" asp-items="Html.GetEnumSelectList<eGender>()">
+                                    <option selected="selected" value="">Select Gender</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Race" required class="form-control Type" asp-items="Html.GetEnumSelectList<eSouthAfricanRace>()">
+                                    <option selected="selected" value="">Select Race</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="CouncillorType" required class="form-control Type" asp-items="Html.GetEnumSelectList<eCouncillorType>()">
+                                    <option selected="selected" value="">Select Councillor Type</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Party Affiliation</label>
+                                <input name="PartyAffiliation" type="text" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Cellphone Number</label>
+                                <input name="ContactNumber" type="number" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Email</label>
+                                <input name="Email" type="email" required autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="MunicipalityId" required class="form-control mun" asp-items="@ViewBag.MunicipalityId">
+                                    <option selected="selected" value="">Select Municipality</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="ForcedWardFK" required class="form-control wardFK" asp-items="@ViewBag.WardId">
+                                    <option selected="selected" value="">Select Ward</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-static mb-3">
+                                <label>Term Start Date</label>
+                                <input name="TermStartDate" type="date" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-static mb-3">
+                                <label>Term End Date</label>
+                                <input name="TermEndDate" type="date" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="AppointmentStatus" required class="form-control Type" asp-items="Html.GetEnumSelectList<eAppointmentStatus>()">
+                                    <option selected="selected" value="">Select Appointment Status</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn bg-gradient-primary">Save changes</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+    $(document).ready(function () {
+
+        $('.other').hide();
+
+        $('.mun').change(function () {
+
+            getWardsByMunicipality();
+
+        });
+
+        function getWardsByMunicipality() {
+            $.ajax({
+                url: '@Url.Action("GetWardByMunicipality", "Ward")',
+                type: 'GET',
+                data: {
+                    municipalityId: $('.mun').val()
+                },
+                success: function (data) {
+
+                    $('.wardFK').find('option').remove();
+
+                    $(data).each(function (index, item) {
+                        $('.wardFK').append('<option value="' + item.id + '">' + item.description + '</option>');
+                    });
+                },
+                error: function (xhr, status, error) {
+                    // Handle errors here
+                    console.error(xhr.responseText);
+                }
+            });
+        }
+
+        $(document).on("select2:open", () => {
+            document.querySelector(".select2-container--open .select2-search__field").focus();
+        });
+
+        document.getElementById("documentFileInput").addEventListener("change", function () {
+
+            const file = this.files[0];
+            const maxSizeInMB = 1;
+            const maxSizeInBytes = maxSizeInMB * 1024 * 1024;
+            const allowedFileType = "application/pdf";
+
+            try {
+
+                if (!file) {
+
+                    throw new Error("No file selected.");
+                }
+
+                if (file.type !== allowedFileType) {
+
+                    showErrorMessage("Only PDF files are allowed.");
+
+                    this.value = "";
+
+                    return;
+                }
+
+                if (file.size > maxSizeInBytes) {
+
+                    showErrorMessage(`The file size should not exceed ${maxSizeInMB} MB.`);
+
+                    this.value = "";
+
+                    return;
+                }
+
+                console.log("File is valid");
+
+            } catch (error) {
+
+                alert('Only PDF files are allowed');
+
+                showErrorMessage("An unexpected error occurred.");
+            }
+        });
+
+        function showErrorMessage(message) {
+
+            const errorContainer = document.getElementById("errorContainer");
+
+            errorContainer.textContent = message;
+
+            errorContainer.style.display = "block";
+        }
+
+    });
+
+</script>
+
+
+
+
+
+
+
+
+
+
+
+

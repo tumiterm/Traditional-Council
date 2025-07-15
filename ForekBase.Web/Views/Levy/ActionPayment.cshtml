@@ -1,0 +1,112 @@
+﻿@using ForekBase.Domain.Entities.Enums
+@model ForekBase.Domain.Entities.ViewModels.PaymentViewModel
+@using ForekBase.Application.Common.Utility;
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">Make Levy Payment</h6>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-2 m-2">
+                    <form role="form" asp-action="ActionPayment">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select id="CommunityMemberId" name="CommunityMemberId" class="form-control">
+                                        <option value="">-- Select Member --</option>
+                                        @foreach (var item in ViewBag.CommunityMemberId as SelectList)
+                                        {
+                                            <option value="@item.Value">@item.Text</option>
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select id="CommunityMemberLevyId" name="CommunityMemberLevyId" class="form-control">
+                                        <option value="">-- Select Levy --</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Amount</label>
+                                    <input asp-for="Amount" type="number" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="PaymentMethod" required class="form-control Type" asp-items="Html.GetEnumSelectList<ePaymentType>()">
+                                        <option selected="selected" value="">Select Payment Method</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Reference Number</label>
+                                    <input asp-for="ReferenceNumber" type="text" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-12">
+                                <div class="input-group input-group-outline mb-3">
+                                    <div class="input-group input-group-outline mb-3">
+                                        @*                                     <label class="form-label">About Village</label>
+                                        *@                                    <textarea asp-for="Notes" type="text" class="form-control" placeholder="Add any notes here..." style="text-wrap:normal" type="text"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-credit-card"></i> Pay</button>
+                            <button type="reset" class="btn bg-gradient-warning"><i class="fa fa-undo"></i> Clear</button>
+                            <button type="button" class="btn bg-gradient-danger float-end"><i class="fa fa-window-close"></i> Exit</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+<script>
+        $(document).ready(function () {
+            $('#CommunityMemberId').change(function () {
+                var memberId = $(this).val();
+
+                $('#CommunityMemberLevyId').empty().append('<option value="">Loading...</option>');
+
+                if (memberId) {
+                    $.get('/Levy/GetUnpaidLeviesByMemberId', { communityMemberId: memberId }, function (data) {
+                        $('#CommunityMemberLevyId').empty().append('<option value="">-- Select Levy --</option>');
+
+                        if (data.length === 0) {
+                            $('#CommunityMemberLevyId').append('<option disabled>No unpaid levies</option>');
+                        }
+
+                        $.each(data, function (i, levy) {
+                            $('#CommunityMemberLevyId').append(
+                                $('<option>', {
+                                    value: levy.id,
+                                    text: `${levy.name} (R${levy.amount})`
+                                })
+                            );
+                        });
+                    });
+                } else {
+                    $('#CommunityMemberLevyId').empty().append('<option value="">-- Select Levy --</option>');
+                }
+            });
+        });
+    </script>
+

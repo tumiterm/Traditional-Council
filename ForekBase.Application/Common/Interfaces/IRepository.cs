@@ -44,6 +44,39 @@ namespace ForekBase.Application.Common.Interfaces
         Task<ICollection<TEntity>> GetAllAsync<TEntity>(Expression<Func<TEntity, bool>> filter = null, Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>> sort = null, string includes = null, bool? asNoTracking = null, bool isDirtyRead = false, CancellationToken cancellationToken = default) where TEntity : class;
 
         /// <summary>
+        /// Asynchronously retrieves a collection of projected results based on the specified criteria.
+        /// </summary>
+        /// <typeparam name="TEntity">The type of the entity being queried.</typeparam>
+        /// <typeparam name="TSelect">
+        /// The type of the result projection (e.g., a specific property, an anonymous type, or a DTO).
+        /// </typeparam>
+        /// <param name="filter">
+        /// An optional expression to filter the entities (e.g., <c>x => x.IsActive</c>).
+        /// </param>
+        /// <param name="selector">
+        /// An expression that defines the shape of the result (e.g., <c>x => x.Name</c> or <c>x => new { x.Name, x.Email }</c>).
+        /// </param>
+        /// <param name="sort">
+        /// An optional function to apply sorting to the query (e.g., <c>q => q.OrderBy(x => x.CreatedDate)</c>).
+        /// </param>
+        /// <param name="includes">
+        /// A comma-separated list of related entities to include in the query (e.g., <c>"Orders,Profile"</c>).
+        /// </param>
+        /// <param name="asNoTracking">
+        /// If <c>true</c>, disables change tracking for performance optimization. Default is <c>null</c>.
+        /// </param>
+        /// <param name="isDirtyRead">
+        /// If <c>true</c>, allows reading uncommitted data (read uncommitted isolation level). Default is <c>false</c>.
+        /// </param>
+        /// <param name="cancellationToken">
+        /// A token to cancel the asynchronous operation.
+        /// </param>
+        /// <returns>
+        /// A task representing the asynchronous operation, containing a collection of projected results of type <typeparamref name="TSelect"/>.
+        /// </returns>
+        Task<ICollection<TSelect>> GetAllByAsync<TEntity, TSelect>(Expression<Func<TEntity, bool>> filter = null,Expression<Func<TEntity, TSelect>> selector = null,Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>> sort = null,string includes = null,bool? asNoTracking = null,bool isDirtyRead = false, CancellationToken cancellationToken = default) where TEntity : class;
+
+        /// <summary>
         /// Deletes an entity, either by soft delete or hard delete.
         /// </summary>
         /// <param name="entity">The entity to delete.</param>
@@ -52,7 +85,6 @@ namespace ForekBase.Application.Common.Interfaces
         /// <param name="cancellationToken">Optional. A token to observe while waiting for the task to complete.</param>
         /// <returns>A task representing the asynchronous delete operation.</returns>
         Task DeleteEntityAsync(T entity, bool performExistenceCheck = true, object[] keyValues = null, CancellationToken cancellationToken = default);
-
 
         /// <summary>
         /// Creates a new entity and saves it to the data source.

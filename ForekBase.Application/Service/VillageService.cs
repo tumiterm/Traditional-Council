@@ -5,7 +5,6 @@
 // Created Date:    08/04/2025 19:01 PM
 // Purpose:         Defines the Village Service
 
-
 #region Usings
 using AutoMapper;
 using ForekBase.Application.Common.Interfaces;
@@ -27,6 +26,7 @@ namespace ForekBase.Application.Service
     /// </summary>
     public class VillageService : IVillageService
     {
+        #region Usings
         /// <summary>
         /// The unit of work used for accessing repositories and committing changes.
         /// </summary>
@@ -41,7 +41,7 @@ namespace ForekBase.Application.Service
         /// Auto-Mapper instance for for mapping.
         /// </summary
         private readonly IMapper _mapper;
-
+        #endregion
 
         /// <summary>
         /// Initializes a new instance of the <see cref="VillageService"/> class.
@@ -69,15 +69,16 @@ namespace ForekBase.Application.Service
 
             var exists = await _context.Village.DoesEntityExistAsync<Village>(v => v.Name == createVillageViewModel.Name);
 
-            if(exists)
+            if (exists)
             {
                 return new ValidationResponse("Village with this name already exists");
             }
 
             try
             {
+                createVillageViewModel.Code = $"VIL{new Random().Next(100, 900001)}";
+
                 var village = _mapper.Map<Village>(createVillageViewModel);
-                village.AssociativeChiefId = createVillageViewModel.ChiefId.Value;
 
                 var result = await _context.Village.CreateEntityAsync(village);
 
@@ -89,7 +90,8 @@ namespace ForekBase.Application.Service
 
                 return new ValidationResponse();
 
-            }catch (Exception ex)
+            }
+            catch (Exception ex)
             {
                 throw new Exception(ex.Message);
             }
@@ -113,7 +115,7 @@ namespace ForekBase.Application.Service
 
                 await _context.Village.DeleteEntityAsync(village);
 
-                return new ValidationResponse(); 
+                return new ValidationResponse();
             }
             catch (Exception ex)
             {
@@ -132,7 +134,7 @@ namespace ForekBase.Application.Service
 
             try
             {
-                var villages = await _context.Village.GetAllAsync<Village>();
+                var villages = await _context.Village.GetAllAsync<Village>(includes: "Headsmen,TraditionalCouncil");
 
                 if (villages == null || !villages.Any())
                 {
@@ -153,7 +155,6 @@ namespace ForekBase.Application.Service
             }
         }
 
-
         /// <summary>
         /// Retrieves a specific village by its unique identifier.
         /// </summary>
@@ -165,12 +166,12 @@ namespace ForekBase.Application.Service
 
             try
             {
-                var village = await _context.Village.GetEntityAsync<Village>(v => v.Id == id);
+                var village = await _context.Village.GetEntityAsync<Village>(v => v.Id == id, includes: "TraditionalCouncil,Headsmen");
 
                 if (village == null)
                 {
                     _logger.LogWarning("Village with ID: {VillageId} was not found.", id);
-                    return null; 
+                    return null;
                 }
 
                 var viewModel = _mapper.Map<VillageViewModel>(village);
@@ -182,7 +183,7 @@ namespace ForekBase.Application.Service
             catch (Exception ex)
             {
                 _logger.LogError(ex, "An error occurred while retrieving village with ID: {VillageId}", id);
-                throw; 
+                throw;
             }
         }
 
@@ -212,7 +213,7 @@ namespace ForekBase.Application.Service
 
                 _logger.LogInformation("Successfully updated village with ID: {VillageId}", id);
 
-                return new ValidationResponse(); 
+                return new ValidationResponse();
             }
             catch (Exception ex)
             {
@@ -228,7 +229,7 @@ namespace ForekBase.Application.Service
         /// <returns>The name of the chief, or null if not found.</returns>
         /// <exception cref="ArgumentException">Thrown when the ID is invalid.</exception>
         /// <exception cref="Exception">Thrown when an unexpected error occurs during retrieval.</exception>
-        public async Task<string> GetChiefNameById(Guid? id)
+        public async Task<string> GetChiefNameByIdAsync(Guid? id)
         {
             _logger.LogInformation("Attempting to retrieve chief name for ID: {VillageId}", id);
 
@@ -255,7 +256,5 @@ namespace ForekBase.Application.Service
                 throw;
             }
         }
-
-        
     }
 }

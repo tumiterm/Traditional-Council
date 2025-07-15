@@ -61,32 +61,32 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Gets or sets the user who created the address record.
         /// </summary>
-        public string CreatedBy { get; set; }
+        public string CreatedBy { get; set; } = "System";
 
         /// <summary>
         /// Gets or sets the date and time when the address record was created.
         /// </summary>
-        public DateTime CreatedOn { get; set; }
+        public DateTime CreatedOn { get; set; } = DateTime.UtcNow;
 
         /// <summary>
         /// Gets or sets the user who last modified the address record.
         /// </summary>
-        public string ModifiedBy { get; set; }
+        public string ModifiedBy { get; set; } = "System";
 
         /// <summary>
         /// Gets or sets the date and time when the address record was last modified.
         /// </summary>
-        public DateTime ModifiedOn { get; set; }
+        public DateTime ModifiedOn { get; set; } = DateTime.UtcNow;
 
         /// <summary>
         /// Gets or sets a value indicating whether the address record is active.
         /// </summary>
-        public bool IsActive { get; set; }
+        public bool IsActive { get; set; } = true;
 
         /// <summary>
         /// Gets or sets the version of the address record.
         /// </summary>
-        public string Version { get; set; }
+        public string Version { get; set; } = "1.0.0";
         #endregion
     }
 }

@@ -17,6 +17,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="AutoMapper" Version="14.0.0" />
+    <PackageReference Include="IronPdf" Version="2025.6.8" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.0-rc.2.23480.1" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.0-rc.2.23480.1" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="8.0.0-rc.2.23480.1" />
@@ -25,7 +26,7 @@
   <ItemGroup>
     <Folder Include="wwwroot\CompanyLogo\" />
     <Folder Include="wwwroot\images\" />
-    <Folder Include="wwwroot\Logos\" />
+    <Folder Include="wwwroot\Trade\" />
   </ItemGroup>
   <ItemGroup>
     <None Include="wwwroot\BaseTheme\assets\css\material-dashboard.css.map" />

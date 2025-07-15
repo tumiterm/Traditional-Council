@@ -57,5 +57,6 @@ namespace ForekBase.Application.Service.Fam
         /// A task representing the asynchronous operation, with a collection of <see cref="FamilyViewModel"/> as the result.
         /// </returns>
         Task<IEnumerable<FamilyViewModel>> GetFamiliesAsync(Guid? villageId = null, string familyIdentifier = null);
+        Task<FamilyViewModel> GetFamilyAsync(Guid familyId);
     }
 }

@@ -21,11 +21,135 @@ namespace ForekBase.Domain.Entities.Enums
     {
         Postal, Residential
     }
+
+    #endregion
+    #region Appointment Status
+    public enum eAppointmentStatus
+    {
+        Active,         // Currently in office and performing duties
+        Suspended,      // Temporarily removed or not allowed to perform duties
+        Retired,        // Stepped down due to age, health, or service completion
+        Deceased,       // Passed away
+        Dismissed,      // Permanently removed from office (e.g., for misconduct)
+        Resigned,       // Voluntarily stepped down
+        [Display(Name = "Awaiting Approval")]
+        AwaitingApproval, // Appointment proposed but not yet confirmed
+        Acting,         // Serving temporarily in the role (e.g., interim chief)
+        Disputed        // Ap
+    }
+
+    #endregion
+    #region Burial Plot Status
+    public enum eBurialPlotStatus
+    {
+        Available, Reserved, Sold 
+    }
+
+    #endregion
+    #region Burial Preference
+    public enum eBurialPreference
+    {
+        Cemetery, Home,
+        [Display(Name = "Private Farm")]
+        PrivateFarm, 
+        Other
+    }
+
+    #endregion
+    #region BurialSection
+
+    /// <summary>
+    /// Represents BurialSection.
+    /// </summary>
+    public enum eBurialSection
+    {
+        Child, Adult, VIP
+    }
+
+    #endregion
+    #region Burial Type
+    public enum eBurialType
+    {
+        Standard,
+        Cremation,
+        Exhumation,
+        [Display(Name = "Pauper Burial")]
+        PauperBurial,
+        Reburial, Tombstone
+    }
+
+    #endregion
+    #region Business Type
+    public enum eBusinessType
+    {
+        Individual, Partnership,
+        [Display(Name = "Joint Venture")]
+        JointVenture,
+        [Display(Name = "Private Corporation")]
+        PrivateCorporation,
+        [Display(Name = "Government Corporation")]
+        GovernmentCorporation,
+        [Display(Name = "Non-Profit Organization")]
+        NonProfit
+    }
+
+    #endregion
+    #region Cemetery Type
+    public enum eCemeteryType
+    {
+        Public,Private, Tribal,
+        [Display(Name = "Faith-Based")]
+        FaithBased
+    }
+
     #endregion
     #region Culture
     public enum eCulture
     {
         Zulu, Xhosa, Sotho, Tswana, Venda, Tsonga, Ndebele, Swati, Afrikaner, Khoisan
+    }
+    #endregion
+    #region CouncillorType
+    public enum eCouncillorType
+    {
+        [Display(Name = "Ward-Councillor")]
+        WardCouncillor,
+        [Display(Name = "PR-Councillor")]
+        PRCouncillor
+    }
+    #endregion
+    #region EmploymentStatus
+    public enum eEmploymentStatus
+    {
+        Unknown = 0,
+        [Display(Name = "Employed Full-Time")]
+        EmployedFullTime = 1,
+        [Display(Name = "Employed Part-Time")]
+        EmployedPartTime = 2,
+        Absconded = 3,
+        Retired = 4,
+        [Display(Name = "Laid-Off")]
+        LaidOff = 5,
+        Terminated = 6,
+    }
+    #endregion
+    #region Facility
+    public enum eFacility
+    {
+        [Display(Name = "Open Dermacation")]
+        OpenDermacation,
+        Stalls, Other
+    }
+    #endregion
+    #region Frequency
+    public enum eFrequency
+    {
+        Monthly,
+        [Display(Name = "Bi-Monthly")]
+        BiMonthly,
+        Annually,
+        [Display(Name = "Once-Off")]
+        OnceOff
     }
     #endregion
     #region Gender
@@ -46,10 +170,80 @@ namespace ForekBase.Domain.Entities.Enums
     }
 
     #endregion
+    #region InitiationStatus
+    public enum eInitiationStatus
+    {
+        /// <summary>
+        /// The school has registered but has not yet been reviewed.
+        /// </summary>
+        Pending,
+
+        /// <summary>
+        /// The school has been approved and can perform initiations.
+        /// </summary>
+        Approved,
+
+        /// <summary>
+        /// The school was rejected by the admin during review.
+        /// </summary>
+        Rejected,
+
+        /// <summary>
+        /// The school was previously approved but has now been suspended.
+        /// </summary>
+        Suspended
+    }
+
+    #endregion
+    #region InitiationOutcomes
+    public enum eInitiationOutcomes
+    {
+        Pending, Successful, Fatality
+    }
+
+    #endregion
     #region Language
     public enum eLanguage
     {
         Setswana, Sepedi, Sesotho, IsiZulu, XiTsonga, IsiNdebele, TsiVhenda, IsiXhosa, IsiSwati
+    }
+    #endregion
+    #region Levy
+    public enum eLevy
+    {
+        [Display(Name = "Annual Community Levy")]
+        AnnualCommunityLevy,
+        [Display(Name = "Child Burial Plot Fee")]
+        ChildBurialPlot,
+        [Display(Name = "Adult Burial Plot Fee")]
+        AdultBurialPlot,
+        [Display(Name = "Funeral Contribution Fee")]
+        FuneralContribution,
+        [Display(Name = "VIP Burial Plot Fee")]
+        VIPBurialPlot,
+        [Display(Name = "Circumcision Fee")]
+        CircumcisionFee,
+        [Display(Name = "Traditional Court / Dispute Resolution Fee")]
+        TribalCourtFee,
+        [Display(Name = "Cattle or Livestock Grazing Fee")]
+        CattleGrazing,
+        [Display(Name = "Land Allocation Fee")]
+        LandAllocation,
+        [Display(Name = "Business or Stall Fee")]
+        BusinessStall,
+        [Display(Name = "Traditional Ceremony Contribution Fee")]
+        Traditional,
+        [Display(Name = "Spaza Shop Permit Fee")]
+        SpazaPermit,
+        [Display(Name = "Hawker Permit Fee")]
+        HawkerPermit,
+        [Display(Name = "Spaza Shop Permit Renewal Fee")]
+        SpazaShopPermitRenewal,
+        [Display(Name = "Hawker Permit Renewal Fee")]
+        HawkerPermitRenewal,
+        [Display(Name = "Emergency Management Services Fee")]
+        EmergencyManagent,
+        General, Other
     }
     #endregion
     #region MunicipalityCategory
@@ -65,6 +259,15 @@ namespace ForekBase.Domain.Entities.Enums
     }
 
     #endregion
+    #region NotificationChannel
+    public enum eNotificationChannel
+    {
+        Email,
+        SMS,
+        Both
+    }
+
+    #endregion
     #region OffenceDegree
 
     /// <summary>
@@ -77,10 +280,124 @@ namespace ForekBase.Domain.Entities.Enums
     }
 
     #endregion
+    #region OpportunityType
+
+    /// <summary>
+    /// Represents opportunity types.
+    /// </summary>
+    public enum eOpportunityType
+    {
+        Apprenticeship,Internship,Bursary,Learnership,Employment,Contractor, Subcontractor
+    }
+
+    #endregion
+    #region Payment Type
+    public enum ePaymentType
+    {
+        Cash, EFT, Card, Mobile
+    }
+
+    #endregion
+    #region Political Affiliations
+    public enum ePartyAffiliation
+    {
+        ANC,DA, EFF, COPE, IFP, MK, PA, GoodParty, AlJamaAh,PAC,ACDP,None
+    }
+
+    #endregion
+    #region Project Status
+    public enum eProjectStatus
+    {
+        Planned, InProgress, Completed, Cancelled
+    }
+
+    #endregion
+    #region Provinces
+    public enum eProvince
+    {
+        [Display(Name = "Eastern Cape")]
+        EasternCape,
+        [Display(Name = "Free-State")]
+        FreeState,
+        Gauteng,
+        KwaZuluNatal,
+        Limpopo,
+        Mpumalanga,
+        [Display(Name = "Northern Cape")]
+        NorthernCape,
+        [Display(Name = "North West")]
+        NorthWest,
+        [Display(Name = "Western Cape")]
+        WesternCape
+
+    }
+    #endregion
+    #region QuestionType
+    public enum QuestionType
+    {
+        MultipleChoice,
+        Rating,
+        OpenText
+    }
+
+    #endregion
+    #region QualificationStatus
+    public enum eStatus
+    {
+        [Display(Name = "Not Applicable")]
+        NotApplicable,
+        Completed,
+        Pending,
+        Incomplete
+    }
+
+    #endregion
+    #region Race
+    public enum eSouthAfricanRace
+    {
+        [Display(Name = "Black-African")]
+        BlackAfrican,
+        Coloured,
+        [Display(Name = "Indian Or Asian")]
+        IndianOrAsian,
+        White,
+        Other
+    }
+
+    #endregion
+    #region Role
+    public enum eRole
+    {
+        None, Basic, Headsmen, Chief, InitiationLeader, ProjectManager, Admin, SuperAdmin, 
+    }
+
+    #endregion
+    #region Service Provider Status
+    public enum eServiceProviderOperationStatus
+    {
+        Submitted,
+        Pending,
+        Active,
+        Suspended
+    }
+
+    #endregion
+    #region Service Provider Type
+    public enum eServiceProviderType
+    {
+        Consulting, Legal, IT, Construction, Financial, Personal, Funerals,
+        [Display(Name = "Spaza Shop Trading")]
+        SpazaShop,
+        [Display(Name = "Hawking/Street Vendor Trading")]
+        Hawking
+    }
+
+    #endregion
     #region Titles
     public enum eTitle
     {
-        Mr, Miss, Ms, Ps, Dr, Sir
+        Mr, Miss, Ms, Ps, Dr, Sir, King, Chief, Regent, Kgoshi, Inkosi, Kgoshigadi, Inkhosi,
+        Hosi,
     }
     #endregion
     #region Traditional Members Positions
@@ -112,7 +429,13 @@ namespace ForekBase.Domain.Entities.Enums
         /// <summary>
         /// Represents the Treasurer of the Traditional Council.
         /// </summary>
-        Treasurer
+        Treasurer,
+
+        /// <summary>
+        /// Represents the Elder of the Traditional Council.
+        /// </summary>
+        Elder
+
     }
     #endregion
     #region Tribes
@@ -120,56 +443,7 @@ namespace ForekBase.Domain.Entities.Enums
     {
         Xhosa,
         Zulu,
-        Ndebele, Sotho, BaPedi, BaTswana, Tsonga, Swazi
-    }
-
-    #endregion
-    #region Provinces
-    public enum eProvince
-    {
-        Mpumalanga, Gauteng, Limpopo,
-        [Display(Name = "Free State")]
-        FS,
-        [Display(Name = "Western Cape")]
-        WC,
-        [Display(Name = "Eastern Cape")]
-        EC,
-        [Display(Name = "Northern Cape")]
-        NC,
-        [Display(Name = "North West")]
-        NW,
-        [Display(Name = "KwaZulu-Natal")]
-        KZN
-
-    }
-    #endregion
-    #region QuestionType
-    public enum QuestionType
-    {
-        MultipleChoice,
-        Rating,
-        OpenText
-    }
-
-    #endregion
-    #region QualificationStatus
-    public enum eStatus
-    {
-        NotApplicable,
-        Completed,
-        Pending,
-        Incomplete
-    }
-
-    #endregion
-    #region Race
-    public enum eSouthAfricanRace
-    {
-        BlackAfrican,
-        Coloured,
-        IndianOrAsian,
-        White,
-        Other
+        Ndebele, Sotho, BaPedi, Tswana, Tsonga, Swazi, Venda, San, KhoiSan
     }
 
     #endregion
@@ -178,12 +452,101 @@ namespace ForekBase.Domain.Entities.Enums
     {
         Started,
         Guilty,
+        [Display(Name = "Not Guilty")]
         NotGuilty,
+        [Display(Name = "Insufficient Evidence")]
         InsufficientEvidence,
         Dissolved,
         Other
     }
 
     #endregion
+    #region Municipalities (Temporary)
+    public enum eMunicipality
+    {
+        // Metropolitan Municipalities (Category A)
+        CityOfCapeTown,
+        CityOfJohannesburg,
+        CityOfTshwane,
+        Ekurhuleni,
+        Ethekwini,
+        NelsonMandelaBay,
+        Mangaung,
+        BuffaloCity,
 
+        // Western Cape (Local Municipalities - Sample)
+        Stellenbosch,
+        Drakenstein,
+        George,
+        MosselBay,
+        Overstrand,
+        Theewaterskloof,
+
+        // Gauteng (Local Municipalities - Sample)
+        Midvaal,
+        Emfuleni,
+        Lesedi,
+        MerafongCity,
+        MogaleCity,
+
+        // KwaZulu-Natal (Local Municipalities - Sample)
+        Umhlathuze,
+        uMngeni,
+        uMlalazi,
+        RayNkonyeni,
+        Newcastle,
+
+        // Eastern Cape (Local Municipalities - Sample)
+        Makana,
+        Ndlambe,
+        Amahlathi,
+        Kouga,
+        Mbhashe,
+
+        // Limpopo (Local Municipalities - Sample)
+        Polokwane,
+        Thulamela,
+        Makhado,
+        ModimolleMookgophong,
+        BelaBela,
+
+        // North West (Local Municipalities - Sample)
+        Rustenburg,
+        Mahikeng,
+        Ditsobotla,
+        Kgetlengrivier,
+        Matlosana,
+
+        // Free State (Local Municipalities - Sample)
+        Matjhabeng,
+        MalutiAPhofung,
+        MangaungLocal, // Although Mangaung is a Metro, some list it as local
+        Moqhaka,
+        Metsimaholo,
+
+        // Northern Cape (Local Municipalities - Sample)
+        SolPlaatje,
+        DawidKruiper,
+        NamaKhoi,
+        Kareeberg,
+        Hantam,
+
+        // Mpumalanga (Local Municipalities - Sample)
+        Mbombela,
+        SteveTshwete,
+        Emalahleni,
+        GovanMbeki,
+        Bushbuckridge
+    }
+
+    #endregion
+    #region YardBurial Approval Status
+    public enum eYardBurialApprovalStatus
+    {
+        Pending,
+        Approved,
+        Rejected
+    }
+
+    #endregion
 }

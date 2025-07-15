@@ -1,0 +1,111 @@
+﻿@using ForekBase.Domain.Entities.Enums
+@model ForekBase.Domain.Entities.ViewModels.AddListMemberLevy
+@using ForekBase.Application.Common.Utility;
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">Manage Community Members Levies</h6>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-2 m-2">
+                    <form role="form" asp-action="AddCommunityMemberLevy">
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="CommunityMemberLevy.CommunityMemberId" required class="form-control Type" asp-items="@ViewBag.CommunityMemberId">
+                                        <option selected="selected" value="">Select Community Member</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="CommunityMemberLevy.LevyId" required class="form-control Type" asp-items="@ViewBag.LevyId">
+                                        <option selected="selected" value="">Select Levy Owed</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="input-group input-group-static mb-3">
+                                    <label>Due Date</label>
+                                    <input asp-for="CommunityMemberLevy.DueDate" type="date" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" asp-for="CommunityMemberLevy.IsPaid" />
+                                    <label class="form-check-label">Is Paid?</label>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Save</button>
+                            <button type="button" class="btn bg-gradient-danger"><i class="fa fa-window-close"></i> Exit</button>
+
+                        </div>
+                    </form>
+                </div>
+                <hr class="fw-bold" style="background-color:darkred" />
+
+                <div class="card-body px-0 pb-2">
+                    <div class="table-responsive p-0">
+                        <table class="table align-items-center mb-0" id="datatablesSimple">
+                            <thead>
+                                <tr>
+                                    <th class="text-uppercase text-danger text-xxs font-weight-bolder opacity-7">Full Name</th>
+                                    <th class="text-uppercase text-danger text-xxs font-weight-bolder opacity-7 ps-2">Levy</th>
+                                    <th class="text-uppercase text-danger text-xxs font-weight-bolder opacity-7 ps-2">Due Date</th>
+                                    <th class="text-center text-uppercase text-danger text-xxs font-weight-bolder opacity-7">Is Paid?</th>
+                                    <th class="text-secondary opacity-7"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model.CommunityMembersLevies)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div class="d-flex px-2 py-1">
+                                                <div class="d-flex flex-column justify-content-center">
+                                                    <h6 class="mb-0 text-sm">@item.CommunityMember.FullName @item.CommunityMember.LastName</h6>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <p class="text-xs font-weight-bold mb-0">R @item.Levy.Amount - @ValidationHelper.GetEnumDisplayName(item.Levy.Name).TruncateWithEllipsisSmart(20)</p>
+                                        </td>
+                                        <td>
+                                            <p class="text-xs font-weight-bold mb-0">@item.DueDate.ToShortDateString()</p>
+                                        </td>
+                                        <td class="align-middle text-center">
+                                            @if (item.IsPaid)
+                                            {
+                                                <i class="fas fa-check-circle text-success"></i>
+                                            }
+                                            else
+                                            {
+                                                <i class="fas fa-times-circle text-danger"></i>
+                                            }
+                                        </td>
+                                        <td class="align-middle">
+                                            <a asp-action="VillageInformation" asp-route-id="@item.Id" class="text-dark font-weight-bold text-xs" data-toggle="tooltip" data-original-title="Edit user">
+                                                <i class="fa fa-ellipsis-h fw-bold"></i>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>

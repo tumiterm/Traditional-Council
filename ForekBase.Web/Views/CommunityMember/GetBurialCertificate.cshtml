@@ -1,0 +1,84 @@
+﻿@model ForekBase.Domain.Entities.ViewModels.BurialCertificateViewModel
+
+<head>
+    <title>Download</title>
+</head>
+<body>
+    <div class="container py-5" style="max-width: 800px; background: white; border: 1px solid #ccc; border-radius: 10px;">
+        <!-- Header with logo and title -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <img src="~/Logos/@(string.IsNullOrEmpty(Model.TribalLogo) ? "tribalLogo.png" : Model.TribalLogo)" alt="Tribal Logo" height="70">
+            </div>
+            <div class="text-center flex-grow-1">
+                <h2 class="fw-bold mb-0">Burial Certificate</h2>
+                <small class="text-muted">Issued by the @Model.TribalAuthority Tribal Authority</small>
+            </div>
+            <div>
+                <img src="~/Logos/@(string.IsNullOrEmpty(Model.MunicipalityLogo) ? "tshwane3.png" : Model.MunicipalityLogo)" alt="Municipal Logo" height="70">
+            </div>
+        </div>
+
+        <!-- Certificate Body -->
+        <div class="mb-4">
+            <p>This certifies that the following individual has been officially registered and buried under the jurisdiction of the tribal council.</p>
+        </div>
+
+        <table class="table table-borderless mb-4">
+            <tbody>
+                <tr>
+                    <th scope="row" style="width: 40%;">Full Name of Deceased:</th>
+                    <td><strong>@Model.DeceasedName</strong></td>
+                </tr>
+                <tr>
+                    <th scope="row">ID / Reference Number:</th>
+                    <td>@Model.IDNumber</td>
+                </tr>
+                <tr>
+                    <th scope="row">Date of Death:</th>
+                    <td>@Model.DateOfDeath</td>
+                </tr>
+                <tr>
+                    <th scope="row">Burial Date:</th>
+                    <td>@Model.BurialDate</td>
+                </tr>
+                <tr>
+                    <th scope="row">Cemetery:</th>
+                    <td>@Model.CemeteryName (Village: @Model.VillageName)</td>
+                </tr>
+                <tr>
+                    <th scope="row">Burial Plot Number:</th>
+                    <td>@Model.PlotNumber</td>
+                </tr>
+                <tr>
+                    <th scope="row">Burial Type:</th>
+                    <td>@Model.BurialType</td>
+                </tr>
+                <tr>
+                    <th scope="row">Service Provider:</th>
+                    <td>@Model.FuneralServiceProvider</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Sign-off -->
+        <div class="row">
+            <div class="col-md-6 text-center mt-5">
+                <hr style="width: 60%;">
+                <p class="mb-0">Issued By</p>
+                <small class="text-muted">@Model.TribalAuthority - Tribal Council Representative</small>
+            </div>
+            <div class="col-md-6 text-center mt-5">
+                <hr style="width: 60%;">
+                <p class="mb-0">Date</p>
+                <small class="text-muted">@DateTime.Now.ToShortDateString()</small>
+            </div>
+        </div>
+
+        <!-- Disclaimer -->
+        <div class="mt-5 text-muted small text-center">
+            <em>This certificate is issued in accordance with the customs and regulations of the village council. For official or municipal purposes, additional verification may be required.</em>
+        </div>
+    </div>
+
+</body>

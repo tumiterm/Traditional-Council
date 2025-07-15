@@ -1,0 +1,112 @@
+﻿@using ForekBase.Domain.Entities.Enums
+@model ForekBase.Domain.Entities.ViewModels.AddListLevyViewModel
+@using ForekBase.Application.Common.Utility;
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">Manage Village Levies</h6>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-2 m-2">
+                    <form role="form" asp-action="AddLevy">
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="Levy.Name" required class="form-control Type" asp-items="Html.GetEnumSelectList<eLevy>()">
+                                        <option selected="selected" value="">Select Levy Type</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Amount</label>
+                                    <input asp-for="Levy.Amount" type="number" required autocomplete="off" class="form-control">
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="Levy.Frequency" required class="form-control Type" asp-items="Html.GetEnumSelectList<eFrequency>()">
+                                        <option selected="selected" value="">Select Frequency</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" asp-for="Levy.IsRecurring" />
+                                    <label class="form-check-label">Is Recurring?</label>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Save</button>
+                            <button type="button" class="btn bg-gradient-danger"><i class="fa fa-window-close"></i> Exit</button>
+
+                        </div>
+                    </form>
+                </div>
+                <hr class="fw-bold" style="background-color:darkred"/>
+
+                <div class="card-body px-0 pb-2">
+                    <div class="table-responsive p-0">
+                        <table class="table align-items-center mb-0" id="datatablesSimple">
+                            <thead>
+                                <tr>
+                                    <th class="text-uppercase text-danger text-xxs font-weight-bolder opacity-7">Levy Type</th>
+                                    <th class="text-uppercase text-danger text-xxs font-weight-bolder opacity-7 ps-2">Amount</th>
+                                    <th class="text-center text-uppercase text-danger text-xxs font-weight-bolder opacity-7">Frequency</th>
+                                    <th class="text-center text-uppercase text-danger text-xxs font-weight-bolder opacity-7">Is Recurring?</th>
+                                    <th class="text-secondary opacity-7"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model.Levies)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div class="d-flex px-2 py-1">
+                                                <div class="d-flex flex-column justify-content-center">
+                                                    <h6 class="mb-0 text-sm">@ValidationHelper.GetEnumDisplayName(item.Name)</h6>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <p class="text-xs font-weight-bold mb-0">R @item.Amount</p>
+                                        </td>
+                                        <td class="align-middle text-center text-sm">
+                                            <span class="badge badge-sm bg-gradient-success">@ValidationHelper.GetEnumDisplayName(@item.Frequency)</span>
+                                        </td>
+                                        <td class="align-middle text-center">
+                                            @if (item.IsRecurring)
+                                            {
+                                                <i class="fas fa-check-circle text-success"></i>
+                                            }
+                                            else
+                                            {
+                                                <i class="fas fa-times-circle text-danger"></i>
+                                            }
+                                        </td>
+                                        <td class="align-middle">
+                                            <a asp-action="VillageInformation" asp-route-id="@item.Id" class="text-dark font-weight-bold text-xs" data-toggle="tooltip" data-original-title="Edit user">
+                                                <i class="fa fa-ellipsis-h fw-bold"></i>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>

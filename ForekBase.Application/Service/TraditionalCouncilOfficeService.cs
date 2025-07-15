@@ -5,10 +5,11 @@
 // Created Date:    21/04/2025 09:27 AM
 // Purpose:         Defines the TraditionalCouncilOfficeService service
 
-
 #region Usings
 using AutoMapper;
 using ForekBase.Application.Common.Interfaces;
+using ForekBase.Application.Common.Utility;
+using ForekBase.Application.Service.TradCouncil;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.ViewModels.Council;
@@ -28,6 +29,7 @@ namespace ForekBase.Application.Service
     /// </summary>
     public class TraditionalCouncilOfficeService : ITraditionalCouncilOfficeService
     {
+        #region Private Fields
         /// <summary>
         /// The unit of work used for accessing repositories and committing changes.
         /// </summary>
@@ -39,20 +41,27 @@ namespace ForekBase.Application.Service
         private readonly ILogger<TraditionalCouncilOfficeService> _logger;
 
         /// <summary>
+        /// Service to access Traditional Council Service Operations.
+        /// </summary>
+        private readonly ITraditionalCouncilService _traditionalCouncilService;
+
+        /// <summary>
         /// Auto-Mapper instance for for mapping.
         /// </summary
         private readonly IMapper _mapper;
+        #endregion
 
         /// <summary>
         /// Initializes a new instance of the <see cref="TraditionalCouncilOfficeService"/> class.
         /// </summary>
         /// <param name="context">The unit of work for data access and persistence.</param>
         /// <param name="logger">The logger used for logging operations.</param>
-        public TraditionalCouncilOfficeService(IUnitOfWork context, ILogger<TraditionalCouncilOfficeService> logger, IMapper mapper)
+        public TraditionalCouncilOfficeService(IUnitOfWork context, ILogger<TraditionalCouncilOfficeService> logger, IMapper mapper, ITraditionalCouncilService traditionalCouncilService)
         {
             _context = context;
             _logger = logger;
             _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
+            _traditionalCouncilService = traditionalCouncilService ?? throw new ArgumentException(nameof(traditionalCouncilService));   
         }
 
         public async Task<ValidationResponse> CreateOffice(TraditionalCouncilOfficeViewModel model)
@@ -63,7 +72,6 @@ namespace ForekBase.Application.Service
             }
 
             var exists = await _context.Office.DoesEntityExistAsync<TraditionalCouncilOffice>(c => c.Id == model.Id);
-
             if (exists)
             {
                 return new ValidationResponse("TraditionalCouncilOffice with this name already exists");
@@ -71,8 +79,6 @@ namespace ForekBase.Application.Service
 
             try
             {
-                //var offices = _mapper.Map<TraditionalCouncilOffice>(model);
-
                 TraditionalCouncilOffice offices = new()
                 {
                     Id = model.Id,
@@ -100,22 +106,24 @@ namespace ForekBase.Application.Service
                         Id = Guid.NewGuid(),
                         PrimaryCellphoneNumber = model.PrimaryCellphoneNumber,
                     },
-                    TraditionalCouncilId = model.Id,
+                    TraditionalCouncilId = model.TraditionalCouncilId,
                     CreatedBy = "System",
                     CreatedOn = DateTime.UtcNow,
                     IsActive = true,
                     ModifiedBy= "System",
                     ModifiedOn= DateTime.UtcNow,
-                    Version = "1.0.0" 
-   
+                    Version = "1.0.0" ,
                 };
 
                 var result = await _context.Office.CreateEntityAsync(offices);
 
                 if (result == null)
                 {
-                    return new ValidationResponse("Something went wrong while creating the Traditional Office");
+                    var errorMessage = string.Format($"Something went wrong while creating the Traditional Office");
+                    _logger.LogError(errorMessage);
+                    throw new InvalidOperationException(errorMessage);
                 }
+
                 var finalResults = await _context.SaveChangesAsync();
 
                 return new ValidationResponse();
@@ -125,7 +133,6 @@ namespace ForekBase.Application.Service
             {
                 throw new Exception(ex.Message);
             }
-
         }
 
         public Task<ValidationResponse> DeleteOffice(Guid id)
@@ -166,7 +173,7 @@ namespace ForekBase.Application.Service
 
             try
             {
-                var offices = await _context.Office.GetAllAsync<TraditionalCouncilOffice>();
+                var offices = await _context.Office.GetAllAsync<TraditionalCouncilOffice>(includes: "TraditionalCouncil,Address,ContactDetails");
 
                 if (offices == null || !offices.Any())
                 {
@@ -174,11 +181,24 @@ namespace ForekBase.Application.Service
                     return Enumerable.Empty<TraditionalCouncilOfficeViewModel>();
                 }
 
-                var mappedOffices = _mapper.Map<IEnumerable<TraditionalCouncilOfficeViewModel>>(offices);
+                var getOffices = offices.Select(o => new TraditionalCouncilOfficeViewModel
+                {
+                    Id = o.Id,
+                    Name = o.Name,
+                    TraditionalCouncilId = o.TraditionalCouncilId,
+                    AddressId = o.Address.Id,
+                    ContactId = o.ContactDetails.Id,
+                    StreetLine = o.Address.StreetLine,
+                    Province = o.Address.Province,
+                    PostalCode = o.Address.PostalCode,
+                    PrimaryCellphoneNumber = o.ContactDetails?.PrimaryCellphoneNumber,
+                    SecondaryCellphoneNumber = o.ContactDetails.SecondaryCellphoneNumber,
+                    Email = o.ContactDetails?.Email, 
+                });
 
-                _logger.LogInformation("{Count} offices successfully retrieved.", mappedOffices.Count());
+                _logger.LogInformation("{Count} offices successfully retrieved.", getOffices.Count());
 
-                return mappedOffices;
+                return getOffices;
             }
             catch (Exception ex)
             {

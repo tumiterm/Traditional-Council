@@ -136,15 +136,15 @@ namespace ForekBase.Application.Service.Fam
 
             if (!string.IsNullOrWhiteSpace(familyIdentifier))
             {
-                families = await _context.Family.GetAllAsync<Family>(f => f.FamilyIdentifier == familyIdentifier);
+                families = await _context.Family.GetAllAsync<Family>(f => f.FamilyIdentifier == familyIdentifier, includes: "Village");
             }
             else if (villageId.HasValue && villageId.Value != Guid.Empty)
             {
-                families = await _context.Family.GetAllAsync<Family>(f => f.VillageId == villageId.Value);
+                families = await _context.Family.GetAllAsync<Family>(f => f.VillageId == villageId.Value, includes: "Village");
             }
             else
             {
-                families = await _context.Family.GetAllAsync<Family>();
+                families = await _context.Family.GetAllAsync<Family>(includes: "Village");
             }
 
             if (families == null || !families.Any())
@@ -153,6 +153,37 @@ namespace ForekBase.Application.Service.Fam
             }
 
             return _mapper.Map<IEnumerable<FamilyViewModel>>(families);
+        }
+
+        public async Task<FamilyViewModel> GetFamilyAsync(Guid familyId)
+        {
+            if (familyId == Guid.Empty)
+            {
+                throw new ArgumentNullException(nameof(familyId));
+            }
+
+            var family = await _context.Family.GetEntityAsync<Family>(f => f.Id == familyId, includes: "Village"); ;   
+
+            if (family == null)
+            {
+                throw new InvalidOperationException($"Family with ID {familyId} was not found.");
+            }
+
+           FamilyViewModel familyVM = new()
+            {
+                Id = family.Id,
+                FamilyIdentifier = family.FamilyIdentifier,
+                Surname = family.Surname,
+                VillageId = family.VillageId,
+                Description = family.Description,
+                AncestralRoot = family.AncestralRoot,
+                ClanName = family.ClanName,
+                IsHeadOfFamily = family.IsHeadOfFamily,
+                TraditionalTitle = family.TraditionalTitle,
+                Village = family.Village,
+            };
+
+            return familyVM;
         }
 
         /// <summary>

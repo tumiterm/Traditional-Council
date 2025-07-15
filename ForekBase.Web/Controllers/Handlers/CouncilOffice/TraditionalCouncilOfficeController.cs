@@ -5,12 +5,15 @@
 // Created Date:    13/04/2025 13:32 PM
 // Purpose:         Defines the TraditionalCouncilOfficeController Class
 
+#region Usings
 using Azure;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Service;
 using ForekBase.Domain.Entities.ViewModels.Council;
+using ForekBase.Domain.Entities.ViewModels.TradCouncil;
 using ForekBase.Web.Controllers.Handlers.VillageHandlers;
 using Microsoft.AspNetCore.Mvc;
+#endregion
 
 namespace ForekBase.Web.Controllers.Handlers.CouncilOffice
 {
@@ -63,14 +66,16 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilOffice
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> RegisterTraditionalOffice(TraditionalCouncilOfficeViewModel model)
         {
-            if(!ModelState.IsValid)
+            if (!ModelState.IsValid)
             {
                 return View(model);
             }
 
+            #region Id's
             model.AddressId = Guid.NewGuid();
             model.ContactId = Guid.NewGuid();
             model.Id = Guid.NewGuid();
+            #endregion
 
             var response = await _officeService.CreateOffice(model);
 
@@ -82,8 +87,33 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilOffice
             }
 
             TempData["success"] = "Office Registration successful!";
+            return RedirectToAction("InitialSetup", "Configurations");
+        }
 
-            return RedirectToAction("TraditionalCouncilList", "TraditionalCouncil");
+        [HttpGet]
+        public async Task<IActionResult> GetTraditionalOffices()
+        {
+            try
+            {
+                var officeList = await _officeService.GetOffices();
+
+                if (officeList == null || !officeList.Any())
+                {
+                    _logger.LogWarning("No offices found.");
+                    TempData["error"] = "No officeList available.";
+                    return View(new List<TraditionalCouncilOfficeViewModel>());
+                }
+
+                return View(officeList);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to retrieve traditional office list.");
+                TempData["Error"] = "An error occurred while loading traditional offices.";
+                return View(new List<TraditionalCouncilOfficeViewModel>());
+            }
+
         }
     }
+
 }

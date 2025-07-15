@@ -1,0 +1,152 @@
+﻿@using ForekBase.Domain.Entities.Enums
+@model IEnumerable<ForekBase.Domain.Entities.ViewModels.CircumcisionInitiateViewModel>
+
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">List of Circumcision Initiates</h6>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-2">
+                    <div class="table-responsive p-0">
+                        <table class="table align-items-center mb-0" id="forekBaseDT">
+                            <thead>
+                                <tr>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Full Name</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">ID Number</th>
+                                    <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Status</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Date Registered</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Medical Certificate</th>
+                                    <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div class="d-flex px-2 py-1">
+                                                <div class="d-flex flex-column justify-content-center">
+                                                    <h6 class="mb-0 text-sm">@item.CommunityMember.Title - @item.CommunityMember.FullName @item.CommunityMember.LastName</h6>
+                                                    <p class="text-xs text-secondary mb-0">(@item.CommunityMember.Occupation)</p>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <p class="text-xs font-weight-bold mb-0">@item.CommunityMember.IDNumber</p>
+                                            <p class="text-xs text-secondary mb-0">(@item.CommunityMember.DateOfBirth.ToShortDateString())</p>
+                                        </td>
+                                        <td class="align-middle text-center text-sm">
+                                            <span class="badge badge-sm bg-gradient-success">@item.Status</span>
+                                        </td>
+                                        <td>
+                                            <p class="text-xs font-weight-bold mb-0">@item.DateRegistered.ToShortDateString()</p>
+                                            <p class="text-xs text-secondary mb-0">Paid: @item.HasPaidInitiationFee</p>
+                                        </td>
+                                        <td>
+                                            <p class="text-xs font-weight-bold mb-0">
+                                                <a asp-action="DownloadMedicalCert" asp-route-file="@item.MedicalExaminationFilePath">
+                                                    <i class="fa fa-download"></i> Download
+                                                </a>
+                                            </p>
+                                        </td>
+                                        <td class="align-middle">
+                                            <a href="#" class="open-modal text-warning fw-bold text-xs"
+                                               data-id="@item.Id"
+                                               data-name="@item.CommunityMember.FullName @item.CommunityMember.LastName"
+                                               data-school="@item.InitiationSchool.Name"
+                                               data-IdNumber="@item.CommunityMember.IDNumber"
+                                               data-toggle="tooltip"
+                                               data-original-title="Edit user"
+                                               data-bs-toggle="modal"
+                                               data-bs-target="#InitiateBackdrop">
+                                                <i class="fa fa-ellipsis-h text-danger fw-bold"></i>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="InitiateBackdrop" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <form role="form" asp-action="UpdateInitiate">
+            <input type="hidden" name="Id" id="Id" />
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title font-weight-normal" id="exampleModalLabel">Update Initiate Information</h5>
+                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Status" required class="form-control Type" asp-items="Html.GetEnumSelectList<eInitiationOutcomes>()">
+                                    <option selected="selected" value="">Select Status</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <input readonly name="FullName" type="text" required autocomplete="off" class="form-control" id="fullNameField">
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <input readonly name="School" type="text" required autocomplete="off" class="form-control" id="schoolField">
+                            </div>
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <input readonly name="IdNumber" type="text" required autocomplete="off" class="form-control" id="idNumberField">
+                            </div>
+                        </div>
+              
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn bg-gradient-primary">Save changes</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const links = document.querySelectorAll(".open-modal");
+        links.forEach(link => {
+            link.addEventListener("click", function () {
+
+                const id = this.getAttribute("data-id");
+                const name = this.getAttribute("data-name");
+                const school = this.getAttribute("data-school");
+                const idNumber = this.getAttribute("data-IdNumber");
+
+
+                document.getElementById("Id").value = id;
+                document.getElementById("fullNameField").value = name;
+                document.getElementById("schoolField").value = school;
+                document.getElementById("idNumberField").value = idNumber;
+
+
+            });
+        });
+    });
+</script>
+

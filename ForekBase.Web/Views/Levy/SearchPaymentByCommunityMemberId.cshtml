@@ -1,0 +1,87 @@
+﻿@model IEnumerable<ForekBase.Domain.Entities.ViewModels.PaymentViewModel>
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">All Payment(s) record(s) by community member</h6>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-2">
+                    <div class="table-responsive p-0">
+                        <div class="col-md-6">
+                            <div class="px-4 mb-3 input-group input-group-outline">
+                                <input type="text" id="searchInput" autocomplete="off" class="form-control" placeholder="Search by Reference Number...">
+                            </div>
+                        </div>
+                        <table class="table align-items-center mb-0" id="datatablesSimple">
+                            <thead>
+                                <tr>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Amount</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Date</th>
+                                    <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Method</th>
+                                    <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Reference</th>
+                                    <th class="text-secondary opacity-7"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div class="d-flex px-2 py-1">
+                                                <div class="d-flex flex-column justify-content-center">
+                                                    <h6 class="mb-0 text-sm">R @item.Amount</h6>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <p class="text-xs font-weight-bold mb-0">@item.PaymentDate</p>
+                                        </td>
+                                        <td class="align-middle text-center text-sm">
+                                            <span class="badge badge-sm bg-gradient-success">@item.PaymentMethod</span>
+                                        </td>
+                                        <td class="align-middle text-center">
+                                            <span class="text-secondary text-xs font-weight-bold">@item.ReferenceNumber</span>
+                                        </td>
+                                        <td class="align-middle">
+                                            <a asp-action="DownloadProofOfPayment" asp-route-id="@item.Id" class="text-secondary font-weight-bold text-xs">
+                                                <i class="fa fa-download fw-bold text-dark"></i>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="5" class="text-end pe-5">
+                                        <strong>Total Amount: <span class="text-danger">R @Model.Sum(x => x.Amount)</span></strong>
+                                    </td>
+                                </tr>
+                            </tfoot>
+
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.getElementById('searchInput').addEventListener('keyup', function () {
+        const filter = this.value.toUpperCase();
+        const rows = document.querySelectorAll('#datatablesSimple tbody tr');
+
+        rows.forEach(row => {
+            const refCell = row.cells[3]; // 4th column: Reference
+            if (refCell) {
+                const txtValue = refCell.textContent || refCell.innerText;
+                row.style.display = txtValue.toUpperCase().includes(filter) ? '' : 'none';
+            }
+        });
+    });
+</script>
+

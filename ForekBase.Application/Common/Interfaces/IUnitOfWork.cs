@@ -6,8 +6,16 @@
 // Purpose:         Defines the IUnitOfWork Class
 
 #region Usings
+using ForekBase.Application.Common.Interfaces.Authentication;
+using ForekBase.Application.Common.Interfaces.Burial;
 using ForekBase.Application.Common.Interfaces.Community;
+using ForekBase.Application.Common.Interfaces.CouncilMembers;
+using ForekBase.Application.Common.Interfaces.Finance;
+using ForekBase.Application.Common.Interfaces.Initiation;
 using ForekBase.Application.Common.Interfaces.Legal;
+using ForekBase.Application.Common.Interfaces.Municipal;
+using ForekBase.Application.Common.Interfaces.Trading;
+using ForekBase.Application.Common.Interfaces.TraditionalLeaders;
 using ForekBase.Domain.Entities.Common;
 using System;
 using System.Collections.Generic;
@@ -24,9 +32,39 @@ namespace ForekBase.Application.Common.Interfaces
     public interface IUnitOfWork
     {
         /// <summary>
+        /// Gets the repository for managing the BurialRecord-related operations.
+        /// </summary>
+        IBurialRecordRepository BurialRecord { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the BurialSite-related operations.
+        /// </summary>
+        IBurialSiteRepository BurialSite { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the Cemetery-related operations.
+        /// </summary>
+        ICemeteryRepository Cemetery { get; }
+
+        /// <summary>
         /// Gets the repository for managing the Chief-related operations.
         /// </summary>
         IChiefRepository Chief { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the Circumcision-Initiates related operations.
+        /// </summary>
+        ICircumcisionInitiatesRepository CircumcisionInitiates { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the CommunityMembers Levy-related operations.
+        /// </summary>
+        ICommunityMemberLevyRepository CommunityMemberLevy { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the CommunityMembers Opportunities-related operations.
+        /// </summary>
+        ICommunityMemberOpportunityRepository CommunityMemberOpportunity { get; }
 
         /// <summary>
         /// Gets the repository for managing the CommunityMembers-related operations.
@@ -34,9 +72,59 @@ namespace ForekBase.Application.Common.Interfaces
         ICommunityMembersRepository CommunityMembers { get; }
 
         /// <summary>
+        /// Gets the repository for managing the Councillor-related operations.
+        /// </summary>
+        ICouncillorRepository Councillor { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the CouncilMembers-related operations.
+        /// </summary>
+        ICouncilMembersRepository CouncilMembers { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the Death-Report related operations.
+        /// </summary>
+        IDeathReportRepository DeathReport { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the DisciplinaryAction-related operations.
+        /// </summary>
+        IDisciplinaryActionRepository DisciplinaryAction { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the Dispute-related operations.
+        /// </summary>
+        IDisputeRepository Dispute { get; }
+
+        /// <summary>
         /// Gets the repository for managing the Familyy-related operations.
         /// </summary>
         IFamilyRepository Family { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the Headsmen-related operations.
+        /// </summary>
+        IHeadsmenRepository Headsmen { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the Hearing-Related operations.
+        /// </summary>
+        IHearingRepository Hearing { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the Initiation-School related operations.
+        /// </summary>
+        IInitiationSchoolRepository InitiationSchool { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the Levy related operations.
+        /// </summary>
+        ILevyRepository Levy { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the Municpality operations.
+        /// </summary>
+        IMunicipalityRepository Municipality { get; }
 
         /// <summary>
         /// Gets the repository for managing the Traditional Office operations.
@@ -44,9 +132,39 @@ namespace ForekBase.Application.Common.Interfaces
         ICouncilOffice Office { get; }
 
         /// <summary>
+        /// Gets the repository for managing the Traditional Office operations.
+        /// </summary>
+        IOpportunityRepository Opportunity { get; }
+
+        /// <summary>
+        /// Gets the repository for managing a payment the system.
+        /// </summary>
+        IPaymentRepository Payment { get; }
+
+        /// <summary>
+        /// Gets the repository for managing a project in a village.
+        /// </summary>
+        IProjectRepository Project { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the project sub-contractor.
+        /// </summary>
+        IProjectSubcontractorRepository ProjectSubcontractor { get; }
+
+        /// <summary>
         /// Gets the repository for managing question-related operations.
         /// </summary>
         IQuestionRepository Question { get; }
+
+        /// <summary>
+        /// Gets the repository for managing service provider-related operations.
+        /// </summary>
+        IServiceProviderRepository ServiceProvider { get; }
+
+        /// <summary>
+        /// Gets the repository for managing trading-related operations.
+        /// </summary>
+        ISpazaHawkerRepository SpazaHawker { get; }
 
         /// <summary>
         /// Gets the repository for managing survey-related operations.
@@ -59,24 +177,24 @@ namespace ForekBase.Application.Common.Interfaces
         ITraditionalCouncilRepository TraditionalCouncil { get; }
 
         /// <summary>
+        /// Gets the repository for managing traditional user-account operations.
+        /// </summary>
+        IUserAccountRepository UserAccount { get; }
+
+        /// <summary>
         /// Gets the repository for managing the Village-related operations.
         /// </summary>
         IVillageRepository Village { get; }
 
         /// <summary>
-        /// Gets the repository for managing the Dispute-related operations.
+        /// Gets the repository for managing the Ward-related operations.
         /// </summary>
-        IDisputeRepository Dispute { get; }
+        IWardRepository Ward { get; }
 
         /// <summary>
-        /// Gets the repository for managing the DisciplinaryAction-related operations.
+        /// Gets the repository for managing the Yard Burial-Approval related operations.
         /// </summary>
-        IDisciplinaryActionRepository DisciplinaryAction { get; }
-
-        /// <summary>
-        /// Gets the repository for managing the Hearing-Related operations.
-        /// </summary>
-        IHearingRepository Hearing { get; }
+        IYardBurialApprovalRepository YardBurialApproval { get; }
 
         /// <summary>
         /// Commits all changes made within the unit of work to the database asynchronously.
