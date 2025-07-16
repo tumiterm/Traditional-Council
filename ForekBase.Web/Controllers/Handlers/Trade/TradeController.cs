@@ -12,6 +12,7 @@ using ForekBase.Application.Service.Community;
 using ForekBase.Application.Service.Municipal;
 using ForekBase.Application.Service.Trading;
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities.ViewModels.Municipal;
 using ForekBase.Domain.Entities.ViewModels.Trading;
@@ -76,6 +77,10 @@ namespace ForekBase.Web.Controllers.Handlers.Trade
             }
         }
 
+        /// <summary>
+        /// Handles the HTTP GET request to retrieve all spaza/hawkers.
+        /// </summary>
+        /// <returns>A view displaying a list of all spaza/hawkers.</returns>
         public async Task<IActionResult> SpazaHawkerList()
         {
             try
@@ -153,6 +158,35 @@ namespace ForekBase.Web.Controllers.Handlers.Trade
                 TempData["error"] = "An unexpected error occurred. Please try again.";
                 await RemoveSpazaHawkerDocumentsAsync(spazaHawkerViewModel);
                 return RedirectToAction("Manage", "Trade");
+            }
+        }
+
+        /// <summary>
+        /// Handles the HTTP POST request to update an existing spaza/hawker.
+        /// </summary>
+        /// <param name="spazaHawkerViewModel">The view model containing the updated spaza/hawker details.</param>
+        /// <returns>A redirect to the list view on success, or the edit view with errors on failure.</returns>
+        [HttpPost]
+        public async Task<IActionResult> UpdateSpazaHawker(SpazaHawkerViewModel spazaHawkerViewModel, eServiceProviderOperationStatus Status)
+        {
+            try
+            {
+                var response = await _tradingService.UpdateSpazaHawkerAsync(spazaHawkerViewModel, Status);
+                if (response.IsError)
+                {
+                    _logger.LogError("Failed to update spaza/hawker: {ErrorMessage}", response.Message);
+                    TempData["error"] = "Error: Update failed.";
+                    return View(spazaHawkerViewModel);
+                }
+
+                TempData["success"] = "Spaza/hawker Successfully Updated.";
+                return RedirectToAction(nameof(Manage));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An unexpected error occurred while updating a spaza/hawker.");
+                TempData["error"] = "An unexpected error occurred. Please try again.";
+                return RedirectToAction(nameof(Manage));
             }
         }
 

@@ -81,7 +81,7 @@
 
 <div class="modal fade" id="InitiateBackdrop" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
-        <form role="form" asp-action="UpdateInitiate">
+        <form role="form" asp-action="UpdateSpazaHawker">
             <input type="hidden" name="Id" id="Id" />
             <div class="modal-content">
                 <div class="modal-header">
@@ -95,7 +95,7 @@
                         <div class="col-md-12">
                             <div class="input-group input-group-outline mb-3">
                                 <label class="form-label"></label>
-                                <select name="Status" required class="form-control Type" asp-items="Html.GetEnumSelectList<eStatus>()">
+                                <select name="Status" required class="form-control Type" asp-items="Html.GetEnumSelectList<eServiceProviderOperationStatus>()" id="statusField">
                                     <option selected="selected" value="">Select Status</option>
                                 </select>
                             </div>

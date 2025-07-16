@@ -222,16 +222,8 @@ namespace ForekBase.Application.Service.Trading
         /// <param name="spazaHawkerViewModel">The view model containing the updated training service provider details.</param>
         /// <returns>A <see cref="ValidationResponse"/> indicating success or containing an error message if the operation fails.</returns>
         /// <exception cref="Exception">Thrown if an unexpected error occurs during the operation.</exception>
-        public async Task<ValidationResponse> UpdateSpazaHawkerAsync(SpazaHawkerViewModel spazaHawkerViewModel)
+        public async Task<ValidationResponse> UpdateSpazaHawkerAsync(SpazaHawkerViewModel spazaHawkerViewModel, eServiceProviderOperationStatus Status)
         {
-            var validationResult = ValidateSpazaHawkerViewModel(spazaHawkerViewModel);
-
-            if (validationResult.IsError)
-            {
-                _logger.LogInformation("Validation failed: {Errors}", string.Join(", ", validationResult.Errors));
-                return validationResult;
-            }
-
             try
             {
                 var spazaHawkerExists = await _context.SpazaHawker.GetEntityAsync<SpazaHawker>(sh => sh.Id == spazaHawkerViewModel.Id);
@@ -244,6 +236,19 @@ namespace ForekBase.Application.Service.Trading
                 }
 
                 _mapper.Map(spazaHawkerExists, spazaHawkerViewModel);
+
+                spazaHawkerExists.Status = Status;
+                spazaHawkerExists.ModifiedOn = DateTime.UtcNow;
+                spazaHawkerExists.ModifiedBy = "System";
+
+                var validationResult = ValidateSpazaHawkerViewModel(spazaHawkerViewModel);
+
+                if (validationResult.IsError)
+                {
+                    _logger.LogInformation("Validation failed: {Errors}", string.Join(", ", validationResult.Errors));
+                    return validationResult;
+                }
+
                 var provider = await _context.ServiceProvider.UpdateEntityAsync(spazaHawkerExists);
 
                 if (provider is not null)

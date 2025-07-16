@@ -7,6 +7,7 @@
 
 #region Usings
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels.Trading;
 using System;
 using System.Collections.Generic;
@@ -36,7 +37,7 @@ namespace ForekBase.Application.Service.Trading
         /// <returns>
         /// A <see cref="ValidationResponse"/> indicating the result of the operation, including any validation errors.
         /// </returns>
-        Task<ValidationResponse> UpdateSpazaHawkerAsync(SpazaHawkerViewModel spazaHawkerViewModel);
+        Task<ValidationResponse> UpdateSpazaHawkerAsync(SpazaHawkerViewModel spazaHawkerViewModel, eServiceProviderOperationStatus Status);
 
         /// <summary>
         /// Deletes an existing SpazaHawker asynchronously.
