@@ -42,11 +42,10 @@ namespace ForekBase.Application.Service.Alerts.Email
         /// <exception cref="ArgumentNullException">
         /// Thrown when the <paramref name="logger"/> is <c>null</c>.
         /// </exception>
-        public SmtpEmailSender(IOptions<EmailSettings> options, ILogger<SmtpEmailSender> logger)
+        public SmtpEmailSender(IOptions<EmailSettings> options, ILogger<SmtpEmailSender> logger, IEmailTemplateService emailTemplateService)
         {
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _settings = options.Value;
-        
         }
 
         /// <summary>

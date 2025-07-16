@@ -142,15 +142,15 @@ namespace ForekBase.Application.Service.Burial
         {
             try
             {
-                var Cemeterys = await _context.Cemetery.GetAllAsync<Cemetery>();
+                var cemeteries = await _context.Cemetery.GetAllAsync<Cemetery>();
 
-                if (Cemeterys == null || !Cemeterys.Any())
+                if (cemeteries == null || !cemeteries.Any())
                 {
                     _logger.LogInformation("No cemeteries found");
                     return Enumerable.Empty<CemeteryViewModel>();
                 }
 
-                return _mapper.Map<IEnumerable<CemeteryViewModel>>(Cemeterys);
+                return _mapper.Map<IEnumerable<CemeteryViewModel>>(cemeteries);
             }
             catch (Exception ex)
             {

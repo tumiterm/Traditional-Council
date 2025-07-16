@@ -10,6 +10,7 @@ using ForekBase.Application.Common.Interfaces.Authentication;
 using ForekBase.Application.Common.Interfaces.Burial;
 using ForekBase.Application.Common.Interfaces.Community;
 using ForekBase.Application.Common.Interfaces.CouncilMembers;
+using ForekBase.Application.Common.Interfaces.Events;
 using ForekBase.Application.Common.Interfaces.Finance;
 using ForekBase.Application.Common.Interfaces.Initiation;
 using ForekBase.Application.Common.Interfaces.Legal;
@@ -80,6 +81,11 @@ namespace ForekBase.Application.Common.Interfaces
         /// Gets the repository for managing the CouncilMembers-related operations.
         /// </summary>
         ICouncilMembersRepository CouncilMembers { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the Cutural-Events related operations.
+        /// </summary>
+        ICulturalEventsRepository CulturalEvents { get; }
 
         /// <summary>
         /// Gets the repository for managing the Death-Report related operations.

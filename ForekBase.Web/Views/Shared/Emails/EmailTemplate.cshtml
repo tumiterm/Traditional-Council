@@ -1,0 +1,91 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Email Template</title>
+    <style>
+        body {
+            background-color: #f4f4f4;
+            font-family: 'Segoe UI', sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 30px auto;
+            background-color: #ffffff;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        .header {
+            background-color: #4A90E2;
+            color: white;
+            padding: 20px;
+            text-align: center;
+            font-size: 24px;
+        }
+
+        .content {
+            padding: 30px 20px;
+            color: #333333;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+
+        .subject {
+            font-weight: 600;
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #2C3E50;
+        }
+
+        .footer {
+            background-color: #f4f4f4;
+            text-align: center;
+            padding: 15px;
+            font-size: 14px;
+            color: #999999;
+        }
+
+        a.button {
+            display: inline-block;
+            margin-top: 20px;
+            padding: 12px 20px;
+            background-color: #4A90E2;
+            color: white;
+            text-decoration: none;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+
+            a.button:hover {
+                background-color: #357ABD;
+            }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <!-- Replace with parameter: Header -->
+            Forek Online
+        </div>
+        <div class="content">
+            <!-- Replace with parameter: Subject -->
+            <div class="subject">Your Assessment Schedule is Ready!</div>
+
+            <!-- Replace with parameter: Message -->
+            <p>Hi Itumeleng,</p>
+            <p>We are pleased to inform you that your assessment schedule has been uploaded to the Forek platform.</p>
+            <p>Please log in to your profile to review the details and prepare accordingly.</p>
+
+            <a href="https://example.com/login" class="button">Go to Dashboard</a>
+        </div>
+        <div class="footer">
+            © 2025 Forek Online. All rights reserved.
+        </div>
+    </div>
+</body>
+</html>

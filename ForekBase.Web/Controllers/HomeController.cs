@@ -23,7 +23,7 @@ namespace ForekBase.Web.Controllers
             {
                 Subject = "Welcome - Test",
                 Message = "Hi there! This is a test notification.",
-                Channel = Domain.Entities.Enums.eNotificationChannel.SMS,
+                Channel = Domain.Entities.Enums.eNotificationChannel.Email,
                 Recipients = new List<NotificationRecipient>
                 {
                     new NotificationRecipient

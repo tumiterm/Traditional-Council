@@ -10,6 +10,7 @@ using ForekBase.Application.Common.Interfaces.Authentication;
 using ForekBase.Application.Common.Interfaces.Burial;
 using ForekBase.Application.Common.Interfaces.Community;
 using ForekBase.Application.Common.Interfaces.CouncilMembers;
+using ForekBase.Application.Common.Interfaces.Events;
 using ForekBase.Application.Common.Interfaces.Finance;
 using ForekBase.Application.Common.Interfaces.Initiation;
 using ForekBase.Application.Common.Interfaces.Legal;
@@ -22,6 +23,7 @@ using ForekBase.Infrastructure.Repository.Authentication;
 using ForekBase.Infrastructure.Repository.Burial;
 using ForekBase.Infrastructure.Repository.Community;
 using ForekBase.Infrastructure.Repository.CouncilMembers;
+using ForekBase.Infrastructure.Repository.Events;
 using ForekBase.Infrastructure.Repository.Finance;
 using ForekBase.Infrastructure.Repository.Initiation;
 using ForekBase.Infrastructure.Repository.Legal;
@@ -89,6 +91,11 @@ namespace ForekBase.Infrastructure.Repository
         /// Gets the repository for CouncilMembers entities.
         /// </summary>
         public ICouncilMembersRepository CouncilMembers { get; private set; }
+
+        /// <summary>
+        /// Gets the repository for CulturalEvents entities.
+        /// </summary>
+        public ICulturalEventsRepository CulturalEvents { get; private set; }
 
         /// <summary>
         /// Gets the repository for Death Report entities.
@@ -246,6 +253,7 @@ namespace ForekBase.Infrastructure.Repository
             Levy = new LevyRepository(_db);
             CommunityMemberLevy = new CommunityMemberLevyRepository(_db);
             SpazaHawker = new SpazaHawkerRepository(_db);
+            CulturalEvents = new CulturalEventsRepository(_db);
         }
 
         /// <summary>
