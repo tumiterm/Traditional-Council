@@ -911,6 +911,79 @@ namespace ForekBase.Infrastructure.Migrations
                     b.ToTable("Dispute", "Legal");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.Events.CulturalEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Audience")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CeremonyType")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("EndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("HeadsmanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("NotifyParticipants")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("RequiresAttendanceTracking")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ResourceLink")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Significance")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TribeName")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HeadsmanId");
+
+                    b.ToTable("CulturalEvents", "Events");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.Family", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2426,6 +2499,17 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("CommunityMember");
 
                     b.Navigation("Hearing");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.Events.CulturalEvent", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.Headsman", "Headsman")
+                        .WithMany()
+                        .HasForeignKey("HeadsmanId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Headsman");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Family", b =>

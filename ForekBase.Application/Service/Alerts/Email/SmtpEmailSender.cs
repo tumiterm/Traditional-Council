@@ -10,8 +10,10 @@ using ForekBase.Application.Common.GuardClauses;
 using ForekBase.Domain.Entities.Alerts;
 using ForekBase.Domain.Entities.Common;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using System;
 using System.IO;
+using System.Net;
 using System.Net.Mail;
 using System.Threading.Tasks;
 #endregion
@@ -23,25 +25,27 @@ namespace ForekBase.Application.Service.Alerts.Email
     /// </summary>
     public class SmtpEmailSender : IEmailSender
     {
-        private readonly SmtpClient _client;
-        private readonly string _senderEmail;
+        #region Fields
         private readonly ILogger<SmtpEmailSender> _logger;
+        private readonly EmailSettings _settings;
+        #endregion
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="SmtpEmailSender"/> class.
+        /// Initializes a new instance of the <see cref="SmtpEmailSender"/> class with the specified email settings and logger.
         /// </summary>
-        /// <param name="client">The SMTP client used to send emails. Must not be null.</param>
-        /// <param name="senderEmail">The email address to use as the sender. Must not be null or empty.</param>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="client"/> or <paramref name="senderEmail"/> is null.</exception>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="senderEmail"/> is empty or whitespace.</exception>
-        public SmtpEmailSender(SmtpClient client, string senderEmail, ILogger<SmtpEmailSender> logger)
+        /// <param name="options">
+        /// The email settings provided through dependency injection from configuration.
+        /// </param>
+        /// <param name="logger">
+        /// The logger used for logging email sending operations and errors.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when the <paramref name="logger"/> is <c>null</c>.
+        /// </exception>
+        public SmtpEmailSender(IOptions<EmailSettings> options, ILogger<SmtpEmailSender> logger)
         {
-            _client = client ?? throw new ArgumentNullException(nameof(client));
-            _logger = logger ?? throw new ArgumentNullException(nameof(logger));    
-
-            if (string.IsNullOrWhiteSpace(senderEmail))
-                throw new ArgumentException("Sender email cannot be null or empty.", nameof(senderEmail));
-            _senderEmail = senderEmail;
+            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+            _settings = options.Value;
         }
 
         /// <summary>
@@ -61,28 +65,37 @@ namespace ForekBase.Application.Service.Alerts.Email
 
             try
             {
-                using (var mail = new MailMessage(_senderEmail, recipient.EmailAddress)
+                using var client = new SmtpClient
                 {
+                    Host = _settings.Host,
+                    Port = _settings.Port,
+                    EnableSsl = _settings.EnableSsl,
+                    Credentials = new NetworkCredential(_settings.Username, _settings.Password)
+                };
+
+                using var mail = new MailMessage
+                {
+                    From = new MailAddress(_settings.From),
                     Subject = request.Subject,
                     Body = request.Message,
-                    IsBodyHtml = true,
-                })
-                {
-                    if (request.Attachments != null)
-                    {
-                        foreach (var attachment in request.Attachments)
-                        {
-                            mail.Attachments.Add(new Attachment(
-                                new MemoryStream(attachment.Content),
-                                attachment.FileName,
-                                attachment.ContentType
-                            ));
-                        }
-                    }
+                    IsBodyHtml = true
+                };
 
-                    await _client.SendMailAsync(mail);
+                mail.To.Add(recipient.EmailAddress);
+
+                if (request.Attachments != null)
+                {
+                    foreach (var attachment in request.Attachments)
+                    {
+                        mail.Attachments.Add(new Attachment(
+                            new MemoryStream(attachment.Content),
+                            attachment.FileName,
+                            attachment.ContentType
+                        ));
+                    }
                 }
 
+                await client.SendMailAsync(mail);
                 return new ValidationResponse();
             }
             catch (Exception ex)

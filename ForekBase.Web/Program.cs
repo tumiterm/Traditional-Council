@@ -2,6 +2,8 @@
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Common.Interfaces.Community;
 using ForekBase.Application.Service;
+using ForekBase.Application.Service.Alerts.Email;
+using ForekBase.Application.Service.Alerts.SMS;
 using ForekBase.Application.Service.Authentication;
 using ForekBase.Application.Service.Burial;
 using ForekBase.Application.Service.Community;
@@ -17,6 +19,7 @@ using ForekBase.Application.Service.TradCouncil;
 using ForekBase.Application.Service.Trading;
 using ForekBase.Application.Service.TraditionalLeaders;
 using ForekBase.Domain.Entities;
+using ForekBase.Domain.Entities.Alerts;
 using ForekBase.Infrastructure.Data;
 using ForekBase.Infrastructure.Repository;
 using ForekBase.Web.Hubs;
@@ -80,6 +83,9 @@ builder.Services.AddScoped<ITradingService, TradingService>();
 builder.Services.AddScoped<ICommunityMemberLevyService, CommunityMemberLevyService>();
 builder.Services.AddAutoMapper(typeof(MappingProfiles));
 builder.Services.AddHttpContextAccessor();
+builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("EmailSettings"));
+//builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
+//builder.Services.AddTransient<ISmsSender, WinSmsMessageSender>();
 builder.Services.AddSignalR();
 #endregion
 

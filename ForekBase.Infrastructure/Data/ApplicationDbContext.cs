@@ -9,6 +9,7 @@
 using ForekBase.Domain;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Authentication;
+using ForekBase.Domain.Entities.Events;
 using ForekBase.Domain.Entities.Finance;
 using ForekBase.Domain.Entities.Trading;
 using Microsoft.EntityFrameworkCore;
@@ -202,6 +203,11 @@ namespace ForekBase.Infrastructure.Data
         /// </summary>
         public DbSet<SpazaHawker> SpazaHawkers { get; set; }
 
+        /// <summary>
+        /// Represents the collection of cultural events in a year.
+        /// </summary>
+        public DbSet<CulturalEvent> CulturalEvents { get; set; }
+
         #endregion
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -263,6 +269,12 @@ namespace ForekBase.Infrastructure.Data
                 .WithMany()
                 .HasForeignKey(i => i.ServiceProvidersId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<CulturalEvent>()
+               .HasOne(e => e.Headsman)
+               .WithMany()
+               .HasForeignKey(e => e.HeadsmanId)
+               .OnDelete(DeleteBehavior.NoAction);
         }
     }
 }

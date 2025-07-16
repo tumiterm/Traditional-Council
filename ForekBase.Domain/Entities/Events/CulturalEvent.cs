@@ -9,6 +9,7 @@
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
 using System;
+using System.ComponentModel.DataAnnotations.Schema;
 #endregion
 
 namespace ForekBase.Domain.Entities.Events
@@ -16,6 +17,7 @@ namespace ForekBase.Domain.Entities.Events
     /// <summary>
     /// Represents a cultural or traditional event organized within a village or tribe.
     /// </summary>
+    [Table("CulturalEvents", Schema = "Events")]
     public class CulturalEvent : IEntity
     {
         /// <summary>
@@ -37,11 +39,6 @@ namespace ForekBase.Domain.Entities.Events
         /// The expected end date and time for the event.
         /// </summary>
         public DateTime? EndDate { get; set; }
-
-        /// <summary>
-        /// The village where the event will take place.
-        /// </summary>
-        public Guid VillageId{ get; set; }
 
         /// <summary>
         /// The name of the tribe associated with this cultural event.
@@ -78,10 +75,10 @@ namespace ForekBase.Domain.Entities.Events
         /// </summary>
         public string? ResourceLink { get; set; }
 
-        /// <summary>
-        /// Gets or sets the contact person or organizer for the event.
-        /// </summary>
-        public Headsman HeadsmanId { get; set; }
+        ///// <summary>
+        ///// Gets or sets the contact person or organizer for the event.
+        ///// </summary>
+        public Guid HeadsmanId { get; set; }
 
         /// <summary>
         /// Gets or sets any additional notes or comments about the event.
@@ -92,6 +89,10 @@ namespace ForekBase.Domain.Entities.Events
         /// Gets or sets the cultural significance level of the event (e.g., High, Medium, Low).
         /// </summary>
         public eCulturalSignificance Significance { get; set; }
+
+        #region Nav Properties
+        public Headsman Headsman { get; set; }
+        #endregion
 
         #region IEntity
 
