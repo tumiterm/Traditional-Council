@@ -10,11 +10,13 @@ using AutoMapper;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities.ViewModels.TraditionalLeaders;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 #endregion
 
@@ -22,6 +24,8 @@ namespace ForekBase.Application.Service.TraditionalLeaders
 {
     public class HeadsmenService : IHeadsmenService
     {
+        #region Fields
+
         /// <summary>
         /// The unit of work used for accessing repositories and committing changes.
         /// </summary>
@@ -36,6 +40,7 @@ namespace ForekBase.Application.Service.TraditionalLeaders
         /// Auto-Mapper instance for for mapping.
         /// </summary
         private readonly IMapper _mapper;
+        #endregion
 
         /// <summary>
         /// Initializes a new instance of the <see cref="HeadsmenService"/> class.
@@ -48,6 +53,17 @@ namespace ForekBase.Application.Service.TraditionalLeaders
             _logger = logger;
             _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
         }
+
+        /// <summary>
+        /// Adds a new headsman to the database if one with the same full name and last name does not already exist.
+        /// </summary>
+        /// <param name="headsmenViewModel">The view model containing headsman details to be added.</param>
+        /// <returns>
+        /// A <see cref="ValidationResponse"/> indicating the result of the operation.
+        /// Returns an error message if the input is null, the headsman already exists,
+        /// or if an error occurs during creation.
+        /// </returns>
+        /// <exception cref="Exception">Thrown when an unexpected error occurs during the operation.</exception>
         public async Task<ValidationResponse> AddHeadsmenAsync(HeadsmenViewModel headsmenViewModel)
         {
             if (headsmenViewModel == null)
@@ -101,6 +117,13 @@ namespace ForekBase.Application.Service.TraditionalLeaders
             }
         }
 
+        /// <summary>
+        /// Retrieves a list of all headsmen from the database, including their associated chief information.
+        /// </summary>
+        /// <returns>
+        /// A task that represents the asynchronous operation. 
+        /// The task result contains a collection of <see cref="HeadsmenViewModel"/> representing the headsmen data.
+        /// </returns>
         public async Task<IEnumerable<HeadsmenViewModel>> GetHeadsmenAsync()
         {
             var headsmen = await _context.Headsmen.GetAllAsync<Headsman>(includes:"Chief");
@@ -121,7 +144,15 @@ namespace ForekBase.Application.Service.TraditionalLeaders
             return list;
         }
 
-        //not tested yet
+        /// <summary>
+        /// Retrieves a specific headsman by their unique identifier, including associated chief information.
+        /// </summary>
+        /// <param name="id">The unique identifier of the headsman.</param>
+        /// <returns>
+        /// A task that represents the asynchronous operation. 
+        /// The task result contains a <see cref="HeadsmenViewModel"/> representing the headsman data.
+        /// </returns>
+        /// <exception cref="ArgumentNullException">Thrown when the provided <paramref name="id"/> is empty.</exception>
         public async Task<HeadsmenViewModel> GetHeadsmenByIdAsync(Guid id)
         {
             if(id == Guid.Empty)
@@ -136,6 +167,21 @@ namespace ForekBase.Application.Service.TraditionalLeaders
             return getHeadsmen;
         }
 
+        /// <summary>
+        /// Asynchronously retrieves a collection of headsmen formatted for selection controls,
+        /// </summary>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>
+        /// A task that represents the asynchronous operation. The task result contains a collection of <see cref="SelectViewModel"/> instances.
+        /// </returns>
+        public async Task<IEnumerable<SelectViewModel>> GetHeadsmanForSelectAsync(CancellationToken cancellationToken = default)
+        {
+            return await _context.Ward.GetAllByAsync<Headsman, SelectViewModel>(includes: "Chief,Villages", selector: hm => new SelectViewModel
+            {
+                Id = hm.Id,
+                DisplayText = $"{hm.Title} - {hm.FullName} {hm.LastName}"
+            });
+        }
         public Task<ValidationResponse> UpdateHeadsmen(HeadsmenViewModel headsmenViewModel)
         {
             throw new NotImplementedException();

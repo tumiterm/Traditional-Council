@@ -1,4 +1,4 @@
-﻿@model ForekBase.Domain.Entities.ViewModels.CircumcisionInitiateViewModel
+﻿@model ForekBase.Web.ViewModels.ManageSelectViewModel
 @using ForekBase.Domain.Entities.Enums
 
 <div class="container-fluid py-2">
@@ -7,7 +7,7 @@
             <div class="card my-4">
                 <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
                     <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">Manage Vilage Cultural Events</h6>
+                        <h6 class="text-white text-capitalize ps-3">Manage Village Cultural Events</h6>
                     </div>
                 </div>
                 <div class="card-body px-3 pb-4 m-3">
@@ -22,7 +22,7 @@
                                             <div class="fw-semibold text-muted small">Add Event</div>
                                         </div>
                                     </div>
-                                    <button class="btn btn-sm btn-outline-success rounded-pill" data-bs-toggle="modal" data-bs-target="#initiationBackdrop">
+                                    <button class="btn btn-sm btn-outline-success rounded-pill" data-bs-toggle="modal" data-bs-target="#addEventModal">
                                         <i class="fas fa-plus-circle me-1"></i> Add
                                     </button>
                                 </div>
@@ -78,7 +78,7 @@
                     <!-- Description Section -->
                     <div class="container mt-5">
                         <div class="p-4 bg-white border rounded-3 shadow-sm">
-                            <h5 class="mb-2 fw-bold">Circumcision & Initiation School Management</h5>
+                            <h5 class="mb-2 fw-bold">Cultural Events Management Functionality</h5>
                             <p class="mb-0 text-muted">
                                 This module empowers communities to <strong>register and manage initiation schools</strong>, monitor <strong>initiates</strong>, and uphold cultural practices.
                                 Admins can validate permits, approve or suspend schools, and oversee each initiate’s full journey — from enrollment to completion.
@@ -87,6 +87,120 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addEventModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5>Add New Cultural Event</h5>
+            </div>
+            <form asp-action="AddCulturalEvent" asp-controller="CulturalEvent">
+                <div class="modal-body">
+
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select id="HeadsmanId" class="form-control" asp-items="Model.Headsmen">
+                                    <option value="">-- Select Organizer --</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Event Name</label>
+                                <input name="Name" type="text" autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="CeremonyType" required class="form-control" asp-items="Html.GetEnumSelectList<eCulturalCeremonyType>()">
+                                    <option selected="selected" value="">Select Ceremony Type</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="TribeName" required class="form-control" asp-items="Html.GetEnumSelectList<eTribes>()">
+                                    <option selected="selected" value="">Applicable Tribe</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Audience" required class="form-control" asp-items="Html.GetEnumSelectList<eTargetAudience>()">
+                                    <option selected="selected" value="">Select Target Audience</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Significance" required class="form-control" asp-items="Html.GetEnumSelectList<eCulturalSignificance>()">
+                                    <option selected="selected" value="">Select Cultural Significance</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Resource Link</label>
+                                <input name="ResourceLink" type="text" autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-static mb-3">
+                                <label>Start Date</label>
+                                <input name="StartDate" type="date" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-static mb-3">
+                                <label>End Date</label>
+                                <input name="EndDate" type="date" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" name="NotifyParticipants" style="background-color:red" />
+                                <label class="form-check-label">Notify Participants?</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" name="RequiresAttendanceTracking" style="background-color:red" />
+                                <label class="form-check-label">Requires Attendance Tracking?</label>
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline">
+                                <div class="input-group input-group-outline mb-3">
+                                    @*                                     <label class="form-label">About Village</label>
+                                    *@                                    <textarea name="Notes" type="text" class="form-control" placeholder="Add notes here..." style="text-wrap:normal" type="text"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    @*                                     <label class="form-label">About Village</label>
+                                    *@                                    <textarea name="Description" type="text" class="form-control" placeholder="Add description here..." style="text-wrap:normal" type="text"></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn bg-gradient-primary">Save changes</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>

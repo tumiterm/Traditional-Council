@@ -79,6 +79,8 @@ namespace ForekBase.Domain.Entities.Events
         ///// Gets or sets the contact person or organizer for the event.
         ///// </summary>
         public Guid HeadsmanId { get; set; }
+        public Guid? WardId { get; set; }
+        public Guid? VillageId { get; set; }
 
         /// <summary>
         /// Gets or sets any additional notes or comments about the event.
@@ -92,6 +94,8 @@ namespace ForekBase.Domain.Entities.Events
 
         #region Nav Properties
         public Headsman Headsman { get; set; }
+        public Ward Ward { get; set; }
+        public Village Village { get; set; }
         #endregion
 
         #region IEntity

@@ -36,6 +36,11 @@ namespace ForekBase.Web.ViewModels
         /// Gets or sets the collection of  municipalities to be used in selection controls.
         /// </summary>
         public IEnumerable<SelectListItem> Municipalities { get; set; }
+
+        /// <summary>
+        /// Gets or sets the collection of  headsmen to be used in selection controls.
+        /// </summary>
+        public IEnumerable<SelectListItem> Headsmen { get; set; }
         public SpazaHawkerViewModel SpazaHawkerViewModel { get; set; }
 
     }

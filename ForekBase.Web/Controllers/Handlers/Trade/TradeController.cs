@@ -123,7 +123,7 @@ namespace ForekBase.Web.Controllers.Handlers.Trade
         /// <summary>
         /// Handles the HTTP POST request to add a new spaza/hawker trading application.
         /// </summary>
-        /// <param name="spazaHawkerView">The view model containing the application details.</param>
+        /// <param name="spazaHawkerViewModel">The view model containing the application details.</param>
         /// <returns>A redirect to the list view on success, or the same view with errors on failure.</returns>
         [HttpPost]
         [ValidateAntiForgeryToken]

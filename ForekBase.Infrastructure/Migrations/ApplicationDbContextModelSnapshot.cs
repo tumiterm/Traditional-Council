@@ -977,9 +977,19 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<Guid?>("VillageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("WardId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("HeadsmanId");
+
+                    b.HasIndex("VillageId");
+
+                    b.HasIndex("WardId");
 
                     b.ToTable("CulturalEvents", "Events");
                 });
@@ -2509,7 +2519,19 @@ namespace ForekBase.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
+                    b.HasOne("ForekBase.Domain.Entities.Village", "Village")
+                        .WithMany()
+                        .HasForeignKey("VillageId");
+
+                    b.HasOne("ForekBase.Domain.Entities.Ward", "Ward")
+                        .WithMany()
+                        .HasForeignKey("WardId");
+
                     b.Navigation("Headsman");
+
+                    b.Navigation("Village");
+
+                    b.Navigation("Ward");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Family", b =>

@@ -26,13 +26,44 @@ namespace ForekBase.Domain.Entities
         /// Gets or sets the unique identifier for the Headsman.
         /// </summary>
         public Guid Id { get; set; }
+        /// <summary>
+        /// Gets or sets the title of the headsman (e.g., Mr, Ms, Chief).
+        /// </summary>
         public eTitle Title { get; set; }
+
+        /// <summary>
+        /// Gets or sets the full name of the headsman.
+        /// </summary>
         public string FullName { get; set; }
+
+        /// <summary>
+        /// Gets or sets the last name or surname of the headsman.
+        /// </summary>
         public string LastName { get; set; }
+
+        /// <summary>
+        /// Gets or sets the date the headsman was appointed.
+        /// </summary>
         public DateTime AppointedDate { get; set; }
+
+        /// <summary>
+        /// Gets or sets the current appointment status of the headsman (e.g., Active, Retired).
+        /// </summary>
         public eAppointmentStatus AppointmentStatus { get; set; }
+
+        /// <summary>
+        /// Gets or sets the list of villages the headsman is responsible for.
+        /// </summary>
         public List<Village> Villages { get; set; }
+
+        /// <summary>
+        /// Gets or sets the unique identifier of the chief who appointed the headsman.
+        /// </summary>
         public Guid ChiefId { get; set; }
+
+        /// <summary>
+        /// Gets or sets the chief entity associated with the headsman.
+        /// </summary>
         public Chief Chief { get; set; }
 
         #region IEntity

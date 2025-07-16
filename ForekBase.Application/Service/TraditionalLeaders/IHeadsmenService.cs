@@ -7,9 +7,11 @@
 
 #region Usings
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities.ViewModels.TraditionalLeaders;
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 #endregion
 
@@ -46,6 +48,11 @@ namespace ForekBase.Application.Service.TraditionalLeaders
         /// <param name="headsmenViewModel">The updated headsman details.</param>
         /// <returns>A <see cref="ValidationResponse"/> indicating the result of the update operation.</returns>
         Task<ValidationResponse> UpdateHeadsmen(HeadsmenViewModel headsmenViewModel);
+
+        /// <summary>
+        /// Retrieves a simplified list of headsmen for use in dropdowns.
+        /// </summary>
+        Task<IEnumerable<SelectViewModel>> GetHeadsmanForSelectAsync(CancellationToken cancellationToken = default);
     }
 
 }
