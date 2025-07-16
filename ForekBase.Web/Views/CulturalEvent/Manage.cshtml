@@ -1,0 +1,92 @@
+﻿@model ForekBase.Domain.Entities.ViewModels.CircumcisionInitiateViewModel
+@using ForekBase.Domain.Entities.Enums
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">Manage Vilage Cultural Events</h6>
+                    </div>
+                </div>
+                <div class="card-body px-3 pb-4 m-3">
+                    <div class="container mt-3">
+                        <div class="row g-4">
+                            <!-- Card 1 -->
+                            <div class="col-6 col-md-3">
+                                <div class="d-flex justify-content-between align-items-center p-3 rounded-3 bg-light shadow-sm border">
+                                    <div class="d-flex align-items-center">
+                                        <i class="fas fa-calendar fa-lg text-success me-3"></i>
+                                        <div>
+                                            <div class="fw-semibold text-muted small">Add Event</div>
+                                        </div>
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-success rounded-pill" data-bs-toggle="modal" data-bs-target="#initiationBackdrop">
+                                        <i class="fas fa-plus-circle me-1"></i> Add
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Card 2 -->
+                            <div class="col-6 col-md-3">
+                                <div class="d-flex justify-content-between align-items-center p-3 rounded-3 bg-light shadow-sm border">
+                                    <div class="d-flex align-items-center">
+                                        <i class="fas fa-clock fa-lg text-danger me-3"></i>
+                                        <div>
+                                            <div class="fw-semibold text-muted small">Schedule</div>
+                                        </div>
+                                    </div>
+                                    <button class="btn btn-sm btn-danger rounded-pill" data-bs-toggle="modal" data-bs-target="#circInitiate">
+                                        <i class="fas fa-cog me-1"></i> Schedule
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Card 3 -->
+                            <div class="col-6 col-md-3">
+                                <div class="d-flex justify-content-between align-items-center p-3 rounded-3 bg-light shadow-sm border">
+                                    <div class="d-flex align-items-center">
+                                        <i class="fas fa-list fa-lg text-warning me-3"></i>
+                                        <div>
+                                            <div class="fw-semibold text-muted small">View Events</div>
+                                        </div>
+                                    </div>
+                                    <a class="btn btn-sm btn-outline-warning rounded-pill" asp-action="GetAllInitiates">
+                                        <i class="fas fa-eye me-1"></i> View
+                                    </a>
+                                </div>
+                            </div>
+
+                            <!-- Card 4 -->
+                            <div class="col-6 col-md-3">
+                                <div class="d-flex justify-content-between align-items-center p-3 rounded-3 bg-light shadow-sm border">
+                                    <div class="d-flex align-items-center">
+                                        <i class="far fa-bell fa-lg text-secondary me-3"></i>
+                                        <div>
+                                            <div class="fw-semibold text-muted small">Reminders</div>
+                                        </div>
+                                    </div>
+                                    <button class="btn btn-sm btn-dark rounded-pill">
+                                        <i class="fas fa-paper-plane me-1 text-white"></i> Send
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Description Section -->
+                    <div class="container mt-5">
+                        <div class="p-4 bg-white border rounded-3 shadow-sm">
+                            <h5 class="mb-2 fw-bold">Circumcision & Initiation School Management</h5>
+                            <p class="mb-0 text-muted">
+                                This module empowers communities to <strong>register and manage initiation schools</strong>, monitor <strong>initiates</strong>, and uphold cultural practices.
+                                Admins can validate permits, approve or suspend schools, and oversee each initiate’s full journey — from enrollment to completion.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

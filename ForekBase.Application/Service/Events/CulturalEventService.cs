@@ -160,7 +160,7 @@ namespace ForekBase.Application.Service.Events
         /// <summary>
         /// Asynchronously retrieves a culturalEvent by its unique identifier.
         /// </summary>
-        /// <param name="id">The unique identifier of the culturalEvent to retrieve.</param>
+        /// <param name="Id">The unique identifier of the culturalEvent to retrieve.</param>
         /// <returns>A <see cref="CulturalEventViewModel"/> representing the culturalEvent, or null if not found.</returns>
         /// <exception cref="Exception">Thrown if an unexpected error occurs during the retrieval process.</exception>
         public async Task<CulturalEventViewModel> GetCulturalEventByIdAsync(Guid Id)
