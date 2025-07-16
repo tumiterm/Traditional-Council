@@ -17,21 +17,21 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// <summary>
         /// Gets or sets the content of the SMS message.
         /// </summary>
-        public string Message { get; set; }
+        public string message { get; set; }
 
         /// <summary>
         /// Gets or sets the list of recipients for the SMS message.
         /// </summary>
-        public List<RecipientViewModel> Recipients { get; set; }
+        public List<RecipientViewModel> recipients { get; set; }
 
         /// <summary>
         /// Gets or sets the scheduled time for sending the SMS message (optional).
         /// </summary>
-        public string? ScheduledTime { get; set; }
+        public string? scheduledTime { get; set; }
 
         /// <summary>
         /// Gets or sets the maximum number of message segments allowed (optional).
         /// </summary>
-        public int? MaxSegments { get; set; }
+        public int? maxSegments { get; set; }
     }
 }

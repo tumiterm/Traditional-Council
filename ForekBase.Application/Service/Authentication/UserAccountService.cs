@@ -83,7 +83,7 @@ namespace ForekBase.Application.Service.Authentication
 
                 if (saveResult.IsError)
                 {
-                    _logger.LogError("Failed to delete user with ID {id}: {Message}", id, saveResult.Message);
+                    _logger.LogError("Failed to delete user with ID {id}: {message}", id, saveResult.Message);
                 }
 
             }
@@ -190,7 +190,7 @@ namespace ForekBase.Application.Service.Authentication
 
             if (saveResult.IsError)
             {
-                _logger.LogError("Failed to save user account to database: {Message}", saveResult.Message);
+                _logger.LogError("Failed to save user account to database: {message}", saveResult.Message);
             }
 
             return saveResult;
@@ -302,7 +302,7 @@ namespace ForekBase.Application.Service.Authentication
 
                 if (saveResult.IsError)
                 {
-                    _logger.LogError("Failed to update user with ID {UserId}: {Message}", userAccountVM.Id, saveResult.Message);
+                    _logger.LogError("Failed to update user with ID {UserId}: {message}", userAccountVM.Id, saveResult.Message);
                     return new ValidationResponse("Failed to update user");
                 }
 

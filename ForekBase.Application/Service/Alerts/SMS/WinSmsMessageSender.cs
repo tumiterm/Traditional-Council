@@ -49,8 +49,8 @@ namespace ForekBase.Application.Service.Alerts.SMS
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
 
-            _smsAPIUrl = _configuration["AppSettings:SendSMS"];
-            _smsApiKey = _configuration["AppSettings:SmsApiKey"];
+            _smsAPIUrl = _configuration["SMSSettings:SendSMS"];
+            _smsApiKey = _configuration["SMSSettings:SmsApiKey"];
 
             if (string.IsNullOrEmpty(_smsAPIUrl))
             {
@@ -87,28 +87,31 @@ namespace ForekBase.Application.Service.Alerts.SMS
 
             var smsPayLoad = new SMSViewModel
             {
-                Message = message,
-                Recipients = new List<RecipientViewModel>
+                message = message,
+                recipients = new List<RecipientViewModel>
                 {
                     new RecipientViewModel
                     {
-                        MobileNumber = phoneNumber,
+                        mobileNumber = phoneNumber,
                     }
                 }
             };
 
             var requestJson = JsonSerializer.Serialize(smsPayLoad);
+
             var content = new StringContent(requestJson, Encoding.UTF8, "application/json");
 
             var request = new HttpRequestMessage(HttpMethod.Post, _smsAPIUrl)
             {
                 Content = content
             };
+
             request.Headers.Add("Authorization", _smsApiKey);
 
             try
             {
                 var response = await _httpClient.SendAsync(request);
+
                 if (!response.IsSuccessStatusCode)
                 {
                     var errorDetails = await response.Content.ReadAsStringAsync();

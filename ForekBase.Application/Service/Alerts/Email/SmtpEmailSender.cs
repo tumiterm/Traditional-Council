@@ -46,6 +46,7 @@ namespace ForekBase.Application.Service.Alerts.Email
         {
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _settings = options.Value;
+        
         }
 
         /// <summary>
@@ -67,10 +68,10 @@ namespace ForekBase.Application.Service.Alerts.Email
             {
                 using var client = new SmtpClient
                 {
-                    Host = _settings.Host,
+                    Host = _settings.SmtpHost,
                     Port = _settings.Port,
                     EnableSsl = _settings.EnableSsl,
-                    Credentials = new NetworkCredential(_settings.Username, _settings.Password)
+                    Credentials = new NetworkCredential(_settings.From, _settings.Password)
                 };
 
                 using var mail = new MailMessage

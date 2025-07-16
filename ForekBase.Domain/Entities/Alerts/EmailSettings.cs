@@ -15,7 +15,7 @@ namespace ForekBase.Domain.Entities.Alerts
         /// <summary>
         /// Gets or sets the SMTP server host address.
         /// </summary>
-        public string Host { get; set; }
+        public string SmtpHost { get; set; }
 
         /// <summary>
         /// Gets or sets the port number used to connect to the SMTP server.

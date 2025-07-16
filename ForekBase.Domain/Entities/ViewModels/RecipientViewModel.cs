@@ -16,11 +16,11 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// <summary>
         /// Gets or sets the recipient's mobile number.
         /// </summary>
-        public string MobileNumber { get; set; }
+        public string mobileNumber { get; set; }
 
         /// <summary>
         /// Gets or sets the client message ID, if available.
         /// </summary>
-        public string? ClientMessageId { get; set; }
+        public string? clientMessageId { get; set; }
     }
 }

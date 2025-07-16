@@ -2,6 +2,7 @@
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Common.Interfaces.Community;
 using ForekBase.Application.Service;
+using ForekBase.Application.Service.Alerts;
 using ForekBase.Application.Service.Alerts.Email;
 using ForekBase.Application.Service.Alerts.SMS;
 using ForekBase.Application.Service.Authentication;
@@ -84,8 +85,10 @@ builder.Services.AddScoped<ICommunityMemberLevyService, CommunityMemberLevyServi
 builder.Services.AddAutoMapper(typeof(MappingProfiles));
 builder.Services.AddHttpContextAccessor();
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("EmailSettings"));
-//builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
-//builder.Services.AddTransient<ISmsSender, WinSmsMessageSender>();
+//builder.Services.AddTransient<HttpClient>();
+builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
+builder.Services.AddHttpClient<ISmsSender, WinSmsMessageSender>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddSignalR();
 #endregion
 
