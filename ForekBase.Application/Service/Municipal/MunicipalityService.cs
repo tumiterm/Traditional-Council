@@ -7,8 +7,10 @@
 
 #region Usings
 using AutoMapper;
+using ForekBase.Application.Common.GuardClauses;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Service.Fam;
+using ForekBase.Application.Service.TradCouncil;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.ViewModels;
@@ -34,6 +36,8 @@ namespace ForekBase.Application.Service.Municipal
         private readonly IUnitOfWork _context;
         private readonly ILogger<MunicipalityService> _logger;
         private readonly IMapper _mapper;
+        private readonly ITraditionalCouncilService _traditionalCouncilService;
+        private readonly IVillageService _villageService;
         #endregion
 
         /// <summary>
@@ -42,11 +46,13 @@ namespace ForekBase.Application.Service.Municipal
         /// <param name="context">The database context.</param>
         /// <param name="logger">The logger instance.</param>
         /// <param name="mapper">The auto mapper instance.</param>
-        public MunicipalityService(IUnitOfWork context, ILogger<MunicipalityService> logger, IMapper mapper)
+        public MunicipalityService(IUnitOfWork context, ILogger<MunicipalityService> logger, IMapper mapper, ITraditionalCouncilService traditionalCouncilService, IVillageService villageService)
         {
             _context = context;
             _logger = logger;
             _mapper = mapper;
+            _traditionalCouncilService = traditionalCouncilService;
+            _villageService = villageService;
         }
 
         /// <summary>
@@ -204,10 +210,7 @@ namespace ForekBase.Application.Service.Municipal
         /// <exception cref="Exception">Thrown if an unexpected error occurs during the retrieval process.</exception>
         public async Task<MunicipalityViewModel> GetMunicipalityByIdAsync(Guid id)
         {
-            if (id == Guid.Empty)
-            {
-                throw new ArgumentNullException(nameof(id));
-            }
+            Guard.AgainstEmptyGuid(id, nameof(id));
 
             var municipality = await _context.Municipality.GetEntityAsync<Municipality>(m => m.Id == id);
 
@@ -235,6 +238,34 @@ namespace ForekBase.Application.Service.Municipal
                 Logo = municipality.Logo,
 
             };
+        }
+
+        public async Task<MunicipalityViewModel> GetMunicipalityByVillage(Guid villageId)
+        {
+            Guard.AgainstEmptyGuid(villageId, nameof(villageId));
+            try
+            {
+                var villages = await _context.Village.GetAllAsync<Village>(v => v.Id == villageId,includes: "TraditionalCouncil.Municipality");
+                var village = villages.FirstOrDefault();
+
+                if (village?.TraditionalCouncil?.Municipality == null)
+                {
+                    _logger.LogWarning("Municipality not found for Village: {villageId}", villageId);
+                    return null;
+                }
+
+                return new MunicipalityViewModel
+                {
+                    Id = village.TraditionalCouncil.Municipality.Id,
+                    Name = village.TraditionalCouncil.Municipality.Name
+                };
+
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An error occurred while retrieving village with Municipality: {villageId}", villageId);
+                throw;
+            }
         }
     }
 }

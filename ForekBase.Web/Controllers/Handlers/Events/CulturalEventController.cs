@@ -17,6 +17,8 @@ using ForekBase.Domain.Entities.ViewModels;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using ForekBase.Web.ViewModels;
 using System.Threading;
+using ForekBase.Application.Service.Municipal;
+using ForekBase.Application.Service.TradCouncil;
 #endregion
 
 namespace ForekBase.Web.Controllers.Handlers.Events
@@ -31,6 +33,10 @@ namespace ForekBase.Web.Controllers.Handlers.Events
         private readonly ICulturalEventService _culturalEventService;
         private readonly ILogger<CulturalEventController> _logger;
         private readonly IHeadsmenService _headsmenService;
+        private readonly IWardService _wardService;
+        private readonly IMunicipalityService _municipalityService;
+        private readonly IVillageService _villageService;
+        private readonly ITraditionalCouncilService _traditionalCouncilService;
 
         #endregion
 
@@ -39,11 +45,19 @@ namespace ForekBase.Web.Controllers.Handlers.Events
         /// </summary>
         /// <param name="logger">The logger for recording controller events and errors.</param>
         /// <param name="headsmenService">The headsmen operations service.</param>
-        public CulturalEventController(ICulturalEventService culturalEventService, IHeadsmenService headsmenService,  ILogger<CulturalEventController> logger)
+        /// <param name="wardService">The ward operations service.</param>
+        /// <param name="villageService">The village operations service.</param>
+        /// <param name="municipalityService">The municipality operations service.</param>
+        /// <param name="traditionalCouncilService">The traditional Council Service operations service.</param>
+        public CulturalEventController(ICulturalEventService culturalEventService, IHeadsmenService headsmenService,  ILogger<CulturalEventController> logger, IWardService wardService, IMunicipalityService municipalityService, IVillageService villageService, ITraditionalCouncilService traditionalCouncilService)
         {
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-            _culturalEventService = culturalEventService;
-            _headsmenService = headsmenService;
+            _culturalEventService = culturalEventService ?? throw new ArgumentException(nameof(culturalEventService));
+            _headsmenService = headsmenService ?? throw new ArgumentException(nameof(headsmenService));
+            _wardService = wardService ?? throw new ArgumentException(nameof(wardService));
+            _municipalityService = municipalityService ?? throw new ArgumentException(nameof(municipalityService));
+            _villageService = villageService ?? throw new ArgumentException(nameof(villageService));
+            _traditionalCouncilService = traditionalCouncilService ?? throw new ArgumentException(nameof(traditionalCouncilService));
         }
 
         /// <summary>
@@ -56,6 +70,10 @@ namespace ForekBase.Web.Controllers.Handlers.Events
                 var model = new ManageSelectViewModel
                 {
                     Headsmen = await GetSelectListAsync(_headsmenService.GetHeadsmanForSelectAsync(cancellationToken)),
+                    Wards = await GetSelectListAsync(_wardService.GetWardsForSelectAsync(cancellationToken)),
+                    Municipalities = await GetSelectListAsync(_municipalityService.GetMunicipalitiesForSelectAsync(cancellationToken)),
+                    Village = await GetSelectListAsync(_villageService.GetVillagesForSelectAsync(cancellationToken)),
+                    TraditionalCouncil = await GetSelectListAsync(_traditionalCouncilService.GetTraditionalCouncilsForSelectAsync(cancellationToken)),  
                 };
 
                 return View(model);

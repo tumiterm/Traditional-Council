@@ -56,6 +56,7 @@ namespace ForekBase.Application.Service.Municipal
         /// A task that represents the asynchronous operation. The task result contains a collection of <see cref="SelectViewModel"/> instances.
         /// </returns>
         Task<IEnumerable<SelectViewModel>> GetMunicipalitiesForSelectAsync(CancellationToken cancellationToken = default);
+        Task<MunicipalityViewModel> GetMunicipalityByVillage(Guid villageId);
 
     }
 }

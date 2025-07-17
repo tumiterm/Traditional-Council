@@ -8,6 +8,7 @@
 #region Usings
 using ForekBase.Domain.Entities.Enums;
 using System;
+using System.Collections.Generic;
 #endregion
 
 namespace ForekBase.Domain.Entities.ViewModels.Events

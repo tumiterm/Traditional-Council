@@ -10,11 +10,13 @@ using AutoMapper;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities.ViewModels.Village;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 #endregion
@@ -253,6 +255,49 @@ namespace ForekBase.Application.Service
             catch (Exception ex)
             {
                 _logger.LogError(ex, "An error occurred while retrieving chief name for ID: {VillageId}", id);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Asynchronously retrieves a collection of villages formatted for selection controls,
+        /// </summary>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>
+        /// A task that represents the asynchronous operation. The task result contains a collection of <see cref="SelectViewModel"/> instances.
+        /// </returns>
+        public async Task<IEnumerable<SelectViewModel>> GetVillagesForSelectAsync(CancellationToken cancellationToken = default)
+        {
+            return await _context.Village.GetAllByAsync<Village, SelectViewModel>(selector: m => new SelectViewModel
+            {
+                Id = m.Id,
+                DisplayText = $"({m.Code}) {m.Name}"
+            });
+        }
+
+        public async Task<IEnumerable<VillageViewModel>> GetVillagesByHeadsman(Guid headsmanId)
+        {
+            _logger.LogInformation("Retrieving all villages from database...");
+
+            try
+            {
+                var villages = await _context.Village.GetAllAsync<Village>(v => v.HeadsmenId == headsmanId, includes: "Headsmen");
+
+                if (villages == null || !villages.Any())
+                {
+                    _logger.LogWarning("No villages were found in the database.");
+                    return Enumerable.Empty<VillageViewModel>();
+                }
+
+                var mappedVillages = _mapper.Map<IEnumerable<VillageViewModel>>(villages);
+
+                _logger.LogInformation("{Count} villages successfully retrieved.", mappedVillages.Count());
+
+                return mappedVillages;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An error occurred while retrieving villages.");
                 throw;
             }
         }

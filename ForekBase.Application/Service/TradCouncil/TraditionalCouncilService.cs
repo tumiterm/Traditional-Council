@@ -20,6 +20,7 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 #endregion
 
@@ -286,5 +287,22 @@ namespace ForekBase.Application.Service.TradCouncil
                 throw;
             }
         }
+
+        /// <summary>
+        /// Asynchronously retrieves a collection of municipalities formatted for selection controls,
+        /// </summary>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>
+        /// A task that represents the asynchronous operation. The task result contains a collection of <see cref="SelectViewModel"/> instances.
+        /// </returns>
+        public async Task<IEnumerable<SelectViewModel>> GetTraditionalCouncilsForSelectAsync(CancellationToken cancellationToken = default)
+        {
+            return await _context.TraditionalCouncil.GetAllByAsync<Domain.Entities.TraditionalCouncil, SelectViewModel>(selector: tc => new SelectViewModel
+            {
+                Id = tc.Id,
+                DisplayText = tc.Name
+            });
+        }
+
     }
 }

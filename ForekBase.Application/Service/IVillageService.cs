@@ -7,9 +7,12 @@
 
 #region Usings
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities.ViewModels.Village;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 #endregion
 
@@ -61,6 +64,16 @@ namespace ForekBase.Application.Service
         /// <param name="id">The unique identifier of the chief.</param>
         /// <returns>The name of the chief, or null if not found.</returns>
         Task<string> GetChiefNameByIdAsync(Guid? id);
+
+        /// <summary>
+        /// Asynchronously retrieves villages formatted for selection controls.
+        /// </summary>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>
+        /// A task that represents the asynchronous operation. The task result contains a collection of <see cref="SelectViewModel"/> instances.
+        /// </returns>
+        Task<IEnumerable<SelectViewModel>> GetVillagesForSelectAsync(CancellationToken cancellationToken = default);
+        Task<IEnumerable<VillageViewModel>> GetVillagesByHeadsman(Guid headsmanId);
     }
 
 }

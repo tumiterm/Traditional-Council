@@ -87,6 +87,21 @@ namespace ForekBase.Web.Controllers.Handlers.Municipal
             return RedirectToAction("InitialSetup", "Configurations");
         }
 
+        [HttpGet]
+        public async Task<IActionResult> GetMunicipalityByVillage(Guid villageId)
+        {
+            var municipality = await _municipalityService.GetMunicipalityByVillage(villageId);
+
+            if (municipality == null)
+                return Json(null);
+
+            return Json(new
+            {
+                id = municipality.Id,
+                name = municipality.Name
+            });
+        }
+
         #region Private
         /// <summary>
         /// Uploads an a logo for the Municipality by saving the provided file to the server.

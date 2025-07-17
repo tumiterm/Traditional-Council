@@ -1,4 +1,5 @@
 ﻿using ForekBase.Application.Service.Alerts;
+using ForekBase.Application.Service.Municipal;
 using ForekBase.Domain.Entities.Alerts;
 using ForekBase.Web.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -9,34 +10,16 @@ namespace ForekBase.Web.Controllers
     public class HomeController : Controller
     {
         private readonly ILogger<HomeController> _logger;
-        private readonly INotificationService _notificationService;
+        private readonly IMunicipalityService _municipalityService;
 
-        public HomeController(INotificationService notificationService,ILogger<HomeController> logger)
+        public HomeController(IMunicipalityService municipalityService, ILogger<HomeController> logger)
         {
             _logger = logger;
-            _notificationService = notificationService;
+            _municipalityService = municipalityService;
         }
 
         public async Task<IActionResult> Index()
         {
-            var request = new NotificationRequest
-            {
-                Subject = "Welcome - Test",
-                Message = "Hi there! This is a test notification.",
-                Channel = Domain.Entities.Enums.eNotificationChannel.Email,
-                Recipients = new List<NotificationRecipient>
-                {
-                    new NotificationRecipient
-                    {
-                        Name = "System",
-                        EmailAddress = "fortuneismaname@gmail.com",
-                        PhoneNumber = "0614422285",
-                    }
-                }
-            };
-
-            await _notificationService.SendNotificationAsync(request);
-
             return View();
         }
 

@@ -99,16 +99,43 @@
             </div>
             <form asp-action="AddCulturalEvent" asp-controller="CulturalEvent">
                 <div class="modal-body">
-
                     <div class="row">
                         <div class="col-md-12">
                             <div class="input-group input-group-outline mb-3">
                                 <label class="form-label"></label>
-                                <select id="HeadsmanId" class="form-control" asp-items="Model.Headsmen">
-                                    <option value="">-- Select Organizer --</option>
+                                <select id="headsmanDropdown" class="form-control" asp-items="Model.Headsmen">
+                                    <option value="">-- Select Headsmen --</option>
                                 </select>
                             </div>
                         </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select id="villageDropdown" class="form-control">
+                                    <option value="">Select Village</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select id="municipalityDropdown" class="form-control">
+                                    <option value="">Select Municipality</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select id="wardDropdown" class="form-control">
+                                    <option value="">Select Ward</option>
+                                </select>
+                            </div>
+                        </div>
+
                         <div class="col-md-4">
                             <div class="input-group input-group-outline mb-3">
                                 <label class="form-label">Event Name</label>
@@ -204,3 +231,55 @@
         </div>
     </div>
 </div>
+<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+<script>
+    $(document).ready(function () {
+
+        $('#headsmanDropdown').change(function () {
+            var headsmanId = $(this).val();
+
+            $('#villageDropdown').empty().append('<option>Loading villages...</option>');
+            $('#municipalityDropdown').empty().append('<option>Select Village first</option>');
+            $('#wardDropdown').empty().append('<option>Select Municipality first</option>');
+
+            if (headsmanId) {
+                $.get('/Village/GetVillagesByHeadsman', { headsmanId: headsmanId}, function (villages) {
+                    $('#villageDropdown').empty().append('<option value="">Select Village</option>');
+                    $.each(villages, function (i, v) {
+                        $('#villageDropdown').append($('<option>').val(v.id).text(v.name));
+                    });
+                });
+            }
+        });
+
+        $('#villageDropdown').change(function () {
+            var villageId = $(this).val();
+
+            $('#municipalityDropdown').empty().append('<option>Loading municipality...</option>');
+            $('#wardDropdown').empty().append('<option>Select Municipality first</option>');
+
+            if (villageId) {
+                $.get('/Municipality/GetMunicipalityByVillage', { villageId: villageId }, function (municipality) {
+                    $('#municipalityDropdown').empty().append('<option value="">Select Municipality</option>');
+                    $('#municipalityDropdown').append($('<option>').val(municipality.id).text(municipality.name));
+                });
+            }
+        });
+
+        $('#municipalityDropdown').change(function () {
+            var municipalityId = $(this).val();
+
+            $('#wardDropdown').empty().append('<option>Loading wards...</option>');
+
+            if (municipalityId) {
+                $.get('/Ward/GetWardByMunicipality', { municipalityId: municipalityId }, function (wards) {
+                    $('#wardDropdown').empty().append('<option value="">Select Ward</option>');
+                    $.each(wards, function (i, w) {
+                        $('#wardDropdown').append($('<option>').val(w.id).text(w.description));
+                    });
+                });
+            }
+        });
+    });
+
+</script>

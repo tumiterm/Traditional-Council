@@ -7,12 +7,15 @@
 
 #region Usings
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities.ViewModels.Family;
 using ForekBase.Domain.Entities.ViewModels.TradCouncil;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 #endregion
 
@@ -51,13 +54,31 @@ namespace ForekBase.Application.Service.TradCouncil
         Task<ValidationResponse> UpdateTraditionalCouncilAsync(TraditionalCouncilViewModel model);
 
         /// <summary>
-        /// Retrieves a list of Traditional Council.
+        /// Retrieves a collection of all traditional councils.
         /// </summary>
-        /// <returns>
-        /// A task representing the asynchronous operation, with a collection of <see cref="TraditionalCouncilViewModel"/> as the result.
-        /// </returns>
+        /// <returns>A task that represents the asynchronous operation. The task result contains a collection of <see cref="TraditionalCouncilViewModel"/>.</returns>
         Task<IEnumerable<TraditionalCouncilViewModel>> GetTraditionalCouncilsAsync();
+
+        /// <summary>
+        /// Retrieves a specific traditional council by its unique identifier.
+        /// </summary>
+        /// <param name="id">The unique identifier of the traditional council.</param>
+        /// <returns>A task that represents the asynchronous operation. The task result contains the corresponding <see cref="TraditionalCouncilViewModel"/>.</returns>
         Task<TraditionalCouncilViewModel> GetTraditionalCouncilAsync(Guid id);
+
+        /// <summary>
+        /// Retrieves the traditional council associated with a specific village.
+        /// </summary>
+        /// <param name="villageId">The unique identifier of the village.</param>
+        /// <returns>A task that represents the asynchronous operation. The task result contains the corresponding <see cref="TraditionalCouncilViewModel"/>.</returns>
         Task<TraditionalCouncilViewModel> GetTraditionalCouncilByVillageIdAsync(Guid villageId);
+
+        /// <summary>
+        /// Retrieves a collection of traditional councils formatted for selection controls (e.g., dropdowns).
+        /// </summary>
+        /// <param name="cancellationToken">A cancellation token that can be used to cancel the operation.</param>
+        /// <returns>A task that represents the asynchronous operation. The task result contains a collection of <see cref="SelectViewModel"/> items.</returns>
+        Task<IEnumerable<SelectViewModel>> GetTraditionalCouncilsForSelectAsync(CancellationToken cancellationToken = default);
+
     }
 }

@@ -240,6 +240,20 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
             return View(model);
         }
 
+        [HttpGet]
+        public async Task<IActionResult> GetVillagesByHeadsman(Guid headsmanId)
+        {
+            var villages = await _villageService.GetVillagesByHeadsman(headsmanId);
+
+            var results = villages.Select(v => new
+            {
+                id = v.Id,
+                name = v.Name,
+            });
+
+            return Json(results);
+        }
+
         public IActionResult VillageStats()
         {
             return View(); 
