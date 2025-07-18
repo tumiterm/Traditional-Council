@@ -19,6 +19,7 @@ using ForekBase.Web.ViewModels;
 using System.Threading;
 using ForekBase.Application.Service.Municipal;
 using ForekBase.Application.Service.TradCouncil;
+using ForekBase.Domain.Entities.ViewModels.Trading;
 #endregion
 
 namespace ForekBase.Web.Controllers.Handlers.Events
@@ -85,11 +86,55 @@ namespace ForekBase.Web.Controllers.Handlers.Events
             }
         }
 
+        /// <summary>
+        /// Handles the HTTP POST request to add a new cultural-event.
+        /// </summary>
+        /// <param name="culturalEventViewModel">The view model containing the cultural-event details.</param>
+        /// <returns>A redirect to the list view on success, or the same view with errors on failure.</returns>
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> AddCulturalEvent(CulturalEventViewModel culturalEventViewModel)
         {
-            return View(culturalEventViewModel);
+            try
+            {
+                var response = await _culturalEventService.AddCulturalEventAsync(culturalEventViewModel);
+
+                if (response.IsError)
+                {
+                    _logger.LogError("Failed to add event: {ErrorMessage}", response.ErrorDescription);
+                    TempData["error"] = response.ErrorDescription;
+                    return RedirectToAction(nameof(Manage));
+                }
+
+                TempData["success"] = "Cultural Event succesfully added";
+                return RedirectToAction(nameof(Manage));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An unexpected error occurred while processing Cultural Event.");
+                TempData["error"] = "An unexpected error occurred. Please try again.";
+                return RedirectToAction(nameof(Manage));
+            }
+        }
+
+        /// <summary>
+        /// Handles the HTTP GET request to retrieve all the cultural events.
+        /// </summary>
+        /// <returns>A view displaying a list of all spaza/hawkers.</returns>
+        [HttpGet]
+        public async Task<IActionResult> CulturalEvents()
+        {
+            try
+            {
+                var events = await _culturalEventService.GetAllCulturalEventsAsync();
+                return View(events);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to retrieve all cultural events.");
+                TempData["error"] = "An unexpected error occurred while retrieving cultural events.";
+                return View(Enumerable.Empty<CulturalEventViewModel>());
+            }
         }
 
         /// <summary>

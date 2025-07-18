@@ -89,9 +89,13 @@ namespace ForekBase.Domain.Entities.ViewModels.Events
         /// Gets or sets the cultural significance level of the event (e.g., High, Medium, Low).
         /// </summary>
         public eCulturalSignificance Significance { get; set; }
+        public Guid? WardId { get; set; }
+        public Guid? VillageId { get; set; }
 
         #region Nav Properties
         public Headsman Headsman { get; set; }
+        public Ward Ward { get; set; }
+        public Entities.Village Village { get; set; }
         #endregion
     }
 }

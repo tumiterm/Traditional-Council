@@ -12,6 +12,7 @@ using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Service.Burial;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.Events;
 using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities.ViewModels.Events;
@@ -58,6 +59,12 @@ namespace ForekBase.Application.Service.Events
 
             Guard.AgainstNullOrEmpty(culturalEventViewModel.Name, nameof(culturalEventViewModel.Name));
 
+            var dateValidationResult = ValidateEventDates(culturalEventViewModel.StartDate, culturalEventViewModel.EndDate.Value);
+            if (dateValidationResult.IsError)
+            {
+                return dateValidationResult;
+            }
+
             var exists = await _context.CulturalEvents.DoesEntityExistAsync<CulturalEvent>(ce => ce.Name == culturalEventViewModel.Name);
 
             if (exists)
@@ -70,6 +77,8 @@ namespace ForekBase.Application.Service.Events
             try
             {
                 var culturalEvent = _mapper.Map<CulturalEvent>(culturalEventViewModel);
+
+                culturalEvent.Status = eEventStatus.Scheduled;
 
                 var results = await _context.CulturalEvents.CreateEntityAsync(culturalEvent);
 
@@ -236,5 +245,37 @@ namespace ForekBase.Application.Service.Events
                 return new ValidationResponse("An error occurred while updating the cultural-event");
             }
         }
+
+        /// <summary>
+        /// Validates the start and end dates of a cultural event.
+        /// </summary>
+        /// <param name="startDate">The event's start date.</param>
+        /// <param name="endDate">The event's end date.</param>
+        /// <returns>A ValidationResponse indicating whether the dates are valid.</returns>
+        private ValidationResponse ValidateEventDates(DateTime startDate, DateTime endDate)
+        {
+            if (startDate == default || endDate == default)
+            {
+                return new ValidationResponse("Start date and end date must be provided.");
+            }
+
+            if (startDate > endDate)
+            {
+                return new ValidationResponse("Start date cannot be after the end date.");
+            }
+
+            if (endDate < DateTime.Today)
+            {
+                return new ValidationResponse("End date cannot be in the past.");
+            }
+
+            if ((endDate - startDate).TotalDays > 30)
+            {
+                return new ValidationResponse("Cultural events cannot span more than 30 days.");
+            }
+
+            return new ValidationResponse(); 
+        }
+
     }
 }

@@ -1,0 +1,204 @@
+﻿@model IEnumerable<ForekBase.Domain.Entities.ViewModels.Events.CulturalEventViewModel>
+@using ForekBase.Domain.Entities.Enums
+<!DOCTYPE html>
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body {
+            background-color: #f4f6f9;
+        }
+
+        .event-card {
+            border-left: 5px solid #0d6efd;
+            border-radius: 1rem;
+            transition: all 0.3s ease-in-out;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.05);
+        }
+
+            .event-card:hover {
+                transform: translateY(-5px);
+                box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            }
+
+        .card-icon-large {
+            font-size: 3rem;
+            opacity: 0.2;
+        }
+
+        .status-badge {
+            font-size: 0.75rem;
+        }
+
+        .action-icon {
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            margin-left: 0.5rem;
+            transition: all 0.3s ease;
+        }
+
+            .action-icon:hover {
+                opacity: 0.8;
+            }
+
+        .icon-edit {
+            background-color: #0d6efd;
+        }
+
+        .icon-calendar {
+            background-color: #198754;
+        }
+
+        .icon-trash {
+            background-color: #dc3545;
+        }
+
+        .icon-reminder {
+            background-color: #fd7e14;
+        }
+
+        .event-title {
+            font-weight: 600;
+            font-size: 1.25rem;
+        }
+
+        .carousel-inner .carousel-item {
+            border-radius: 1rem;
+            overflow: hidden;
+        }
+
+        .carousel-caption {
+            background-color: rgba(0, 0, 0, 0.5);
+            border-radius: 0.5rem;
+        }
+    </style>
+</head>
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">List of all Cultural Events</h6>
+                    </div>
+                </div>
+
+                <div class="row m-2">
+                    <div class="col-md-4">
+                        <div class="input-group input-group-outline">
+                            <input type="text" id="searchInput" required autocomplete="off" placeholder="🔍 Search events by title, keyword..." class="form-control">
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="input-group input-group-outline mb-3">
+                            <label class="form-label"></label>
+                            <select class="form-control mb-3" id="statusFilter">
+                                <option value="">Select Event Status</option>
+                                @foreach (var status in Enum.GetValues(typeof(eEventStatus)))
+                                {
+                                    <option value="@status">@status</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="col-md-2">
+                        <button class="btn btn-primary w-100" id="filterBtn"><i class="fas fa-filter"></i> Filter</button>
+                    </div>
+
+                    <div class="col-md-2">
+                        <button class="btn btn-warning w-100" onclick="location.reload()">
+                            <i class="fas fa-undo"></i> Reset
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card-body px-0 pb-2 m-2">
+                    <div id="eventCarousel" class="carousel slide" data-bs-ride="carousel">
+                        <div class="carousel-inner">
+                            @foreach (var events in Model)
+                            {
+                                <div class="carousel-item active">
+                                    <div class="row g-4">
+                                        <div class="col-md-4">
+                                            @* Event Card 1 *@
+                                            <div class="card event-card p-3" data-title="@events.Name.ToLower()" data-status="@events.Status.ToString().ToLower()">
+                                                <div class="card-body">
+                                                    <div class="d-flex justify-content-between align-items-start">
+                                                        <div>
+                                                            <div class="event-title">@events.Name</div>
+                                                            <p class="mb-1 text-muted"><strong>Event Date:</strong> @events.StartDate.ToShortDateString()</p>
+                                                            <p class="mb-2 text-muted"><strong>Closing Date:</strong> @events?.EndDate.Value.ToShortDateString()</p>
+                                                            <span class="badge bg-success status-badge">@events.Status</span>
+                                                        </div>
+                                                        <div class="text-end">
+                                                            <i class="fas fa-calendar-check card-icon-large text-primary"></i>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="card-footer bg-white border-top-0 d-flex justify-content-end pt-0">
+                                                    <div class="action-icon icon-edit" data-bs-toggle="tooltip" title="Edit"><i class="fas fa-pen"></i></div>
+                                                    <div class="action-icon icon-calendar" data-bs-toggle="tooltip" title="Add to Calendar"><i class="fas fa-calendar-plus"></i></div>
+                                                    <div class="action-icon icon-trash" data-bs-toggle="tooltip" title="Delete"><i class="fas fa-trash"></i></div>
+                                                    <div class="action-icon icon-reminder" data-bs-toggle="tooltip" title="Set Reminder"><i class="fas fa-bell"></i></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+
+                            <button class="carousel-control-prev" type="button" data-bs-target="#eventCarousel" data-bs-slide="prev">
+                                <span class="carousel-control-prev-icon"></span>
+                            </button>
+                            <button class="carousel-control-next" type="button" data-bs-target="#eventCarousel" data-bs-slide="next">
+                                <span class="carousel-control-next-icon"></span>
+                            </button>
+                        </div>
+
+                        <!-- Controls -->
+
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.getElementById('filterBtn').addEventListener('click', function () {
+        const keyword = document.getElementById('searchInput').value.toLowerCase().trim();
+        const status = document.getElementById('statusFilter').value.toLowerCase();
+
+        // Loop through all cards inside all slides
+        const cards = document.querySelectorAll('.event-card');
+        let matchCount = 0;
+
+        cards.forEach(card => {
+            const title = card.getAttribute('data-title');
+            const cardStatus = card.getAttribute('data-status');
+
+            const matchesKeyword = title.includes(keyword);
+            const matchesStatus = !status || cardStatus === status;
+
+            if (matchesKeyword && matchesStatus) {
+                card.closest('.col-md-4').style.display = 'block';
+                matchCount++;
+            } else {
+                card.closest('.col-md-4').style.display = 'none';
+            }
+        });
+
+        // Optionally, hide carousel if no matches
+        document.getElementById('eventCarousel').style.display = matchCount === 0 ? 'none' : 'block';
+    });
+</script>
+
+

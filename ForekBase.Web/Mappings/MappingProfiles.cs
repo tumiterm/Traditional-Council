@@ -10,11 +10,13 @@ using AutoMapper;
 using ForekBase.Domain;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Authentication;
+using ForekBase.Domain.Entities.Events;
 using ForekBase.Domain.Entities.Finance;
 using ForekBase.Domain.Entities.Trading;
 using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities.ViewModels.Authentication;
 using ForekBase.Domain.Entities.ViewModels.Community;
+using ForekBase.Domain.Entities.ViewModels.Events;
 using ForekBase.Domain.Entities.ViewModels.Family;
 using ForekBase.Domain.Entities.ViewModels.Projects;
 using ForekBase.Domain.Entities.ViewModels.TradCouncil;
@@ -77,8 +79,10 @@ namespace ForekBase.Web.Mappings
             CreateMap<PaymentViewModel, Payment>().ReverseMap();
 
             CreateMap<CommunityMemberLevyViewModel, CommunityMemberLevy>().ReverseMap();
+
             CreateMap<SpazaHawkerViewModel, SpazaHawker>().ReverseMap();
 
+            CreateMap<CulturalEventViewModel, CulturalEvent>().ReverseMap();
 
             //Fix this mapping
             CreateMap<CommunityMember, CommunityMemberViewModel>()
