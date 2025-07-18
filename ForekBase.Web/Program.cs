@@ -26,6 +26,7 @@ using ForekBase.Infrastructure.Data;
 using ForekBase.Infrastructure.Repository;
 using ForekBase.Web.Hubs;
 using ForekBase.Web.Mappings;
+using ForekBase.Web.Middleware.Exceptions;
 using ForekBase.Web.ReportConfigs;
 using ForekBase.Web.UIHelper;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -99,9 +100,14 @@ var app = builder.Build();
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("Error");
+    app.UseMiddleware<ExceptionMiddleware>();
+    //app.UseExceptionHandler("Error");
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
+}
+else
+{
+    app.UseMiddleware<ExceptionMiddleware>();
 }
 
 app.UseHttpsRedirection();

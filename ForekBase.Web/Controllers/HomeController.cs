@@ -20,7 +20,7 @@ namespace ForekBase.Web.Controllers
 
         public async Task<IActionResult> Index()
         {
-            return View();
+            throw new NotImplementedException();
         }
 
         public IActionResult Default()

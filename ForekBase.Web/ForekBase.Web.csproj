@@ -26,7 +26,6 @@
   <ItemGroup>
     <Folder Include="Templates\" />
     <Folder Include="wwwroot\CompanyLogo\" />
-    <Folder Include="wwwroot\images\" />
     <Folder Include="wwwroot\Trade\" />
   </ItemGroup>
   <ItemGroup>
