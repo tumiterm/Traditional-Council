@@ -149,7 +149,7 @@ namespace ForekBase.Application.Service.Events
         {
             try
             {
-                var culturalEvents = await _context.CulturalEvents.GetAllAsync<CulturalEvent>();
+                var culturalEvents = await _context.CulturalEvents.GetAllAsync<CulturalEvent>(includes: "Headsman,Ward,Village");
 
                 if (culturalEvents == null || !culturalEvents.Any())
                 {

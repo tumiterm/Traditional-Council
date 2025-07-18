@@ -144,7 +144,17 @@
                                                 </div>
                                                 <div class="card-footer bg-white border-top-0 d-flex justify-content-end pt-0">
                                                     <div class="action-icon icon-edit" data-bs-toggle="tooltip" title="Edit"><i class="fas fa-pen"></i></div>
-                                                    <div class="action-icon icon-calendar" data-bs-toggle="tooltip" title="Add to Calendar"><i class="fas fa-calendar-plus"></i></div>
+                                                    <div class="action-icon icon-calendar" data-bs-toggle="tooltip" title="Add to Calendar" 
+                                                    onclick="addToGoogleCalendar(
+                                                         '@events.Name',
+                                                         '@events.StartDate.ToString("yyyyMMddTHHmmssZ")',
+                                                         '@events.EndDate?.ToString("yyyyMMddTHHmmssZ")',
+                                                         '@events.Headsman.FullName @events.Headsman.LastName',
+                                                         '@events.Village.Name - @events.Ward.Description',
+                                                         `@Html.Raw(events.Description?.Replace(Environment.NewLine, " "))`
+                                                        )">
+                                                        <i class="fas fa-calendar-plus"></i>
+                                                    </div>
                                                     <div class="action-icon icon-trash" data-bs-toggle="tooltip" title="Delete"><i class="fas fa-trash"></i></div>
                                                     <div class="action-icon icon-reminder" data-bs-toggle="tooltip" title="Set Reminder"><i class="fas fa-bell"></i></div>
                                                 </div>
@@ -199,6 +209,18 @@
         // Optionally, hide carousel if no matches
         document.getElementById('eventCarousel').style.display = matchCount === 0 ? 'none' : 'block';
     });
+
+    function addToGoogleCalendar(title, startDateUtc, endDateUtc, speaker, location, details) {
+        const fullDetails = `Speaker: ${speaker}\n\n${details}`;
+        const calendarUrl = `https://calendar.google.com/calendar/u/0/r/eventedit?` +
+            `text=${encodeURIComponent(title)}` +
+            `&dates=${startDateUtc}/${endDateUtc}` +
+            `&details=${encodeURIComponent(fullDetails)}` +
+            `&location=${encodeURIComponent(location)}` +
+            `&sf=true&output=xml`;
+
+        window.open(calendarUrl, '_blank');
+    }
 </script>
 
 
