@@ -213,7 +213,7 @@ namespace ForekBase.Application.Service.Events
         /// <param name="culturalEventViewModel">The view model containing the updated culturalEvent details.</param>
         /// <returns>A <see cref="ValidationResponse"/> indicating success or containing an error message if the operation fails.</returns>
         /// <exception cref="Exception">Thrown if an unexpected error occurs during the operation.</exception>
-        public async Task<ValidationResponse> UpdateCulturalEventAsync(CulturalEventViewModel culturalEventViewModel)
+        public async Task<ValidationResponse> UpdateCulturalEventAsync(CulturalEventViewModel culturalEventViewModel, EventPartialViewModel eventPartial)
         {
             Guard.AgainstNull(culturalEventViewModel, nameof(culturalEventViewModel));
             Guard.AgainstEmptyGuid(culturalEventViewModel.Id, nameof(culturalEventViewModel.Id));
@@ -224,11 +224,21 @@ namespace ForekBase.Application.Service.Events
 
                 Guard.AgainstNull(existingEvent, nameof(existingEvent));
 
-                _mapper.Map(culturalEventViewModel, existingEvent);
-                await _context.Cemetery.UpdateEntityAsync(existingEvent);
-                var saveResult = await _context.SaveChangesAsync();
+                _mapper.Map(existingEvent,culturalEventViewModel);
 
-                if (!saveResult.IsError)
+                existingEvent.Name = eventPartial.Name;
+                existingEvent.EndDate = eventPartial.EndDate;
+                existingEvent.StartDate = eventPartial.StartDate;
+                existingEvent.Description = eventPartial.Description;
+                existingEvent.Status = eventPartial.Status;
+                existingEvent.ResourceLink = eventPartial.ResourceLink;
+
+                existingEvent.ModifiedBy = "System";
+                existingEvent.ModifiedOn = DateTime.UtcNow;
+
+                var results = await _context.Cemetery.UpdateEntityAsync(existingEvent);
+
+                if (results != null)
                 {
                     return new ValidationResponse();
                 }

@@ -5,9 +5,11 @@
 // Created Date:    18/Jul/2025 13:57 PM
 // Purpose:         Defines the ExceptionMiddleware Class
 
+#region Usings
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
+#endregion
 
 namespace ForekBase.Web.Middleware.Exceptions
 {
@@ -17,8 +19,10 @@ namespace ForekBase.Web.Middleware.Exceptions
     /// </summary
     public class ExceptionMiddleware
     {
+        #region Fields
         private readonly RequestDelegate _next;
         private readonly ILogger<ExceptionMiddleware> _logger;
+        #endregion
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ExceptionMiddleware"/> class.
@@ -49,13 +53,11 @@ namespace ForekBase.Web.Middleware.Exceptions
 
                 if (context.Request.Path.StartsWithSegments("/api"))
                 {
-                    // Handle API requests
                     context.Response.StatusCode = 500;
                     await context.Response.WriteAsJsonAsync(new { error = "An unexpected error occurred." });
                 }
                 else
                 {
-                    // Handle web requests
                     var tempDataFactory = context.RequestServices.GetService<ITempDataDictionaryFactory>();
                     var tempData = tempDataFactory.GetTempData(context);
                     tempData["exception"] = "An unexpected error occurred while processing your request. Our technical team has been notified and is working to resolve the issue. We apologize for any inconvenience.";
@@ -67,15 +69,14 @@ namespace ForekBase.Web.Middleware.Exceptions
                     {
                         ViewName = context.Request.Path.Value.TrimStart('/') switch
                         {
-                            "" => "Index", // Map root to Index view
-                            _ => context.Request.Path.Value.TrimStart('/') // Use path as view name
+                            "" => "Index", 
+                            _ => context.Request.Path.Value.TrimStart('/') 
                         },
                         TempData = tempData
                     };
 
-                    // Execute the result to render the view
                     var executor = context.RequestServices.GetService<IActionResultExecutor<ViewResult>>();
-                    var viewContext = new ActionContext(context, new Microsoft.AspNetCore.Routing.RouteData(), new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor());
+                    var viewContext = new ActionContext(context, new RouteData(), new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor());
                     await executor.ExecuteAsync(viewContext, viewResult);
                 }
             }

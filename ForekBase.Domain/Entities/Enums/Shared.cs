@@ -157,11 +157,11 @@ namespace ForekBase.Domain.Entities.Enums
     #region EventStatus
     public enum eEventStatus
     {
-        Draft,
         Scheduled,
-        Completed,
+        Postponed,
         Cancelled,
-        Postponed
+        Rescheduled,
+        Moved
     }
     #endregion
     #region Facility

@@ -117,6 +117,31 @@ namespace ForekBase.Web.Controllers.Handlers.Events
             }
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateCulturalEvent(CulturalEventViewModel culturalEventViewModel, EventPartialViewModel eventPartial)
+        {
+            try
+            {
+                var response = await _culturalEventService.UpdateCulturalEventAsync(culturalEventViewModel, eventPartial);
+                if (response.IsError)
+                {
+                    _logger.LogError("Failed to update cultural-event: {ErrorMessage}", response.Message);
+                    TempData["error"] = "Error: Update failed.";
+                    return RedirectToAction(nameof(CulturalEvents));
+                }
+
+                TempData["success"] = "Cultural-event Successfully Updated.";
+                return RedirectToAction(nameof(CulturalEvents));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An unexpected error occurred while updating a cultural-event.");
+                TempData["error"] = "An unexpected error occurred. Please try again.";
+                return RedirectToAction(nameof(CulturalEvents));
+            }
+        }
+
         /// <summary>
         /// Handles the HTTP GET request to retrieve all the cultural events.
         /// </summary>

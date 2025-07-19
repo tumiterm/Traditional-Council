@@ -107,7 +107,6 @@ namespace ForekBase.Web.Controllers.Handlers.Vendors
         /// <returns>A view with a form to add a new service provider.</returns>
         public IActionResult AddServiceProvider() => View();
         
-
         /// <summary>
         /// Handles the HTTP POST request to add a new service provider.
         /// </summary>

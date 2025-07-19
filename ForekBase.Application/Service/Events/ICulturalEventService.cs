@@ -38,7 +38,7 @@ namespace ForekBase.Application.Service.Events
         /// <returns>
         /// A <see cref="ValidationResponse"/> indicating the result of the operation, including any validation errors.
         /// </returns>
-        Task<ValidationResponse> UpdateCulturalEventAsync(CulturalEventViewModel culturalEventViewModel);
+        Task<ValidationResponse> UpdateCulturalEventAsync(CulturalEventViewModel culturalEventViewModel, EventPartialViewModel eventPartial);
 
         /// <summary>
         /// Deletes an existing CulturalEvent asynchronously.

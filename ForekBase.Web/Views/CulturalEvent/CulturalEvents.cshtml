@@ -78,6 +78,18 @@
     </style>
 </head>
 
+@{
+    string GetStatusBadgeClass(eEventStatus status) => status switch
+    {
+        eEventStatus.Scheduled => "bg-success",
+        eEventStatus.Postponed => "bg-warning",
+        eEventStatus.Cancelled => "bg-danger",
+        eEventStatus.Rescheduled => "bg-primary",
+        eEventStatus.Moved => "bg-secondary",
+        _ => "bg-light"
+    };
+}
+
 <div class="container-fluid py-2">
     <div class="row">
         <div class="col-12">
@@ -127,7 +139,6 @@
                                 <div class="carousel-item active">
                                     <div class="row g-4">
                                         <div class="col-md-4">
-                                            @* Event Card 1 *@
                                             <div class="card event-card p-3" data-title="@events.Name.ToLower()" data-status="@events.Status.ToString().ToLower()">
                                                 <div class="card-body">
                                                     <div class="d-flex justify-content-between align-items-start">
@@ -135,7 +146,7 @@
                                                             <div class="event-title">@events.Name</div>
                                                             <p class="mb-1 text-muted"><strong>Event Date:</strong> @events.StartDate.ToShortDateString()</p>
                                                             <p class="mb-2 text-muted"><strong>Closing Date:</strong> @events?.EndDate.Value.ToShortDateString()</p>
-                                                            <span class="badge bg-success status-badge">@events.Status</span>
+                                                            <span class="badge @GetStatusBadgeClass(events.Status) status-badge">@events.Status</span>
                                                         </div>
                                                         <div class="text-end">
                                                             <i class="fas fa-calendar-check card-icon-large text-primary"></i>
@@ -143,9 +154,9 @@
                                                     </div>
                                                 </div>
                                                 <div class="card-footer bg-white border-top-0 d-flex justify-content-end pt-0">
-                                                    <div class="action-icon icon-edit" data-bs-toggle="tooltip" title="Edit"><i class="fas fa-pen"></i></div>
-                                                    <div class="action-icon icon-calendar" data-bs-toggle="tooltip" title="Add to Calendar" 
-                                                    onclick="addToGoogleCalendar(
+                                                    <div class="action-icon icon-trash" data-bs-toggle="tooltip" title="Delete"><i class="fas fa-trash"></i></div>
+                                                    <div class="action-icon icon-calendar" data-bs-toggle="tooltip" title="Add to Calendar"
+                                                         onclick="addToGoogleCalendar(
                                                          '@events.Name',
                                                          '@events.StartDate.ToString("yyyyMMddTHHmmssZ")',
                                                          '@events.EndDate?.ToString("yyyyMMddTHHmmssZ")',
@@ -155,7 +166,12 @@
                                                         )">
                                                         <i class="fas fa-calendar-plus"></i>
                                                     </div>
-                                                    <div class="action-icon icon-trash" data-bs-toggle="tooltip" title="Delete"><i class="fas fa-trash"></i></div>
+                                                    <div class="action-icon icon-edit"
+                                                         data-bs-toggle="tooltip"
+                                                         title="Edit"
+                                                         onclick="openEditModal('@events.Id', '@events.Name', `@events.Description`, '@events.StartDate.ToString("yyyy-MM-dd")', '@events.EndDate?.ToString("yyyy-MM-dd")', '@events.Status')">
+                                                        <i class="fas fa-pen"></i>
+                                                    </div>
                                                     <div class="action-icon icon-reminder" data-bs-toggle="tooltip" title="Set Reminder"><i class="fas fa-bell"></i></div>
                                                 </div>
                                             </div>
@@ -163,7 +179,6 @@
                                     </div>
                                 </div>
                             }
-
                             <button class="carousel-control-prev" type="button" data-bs-target="#eventCarousel" data-bs-slide="prev">
                                 <span class="carousel-control-prev-icon"></span>
                             </button>
@@ -171,13 +186,84 @@
                                 <span class="carousel-control-next-icon"></span>
                             </button>
                         </div>
-
-                        <!-- Controls -->
-
                     </div>
 
                 </div>
             </div>
+        </div>
+    </div>
+</div>
+
+
+<div class="modal fade" id="editEventModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5>Update Cultural Event</h5>
+            </div>
+            <form asp-action="UpdateCulturalEvent" asp-controller="CulturalEvent" id="editEventForm">
+                <div class="modal-body">
+                    <input type="hidden" id="eventId" name="Id" />
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <select class="form-control" id="status" name="Status">
+                                    @foreach (var status in Enum.GetValues(typeof(ForekBase.Domain.Entities.Enums.eEventStatus)))
+                                    {
+                                        <option value="@status">@status</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-4">
+                                <label class="form-label">Event Name</label>
+                                <input name="Name" id="eventName" type="text" autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Resource Link</label>
+                                <input name="ResourceLink" type="text" autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-static mb-3">
+                                <label>Start Date</label>
+                                <input name="StartDate" type="date" id="startDate" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-static mb-3">
+                                <label>End Date</label>
+                                <input name="EndDate" type="date" id="endDate" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline">
+                                <div class="input-group input-group-outline mb-3">
+                                    @*                                     <label class="form-label">About Village</label>
+                                    *@                                    <textarea name="Notes" type="text" class="form-control" placeholder="Add notes here..." style="text-wrap:normal" type="text"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                                <div class="input-group input-group-outline mb-3">
+                                    @*                                     <label class="form-label">About Village</label>
+                                    *@                                    <textarea id="eventDescription" name="Description" type="text" class="form-control" placeholder="Add description here..." style="text-wrap:normal" type="text"></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn bg-gradient-primary">Save changes</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
@@ -209,7 +295,6 @@
         // Optionally, hide carousel if no matches
         document.getElementById('eventCarousel').style.display = matchCount === 0 ? 'none' : 'block';
     });
-
     function addToGoogleCalendar(title, startDateUtc, endDateUtc, speaker, location, details) {
         const fullDetails = `Speaker: ${speaker}\n\n${details}`;
         const calendarUrl = `https://calendar.google.com/calendar/u/0/r/eventedit?` +
@@ -220,6 +305,17 @@
             `&sf=true&output=xml`;
 
         window.open(calendarUrl, '_blank');
+    }
+    function openEditModal(id, name, description, startDate, endDate, status) {
+        document.getElementById("eventId").value = id;
+        document.getElementById("eventName").value = name;
+        document.getElementById("eventDescription").value = description;
+        document.getElementById("startDate").value = startDate;
+        document.getElementById("endDate").value = endDate || '';
+        document.getElementById("status").value = status;
+
+        const modal = new bootstrap.Modal(document.getElementById("editEventModal"));
+        modal.show();
     }
 </script>
 
