@@ -1,4 +1,5 @@
 ﻿using ForekBase.Application.Service.Alerts;
+using ForekBase.Application.Service.Finance.Payfast;
 using ForekBase.Application.Service.Municipal;
 using ForekBase.Domain.Entities.Alerts;
 using ForekBase.Web.Models;
@@ -11,16 +12,26 @@ namespace ForekBase.Web.Controllers
     {
         private readonly ILogger<HomeController> _logger;
         private readonly IMunicipalityService _municipalityService;
+        private readonly IPayfastService _payfastService;
 
-        public HomeController(IMunicipalityService municipalityService, ILogger<HomeController> logger)
+        public HomeController(IMunicipalityService municipalityService, ILogger<HomeController> logger, IPayfastService payfastService)
         {
             _logger = logger;
             _municipalityService = municipalityService;
+            _payfastService = payfastService;
         }
 
         public async Task<IActionResult> Index()
         {
             throw new NotImplementedException();
+        }
+
+        public IActionResult Pay()
+        {
+            var formData = _payfastService.GeneratePaymentData("Circumcision Registration", 250.00m);
+            ViewBag.PayFastUrl = _payfastService.GetPayFastUrl();
+
+            return View(formData);
         }
 
         public IActionResult Default()

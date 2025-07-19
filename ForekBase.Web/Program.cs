@@ -12,6 +12,7 @@ using ForekBase.Application.Service.CouncilMembers;
 using ForekBase.Application.Service.Events;
 using ForekBase.Application.Service.Fam;
 using ForekBase.Application.Service.Finance;
+using ForekBase.Application.Service.Finance.Payfast;
 using ForekBase.Application.Service.Initiation;
 using ForekBase.Application.Service.Legal;
 using ForekBase.Application.Service.Municipal;
@@ -22,6 +23,7 @@ using ForekBase.Application.Service.Trading;
 using ForekBase.Application.Service.TraditionalLeaders;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Alerts;
+using ForekBase.Domain.Entities.Finance.Payfast;
 using ForekBase.Infrastructure.Data;
 using ForekBase.Infrastructure.Repository;
 using ForekBase.Web.Hubs;
@@ -87,11 +89,13 @@ builder.Services.AddScoped<ICommunityMemberLevyService, CommunityMemberLevyServi
 builder.Services.AddScoped<ICulturalEventService, CulturalEventService>();
 builder.Services.AddAutoMapper(typeof(MappingProfiles));
 builder.Services.AddHttpContextAccessor();
-builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("EmailSettings"));
 builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
 builder.Services.AddTransient<IEmailTemplateService, EmailTemplateService>();
 builder.Services.AddHttpClient<ISmsSender, WinSmsMessageSender>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<IPayfastService, PayfastService>();
+builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("EmailSettings"));
+builder.Services.Configure<PayFastSettings>(builder.Configuration.GetSection("PayFast"));
 builder.Services.AddSignalR();
 #endregion
 
