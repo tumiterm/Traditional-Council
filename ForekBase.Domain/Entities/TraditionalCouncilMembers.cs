@@ -25,7 +25,9 @@ namespace ForekBase.Domain.Entities
         [Key]
         public Guid Id { get; set; }
         public Guid TraditionalCouncilId { get; set; }
-        public TraditionalCouncil TraditionalCouncil { get; set; } //name
+        public Guid? CommunityMemberId {  get; set; }
+        public TraditionalCouncil TraditionalCouncil { get; set; } 
+        public CommunityMember CommunityMember { get; set; }
 
         /// <summary>
         /// Gets or sets the date when the Traditional Council Member was appointed.

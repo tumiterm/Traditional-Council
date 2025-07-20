@@ -1986,6 +1986,9 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<DateTime>("AppointmentDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("CommunityMemberId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid?>("ContactDetailsId")
                         .HasColumnType("uniqueidentifier");
 
@@ -2028,6 +2031,8 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AddressId");
+
+                    b.HasIndex("CommunityMemberId");
 
                     b.HasIndex("ContactDetailsId");
 
@@ -2785,6 +2790,10 @@ namespace ForekBase.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("AddressId");
 
+                    b.HasOne("ForekBase.Domain.Entities.CommunityMember", "CommunityMember")
+                        .WithMany()
+                        .HasForeignKey("CommunityMemberId");
+
                     b.HasOne("ForekBase.Domain.Entities.ContactDetails", "ContactDetails")
                         .WithMany()
                         .HasForeignKey("ContactDetailsId");
@@ -2796,6 +2805,8 @@ namespace ForekBase.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Address");
+
+                    b.Navigation("CommunityMember");
 
                     b.Navigation("ContactDetails");
 

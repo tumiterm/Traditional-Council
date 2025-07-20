@@ -182,7 +182,7 @@ namespace ForekBase.Application.Service.Initiation
         {
             try
             {
-                var initiationSchools = await _context.InitiationSchool.GetAllAsync<InitiationSchool>(includes: "Contact,Municipality,Village,Initiates,PermitDocuments");
+                var initiationSchools = await _context.InitiationSchool.GetAllAsync<InitiationSchool>(includes: "Contact,Municipality,Village,Initiates,Initiates.CommunityMember,PermitDocuments");
 
                 if (initiationSchools == null || !initiationSchools.Any())
                 {

@@ -313,6 +313,23 @@ namespace ForekBase.Application.Service.Community
             return contacts;
         }
 
+        public async Task<ICollection<CommunityMemberPartialViewModel>> GetCommunityMembersPartialInfoAsync()
+        {
+            var contacts = await _context.CommunityMembers.GetAllByAsync<CommunityMember, CommunityMemberPartialViewModel>(
+                filter: m =>
+                    !string.IsNullOrEmpty(m.FullName) ||
+                    !string.IsNullOrEmpty(m.LastName),
+                        selector: m => new CommunityMemberPartialViewModel
+                        {
+                            Name = m.FullName,
+                            LastName = m.LastName,
+                            Id = m.Id
+                        }
+            );
+
+            return contacts;
+        }
+
         /// <summary>
         /// Asynchronously retrieves a collection of community members formatted for selection controls.
         /// </summary>

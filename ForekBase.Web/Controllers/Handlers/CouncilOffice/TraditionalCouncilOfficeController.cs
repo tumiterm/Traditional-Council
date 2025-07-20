@@ -6,13 +6,16 @@
 // Purpose:         Defines the TraditionalCouncilOfficeController Class
 
 #region Usings
+using AutoMapper.Execution;
 using Azure;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Service;
+using ForekBase.Application.Service.Community;
 using ForekBase.Domain.Entities.ViewModels.Council;
 using ForekBase.Domain.Entities.ViewModels.TradCouncil;
 using ForekBase.Web.Controllers.Handlers.VillageHandlers;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 #endregion
 
 namespace ForekBase.Web.Controllers.Handlers.CouncilOffice
@@ -45,6 +48,11 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilOffice
         /// </summary>
         private readonly ITraditionalCouncilOfficeService _officeService;
 
+        /// <summary>
+        /// Service for performing Community Member business logic.
+        /// </summary>
+        private readonly ICommunityMembersService _communityMembersService;
+
         #endregion
 
 
@@ -54,12 +62,13 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilOffice
         /// <param name="unitOfWork">The unit of work instance.</param>
         /// <param name="contextAccessor">Provides access to the HTTP context.</param>
         /// <param name="logger">Logger instance for logging information.</param>
-        public TraditionalCouncilOfficeController(IUnitOfWork unitOfWork, IHttpContextAccessor contextAccessor, ILogger<TraditionalCouncilOfficeController> logger, ITraditionalCouncilOfficeService officeService)
+        public TraditionalCouncilOfficeController(IUnitOfWork unitOfWork, IHttpContextAccessor contextAccessor, ILogger<TraditionalCouncilOfficeController> logger, ITraditionalCouncilOfficeService officeService, ICommunityMembersService communityMembersService)
         {
             _unitOfWork = unitOfWork;
             _contextAccessor = contextAccessor;
             _logger = logger;
             _officeService = officeService;
+            _communityMembersService = communityMembersService;
         }
 
         [HttpPost]
@@ -97,6 +106,13 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilOffice
             {
                 var officeList = await _officeService.GetOffices();
 
+                var members = (await _communityMembersService.GetCommunityMembersPartialInfoAsync())
+                        .Select(x => new SelectListItem
+                        {
+                            Value = x.Id.ToString(),
+                            Text = $"{x.Name} {x.LastName}"
+                        });
+
                 if (officeList == null || !officeList.Any())
                 {
                     _logger.LogWarning("No offices found.");
@@ -104,6 +120,7 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilOffice
                     return View(new List<TraditionalCouncilOfficeViewModel>());
                 }
 
+                ViewData["members"] = members;
                 return View(officeList);
             }
             catch (Exception ex)

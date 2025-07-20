@@ -121,23 +121,54 @@
                 </li>
 
                 <li class="nav-item">
-                    <a class="nav-link text-dark" asp-action="ProjectInitiation" asp-controller="Project">
-                        <i class="material-symbols-rounded opacity-5">format_textdirection_r_to_l</i>
-                        <span class="nav-link-text ms-1">Projects</span>
+                    <a class="nav-link text-dark" data-bs-toggle="collapse" href="#projectConfigSubmenu" role="button" aria-expanded="false" aria-controls="systemConfigSubmenu">
+                        <i class="material-symbols-rounded opacity-5">table_view</i>
+                        <span class="nav-link-text ms-1">Community Projects</span>
                     </a>
+                    <div class="collapse" id="projectConfigSubmenu">
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="ProjectInitiation" asp-controller="Project">Manage</a>
+                            </li>
+                        </ul>
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="GetProjectSubcontractors" asp-controller="Project">Subcontractors</a>
+                            </li>
+                        </ul>
+                    </div>
                 </li>
+
+                <li class="nav-item">
+                    <a class="nav-link text-dark" data-bs-toggle="collapse" href="#initiationConfigSubmenu" role="button" aria-expanded="false" aria-controls="systemConfigSubmenu">
+                        <i class="material-symbols-rounded opacity-5">table_view</i>
+                        <span class="nav-link-text ms-1">Initiation Section</span>
+                    </a>
+                    <div class="collapse" id="initiationConfigSubmenu">
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="Index" asp-controller="InitiationSchool">Manage</a>
+                            </li>
+                        </ul>
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="GetAllInitiates" asp-controller="InitiationSchool">Initiates</a>
+                            </li>
+                        </ul>
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="GetInitiationSchools" asp-controller="InitiationSchool">Initiation Schools</a>
+                            </li>
+                        </ul>
+                        
+                    </div>
+                </li>
+
 
                 <li class="nav-item">
                     <a class="nav-link text-dark" asp-action="AssignMemberOpportunity" asp-controller="Project">
                         <i class="material-symbols-rounded opacity-5">format_textdirection_r_to_l</i>
                         <span class="nav-link-text ms-1">Employment Link</span>
-                    </a>
-                </li>
-
-                <li class="nav-item">
-                    <a class="nav-link text-dark" asp-action="Index" asp-controller="InitiationSchool">
-                        <i class="material-symbols-rounded opacity-5">format_textdirection_r_to_l</i>
-                        <span class="nav-link-text ms-1">Initiation Section</span>
                     </a>
                 </li>
 

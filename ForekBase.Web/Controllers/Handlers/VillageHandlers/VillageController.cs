@@ -232,6 +232,10 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
                 Province = village.Province,
                 Tribe = village.Tribe,
                 Region = village.Region,
+                Headsmen = village.Headsmen,    
+                HeadsmenId = village.HeadsmenId,
+                TraditionalCouncil = village.TraditionalCouncil,
+                TraditionalCouncilId = village.TraditionalCouncilId,
                 FileUrl = village.FileUrl
             };
 

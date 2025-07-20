@@ -73,5 +73,14 @@ namespace ForekBase.Application.Service.Community
         /// Retrieves a simplified list of community members for dropdown usage.
         /// </summary>
         Task<IEnumerable<SelectViewModel>> GetCommunityMembersForSelectAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Retrieves a collection of community members with partial information.
+        /// </summary>
+        /// <returns>
+        /// A task that represents the asynchronous operation. The task result contains a collection of 
+        /// <see cref="CommunityMemberPartialViewModel"/> representing community members with partial details.
+        /// </returns>
+        Task<ICollection<CommunityMemberPartialViewModel>> GetCommunityMembersPartialInfoAsync();
     }
 }

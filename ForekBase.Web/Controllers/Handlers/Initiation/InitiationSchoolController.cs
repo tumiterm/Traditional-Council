@@ -237,6 +237,27 @@ namespace ForekBase.Web.Controllers.Handlers.Initiation
                 return View(nameof(Index));
             }
         }
+
+        /// <summary>
+        /// Handles the HTTP GET request to retrieve all initiation schools.
+        /// </summary>
+        /// <returns>A view displaying a list of all initiation schools.</returns>
+        [HttpGet]
+        public async Task<IActionResult> GetInitiationSchools(InitiationSchoolViewModel model)
+        {
+            try
+            {
+                var schools = await _initiationSchoolService.GetAllInitiationSchoolsAsync();
+                return View(schools);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to retrieve initiation schools.");
+                TempData["error"] = "An unexpected error occurred while retrieving initiation schools.";
+                return View(Enumerable.Empty<InitiationSchoolViewModel>());
+            }
+        }
+
         #region Private
         /// <summary>
         /// Creates a <see cref="SelectList"/> from a generic collection using specified value and text selectors.
