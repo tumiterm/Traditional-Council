@@ -16,7 +16,6 @@
                                 <tr>
                                     <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Council Name</th>
                                     <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Established Date</th>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Address</th>
                                     <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">IsActive</th>
                                     <th class="text-secondary opacity-7"></th>
                                 </tr>
@@ -35,11 +34,7 @@
                                         </td>
                                         <td>
                                             <p class="text-xs font-weight-bold mb-0">@item.EstablishedDate</p>
-                                            <p class="text-xs text-secondary mb-0">@item.Province</p>
-                                        </td>
-                                        <td>
-                                            <p class="text-xs font-weight-bold mb-0">@item.StreetLine</p>
-                                            <p class="text-xs text-secondary mb-0">@item.PostalCode</p>
+                                            <p class="text-xs text-secondary mb-0">@item.Province.ToString()</p>
                                         </td>
                                         <td class="align-middle text-center text-sm">
                                             <span class="badge badge-sm bg-gradient-success">Active</span>

@@ -55,24 +55,68 @@
                         <span class="nav-link-text ms-1">Dashboard</span>
                     </a>
                 </li>
+
+                <li class="nav-item">
+                    <a class="nav-link text-dark" data-bs-toggle="collapse" href="#tradCouncilConfigSubmenu" role="button" aria-expanded="false" aria-controls="systemConfigSubmenu">
+                        <i class="material-symbols-rounded opacity-5">table_view</i>
+                        <span class="nav-link-text ms-1">Traditional Council</span>
+                    </a>
+                    <div class="collapse" id="tradCouncilConfigSubmenu">
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="TraditionalCouncilList" asp-controller="TraditionalCouncil">Council List</a>
+                            </li>
+                        </ul>
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="GetTraditionalOffices" asp-controller="TraditionalCouncilOffice">Council Offices</a>
+                            </li>
+                        </ul>
+                    </div>
+                </li>
+
+                <li class="nav-item">
+                    <a class="nav-link text-dark" data-bs-toggle="collapse" href="#villageConfigSubmenu" role="button" aria-expanded="false" aria-controls="systemConfigSubmenu">
+                        <i class="material-symbols-rounded opacity-5">table_view</i>
+                        <span class="nav-link-text ms-1">Village</span>
+                    </a>
+                    <div class="collapse" id="villageConfigSubmenu">
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="RetrieveVillages" asp-controller="Village">Village</a>
+                            </li>
+                        </ul>
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="VillageStats" asp-controller="Village">Stats</a>
+                            </li>
+                        </ul>
+                    </div>
+                </li>
+
+                <li class="nav-item">
+                    <a class="nav-link text-dark" data-bs-toggle="collapse" href="#communityConfigSubmenu" role="button" aria-expanded="false" aria-controls="systemConfigSubmenu">
+                        <i class="material-symbols-rounded opacity-5">table_view</i>
+                        <span class="nav-link-text ms-1">Community Members</span>
+                    </a>
+                    <div class="collapse" id="communityConfigSubmenu">
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="RegisterCommunityMember" asp-controller="CommunityMember">Register</a>
+                            </li>
+                        </ul>
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="SearchCommunityMember" asp-controller="CommunityMember">Search</a>
+                            </li>
+                        </ul>
+                    </div>
+                </li>
+
                 <li class="nav-item">
                     <a class="nav-link text-dark" asp-action="InitialSetup" asp-controller="Configurations">
                         <i class="material-symbols-rounded opacity-5">table_view</i>
                         <span class="nav-link-text ms-1">System Configuration</span>
-                    </a>
-                </li>
-
-                <li class="nav-item">
-                    <a class="nav-link text-dark" asp-action="RegisterCommunityMember" asp-controller="CommunityMember">
-                        <i class="material-symbols-rounded opacity-5">table_view</i>
-                        <span class="nav-link-text ms-1">Community Member</span>
-                    </a>
-                </li>
-                
-                <li class="nav-item">
-                    <a class="nav-link text-dark" asp-action="SearchCommunityMember" asp-controller="CommunityMember">
-                        <i class="opacity-5 fa fa-search"></i>
-                        <span class="nav-link-text ms-1">Search Member</span>
                     </a>
                 </li>
 

@@ -266,6 +266,22 @@ namespace ForekBase.Web.Controllers.Handlers.Community
             CommunityMemberResidenceLetterViewModel model = new();
             return View(model);
         }
+
+        /// <summary>
+        /// Generates and returns a PDF document confirming employment for a specific community member.
+        /// </summary>
+        /// <param name="id">The unique identifier of the community member.</param>
+        /// <returns>
+        /// A PDF file containing the employment confirmation letter for the specified community member.
+        /// If the member is not found or has no associated opportunities, returns a <see cref="BadRequestResult"/>.
+        /// </returns>
+        /// <remarks>
+        /// This method retrieves the relevant community member, their associated village, traditional council,
+        /// project details, and their most recent assigned opportunity. It then generates a PDF confirmation letter
+        /// using this data and returns it as a downloadable file.
+        /// </remarks>
+        /// <exception cref="ArgumentException">Thrown if the provided <paramref name="id"/> is an empty GUID.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if any of the required data (community member, traditional council, project, or village) is not found.</exception>
         public async Task<IActionResult> DownloadEmploymentConfirmationPdf(Guid id)
         {
             Guard.AgainstEmptyGuid(id, nameof(id));
@@ -323,6 +339,23 @@ namespace ForekBase.Web.Controllers.Handlers.Community
             var pdf = await _pdfService.RenderViewToPdfAsync("EmploymentConfirmation", model);
             return File(pdf, "application/pdf", $"{member.FullName}{member.LastName}OpportunityLetter.pdf");
         }
+
+        /// <summary>
+        /// Retrieves and returns detailed information about a specific community member, including their assigned opportunities.
+        /// </summary>
+        /// <param name="id">The unique identifier of the community member.</param>
+        /// <param name="rsaId">The South African ID number of the community member.</param>
+        /// <returns>
+        /// A view displaying the community member's details and their associated opportunities.
+        /// </returns>
+        /// <remarks>
+        /// This method attempts to retrieve the community member first by their unique identifier. 
+        /// If not found and a valid RSA ID number is provided, it attempts to retrieve the member by RSA ID.
+        /// It then gathers the member's assigned opportunities and returns a populated view model to the view.
+        /// </remarks>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown if the community member cannot be found by either ID or RSA ID.
+        /// </exception>
         public async Task<IActionResult> GetCommunityMember(Guid id, string rsaId)
         {
             CommunityMemberViewModel member = null;

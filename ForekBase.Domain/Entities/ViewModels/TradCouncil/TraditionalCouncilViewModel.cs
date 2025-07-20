@@ -47,5 +47,10 @@ namespace ForekBase.Domain.Entities.ViewModels.TradCouncil
         public string PhoneNumber { get; set; }
         public string Email { get; set; }
         public Guid? ContactId { get; set; }
+
+        /// <summary>
+        /// Gets or sets the office associated with the Traditional Council.
+        /// </summary>
+        public TraditionalCouncilOffice Office { get; set; }
     }
 }

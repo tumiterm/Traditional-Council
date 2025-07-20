@@ -65,13 +65,13 @@ namespace ForekBase.Web.Controllers.Handlers.Vendors
             try
             {
                 var serviceProviders = await _serviceProviderService.GetAllServiceProvidersAsync();
-                return PartialView("_ServiceProviderTablePartial", serviceProviders);
+                return View("_ServiceProviderTablePartial", serviceProviders);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to retrieve all service providers.");
                 TempData["error"] = "An unexpected error occurred while retrieving service providers.";
-                return PartialView("_ServiceProviderTablePartial", Enumerable.Empty<ServiceProviderViewModel>());
+                return View("_ServiceProviderTablePartial", Enumerable.Empty<ServiceProviderViewModel>());
             }
         }
 
@@ -123,7 +123,7 @@ namespace ForekBase.Web.Controllers.Handlers.Vendors
                 if (uploadResponse.IsError)
                 {
                     TempData["error"] = "Error: Service Provider must upload have a valid operating license";
-                    return RedirectToAction("ProjectInitiation", "Project");
+                    return RedirectToAction(nameof(GetAllServiceProviders));
                 }
                 var response = await _serviceProviderService.AddServiceProviderAsync(serviceProviderViewModel);
 
@@ -131,17 +131,17 @@ namespace ForekBase.Web.Controllers.Handlers.Vendors
                 {
                     _logger.LogError("Failed to add service provider: {ErrorMessage}", response.Message);
                     TempData["error"] = response.ErrorDescription;
-                    return RedirectToAction("ProjectInitiation", "Project");
+                    return RedirectToAction(nameof(GetAllServiceProviders));
                 }
 
                 TempData["success"] = "Service Provider Successfully Registered. Please note that some providers will need a valid permit to operate";
-                return RedirectToAction("ProjectInitiation", "Project");
+                return RedirectToAction(nameof(GetAllServiceProviders));
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "An unexpected error occurred while adding a service provider.");
                 TempData["error"] = "An unexpected error occurred. Please try again.";
-                return RedirectToAction("ProjectInitiation", "Project");
+                return RedirectToAction(nameof(GetAllServiceProviders));
             }
         }
 

@@ -248,7 +248,7 @@ namespace ForekBase.Application.Service.TradCouncil
 
             try
             {
-                var council = await _context.TraditionalCouncil.GetEntityAsync<Domain.Entities.TraditionalCouncil?>(c => c.Id == id, includes: "Office,Chief,Villages,Municipality");
+                var council = await _context.TraditionalCouncil.GetEntityAsync<Domain.Entities.TraditionalCouncil?>(c => c.Id == id, includes: "Office.Address,Office.ContactDetails,Chief,Villages,Municipality");
 
                 Guard.AgainstNull(council, nameof(council));
 

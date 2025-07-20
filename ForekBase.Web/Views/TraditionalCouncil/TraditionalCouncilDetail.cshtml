@@ -1,52 +1,94 @@
-﻿@model ForekBase.Domain.Entities.TraditionalCouncil
+﻿@model ForekBase.Domain.Entities.ViewModels.TradCouncil.TraditionalCouncilViewModel
 
 <div class="container-fluid py-2">
     <div class="col-md-12 mt-4">
         <div class="card">
             <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
                 <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                    <h6 class="text-white text-capitalize ps-3">Traditional Council Member Details and Registration Section</h6>
+                    <h6 class="text-white text-capitalize ps-3">Traditional Council Details Section</h6>
                 </div>
             </div>
             <div class="card-body pt-4 p-3">
-                <ul class="list-group">
-                    <li class="list-group-item border-0 d-flex p-4 mb-2 bg-gray-100 border-radius-lg">
-                        <div class="d-flex flex-column">
-                            <h6 class="mb-3 text-sm">@Model.Name</h6>
-                          @*   <span class="mb-2 text-xs">Village Name<span class="text-dark font-weight-bold ms-sm-2">@Model.Village.Name</span></span>
-                            <span class="mb-2 text-xs">Region: <span class="text-dark ms-sm-2 font-weight-bold">@Model.Region</span></span>
-                            <span class="mb-2 text-xs">Date Established: <span class="text-dark ms-sm-2 font-weight-bold">@Model.EstablishedDate</span></span>
-                            <span class="mb-2 text-xs">Address: <span class="text-dark ms-sm-2 font-weight-bold">@Model.Address.Province | @Model.Address.StreetLine | @Model.Address.PostalCode </span></span>
- *@
+
+                <div class="container py-5">
+                    <div class="row mb-4">
+                        <div class="col-md-3 text-center">
+                            <img src="@(string.IsNullOrEmpty(Model.Logo) ? Url.Content("~/images/noimage.png") : Model.Logo)"
+                                 alt="Council Logo"
+                                 class="img-fluid rounded-circle border shadow-sm"
+                                 style="width: 150px; height: 150px; object-fit: cover;" />
                         </div>
-                        <div class="ms-auto text-end">
-                            <a class="btn btn-link text-dark px-3 mb-0" data-bs-toggle="modal" data-bs-target="#councilModal"><i class="material-symbols-rounded text-sm me-2">add</i>Add</a>
-                            <a class="btn btn-link text-danger text-gradient px-3 mb-0"><i class="material-symbols-rounded text-sm me-2">delete</i>Delete</a>
+                        <div class="col-md-9 d-flex flex-column justify-content-center">
+                            <h2 class="fw-bold">@Model.Name</h2>
+                            <p class="text-muted mb-0">@Model.Region</p>
+                            <small class="text-secondary">Established on: @Model.EstablishedDate.ToString("dd MMM yyyy")</small>
                         </div>
-                    </li>
-                </ul>
-            </div>
-            <div class="container-fluid py-2">
-                <div class="col-md-12 mt-4">
-                    <div class="card">
-                        <div class="card-header pb-0 px-3">
-                            <h6 class="mb-0">Traditional Council's Audit Details</h6>
-                        </div>
-                        <div class="card-body pt-4 p-3">
-                            <ul class="list-group">
-                                <li class="list-group-item border-0 d-flex p-4 mb-2 bg-gray-100 border-radius-lg">
-                                    <div class="d-flex flex-column">
-                                        <h6 class="mb-3 text-sm text-danger">Account Information</h6>
-                                        <span class="mb-2 text-xs">Account Created On: <span class="text-dark font-weight-bold ms-sm-2">@Model.CreatedOn</span></span>
-                                        <span class="mb-2 text-xs">Account Created By: <span class="text-dark ms-sm-2 font-weight-bold">@Model.CreatedBy</span></span>
-                                        <span class="mb-2 text-xs">Is Account Active: <span class="text-dark ms-sm-2 font-weight-bold">@Model.IsActive</span></span>
+                    </div>
+
+                    <div class="row g-4">
+                        @* Municipality *@
+                        <div class="col-md-6">
+                            <div class="card shadow-sm border-0 h-100">
+                                <div class="card-body d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h5 class="card-title">Municipality</h5>
+                                        <p class="card-text">@Model.Municipality.Name</p>
                                     </div>
-                                    <div class="ms-auto text-end">
-                                        <a class="btn btn-link text-danger text-gradient px-3 mb-0" href="javascript:;"><i class="material-symbols-rounded text-sm me-2">delete</i>Delete</a>
-                                        <a class="btn btn-link text-dark px-3 mb-0" href="javascript:;"><i class="material-symbols-rounded text-sm me-2">edit</i>Edit</a>
+                                    <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center" style="width: 45px; height: 45px;">
+                                        <i class="fas fa-city"></i>
                                     </div>
-                                </li>
-                            </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        @* Number of Villages *@
+                        <div class="col-md-6">
+                            <div class="card shadow-sm border-0 h-100">
+                                <div class="card-body d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h5 class="card-title">Number of Villages</h5>
+                                        <p class="card-text">@Model.Villages.Count</p>
+                                    </div>
+                                    <div class="rounded-circle bg-warning text-white d-flex align-items-center justify-content-center" style="width: 45px; height: 45px;">
+                                        <i class="fas fa-tree"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        @* Chief *@
+                        <div class="col-md-6">
+                            <div class="card shadow-sm border-0 h-100">
+                                <div class="card-body d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h5 class="card-title">Chief</h5>
+                                        <p class="card-text">@Model.Chief.Title - @Model.Chief.Name @Model.Chief.LastName</p>
+                                        <small class="text-muted">Appointed: @Model.Chief.InstalledDate.ToString("dd MMM yyyy")</small>
+                                    </div>
+                                    <div class="rounded-circle bg-success text-white d-flex align-items-center justify-content-center" style="width: 45px; height: 45px;">
+                                        <i class="fas fa-user-crown"></i> @* Requires Pro or fallback to 'user-tie' *@
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        @* Contact Details *@
+                        <div class="col-md-6">
+                            <div class="card shadow-sm border-0 h-100">
+                                <div class="card-body d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h5 class="card-title">Office Details</h5>
+                                        <ul class="list-unstyled mb-0">
+                                            <li><i class="fas fa-building text-primary me-2"></i>@Model.Office.Name</li>
+                                            <li><i class="fas fa-map-marker-alt text-success me-2"></i>@Model.Office.Address.Province | @Model.Office.Address.PostalCode  </li>
+                                            <li><i class="fas fa-phone-alt text-danger me-2"></i>@Model.Office.ContactDetails.PrimaryCellphoneNumber | @Model.Office.ContactDetails.Email</li>
+                                        </ul>
+                                    </div>
+                                    <div class="rounded-circle bg-info text-white d-flex align-items-center justify-content-center" style="width: 45px; height: 45px;">
+                                        <i class="fas fa-address-book"></i>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
