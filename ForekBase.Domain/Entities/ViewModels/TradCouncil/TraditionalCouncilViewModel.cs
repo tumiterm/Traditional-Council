@@ -52,5 +52,10 @@ namespace ForekBase.Domain.Entities.ViewModels.TradCouncil
         /// Gets or sets the office associated with the Traditional Council.
         /// </summary>
         public TraditionalCouncilOffice Office { get; set; }
+
+        /// <summary>
+        /// Gets or sets the collection of council members belonging to the Traditional Council.
+        /// </summary>
+        public ICollection<TraditionalCouncilMembers> CouncilMembers { get; set; }
     }
 }
