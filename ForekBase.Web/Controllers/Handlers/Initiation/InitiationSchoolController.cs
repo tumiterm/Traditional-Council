@@ -17,6 +17,7 @@ using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities.ViewModels.Municipal;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Hosting;
 #endregion
 
@@ -215,11 +216,11 @@ namespace ForekBase.Web.Controllers.Handlers.Initiation
         /// <returns>A redirect to the list view on success, or the edit view with errors on failure.</returns>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> UpdateInitiate(CircumcisionInitiateViewModel model)
+        public async Task<IActionResult> UpdateInitiate(CircumcisionInitiateViewModel model, CircumcisionPartialViewModel partialViewModel)
         {
             try
             {
-                var response = await _circumcisionInitiateService.UpdateCircumcisionInitiateAsync(model);
+                var response = await _circumcisionInitiateService.UpdateCircumcisionInitiateAsync(model,partialViewModel);
                 if (response.IsError)
                 {
                     _logger.LogError("Failed to update Initiate: {ErrorMessage}", response.Message);
@@ -255,6 +256,49 @@ namespace ForekBase.Web.Controllers.Handlers.Initiation
                 _logger.LogError(ex, "Failed to retrieve initiation schools.");
                 TempData["error"] = "An unexpected error occurred while retrieving initiation schools.";
                 return View(Enumerable.Empty<InitiationSchoolViewModel>());
+            }
+        }
+
+        /// <summary>
+        /// Downloads a file from the specified folder.
+        /// </summary>
+        /// <param name="filename">The name of the file to download.</param>
+        /// <param name="folder">The folder where the file is located.</param>
+        /// <returns>A file result for downloading the file.</returns>
+        public IActionResult FileDownload(string filename, string folder)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(filename))
+                {
+                    TempData["error"] = "File name cannot be null or empty.";
+                    return Content("Sorry, no attachment found!!!");
+                }
+
+                const string root = "wwwroot";
+
+                var directoryRoot = Directory.GetCurrentDirectory() + "\\" + root;
+
+                string filePath = directoryRoot + filename;
+
+                if (!System.IO.File.Exists(filePath))
+                {
+                    TempData["error"] = "The specified file does not exist.";
+
+                    return Content("Sorry, the file does not exist!!!");
+                }
+
+                var contentType = GetContentType(filePath);
+
+                var fileBytes = System.IO.File.ReadAllBytes(filePath);
+
+                return File(fileBytes, contentType, Path.GetFileName(filePath));
+            }
+            catch (Exception ex)
+            {
+                TempData["error"] = $"An error occurred: {ex.Message}";
+
+                return RedirectToAction("Index","Home");
             }
         }
 
@@ -358,7 +402,19 @@ namespace ForekBase.Web.Controllers.Handlers.Initiation
                 return new ValidationResponse("An error occurred while uploading the examination....");
             }
         }
+        /// <summary>
+        /// Determines the content type based on the file extension.
+        /// </summary>
+        /// <param name="filePath">The file path to analyze.</param>
+        /// <returns>The MIME type as a string, or null if unknown.</returns>
+        private string GetContentType(string filePath)
+        {
+            var provider = new FileExtensionContentTypeProvider();
 
+            return provider.TryGetContentType(filePath, out var contentType)
+                ? contentType
+                : null;
+        }
         #endregion
     }
 }

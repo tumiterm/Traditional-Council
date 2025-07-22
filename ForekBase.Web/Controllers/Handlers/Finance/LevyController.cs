@@ -12,6 +12,8 @@ using ForekBase.Application.Common.Utility;
 using ForekBase.Application.Service;
 using ForekBase.Application.Service.Community;
 using ForekBase.Application.Service.Finance;
+using ForekBase.Application.Service.Finance.Payfast;
+using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Web.ReportConfigs;
 using Microsoft.AspNetCore.Mvc;
@@ -62,6 +64,11 @@ namespace ForekBase.Web.Controllers.Handlers.Finance
         /// </summary>
         private readonly IVillageService _villageService;
 
+        /// <summary>
+        /// Service for performing payfast related business logic.
+        /// </summary>
+        private readonly IPayfastService _payfastService;
+
         #endregion
 
         /// <summary>
@@ -69,7 +76,7 @@ namespace ForekBase.Web.Controllers.Handlers.Finance
         /// </summary>
         /// <param name="levyService">The service for managing levy data.</param>
         /// <param name="logger">The logger for recording controller events and errors.</param>
-        public LevyController(ILevyService levyService, ILogger<LevyController> logger, ICommunityMemberLevyService communityMemberLevyService, ICommunityMembersService communityMemberService, IPaymentService paymentService, IPdfService pdfService, IVillageService villageService)
+        public LevyController(ILevyService levyService, ILogger<LevyController> logger, ICommunityMemberLevyService communityMemberLevyService, ICommunityMembersService communityMemberService, IPaymentService paymentService, IPdfService pdfService, IVillageService villageService, IPayfastService payfastService)
         {
             _levyService = levyService ?? throw new ArgumentNullException(nameof(levyService));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -78,8 +85,17 @@ namespace ForekBase.Web.Controllers.Handlers.Finance
             _paymentService = paymentService ?? throw new ArgumentException(nameof(paymentService));
             _pdfService = pdfService ?? throw new ArgumentException(nameof(pdfService));
             _villageService = villageService ?? throw new ArgumentException(nameof(villageService));
+            _payfastService = payfastService ?? throw new ArgumentException(nameof(payfastService));
         }
 
+        /// <summary>
+        /// Handles the HTTP GET request to display the view for adding a levy.
+        /// Retrieves all existing levies asynchronously and populates the view model.
+        /// </summary>
+        /// <returns>
+        /// A <see cref="Task{TResult}"/> representing the asynchronous operation, 
+        /// containing an <see cref="IActionResult"/> that renders the view with the populated <see cref="AddListLevyViewModel"/>.
+        /// </returns>
         [HttpGet]
         public async Task<IActionResult> AddLevy()
         {
@@ -228,28 +244,63 @@ namespace ForekBase.Web.Controllers.Handlers.Finance
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ActionPayment(PaymentViewModel paymentViewModel)
         {
+            const string HomeAction = "Default";
+            const string HomeController = "Home";
+
             try
             {
                 var response = await _paymentService.AddPaymentAsync(paymentViewModel);
 
                 if (response.IsError)
                 {
-                    _logger.LogError("Failed to add payment: {ErrorMessage}", response.Message);
-                    TempData["error"] = response.ErrorDescription;
-                    return RedirectToAction("Default","Home");
+                    _logger.LogError("Failed to add payment for reference {ReferenceNumber}: {ErrorMessage}",paymentViewModel.ReferenceNumber, response.ErrorDescription);
+                    TempData["error"] = response.ErrorDescription ?? "Payment failed. Please try again.";
+                    return RedirectToAction(HomeAction, HomeController);
                 }
 
-                TempData["success"] = "Payment Successfully Made.";
-                return RedirectToAction(nameof(DownloadProofOfPayment), new {id = paymentViewModel.Id});
+                switch (paymentViewModel.PaymentMethod)
+                {
+                    case ePaymentType.EFT:
+                    case ePaymentType.Card:
+                    case ePaymentType.Mobile:
+
+                        var paymentReference = $"{paymentViewModel.ReferenceNumber}.{DateTime.Now.ToShortDateString()}";
+                        var payfastModel = _payfastService.GeneratePaymentData(paymentReference, paymentViewModel.Amount);
+                        ViewBag.PayFastUrl = _payfastService.GetPayFastUrl();
+
+                        return View("EftOnlinePayment", payfastModel);
+
+                    default:
+                        if (response.IsSuccess)
+                        {
+                            TempData["success"] = "Payment Successfully Made.";
+                            return RedirectToAction(nameof(DownloadProofOfPayment), new { id = paymentViewModel.Id });
+                        }
+
+                        _logger.LogError("Payment not successful for reference {ReferenceNumber}",
+                            paymentViewModel.ReferenceNumber);
+                        TempData["error"] = "Payment was not successful. Please try again.";
+                        return RedirectToAction(HomeAction, HomeController);
+                }
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An unexpected error occurred while making a payment.");
+                _logger.LogError(ex, "Unexpected error processing payment for reference {ReferenceNumber}",paymentViewModel.ReferenceNumber);
                 TempData["error"] = "An unexpected error occurred. Please try again.";
-                return RedirectToAction("Default", "Home");
+                return RedirectToAction(HomeAction, HomeController);
             }
         }
 
+        /// <summary>
+        /// Handles the HTTP GET request to retrieve a list of unpaid levies for a specific community member identified by their ID.
+        /// </summary>
+        /// <param name="communityMemberId">The unique identifier (GUID) of the community member whose unpaid levies are to be retrieved.</param>
+        /// <returns>
+        /// A <see cref="Task{TResult}"/> representing the asynchronous operation, 
+        /// containing an <see cref="IActionResult"/> that returns a JSON response with a list of unpaid levies, 
+        /// including their IDs, display names, and amounts.
+        /// </returns>
+        /// <exception cref="ArgumentException">Thrown when the provided <paramref name="communityMemberId"/> is an empty GUID.</exception>
         [HttpGet]
         public async Task<IActionResult> GetUnpaidLeviesByMemberId(Guid communityMemberId)
         {
@@ -266,11 +317,26 @@ namespace ForekBase.Web.Controllers.Handlers.Finance
             return Json(filtered);
         }
 
+        /// <summary>
+        /// Handles the HTTP GET request to display the view for submitting proof of payment.
+        /// </summary>
+        /// <returns>
+        /// A <see cref="Task{TResult}"/> representing the asynchronous operation, 
+        /// containing an <see cref="IActionResult"/> that renders the view with a new instance of <see cref="MemberLevyPaymentViewModel"/>.
+        /// </returns>
         public async Task<IActionResult> ProofOfPayment()
         {
             return View(new MemberLevyPaymentViewModel());
         }
 
+        /// <summary>
+        /// Handles the HTTP GET request to display the view for searching payments.
+        /// Retrieves all community members asynchronously and populates a dropdown list in the view.
+        /// </summary>
+        /// <returns>
+        /// A <see cref="Task{TResult}"/> representing the asynchronous operation, 
+        /// containing an <see cref="IActionResult"/> that renders the view with a populated <see cref="ViewBag.CommunityMemberId"/> dropdown list.
+        /// </returns>
         [HttpGet]
         public async Task<IActionResult> SearchPayments()
         {
@@ -314,6 +380,17 @@ namespace ForekBase.Web.Controllers.Handlers.Finance
                 return StatusCode(StatusCodes.Status500InternalServerError, "An error occurred while processing your request.");
             }
         }
+
+        /// <summary>
+        /// Handles the HTTP GET request to download a proof of payment PDF for a specific payment identified by its ID.
+        /// </summary>
+        /// <param name="id">The unique identifier (GUID) of the payment to retrieve.</param>
+        /// <returns>
+        /// A <see cref="Task{TResult}"/> representing the asynchronous operation, 
+        /// containing an <see cref="IActionResult"/> that returns a PDF file with the proof of payment details.
+        /// </returns>
+        /// <exception cref="ArgumentException">Thrown when the provided <paramref name="id"/> is an empty GUID.</exception>
+        /// <exception cref="NullReferenceException">Thrown when the payment, community member levy, or village data is not found.</exception>
         public async Task<IActionResult> DownloadProofOfPayment(Guid id)
         {
             Guard.AgainstEmptyGuid(id, nameof(id));

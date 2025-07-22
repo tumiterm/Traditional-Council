@@ -36,7 +36,7 @@ namespace ForekBase.Application.Service.Initiation
         /// <returns>
         /// A <see cref="ValidationResponse"/> indicating the result of the operation, including any validation errors.
         /// </returns>
-        Task<ValidationResponse> UpdateCircumcisionInitiateAsync(CircumcisionInitiateViewModel circumcisionInitiateViewModel);
+        Task<ValidationResponse> UpdateCircumcisionInitiateAsync(CircumcisionInitiateViewModel circumcisionInitiateViewModel, CircumcisionPartialViewModel partialViewModel);
 
         /// <summary>
         /// Deletes an existing Circumcision-Initiates asynchronously.

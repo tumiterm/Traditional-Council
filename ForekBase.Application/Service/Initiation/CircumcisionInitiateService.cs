@@ -215,7 +215,7 @@ namespace ForekBase.Application.Service.Initiation
         /// <param name="circumcisionInitiateViewModel">The view model containing the updated Initiate details.</param>
         /// <returns>A <see cref="ValidationResponse"/> indicating success or containing an error message if the operation fails.</returns>
         /// <exception cref="Exception">Thrown if an unexpected error occurs during the operation.</exception>
-        public async Task<ValidationResponse> UpdateCircumcisionInitiateAsync(CircumcisionInitiateViewModel circumcisionInitiateViewModel)
+        public async Task<ValidationResponse> UpdateCircumcisionInitiateAsync(CircumcisionInitiateViewModel circumcisionInitiateViewModel, CircumcisionPartialViewModel partialViewModel)
         {
             Guard.AgainstNull(circumcisionInitiateViewModel, nameof(circumcisionInitiateViewModel));
 
@@ -227,11 +227,14 @@ namespace ForekBase.Application.Service.Initiation
 
                 Guard.AgainstNull(circumcisionInitiateViewModel, nameof(existingInitiationSchool));
 
-                _mapper.Map(circumcisionInitiateViewModel, existingInitiationSchool);
-                await _context.ServiceProvider.UpdateEntityAsync(existingInitiationSchool);
-                var saveResult = await _context.SaveChangesAsync();
+                _mapper.Map(existingInitiationSchool, circumcisionInitiateViewModel);
 
-                if (!saveResult.IsError)
+                existingInitiationSchool.Status = partialViewModel.Status;
+                existingInitiationSchool.FatalityDetail = partialViewModel.FatalityDetail;
+
+                var results = await _context.ServiceProvider.UpdateEntityAsync(existingInitiationSchool);
+
+                if (results!= null)
                 {
                     return new ValidationResponse();
                 }

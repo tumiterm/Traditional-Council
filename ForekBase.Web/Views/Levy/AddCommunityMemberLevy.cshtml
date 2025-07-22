@@ -2,6 +2,56 @@
 @model ForekBase.Domain.Entities.ViewModels.AddListMemberLevy
 @using ForekBase.Application.Common.Utility;
 
+<link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/1.11.5/css/jquery.dataTables.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+
+<style>
+    .dataTables_filter {
+        position: relative;
+        margin-bottom: 15px;
+    }
+
+        .dataTables_filter input {
+            border-radius: 5px;
+            padding: 5px 10px 5px 30px;
+            border: 1px solid #ccc;
+            font-size: 14px;
+            width: 200px;
+        }
+
+        .dataTables_filter::before {
+            content: "\f002";
+            font-family: 'Font Awesome 5 Free';
+            font-weight: 900;
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #aaa;
+        }
+
+    .dataTables_paginate .paginate_button {
+        margin: 0 5px;
+        padding: 5px 10px;
+        border: 1px solid #ddd;
+        border-radius: 3px;
+        background-color: #f8f9fa;
+        color: #333;
+        cursor: pointer;
+        text-decoration: none;
+    }
+
+        .dataTables_paginate .paginate_button.current {
+            background-color: #dc3545;
+            color: white;
+            border-color: #dc3545;
+        }
+
+        .dataTables_paginate .paginate_button:hover {
+            background-color: #e9ecef;
+        }
+</style>
+
 <div class="container-fluid py-2">
     <div class="row">
         <div class="col-12">
@@ -87,10 +137,12 @@
                                             @if (item.IsPaid)
                                             {
                                                 <i class="fas fa-check-circle text-success"></i>
+                                                <span style="display:none;">Paid</span>
                                             }
                                             else
                                             {
                                                 <i class="fas fa-times-circle text-danger"></i>
+                                                <span style="display:none;">Not Paid</span>
                                             }
                                         </td>
                                         <td class="align-middle">
@@ -105,7 +157,25 @@
                     </div>
                 </div>
 
+
             </div>
         </div>
     </div>
 </div>
+<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+<script src="https://cdn.datatables.net/1.11.5/js/jquery.dataTables.min.js"></script>
+<script>
+    $(document).ready(function () {
+        $('#datatablesSimple').DataTable({
+            "language": {
+                "searchPlaceholder": "Search...",
+                "paginate": {
+                    "previous": "<i class='fas fa-chevron-left'></i>",
+                    "next": "<i class='fas fa-chevron-right'></i>"
+                }
+            },
+            "pageLength": 10,
+            "lengthMenu": [5, 10, 25, 50]
+        });
+    });
+</script>

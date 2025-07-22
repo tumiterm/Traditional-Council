@@ -12,11 +12,22 @@
                     </div>
                 </div>
                 <div class="card-body px-0 pb-2 m-2">
-                    <form role="form" asp-action="ActionPayment">
+                    <form role="form" asp-action="ActionPayment" method="post">
                         <div class="row">
+
+                            <!-- Payment Method FIRST -->
                             <div class="col-md-6">
                                 <div class="input-group input-group-outline mb-3">
                                     <label class="form-label"></label>
+                                    <select asp-for="PaymentMethod" required class="form-control Type" id="payment-method" asp-items="Html.GetEnumSelectList<ePaymentType>()">
+                                        <option selected="selected" value="">Select Payment Method</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Community Member -->
+                            <div class="col-md-6">
+                                <div class="input-group input-group-outline mb-3">
                                     <select id="CommunityMemberId" name="CommunityMemberId" class="form-control">
                                         <option value="">-- Select Member --</option>
                                         @foreach (var item in ViewBag.CommunityMemberId as SelectList)
@@ -26,15 +37,17 @@
                                     </select>
                                 </div>
                             </div>
+
+                            <!-- Levy -->
                             <div class="col-md-6">
                                 <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label"></label>
                                     <select id="CommunityMemberLevyId" name="CommunityMemberLevyId" class="form-control">
                                         <option value="">-- Select Levy --</option>
                                     </select>
                                 </div>
                             </div>
 
+                            <!-- Amount -->
                             <div class="col-md-6">
                                 <div class="input-group input-group-outline mb-3">
                                     <label class="form-label">Amount</label>
@@ -42,15 +55,7 @@
                                 </div>
                             </div>
 
-                            <div class="col-md-6">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label"></label>
-                                    <select asp-for="PaymentMethod" required class="form-control Type" asp-items="Html.GetEnumSelectList<ePaymentType>()">
-                                        <option selected="selected" value="">Select Payment Method</option>
-                                    </select>
-                                </div>
-                            </div>
-
+                            <!-- Reference -->
                             <div class="col-md-6">
                                 <div class="input-group input-group-outline mb-3">
                                     <label class="form-label">Reference Number</label>
@@ -58,16 +63,24 @@
                                 </div>
                             </div>
 
+                            <!-- Notes -->
                             <div class="col-md-12">
                                 <div class="input-group input-group-outline mb-3">
-                                    <div class="input-group input-group-outline mb-3">
-                                        @*                                     <label class="form-label">About Village</label>
-                                        *@                                    <textarea asp-for="Notes" type="text" class="form-control" placeholder="Add any notes here..." style="text-wrap:normal" type="text"></textarea>
-                                    </div>
+                                    <textarea asp-for="Notes" class="form-control" placeholder="Add any notes here..." style="text-wrap:normal"></textarea>
                                 </div>
                             </div>
+
+                            <!-- PayFast Area (Only visible when EFT is selected) -->
+                            <div class="col-md-12 d-none" id="payfast-preview">
+                                <div class="alert alert-warning mt-3">
+                                    <h6><i class="fa fa-info-circle"></i> EFT Payment</h6>
+                                    <p>After submitting, you’ll be redirected to PayFast to complete payment securely.</p>
+                                </div>
+                            </div>
+
                         </div>
-                        <div>
+
+                        <div class="mt-3">
                             <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-credit-card"></i> Pay</button>
                             <button type="reset" class="btn bg-gradient-warning"><i class="fa fa-undo"></i> Clear</button>
                             <button type="button" class="btn bg-gradient-danger float-end"><i class="fa fa-window-close"></i> Exit</button>
@@ -107,6 +120,19 @@
                     $('#CommunityMemberLevyId').empty().append('<option value="">-- Select Levy --</option>');
                 }
             });
+
+        const paymentDropdown = document.getElementById("payment-method");
+        const payfastPreview = document.getElementById("payfast-preview");
+
+            paymentDropdown.addEventListener("change", function () {
+                const selected = paymentDropdown.value;
+                if (selected === '1' || selected === '2') {
+                    payfastPreview.classList.remove("d-none");
+                } else {
+                    payfastPreview.classList.add("d-none");
+                }
+            });
+
         });
     </script>
 

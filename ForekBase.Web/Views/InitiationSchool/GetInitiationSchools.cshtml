@@ -215,6 +215,7 @@ body {
                                     <th scope="col" class="text-uppercase text-secondary text-xs font-weight-bolder opacity-7 text-center">Status</th>
                                     <th scope="col" class="text-uppercase text-secondary text-xs font-weight-bolder opacity-7 text-center">Initiates</th>
                                     <th scope="col" class="text-secondary opacity-7"></th>
+                                    <th scope="col" class="text-secondary opacity-7"></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -234,7 +235,7 @@ body {
                                             <p class="text-xs text-secondary mb-0">to @item.OperatingTo.Value.ToShortDateString()</p>
                                         </td>
                                         <td data-label="Location" class="text-center">
-                                            <p class="text-xs font-weight-bold mb-0">Mbombela Municipality</p>
+                                            <p class="text-xs font-weight-bold mb-0">@item.Municipality.Name</p>
                                             <p class="text-xs text-secondary mb-0">@item.Village.Name</p>
                                         </td>
                                         <td data-label="Status" class="text-center">
@@ -244,6 +245,15 @@ body {
                                             <button class="initiates-toggle btn btn-link text-xs" data-bs-toggle="collapse" data-bs-target="#initiates-@item.Id" aria-expanded="false" aria-controls="initiates-@item.Id">
                                                 @item.Initiates.Count Initiate(s)
                                             </button>
+                                        </td>
+                                        <td>
+                                            @if (item.PermitDocuments.Any())
+                                            {
+                                                var firstDoc = item.PermitDocuments.First().FilePath;
+                                                <a asp-action="FileDownload" asp-route-folder="Logos" asp-route-filename="@firstDoc">
+                                                    <i class="fa fa-download"></i>
+                                                </a>
+                                            }
                                         </td>
                                         <td data-label="Actions" class="align-middle text-center">
                                             <a asp-action="TraditionalCouncilDetail" asp-route-id="@item.Id" class="text-primary font-weight-bold text-xs">Details</a>
@@ -258,7 +268,11 @@ body {
                                                     <ul class="list-unstyled text-xs">
                                                         @foreach (var initiate in item.Initiates)
                                                         {
-                                                            <li>@initiate.CommunityMember.FullName - @initiate.CommunityMember.LastName [Status: @initiate.Status]</li>
+                                                            <li>@initiate.CommunityMember.FullName - @initiate.CommunityMember.LastName [Status: <span class="fw-bold">@initiate.Status</span>]</li>
+                                                            @if (!string.IsNullOrEmpty(initiate.FatalityDetail))
+                                                            {
+                                                                <p class="text-xs text-danger">@initiate.FatalityDetail</p>
+                                                            }
                                                         }
                                                     </ul>
                                                 }
