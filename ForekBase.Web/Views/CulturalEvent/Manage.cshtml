@@ -52,7 +52,7 @@
                                             <div class="fw-semibold text-muted small">View Events</div>
                                         </div>
                                     </div>
-                                    <a class="btn btn-sm btn-outline-warning rounded-pill" asp-action="GetAllInitiates">
+                                    <a class="btn btn-sm btn-outline-warning rounded-pill" asp-action="CulturalEvents" asp-controller="CulturalEvent">
                                         <i class="fas fa-eye me-1"></i> View
                                     </a>
                                 </div>
@@ -104,7 +104,7 @@
                             <div class="input-group input-group-outline mb-3">
                                 <label class="form-label"></label>
                                 <select id="headsmanDropdown" class="form-control" name="HeadsmanId" asp-items="Model.Headsmen">
-                                    <option value="">-- Select Headsmen --</option>
+                                    <option value="">-- Select Organiser --</option>
                                 </select>
                             </div>
                         </div>

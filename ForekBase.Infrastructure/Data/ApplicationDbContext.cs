@@ -208,6 +208,11 @@ namespace ForekBase.Infrastructure.Data
         /// </summary>
         public DbSet<CulturalEvent> CulturalEvents { get; set; }
 
+        /// <summary>
+        /// Represents the collection of Plots in the village.
+        /// </summary>
+        public DbSet<Plot> Plots { get; set; }
+
         #endregion
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)

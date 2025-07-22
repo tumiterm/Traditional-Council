@@ -19,7 +19,6 @@ namespace ForekBase.Domain.Entities
     /// <summary>
     /// Represents a village managed under a Chief's oversight.
     /// </summary>
-     
     [Table("Villages", Schema = "MasterData")]
     public class Village : IEntity
 	{

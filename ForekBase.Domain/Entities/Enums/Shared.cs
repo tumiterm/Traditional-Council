@@ -334,6 +334,42 @@ namespace ForekBase.Domain.Entities.Enums
     }
 
     #endregion
+    #region Plot Transaction Type
+    public enum ePlotTransactionType
+    {
+        Assignment,
+        Transfer,
+        Sale,
+        Inheritance,
+        Dispute,
+        Merge,
+        Subdivision
+    }
+
+    #endregion
+    #region Plot Status
+    public enum ePlotStatus
+    {
+        Vacant,
+        Assigned,
+        UnderDispute,
+        InTransfer,
+        Sold,
+        Archived
+    }
+
+    #endregion
+    #region Plot Type
+    public enum ePlotType
+    {
+        Residential,
+        Agricultural,
+        Communal,
+        Commercial,
+        Other
+    }
+
+    #endregion
     #region Political Affiliations
     public enum ePartyAffiliation
     {

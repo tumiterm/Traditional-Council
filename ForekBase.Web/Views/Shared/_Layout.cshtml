@@ -210,10 +210,20 @@
                 </li>
 
                 <li class="nav-item">
-                    <a class="nav-link text-dark" asp-action="Manage" asp-controller="CulturalEvent">
-                        <i class="material-symbols-rounded opacity-5">format_textdirection_r_to_l</i>
-                        <span class="nav-link-text ms-1">Events Management</span>
+                    <a class="nav-link text-dark" data-bs-toggle="collapse" href="#eventsConfigSubmenu" role="button" aria-expanded="false" aria-controls="eventsConfigSubmenu">
+                        <i class="material-symbols-rounded opacity-5">table_view</i>
+                        <span class="nav-link-text ms-1">Cultural Events</span>
                     </a>
+                    <div class="collapse" id="eventsConfigSubmenu">
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="Manage" asp-controller="CulturalEvent">Manage</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="CulturalEvents" asp-controller="CulturalEvent">View All</a>
+                            </li>
+                        </ul>
+                    </div>
                 </li>
 
                
