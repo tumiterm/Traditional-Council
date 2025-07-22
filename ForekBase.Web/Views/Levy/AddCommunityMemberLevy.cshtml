@@ -2,54 +2,109 @@
 @model ForekBase.Domain.Entities.ViewModels.AddListMemberLevy
 @using ForekBase.Application.Common.Utility;
 
-<link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/1.11.5/css/jquery.dataTables.min.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-
 <style>
-    .dataTables_filter {
-        position: relative;
-        margin-bottom: 15px;
+
+    .toggle-details {
+        cursor: pointer;
+        color: #dc3545; /* Matches red theme */
+        transition: color 0.2s ease;
     }
 
-        .dataTables_filter input {
-            border-radius: 5px;
-            padding: 5px 10px 5px 30px;
-            border: 1px solid #ccc;
-            font-size: 14px;
-            width: 200px;
+        .toggle-details:hover {
+            color: #a71d2a; /* Darker red on hover */
+            text-decoration: underline; /* Subtle underline on hover */
         }
 
-        .dataTables_filter::before {
-            content: "\f002";
+    .collapsible-icon {
+        transition: transform 0.3s ease;
+        font-size: 12px;
+    }
+
+        .collapsible-icon.active {
+            transform: rotate(90deg); /* Rotate chevron when expanded */
+        }
+
+    .search-container {
+        position: relative;
+        margin-bottom: 20px;
+        max-width: 300px;
+    }
+
+        .search-container input {
+            width: 100%;
+            padding: 8px 12px 8px 35px;
+            border-radius: 25px;
+            border: 1px solid #ccc;
+            font-size: 14px;
+            transition: border-color 0.3s ease;
+        }
+
+            .search-container input:focus {
+                outline: none;
+                border-color: #dc3545; /* Matches red theme */
+                box-shadow: 0 0 5px rgba(220, 53, 69, 0.3);
+            }
+
+        .search-container::before {
+            content: "\f002"; /* Font Awesome search icon */
             font-family: 'Font Awesome 5 Free';
             font-weight: 900;
             position: absolute;
-            left: 10px;
+            left: 12px;
             top: 50%;
             transform: translateY(-50%);
             color: #aaa;
         }
 
-    .dataTables_paginate .paginate_button {
-        margin: 0 5px;
-        padding: 5px 10px;
-        border: 1px solid #ddd;
-        border-radius: 3px;
-        background-color: #f8f9fa;
-        color: #333;
-        cursor: pointer;
-        text-decoration: none;
+    /* Table Styling */
+    .table {
+        width: 100%;
+        border-collapse: collapse;
     }
 
-        .dataTables_paginate .paginate_button.current {
-            background-color: #dc3545;
-            color: white;
-            border-color: #dc3545;
+        .table th, .table td {
+            padding: 10px;
+            text-align: left;
         }
 
-        .dataTables_paginate .paginate_button:hover {
-            background-color: #e9ecef;
+        .table th {
+            background-color: #f8f9fa;
         }
+
+        .table tbody tr {
+            transition: background-color 0.2s ease;
+        }
+
+            .table tbody tr:hover {
+                background-color: #f1f1f1;
+            }
+
+    /* Collapsible Row Styling */
+    .collapsible-row {
+        display: none;
+        background-color: #f9f9f9;
+        border-left: 4px solid #dc3545; /* Red accent */
+        padding: 15px;
+    }
+
+        .collapsible-row.active {
+            display: table-row;
+        }
+
+    .toggle-details {
+        cursor: pointer;
+        color: #dc3545;
+        font-weight: bold;
+    }
+
+        .toggle-details:hover {
+            color: #a71d2a;
+        }
+
+    /* Hide rows when no match */
+    .table tbody tr.hidden {
+        display: none;
+    }
 </style>
 
 <div class="container-fluid py-2">
@@ -105,8 +160,11 @@
                 <hr class="fw-bold" style="background-color:darkred" />
 
                 <div class="card-body px-0 pb-2">
+                    <div class="search-container m-2">
+                        <input type="text" id="searchInput" placeholder="Search...">
+                    </div>
                     <div class="table-responsive p-0">
-                        <table class="table align-items-center mb-0" id="datatablesSimple">
+                        <table class="table align-items-center mb-0">
                             <thead>
                                 <tr>
                                     <th class="text-uppercase text-danger text-xxs font-weight-bolder opacity-7">Full Name</th>
@@ -119,11 +177,14 @@
                             <tbody>
                                 @foreach (var item in Model.CommunityMembersLevies)
                                 {
-                                    <tr>
+                                    <tr data-search="@item.CommunityMember.FullName @item.CommunityMember.LastName @item.Levy.Amount @ValidationHelper.GetEnumDisplayName(item.Levy.Name) @item.DueDate.ToShortDateString() @(item.IsPaid ? "Paid" : "Not Paid")">
                                         <td>
                                             <div class="d-flex px-2 py-1">
                                                 <div class="d-flex flex-column justify-content-center">
-                                                    <h6 class="mb-0 text-sm">@item.CommunityMember.FullName @item.CommunityMember.LastName</h6>
+                                                    <h6 class="mb-0 text-sm toggle-details" onclick="toggleDetails(this)">
+                                                        @item.CommunityMember.FullName @item.CommunityMember.LastName
+                                                        <i class="fas fa-chevron-right collapsible-icon ms-2"></i>
+                                                    </h6>
                                                 </div>
                                             </div>
                                         </td>
@@ -151,31 +212,59 @@
                                             </a>
                                         </td>
                                     </tr>
+                                    <tr class="collapsible-row">
+                                        <td colspan="5">
+                                            <div class="details-content">
+                                                <p class="text-xs"><strong>Email:</strong> @item.CommunityMember.ContactDetails.Email</p>
+                                                <p class="text-xs"><strong>Phone:</strong> @item.CommunityMember.ContactDetails.PrimaryCellphoneNumber</p>
+                                                <p class="text-xs"><strong>Levy Description:</strong> @ValidationHelper.GetEnumDisplayName(item.Levy.Name)</p>
+                                                <p class="text-xs"><strong>Date Paid:</strong> @item.PaidDate</p>
+                                            </div>
+                                        </td>
+                                    </tr>
                                 }
                             </tbody>
                         </table>
                     </div>
-                </div>
-
-
             </div>
         </div>
     </div>
 </div>
-<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
-<script src="https://cdn.datatables.net/1.11.5/js/jquery.dataTables.min.js"></script>
 <script>
-    $(document).ready(function () {
-        $('#datatablesSimple').DataTable({
-            "language": {
-                "searchPlaceholder": "Search...",
-                "paginate": {
-                    "previous": "<i class='fas fa-chevron-left'></i>",
-                    "next": "<i class='fas fa-chevron-right'></i>"
+        document.getElementById('searchInput').addEventListener('input', function () {
+            const searchTerm = this.value.toLowerCase();
+            const rows = document.querySelectorAll('tbody tr:not(.collapsible-row)');
+
+            rows.forEach(row => {
+                const searchData = row.getAttribute('data-search').toLowerCase();
+                if (searchData.includes(searchTerm)) {
+                    row.classList.remove('hidden');
+                    const nextRow = row.nextElementSibling;
+                    if (nextRow.classList.contains('collapsible-row') && nextRow.classList.contains('active')) {
+                        nextRow.classList.remove('hidden');
+                    }
+                } else {
+                    row.classList.add('hidden');
+                    const nextRow = row.nextElementSibling;
+                    if (nextRow.classList.contains('collapsible-row')) {
+                        nextRow.classList.add('hidden');
+                    }
                 }
-            },
-            "pageLength": 10,
-            "lengthMenu": [5, 10, 25, 50]
+            });
         });
-    });
+
+        function toggleDetails(element) {
+            const row = element.closest('tr');
+            const collapsibleRow = row.nextElementSibling;
+            const icon = element.querySelector('.collapsible-icon');
+            if (collapsibleRow.classList.contains('collapsible-row')) {
+                collapsibleRow.classList.toggle('active');
+                icon.classList.toggle('active'); 
+                if (row.classList.contains('hidden')) {
+                    collapsibleRow.classList.add('hidden');
+                } else if (collapsibleRow.classList.contains('active')) {
+                    collapsibleRow.classList.remove('hidden');
+                }
+            }
+        }
 </script>

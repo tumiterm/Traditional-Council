@@ -144,7 +144,7 @@ namespace ForekBase.Application.Service.Finance
         {
             try
             {
-                var initiationSchools = await _context.CommunityMemberLevy.GetAllAsync<CommunityMemberLevy>(includes: "CommunityMember,Levy");
+                var initiationSchools = await _context.CommunityMemberLevy.GetAllAsync<CommunityMemberLevy>(includes: "CommunityMember.ContactDetails,Levy");
 
                 if (initiationSchools == null || !initiationSchools.Any())
                 {
@@ -173,7 +173,7 @@ namespace ForekBase.Application.Service.Finance
 
             try
             {
-                var initationSchool = await _context.CommunityMemberLevy.GetEntityAsync<CommunityMemberLevy>(cml => cml.Id == Id, includes:"CommunityMember,Levy");
+                var initationSchool = await _context.CommunityMemberLevy.GetEntityAsync<CommunityMemberLevy>(cml => cml.Id == Id, includes: "CommunityMember.ContactDetails,Levy");
 
                 Guard.AgainstNull(initationSchool, nameof(initationSchool));
 
