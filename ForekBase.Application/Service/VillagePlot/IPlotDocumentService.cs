@@ -1,9 +1,9 @@
-﻿// <copyright file="IPlotDocumentDocumentService.cs" company="Forek ICT Services">
+﻿// <copyright file="IPlotDocumentService.cs" company="Forek ICT Services">
 //     Copyright © Forek ICT Services.
 // </copyright>
 // Created By:      Itumeleng Oliphant - (on DESKTOP-72504AI)
 // Created Date:    23/07/2025 04:02 AM
-// Purpose:         Defines the IPlotDocumentDocumentService interface
+// Purpose:         Defines the IPlotDocumentService interface
 
 #region Usings
 using ForekBase.Domain.Entities.Common;
@@ -18,7 +18,7 @@ namespace ForekBase.Application.Service.VillagePlotDocument
     /// <summary>
     /// Defines the contract for the Plot-Documents related business logic operations.
     /// </summary>
-    public interface IPlotDocumentDocumentService
+    public interface IPlotDocumentService
     {
         /// <summary>
         /// Adds a new PlotDocument record asynchronously.

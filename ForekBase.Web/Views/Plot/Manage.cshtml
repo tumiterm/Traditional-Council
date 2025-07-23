@@ -1,0 +1,119 @@
+﻿<style>
+    .irr-card {
+        background: rgba(0, 78, 95, 0.85);
+        backdrop-filter: blur(8px);
+        color: #ffffff;
+        padding: 1.75rem;
+        border-radius: 1rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        max-width: 600px;
+        box-shadow: 0 12px 24px rgba(0, 0, 0, 0.25);
+        gap: 1rem;
+        flex-wrap: wrap;
+    }
+
+        .irr-card p {
+            margin: 0;
+            font-size: 1rem;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        .irr-card b {
+            color: #fff;
+            font-weight: 700;
+        }
+
+    .irr-btn {
+        background: linear-gradient(135deg, #ff6e40, #ff3c20);
+        color: #fff;
+        border: none;
+        padding: 0.5rem 1.25rem;
+        border-radius: 2rem;
+        font-weight: 600;
+        font-size: 0.95rem;
+        margin-top: 1rem;
+        box-shadow: 0 0 0 rgba(255, 110, 64, 0.7);
+        transition: all 0.3s ease;
+    }
+
+        .irr-btn:hover {
+            box-shadow: 0 0 12px rgba(255, 110, 64, 0.7);
+            transform: translateY(-2px);
+        }
+
+    .irr-icon {
+        font-size: 2.8rem;
+        background: #ffffff;
+        color: #004e5f;
+        padding: 0.9rem;
+        border-radius: 1rem;
+        animation: floatIcon 2s ease-in-out infinite;
+    }
+
+    @@keyframes floatIcon {
+        0%, 100% {
+            transform: translateY(0);
+        }
+
+        50% {
+            transform: translateY(-5px);
+        }
+    }
+</style>
+
+
+<div class="container-fluid py-2">
+    <div class="row">
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">Manage Village Plots Section</h6>
+                    </div>
+                </div>
+                <div class="card-body px-0 pb-2 m-2">
+                    <body class="d-flex justify-content-center align-items-center vh-100">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="irr-card">
+                                    <div style="flex: 1 1 300px;">
+                                        <p><b>Internal Rate of Return (IRR)</b> is the annual percentage of profit you receive from your investment, which includes both gains and losses, and considers the timing and amount of your investments and disinvestments.</p>
+                                        <button class="irr-btn mt-3">Use IRR calculator</button>
+                                    </div>
+                                    <div>
+                                        <i class="fas fa-calculator irr-icon"></i>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="irr-card">
+                                    <div style="flex: 1 1 300px;">
+                                        <p><b>Internal Rate of Return (IRR)</b> is the annual percentage of profit you receive from your investment, which includes both gains and losses, and considers the timing and amount of your investments and disinvestments.</p>
+                                        <button class="irr-btn mt-3">Use IRR calculator</button>
+                                    </div>
+                                    <div>
+                                        <i class="fas fa-calculator irr-icon"></i>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="irr-card">
+                                    <div style="flex: 1 1 300px;">
+                                        <p><b>Internal Rate of Return (IRR)</b> is the annual percentage of profit you receive from your investment, which includes both gains and losses, and considers the timing and amount of your investments and disinvestments.</p>
+                                        <button class="irr-btn mt-3">Use IRR calculator</button>
+                                    </div>
+                                    <div>
+                                        <i class="fas fa-calculator irr-icon"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </body>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

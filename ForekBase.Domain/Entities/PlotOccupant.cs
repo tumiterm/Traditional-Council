@@ -1,11 +1,16 @@
-﻿using ForekBase.Domain.Entities.Common;
+﻿// <copyright>
+//     Copyright © Forek ICT.
+// </copyright>
+// Created By:      IF Oliphant (on IFOliphantPC)
+// Created Date:    23/Jul/2025 11:56 AM
+// Purpose:         Defines the PlotOccupant Class
+
+#region Usings
+using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
 using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+#endregion
 
 namespace ForekBase.Domain.Entities
 {

@@ -209,7 +209,7 @@ namespace ForekBase.Application.Service.Finance
                 Guard.AgainstNull(levyViewModel, nameof(existingLevy));
 
                 _mapper.Map(levyViewModel, existingLevy);
-                await _context.ServiceProvider.UpdateEntityAsync(existingLevy);
+                await _context.Levy.UpdateEntityAsync(existingLevy);
                 var saveResult = await _context.SaveChangesAsync();
 
                 if (!saveResult.IsError)
