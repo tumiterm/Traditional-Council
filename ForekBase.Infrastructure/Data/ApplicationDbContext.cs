@@ -213,6 +213,21 @@ namespace ForekBase.Infrastructure.Data
         /// </summary>
         public DbSet<Plot> Plots { get; set; }
 
+        /// <summary>
+        /// Represents the collection of PlotHistory in the village.
+        /// </summary>
+        public DbSet<PlotHistory> PlotHistory { get; set; }
+
+        /// <summary>
+        /// Represents the collection of PlotOccupants in the village.
+        /// </summary>
+        public DbSet<PlotOccupant> PlotOccupants { get; set; }
+
+        /// <summary>
+        /// Represents the collection of PlotDocuments.
+        /// </summary>
+        public DbSet<PlotDocument> PlotDocuments { get; set; }
+
         #endregion
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)

@@ -17,6 +17,7 @@ using ForekBase.Application.Common.Interfaces.Legal;
 using ForekBase.Application.Common.Interfaces.Municipal;
 using ForekBase.Application.Common.Interfaces.Trading;
 using ForekBase.Application.Common.Interfaces.TraditionalLeaders;
+using ForekBase.Application.Common.Interfaces.VillagePlot;
 using ForekBase.Domain.Entities.Common;
 using System;
 using System.Collections.Generic;
@@ -146,6 +147,26 @@ namespace ForekBase.Application.Common.Interfaces
         /// Gets the repository for managing a payment the system.
         /// </summary>
         IPaymentRepository Payment { get; }
+
+        /// <summary>
+        /// Gets the repository for managing a plot in a village.
+        /// </summary>
+        IPlotRepository Plot { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the plot document.
+        /// </summary>
+        IPlotDocumentRepository PlotDocument { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the plot history.
+        /// </summary>
+        IPlotHistoryRepository PlotHistory { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the plot occupants.
+        /// </summary>
+        IPlotOccupantsRepository PlotOccupants { get; }
 
         /// <summary>
         /// Gets the repository for managing a project in a village.

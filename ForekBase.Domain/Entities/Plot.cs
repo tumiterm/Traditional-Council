@@ -60,8 +60,14 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Current owner of the plot (can be a household or individual).
         /// </summary>
-        public Guid? OwnerId { get; set; }
-        public CommunityMember? Owner { get; set; }
+        public Guid? CommunityMemberId { get; set; }
+        public CommunityMember? CommunityMember { get; set; }
+
+        /// <summary>
+        /// The ward that the plot belongs to (geographical clustering).
+        /// </summary>
+        public Guid? WardId { get; set; }
+        public Ward Ward { get; set; }
 
         /// <summary>
         /// History of ownership and plot actions like transfer, disputes, sales.

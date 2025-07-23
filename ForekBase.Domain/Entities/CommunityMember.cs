@@ -138,9 +138,19 @@ namespace ForekBase.Domain.Entities
         public Guid WardId { get; set; }
 
         /// <summary>
+        /// Gets or sets the FK of the Municipality.
+        /// </summary>
+        public Guid? MunicipalityId { get; set; }
+
+        /// <summary>
         /// Gets or sets the Ward Navigation Property of the Community Member.
         /// </summary>
         public Ward Ward { get; set; }
+
+        /// <summary>
+        /// Gets or sets the Ward Navigation Property of the Municipality.
+        /// </summary>
+        public Municipality Municipality { get; set; }
 
         /// <summary>
         /// Gets or sets the FK of the Village of the Community Member.

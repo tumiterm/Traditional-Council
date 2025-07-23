@@ -534,6 +534,9 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<DateTime>("ModifiedOn")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("MunicipalityId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Occupation")
                         .HasColumnType("nvarchar(max)");
 
@@ -568,6 +571,8 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasIndex("ContactDetailsId");
 
                     b.HasIndex("FamilyId");
+
+                    b.HasIndex("MunicipalityId");
 
                     b.HasIndex("QualificationId");
 
@@ -1487,6 +1492,9 @@ namespace ForekBase.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("CommunityMemberId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("CreatedBy")
                         .HasColumnType("nvarchar(max)");
 
@@ -1508,9 +1516,6 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<string>("Name")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<Guid?>("OwnerId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<string>("PlotNumber")
                         .HasColumnType("nvarchar(max)");
 
@@ -1529,11 +1534,16 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<Guid>("VillageId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("WardId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("OwnerId");
+                    b.HasIndex("CommunityMemberId");
 
                     b.HasIndex("VillageId");
+
+                    b.HasIndex("WardId");
 
                     b.ToTable("Plot", "VillagePlot");
                 });
@@ -1550,8 +1560,8 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("DocumentType")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<int>("DocumentType")
+                        .HasColumnType("int");
 
                     b.Property<string>("FilePath")
                         .HasColumnType("nvarchar(max)");
@@ -1582,6 +1592,126 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasIndex("PlotId");
 
                     b.ToTable("PlotDocument", "VillagePlot");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.PlotHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ChangeReason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PlotId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<double?>("Size")
+                        .HasColumnType("float");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("VillageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("WardId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("PlotId");
+
+                    b.ToTable("PlotHistory", "VillagePlot");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.PlotOccupant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CommunityMemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("EndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsPrimaryOccupant")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("PlotId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CommunityMemberId");
+
+                    b.HasIndex("PlotId");
+
+                    b.ToTable("PlotOccupant", "VillagePlot");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.PlotTransaction", b =>
@@ -2583,6 +2713,10 @@ namespace ForekBase.Infrastructure.Migrations
                         .WithMany("CommunityMembers")
                         .HasForeignKey("FamilyId");
 
+                    b.HasOne("ForekBase.Domain.Entities.Municipality", "Municipality")
+                        .WithMany()
+                        .HasForeignKey("MunicipalityId");
+
                     b.HasOne("ForekBase.Domain.Entities.Qualification", "Qualification")
                         .WithMany()
                         .HasForeignKey("QualificationId")
@@ -2608,6 +2742,8 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("Address");
 
                     b.Navigation("ContactDetails");
+
+                    b.Navigation("Municipality");
 
                     b.Navigation("Qualification");
 
@@ -2819,9 +2955,9 @@ namespace ForekBase.Infrastructure.Migrations
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Plot", b =>
                 {
-                    b.HasOne("ForekBase.Domain.Entities.CommunityMember", "Owner")
+                    b.HasOne("ForekBase.Domain.Entities.CommunityMember", "CommunityMember")
                         .WithMany()
-                        .HasForeignKey("OwnerId");
+                        .HasForeignKey("CommunityMemberId");
 
                     b.HasOne("ForekBase.Domain.Entities.Village", "Village")
                         .WithMany()
@@ -2829,9 +2965,15 @@ namespace ForekBase.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Owner");
+                    b.HasOne("ForekBase.Domain.Entities.Ward", "Ward")
+                        .WithMany()
+                        .HasForeignKey("WardId");
+
+                    b.Navigation("CommunityMember");
 
                     b.Navigation("Village");
+
+                    b.Navigation("Ward");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.PlotDocument", b =>
@@ -2841,6 +2983,42 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasForeignKey("PlotId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Plot");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.PlotHistory", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.CommunityMember", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId");
+
+                    b.HasOne("ForekBase.Domain.Entities.Plot", "Plot")
+                        .WithMany()
+                        .HasForeignKey("PlotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Owner");
+
+                    b.Navigation("Plot");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.PlotOccupant", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.CommunityMember", "CommunityMember")
+                        .WithMany()
+                        .HasForeignKey("CommunityMemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ForekBase.Domain.Entities.Plot", "Plot")
+                        .WithMany()
+                        .HasForeignKey("PlotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CommunityMember");
 
                     b.Navigation("Plot");
                 });

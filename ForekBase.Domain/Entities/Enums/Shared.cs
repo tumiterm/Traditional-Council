@@ -144,6 +144,14 @@ namespace ForekBase.Domain.Entities.Enums
         PRCouncillor
     }
     #endregion
+    #region DocumentType
+    public enum eDocumentType
+    {
+        Affidavit,
+        SalesLetter,
+        TransferLetter
+    }
+    #endregion
     #region EmploymentStatus
     public enum eEmploymentStatus
     {
@@ -331,6 +339,13 @@ namespace ForekBase.Domain.Entities.Enums
     public enum ePaymentType
     {
         Cash, EFT, Card, Mobile
+    }
+
+    #endregion
+    #region Plot Occupant Role
+    public enum ePlotOccupantRole
+    {
+        Owner, Dependent, Tenant, Inherited
     }
 
     #endregion

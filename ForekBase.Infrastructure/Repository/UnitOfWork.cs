@@ -17,6 +17,7 @@ using ForekBase.Application.Common.Interfaces.Legal;
 using ForekBase.Application.Common.Interfaces.Municipal;
 using ForekBase.Application.Common.Interfaces.Trading;
 using ForekBase.Application.Common.Interfaces.TraditionalLeaders;
+using ForekBase.Application.Common.Interfaces.VillagePlot;
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Infrastructure.Data;
 using ForekBase.Infrastructure.Repository.Authentication;
@@ -30,6 +31,7 @@ using ForekBase.Infrastructure.Repository.Legal;
 using ForekBase.Infrastructure.Repository.Municipal;
 using ForekBase.Infrastructure.Repository.Trading;
 using ForekBase.Infrastructure.Repository.TraditionalLeaders;
+using ForekBase.Infrastructure.Repository.VillagePlot;
 using System.Threading.Tasks;
 #endregion
 
@@ -173,6 +175,26 @@ namespace ForekBase.Infrastructure.Repository
         public IMunicipalityRepository Municipality { get; private set; }
 
         /// <summary>
+        /// Gets the repository for Plot entities.
+        /// </summary>
+        public IPlotRepository Plot { get; private set; }
+
+        /// <summary>
+        /// Gets the repository for PlotDocument entities.
+        /// </summary>
+        public IPlotDocumentRepository PlotDocument { get; private set; }
+
+        /// <summary>
+        /// Gets the repository for PlotHistory entities.
+        /// </summary>
+        public IPlotHistoryRepository PlotHistory { get; private set; }
+
+        /// <summary>
+        /// Gets the repository for PlotOccupants entities.
+        /// </summary>
+        public IPlotOccupantsRepository PlotOccupants { get; private set; }
+
+        /// <summary>
         /// Gets the repository for Question entities.
         /// </summary>
         public IQuestionRepository Question { get; private set; }
@@ -254,6 +276,10 @@ namespace ForekBase.Infrastructure.Repository
             CommunityMemberLevy = new CommunityMemberLevyRepository(_db);
             SpazaHawker = new SpazaHawkerRepository(_db);
             CulturalEvents = new CulturalEventsRepository(_db);
+            Plot = new PlotRepository(_db);
+            PlotDocument = new PlotDocumentRepository(_db);
+            PlotHistory = new PlotHistoryRepository(_db);
+            PlotOccupants = new PlotOccupantsRepository(_db);
         }
 
         /// <summary>

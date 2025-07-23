@@ -7,6 +7,7 @@
 
 #region Usings
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.Enums;
 using System;
 using System.ComponentModel.DataAnnotations.Schema;
 #endregion
@@ -33,7 +34,7 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Type of document (Affidavit, Sale Letter, ID Copy).
         /// </summary>
-        public string DocumentType { get; set; }
+        public eDocumentType DocumentType { get; set; }
 
         /// <summary>
         /// File name or URL/path.
