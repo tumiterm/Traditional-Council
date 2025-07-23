@@ -169,6 +169,11 @@ namespace ForekBase.Application.Common.Interfaces
         IPlotOccupantsRepository PlotOccupants { get; }
 
         /// <summary>
+        /// Gets the repository for managing the plot transaction.
+        /// </summary>
+        IPlotTransactionRepository PlotTransaction { get; }
+
+        /// <summary>
         /// Gets the repository for managing a project in a village.
         /// </summary>
         IProjectRepository Project { get; }

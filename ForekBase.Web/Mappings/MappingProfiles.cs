@@ -92,6 +92,8 @@ namespace ForekBase.Web.Mappings
 
             CreateMap<PlotHistoryViewModel, PlotHistory>().ReverseMap();
 
+            CreateMap<PlotTransactionViewModel, PlotTransaction>().ReverseMap();
+
             //Fix this mapping
             CreateMap<CommunityMember, CommunityMemberViewModel>()
             .ForMember(dest => dest.PhoneNumber, opt => opt.MapFrom(src => src.ContactDetails.PrimaryCellphoneNumber))

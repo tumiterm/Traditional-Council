@@ -13,12 +13,14 @@ using ForekBase.Application.Service.Community;
 using ForekBase.Application.Service.Finance;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.Finance;
 using ForekBase.Domain.Entities.ViewModels;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 #endregion
 
@@ -52,20 +54,32 @@ namespace ForekBase.Application.Service.VillagePlot
         {
             Guard.AgainstNull(plotViewModel, nameof(plotViewModel));
 
-            var exists = await _context.Plot.DoesEntityExistAsync<Plot>(p => p.PlotNumber == plotViewModel.PlotNumber);
+            var exists = await _context.Plot.DoesEntityExistAsync<Plot>(p => p.PlotNumber == plotViewModel.PlotNumber && p.WardId == plotViewModel.WardId);
 
             if (exists)
             {
-                const string errorMessage = "This Plot is already registered and existing.";
+                const string errorMessage = "A plot with the same number already exists in this ward";
+                _logger.LogError(errorMessage);
+                return new ValidationResponse(errorMessage);
+            }
+
+            if(plotViewModel.Size <= 0)
+            {
+                const string errorMessage = "Error: Invalid plot size provided!";
                 _logger.LogError(errorMessage);
                 return new ValidationResponse(errorMessage);
             }
 
             try
             {
-                var levy = _mapper.Map<Plot>(plotViewModel);
+                var plot = _mapper.Map<Plot>(plotViewModel);
 
-                var results = await _context.Plot.CreateEntityAsync(levy);
+                var plotNumber = GeneratePlotNumber();
+                plot.Name = plotNumber;
+                plot.PlotNumber = plotNumber;
+                plot.Status = ePlotStatus.Vacant;
+
+                var results = await _context.Plot.CreateEntityAsync(plot);
 
                 var saveResult = await _context.SaveChangesAsync();
 
@@ -198,6 +212,35 @@ namespace ForekBase.Application.Service.VillagePlot
                 _logger.LogError(ex, "An error occurred while updating the Plot");
                 return new ValidationResponse("An error occurred while updating the Plot");
             }
+        }
+
+        /// <summary>
+        /// Asynchronously retrieves a collection of municipalities formatted for selection controls,
+        /// </summary>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>
+        /// A task that represents the asynchronous operation. The task result contains a collection of <see cref="SelectViewModel"/> instances.
+        /// </returns>
+        public async Task<IEnumerable<SelectViewModel>> GetPlotsForSelectAsync(CancellationToken cancellationToken = default)
+        {
+            return await _context.Plot.GetAllByAsync<Plot, SelectViewModel>(selector: p => new SelectViewModel
+            {
+                Id = p.Id,
+                DisplayText = p.PlotNumber
+            });
+        }
+
+        /// <summary>
+        /// Generates a unique plot number using the current date and a random sequence.
+        /// Format: P-yyMMdd-XXXX (e.g., P-250723-1834)
+        /// </summary>
+        /// <returns>A new unique plot number string.</returns>
+        private string GeneratePlotNumber()
+        {
+            string datePart = DateTime.UtcNow.ToString("yyMMdd"); 
+            string randomPart = new Random().Next(1000, 9999).ToString(); 
+
+            return $"P-{datePart}-{randomPart}";
         }
     }
 }

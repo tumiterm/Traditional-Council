@@ -1,68 +1,88 @@
-﻿<style>
-    .irr-card {
-        background: rgba(0, 78, 95, 0.85);
-        backdrop-filter: blur(8px);
-        color: #ffffff;
-        padding: 1.75rem;
-        border-radius: 1rem;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        max-width: 600px;
-        box-shadow: 0 12px 24px rgba(0, 0, 0, 0.25);
-        gap: 1rem;
-        flex-wrap: wrap;
+﻿@using ForekBase.Domain.Entities.Enums
+@model ForekBase.Web.ViewModels.ManageSelectViewModel
+
+<style>
+   .irr-card {
+      background: rgba(0, 78, 95, 0.85);
+      backdrop-filter: blur(8px);
+      color: #ffffff;
+      padding: 1.75rem;
+      border-radius: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      height: 100%;
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.25);
+      gap: 1rem;
+      flex-wrap: wrap;
     }
 
-        .irr-card p {
-            margin: 0;
-            font-size: 1rem;
-            font-family: 'Segoe UI', sans-serif;
-        }
-
-        .irr-card b {
-            color: #fff;
-            font-weight: 700;
-        }
+    .irr-card p {
+      margin: 0;
+      font-size: 1rem;
+      font-family: 'Segoe UI', sans-serif;
+    }
 
     .irr-btn {
-        background: linear-gradient(135deg, #ff6e40, #ff3c20);
-        color: #fff;
-        border: none;
-        padding: 0.5rem 1.25rem;
-        border-radius: 2rem;
-        font-weight: 600;
-        font-size: 0.95rem;
-        margin-top: 1rem;
-        box-shadow: 0 0 0 rgba(255, 110, 64, 0.7);
-        transition: all 0.3s ease;
+      background: linear-gradient(135deg, #ff6e40, #ff3c20);
+      color: #fff;
+      border: none;
+      padding: 0.5rem 1.25rem;
+      border-radius: 2rem;
+      font-weight: 600;
+      font-size: 0.95rem;
+      margin-top: 1rem;
+      box-shadow: 0 0 0 rgba(255, 110, 64, 0.7);
+      transition: all 0.3s ease;
     }
 
-        .irr-btn:hover {
-            box-shadow: 0 0 12px rgba(255, 110, 64, 0.7);
-            transform: translateY(-2px);
-        }
+    .irr-btn:hover {
+      box-shadow: 0 0 12px rgba(255, 110, 64, 0.7);
+      transform: translateY(-2px);
+    }
 
     .irr-icon {
-        font-size: 2.8rem;
-        background: #ffffff;
-        color: #004e5f;
-        padding: 0.9rem;
-        border-radius: 1rem;
-        animation: floatIcon 2s ease-in-out infinite;
+      font-size: 2.8rem;
+      background: #ffffff;
+      color: #004e5f;
+      padding: 0.9rem;
+      border-radius: 1rem;
     }
 
-    @@keyframes floatIcon {
-        0%, 100% {
-            transform: translateY(0);
-        }
+    .carousel-inner {
+      display: flex;
+    }
 
-        50% {
-            transform: translateY(-5px);
-        }
+    .carousel-item > .row {
+      display: flex;
+      justify-content: center;
+      gap: 2rem;
+    }
+
+    .carousel-control-prev-icon,
+    .carousel-control-next-icon {
+      background-color: #004e5f;
+      border-radius: 50%;
+      padding: 10px;
+    }
+
+    .card-wrapper {
+      width: 100%;
+      max-width: 550px;
+    }
+
+    @@media (max-width: 768px) {
+      .carousel-item > .row {
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .card-wrapper {
+        max-width: 90%;
+      }
+    }
     }
 </style>
-
 
 <div class="container-fluid py-2">
     <div class="row">
@@ -74,46 +94,322 @@
                     </div>
                 </div>
                 <div class="card-body px-0 pb-2 m-2">
-                    <body class="d-flex justify-content-center align-items-center vh-100">
-                        <div class="row">
-                            <div class="col-md-4">
-                                <div class="irr-card">
-                                    <div style="flex: 1 1 300px;">
-                                        <p><b>Internal Rate of Return (IRR)</b> is the annual percentage of profit you receive from your investment, which includes both gains and losses, and considers the timing and amount of your investments and disinvestments.</p>
-                                        <button class="irr-btn mt-3">Use IRR calculator</button>
+                    <div id="irrCarousel" class="carousel slide" data-bs-ride="false">
+                        <div class="carousel-inner">
+                            <div class="carousel-item active">
+                                <div class="row">
+                                    <div class="card-wrapper">
+                                        <div class="irr-card">
+                                            <div style="flex: 1 1 300px;">
+                                                <p><b>Plot Registration:</b> Create/register a new plot, Link it to villages under specific wards</p>
+                                                <button type="button" class="irr-btn mt-3" data-bs-toggle="modal" data-bs-target="#addPlotModal">Register</button>
+                                            </div>
+                                            <div>
+                                                <i class="fas fa-map-marker-alt irr-icon"></i>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <i class="fas fa-calculator irr-icon"></i>
+                                    <div class="card-wrapper">
+                                        <div class="irr-card">
+                                            <div style="flex: 1 1 300px;">
+                                                <p><b>Plot Occupant Assignment:</b> Assign community member(s) to the plot.</p>
+                                                <button class="irr-btn mt-3">Assign</button>
+                                            </div>
+                                            <div>
+                                                <i class="fas fa-plus-circle irr-icon"></i>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                            <div class="col-md-4">
-                                <div class="irr-card">
-                                    <div style="flex: 1 1 300px;">
-                                        <p><b>Internal Rate of Return (IRR)</b> is the annual percentage of profit you receive from your investment, which includes both gains and losses, and considers the timing and amount of your investments and disinvestments.</p>
-                                        <button class="irr-btn mt-3">Use IRR calculator</button>
+                            <div class="carousel-item">
+                                <div class="row">
+                                    <div class="card-wrapper">
+                                        <div class="irr-card">
+                                            <div style="flex: 1 1 300px;">
+                                                <p><b>Plot Transfer:</b> Transfer a plot to another person, Support for sale, inheritance.</p>
+                                                <button class="irr-btn mt-3">Transfer</button>
+                                            </div>
+                                            <div>
+                                                <i class="fas fa-exclamation-circle irr-icon"></i>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <i class="fas fa-calculator irr-icon"></i>
+                                    <div class="card-wrapper">
+                                        <div class="irr-card">
+                                            <div style="flex: 1 1 300px;">
+                                                <p><b>Plot Reports:</b> Generate reports per village</p>
+                                                <button class="irr-btn mt-3">Report</button>
+                                            </div>
+                                            <div>
+                                                <i class="fas fa-file irr-icon"></i>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                            <div class="col-md-4">
-                                <div class="irr-card">
-                                    <div style="flex: 1 1 300px;">
-                                        <p><b>Internal Rate of Return (IRR)</b> is the annual percentage of profit you receive from your investment, which includes both gains and losses, and considers the timing and amount of your investments and disinvestments.</p>
-                                        <button class="irr-btn mt-3">Use IRR calculator</button>
+                            <div class="carousel-item">
+                                <div class="row">
+                                    <div class="card-wrapper">
+                                        <div class="irr-card">
+                                            <div style="flex: 1 1 300px;">
+                                                <p><b>Plot Lookup / Search:</b> Search by Plot Number, Village/Ward or Occupant</p>
+                                                <button class="irr-btn mt-3">Search</button>
+                                            </div>
+                                            <div>
+                                                <i class="fas fa-search irr-icon"></i>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <i class="fas fa-calculator irr-icon"></i>
+                                    <div class="card-wrapper">
+                                        <div class="irr-card">
+                                            <div style="flex: 1 1 300px;">
+                                                <p><b>Plot History:</b> View chronological history of ownership/occupancy</p>
+                                                <button class="irr-btn mt-3">History</button>
+                                            </div>
+                                            <div>
+                                                <i class="fas fa-history irr-icon"></i>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
-
-                    </body>
+                        <button class="carousel-control-prev" type="button" data-bs-target="#irrCarousel" data-bs-slide="prev" style="transform: translateX(-60px); z-index: 2;">
+                            <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                            <span class="visually-hidden">Previous</span>
+                        </button>
+                        <button class="carousel-control-next" type="button" data-bs-target="#irrCarousel" data-bs-slide="next" style="transform: translateX(60px); z-index: 2;">
+                            <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                            <span class="visually-hidden">Next</span>
+                        </button>
+                    </div>
+                    <div class="container mt-4">
+                        <div class="p-4 mb-3 bg-white border rounded shadow-sm">
+                            <h5 class="mb-2">End-to-End Plot Management</h5>
+                            <p class="mb-0 text-muted">
+                                This module enables the admin to manage the <strong>registration and approval</strong> of <strong>plot registration and tranfer</strong>,
+                                inheritance, <strong>sale,</strong> plot history as well as being able to pull plot-history.
+                            </p>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="addPlotModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="staticBackdropLabel">Register a Village Plot</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form role="form" method="post" asp-action="AddPlotPerWard" enctype="multipart/form-data">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select id="villageDropdown" class="form-control" name="VillageId" asp-items="@Model.Village">
+                                    <option value="">Select Village</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select id="municipalityDropdown" class="form-control">
+                                    <option value="">Select Municipality</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select id="wardDropdown" class="form-control" name="WardId">
+                                    <option value="">Select Ward</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Plot Size</label>
+                                <input name="Size" type="number" autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Type" required class="form-control Type" asp-items="Html.GetEnumSelectList<ePlotType>()">
+                                    <option selected="selected" value="">Select Plot Type</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <input name="Size" type="text" autocomplete="off" class="form-control fw-bold text-white" placeholder="Plot Number" readonly style="background-color:darkmagenta">
+                            </div>
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                               <textarea name="Description" class="form-control" rows="2" placeholder="Add plot description here..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Save</button>
+                    <button type="button" class="btn btn-danger" data-bs-dismiss="modal"><i class="fa fa-window-close"></i> Close</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addPlotModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="staticBackdropLabel">Register a Village Plot</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form role="form" method="post" asp-action="AddPlotPerWard" enctype="multipart/form-data">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select id="villageDropdown" class="form-control" name="VillageId" asp-items="@Model.Village">
+                                    <option value="">Select Village</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select id="municipalityDropdown" class="form-control">
+                                    <option value="">Select Municipality</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select id="wardDropdown" class="form-control" name="WardId">
+                                    <option value="">Select Ward</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Plot Size</label>
+                                <input name="Size" type="number" autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Type" required class="form-control Type" asp-items="Html.GetEnumSelectList<ePlotType>()">
+                                    <option selected="selected" value="">Select Plot Type</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <input name="Size" type="text" autocomplete="off" class="form-control fw-bold text-white" placeholder="Plot Number" readonly style="background-color:darkmagenta">
+                            </div>
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="input-group input-group-outline mb-3">
+                               <textarea name="Description" class="form-control" rows="2" placeholder="Add plot description here..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Save</button>
+                    <button type="button" class="btn btn-danger" data-bs-dismiss="modal"><i class="fa fa-window-close"></i> Close</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+<script>
+    $(document).ready(function () {
+        $('#villageDropdown').change(function () {
+            var villageId = $(this).val();
+
+            $('#municipalityDropdown')
+                .empty()
+                .append('<option value="">Select Municipality</option>');
+            $('#wardDropdown')
+                .empty()
+                .append('<option value="">Select Ward</option>');
+
+            if (villageId) {
+                $('#municipalityDropdown')
+                    .empty()
+                    .append('<option value="">Loading municipality...</option>');
+
+                $.get('/Municipality/GetMunicipalityByVillage', { villageId: villageId }, function (municipality) {
+                    $('#municipalityDropdown')
+                        .empty()
+                        .append('<option value="">Select Municipality</option>')
+                        .append($('<option>').val(municipality.id).text(municipality.name));
+                }).fail(function () {
+                    $('#municipalityDropdown')
+                        .empty()
+                        .append('<option value="">Error loading municipality</option>');
+                });
+            }
+        });
+        $('#municipalityDropdown').change(function () {
+            var municipalityId = $(this).val();
+
+            $('#wardDropdown')
+                .empty()
+                .append('<option value="">Select Ward</option>');
+
+            if (municipalityId) {
+                $('#wardDropdown')
+                    .empty()
+                    .append('<option value="">Loading wards...</option>');
+
+                $.get('/Ward/GetWardByMunicipality', { municipalityId: municipalityId }, function (wards) {
+                    $('#wardDropdown')
+                        .empty()
+                        .append('<option value="">Select Ward</option>');
+
+                    $.each(wards, function (i, ward) {
+                        $('#wardDropdown')
+                            .append($('<option>').val(ward.id).text(ward.description));
+                    });
+                }).fail(function () {
+                    $('#wardDropdown')
+                        .empty()
+                        .append('<option value="">Error loading wards</option>');
+                });
+            }
+        });
+    });
+</script>
+
+

@@ -47,7 +47,7 @@ namespace ForekBase.Application.Service.VillagePlotOccupant
         {
             Guard.AgainstNull(plotOccupantViewModel, nameof(plotOccupantViewModel));
 
-            var exists = await _context.PlotOccupants.DoesEntityExistAsync<PlotOccupant>(p => p.Id == plotOccupantViewModel.Id);
+            var exists = await _context.PlotOccupants.DoesEntityExistAsync<PlotOccupant>(po => po.CommunityMemberId == plotOccupantViewModel.CommunityMemberId && po.PlotId == plotOccupantViewModel.Id);
 
             if (exists)
             {

@@ -287,6 +287,8 @@ namespace ForekBase.Domain.Entities.Enums
         HawkerPermitRenewal,
         [Display(Name = "Emergency Management Services Fee")]
         EmergencyManagent,
+        [Display(Name = "Plot Transfer Fee")]
+        PlotTransferFee,
         General, Other
     }
     #endregion

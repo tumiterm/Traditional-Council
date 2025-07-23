@@ -195,6 +195,11 @@ namespace ForekBase.Infrastructure.Repository
         public IPlotOccupantsRepository PlotOccupants { get; private set; }
 
         /// <summary>
+        /// Gets the repository for PlotTransaction entities.
+        /// </summary>
+        public IPlotTransactionRepository PlotTransaction { get; private set; }
+
+        /// <summary>
         /// Gets the repository for Question entities.
         /// </summary>
         public IQuestionRepository Question { get; private set; }
@@ -280,6 +285,7 @@ namespace ForekBase.Infrastructure.Repository
             PlotDocument = new PlotDocumentRepository(_db);
             PlotHistory = new PlotHistoryRepository(_db);
             PlotOccupants = new PlotOccupantsRepository(_db);
+            PlotTransaction = new PlotTransactionRepository(_db);
         }
 
         /// <summary>

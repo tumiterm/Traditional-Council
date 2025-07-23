@@ -51,6 +51,11 @@ namespace ForekBase.Web.ViewModels
         /// Gets or sets the collection of  village to be used in selection controls.
         /// </summary>
         public IEnumerable<SelectListItem> Village { get; set; }
+
+        /// <summary>
+        /// Gets or sets the collection of  village plots to be used in selection controls.
+        /// </summary>
+        public IEnumerable<SelectListItem> Plot { get; set; }
         public SpazaHawkerViewModel SpazaHawkerViewModel { get; set; }
 
     }

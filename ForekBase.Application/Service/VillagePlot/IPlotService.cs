@@ -10,6 +10,7 @@ using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.ViewModels;
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 #endregion
 
@@ -63,5 +64,14 @@ namespace ForekBase.Application.Service.VillagePlot
         /// A task that represents the asynchronous operation. The task result contains the matching <see cref="PlotViewModel"/>, if found.
         /// </returns>
         Task<PlotViewModel> GetPlotByIdAsync(Guid Id);
+
+        /// <summary>
+        /// Asynchronously retrieves plots formatted for selection controls.
+        /// </summary>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>
+        /// A task that represents the asynchronous operation. The task result contains a collection of <see cref="SelectViewModel"/> instances.
+        /// </returns>
+        Task<IEnumerable<SelectViewModel>> GetPlotsForSelectAsync(CancellationToken cancellationToken = default);
     }
 }
