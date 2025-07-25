@@ -9,6 +9,7 @@
 using AutoMapper;
 using ForekBase.Application.Common.GuardClauses;
 using ForekBase.Application.Common.Interfaces;
+using ForekBase.Application.Common.Utility;
 using ForekBase.Application.Service.Community;
 using ForekBase.Application.Service.Finance;
 using ForekBase.Domain.Entities;
@@ -143,7 +144,7 @@ namespace ForekBase.Application.Service.VillagePlot
         {
             try
             {
-                var plots = await _context.Plot.GetAllAsync<Plot>();
+                var plots = await _context.Plot.GetAllAsync<Plot>(includes: "Village,CommunityMember,Ward,Transactions,Documents");
 
                 if (plots == null || !plots.Any())
                 {
@@ -166,7 +167,7 @@ namespace ForekBase.Application.Service.VillagePlot
 
             try
             {
-                var plot = await _context.Plot.GetEntityAsync<Plot>(p => p.Id == Id);
+                var plot = await _context.Plot.GetEntityAsync<Plot>(p => p.Id == Id, includes: "Village,CommunityMember,Ward,Transactions,Documents");
 
                 Guard.AgainstNull(plot, nameof(plot));
 
@@ -223,10 +224,10 @@ namespace ForekBase.Application.Service.VillagePlot
         /// </returns>
         public async Task<IEnumerable<SelectViewModel>> GetPlotsForSelectAsync(CancellationToken cancellationToken = default)
         {
-            return await _context.Plot.GetAllByAsync<Plot, SelectViewModel>(selector: p => new SelectViewModel
+            return await _context.Plot.GetAllByAsync<Plot, SelectViewModel>(p => p.Status == ePlotStatus.Vacant, selector: p => new SelectViewModel
             {
                 Id = p.Id,
-                DisplayText = p.PlotNumber
+                DisplayText = $"{p.PlotNumber} <<Ward {p.Ward.Number}>>: [{p.Status.GetDisplayName()}]"
             });
         }
 

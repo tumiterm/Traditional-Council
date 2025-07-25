@@ -18,7 +18,7 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// <summary>
         /// Defines the PlotHistory Primary Key
         /// </summary>
-        public Guid Id { get; set; }
+        public Guid Id { get; set; } = Guid.NewGuid();
 
         /// <summary>
         /// The plot this history entry is for.

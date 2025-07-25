@@ -16,6 +16,7 @@ using ForekBase.Domain.Entities.ViewModels;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using ForekBase.Domain.Entities.ViewModels.Events;
 using ForekBase.Application.Service.VillagePlot;
+using ForekBase.Application.Service.Community;
 #endregion
 
 namespace ForekBase.Web.Controllers.Handlers.VillagePlot
@@ -32,6 +33,7 @@ namespace ForekBase.Web.Controllers.Handlers.VillagePlot
         private readonly IPlotService _plotService;
         private readonly ILogger<CulturalEventController> _logger;
         private readonly IPlotOccupantService _plotOccupantService;
+        private readonly ICommunityMembersService _communityMembersService;
         #endregion
 
         /// <summary>
@@ -41,7 +43,7 @@ namespace ForekBase.Web.Controllers.Handlers.VillagePlot
         /// <param name="wardService">The ward operations service.</param>
         /// <param name="villageService">The village operations service.</param>
         /// <param name="municipalityService">The municipality operations service.</param>
-        public PlotController(IWardService wardService, IMunicipalityService municipalityService, IVillageService villageService, ILogger<CulturalEventController> logger, IPlotService plotService, IPlotOccupantService plotOccupantService)
+        public PlotController(IWardService wardService, IMunicipalityService municipalityService, IVillageService villageService, ILogger<CulturalEventController> logger, IPlotService plotService, IPlotOccupantService plotOccupantService, ICommunityMembersService communityMembersService)
         {
             _wardService = wardService ?? throw new ArgumentException(nameof(wardService));
             _municipalityService = municipalityService ?? throw new ArgumentException(nameof(municipalityService));
@@ -49,6 +51,7 @@ namespace ForekBase.Web.Controllers.Handlers.VillagePlot
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _plotService = plotService ?? throw new ArgumentNullException(nameof(plotService));
             _plotOccupantService = plotOccupantService ?? throw new ArgumentNullException(nameof(plotOccupantService));
+            _communityMembersService = communityMembersService ?? throw new ArgumentNullException(nameof(communityMembersService));
         }
 
         /// <summary>
@@ -64,6 +67,7 @@ namespace ForekBase.Web.Controllers.Handlers.VillagePlot
                     Municipalities = await GetSelectListAsync(_municipalityService.GetMunicipalitiesForSelectAsync(cancellationToken)),
                     Village = await GetSelectListAsync(_villageService.GetVillagesForSelectAsync(cancellationToken)),
                     Plot = await GetSelectListAsync(_plotService.GetPlotsForSelectAsync(cancellationToken)),
+                    CommunityMembers = await GetSelectListAsync(_communityMembersService.GetCommunityMembersForSelectAsync(cancellationToken)),
                 };
 
                 return View(model);

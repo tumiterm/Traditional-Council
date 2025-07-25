@@ -17,7 +17,7 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// <summary>
         /// Defines the Plot Primary Key
         /// </summary>
-        public Guid Id { get; set; }
+        public Guid Id { get; set; } = Guid.NewGuid();  
 
         /// <summary>
         /// The plot that this community member is associated with.

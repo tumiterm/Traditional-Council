@@ -168,12 +168,12 @@ namespace ForekBase.Domain.Entities
         public bool IsDeceased { get; set; } = false;
 
         #region IEntity
-        public string CreatedBy { get; set; }
-        public DateTime CreatedOn { get; set; }
-        public string ModifiedBy { get; set; }
-        public DateTime ModifiedOn { get; set; }
-        public bool IsActive { get; set; }
-        public string Version { get; set; }
+        public string CreatedBy { get; set; } = "System";
+        public DateTime CreatedOn { get; set; } = DateTime.UtcNow;
+        public string ModifiedBy { get; set; } = "System";
+        public DateTime ModifiedOn { get; set; } = DateTime.UtcNow;
+        public bool IsActive { get; set; } = true;
+        public string Version { get; set; } = "1.0.0";
 
         #endregion
     }

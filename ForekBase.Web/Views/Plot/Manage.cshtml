@@ -113,7 +113,7 @@
                                         <div class="irr-card">
                                             <div style="flex: 1 1 300px;">
                                                 <p><b>Plot Occupant Assignment:</b> Assign community member(s) to the plot.</p>
-                                                <button class="irr-btn mt-3">Assign</button>
+                                                <button type="button" data-bs-toggle="modal" data-bs-target="#addPlotOccupantModal" class="irr-btn mt-3">Assign</button>
                                             </div>
                                             <div>
                                                 <i class="fas fa-plus-circle irr-icon"></i>
@@ -275,69 +275,53 @@
     </div>
 </div>
 
-<div class="modal fade" id="addPlotModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
+<div class="modal fade" id="addPlotOccupantModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="staticBackdropLabel">Register a Village Plot</h5>
+                <h5 class="modal-title" id="staticBackdropLabel">Add Plot Occupant</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form role="form" method="post" asp-action="AddPlotPerWard" enctype="multipart/form-data">
+            <form role="form" method="post" asp-action="AssignPlotToMember">
                 <div class="modal-body">
                     <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-md-12">
                             <div class="input-group input-group-outline mb-3">
                                 <label class="form-label"></label>
-                                <select id="villageDropdown" class="form-control" name="VillageId" asp-items="@Model.Village">
-                                    <option value="">Select Village</option>
+                                <select required class="form-control" name="PlotOccupantViewModel.CommunityMemberId" asp-items="@Model.CommunityMembers">
+                                    <option value="">Select Community Member</option>
                                 </select>
                             </div>
                         </div>
 
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="input-group input-group-outline mb-3">
                                 <label class="form-label"></label>
-                                <select id="municipalityDropdown" class="form-control">
-                                    <option value="">Select Municipality</option>
+                                <select required class="form-control" name="PlotOccupantViewModel.PlotId" asp-items="@Model.Plot">
+                                    <option value="">Select Plot</option>
                                 </select>
                             </div>
                         </div>
 
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="input-group input-group-outline mb-3">
                                 <label class="form-label"></label>
-                                <select id="wardDropdown" class="form-control" name="WardId">
-                                    <option value="">Select Ward</option>
+                                <select required name="PlotOccupantViewModel.Role" class="form-control" asp-items="Html.GetEnumSelectList<ePlotOccupantRole>()">
+                                    <option selected="selected" value="">Select Role</option>
                                 </select>
                             </div>
                         </div>
 
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Plot Size</label>
-                                <input name="Size" type="number" autocomplete="off" class="form-control">
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select name="Type" required class="form-control Type" asp-items="Html.GetEnumSelectList<ePlotType>()">
-                                    <option selected="selected" value="">Select Plot Type</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <input name="Size" type="text" autocomplete="off" class="form-control fw-bold text-white" placeholder="Plot Number" readonly style="background-color:darkmagenta">
+                        <div class="col-md-6">
+                            <div class="input-group input-group-static mb-3">
+                                <label>Start Date</label>
+                                <input required name="PlotOccupantViewModel.StartDate" type="date" class="form-control" />
                             </div>
                         </div>
 
                         <div class="col-md-12">
                             <div class="input-group input-group-outline mb-3">
-                               <textarea name="Description" class="form-control" rows="2" placeholder="Add plot description here..."></textarea>
+                                <textarea name="PlotOccupantViewModel.Notes" class="form-control" rows="2" placeholder="Add any notes here..."></textarea>
                             </div>
                         </div>
                     </div>

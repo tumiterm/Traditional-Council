@@ -339,7 +339,7 @@ namespace ForekBase.Application.Service.Community
         /// </returns>
         public async Task<IEnumerable<SelectViewModel>> GetCommunityMembersForSelectAsync(CancellationToken cancellationToken = default)
         {
-            return await _context.CommunityMembers.GetAllByAsync<CommunityMember, SelectViewModel>(selector: cm => new SelectViewModel
+            return await _context.CommunityMembers.GetAllByAsync<CommunityMember, SelectViewModel>(cm => !cm.IsDeceased,selector: cm => new SelectViewModel
             {
                 Id = cm.Id,
                 DisplayText = $"{cm.Title} {cm.FullName} {cm.LastName}"
@@ -369,7 +369,8 @@ namespace ForekBase.Application.Service.Community
                 }
 
                 _mapper.Map(communityMemberViewModel, existingCommunityMember);
-                var member = await _context.ServiceProvider.UpdateEntityAsync(existingCommunityMember);
+                var member = await _context.CommunityMembers.UpdateEntityAsync(existingCommunityMember);
+                await _context.SaveChangesAsync();
 
                 if (member != null)
                 {

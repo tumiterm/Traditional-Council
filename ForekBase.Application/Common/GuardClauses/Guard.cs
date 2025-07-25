@@ -106,18 +106,39 @@ namespace ForekBase.Application.Common.GuardClauses
             }
         }
 
+        /// <summary>
+        /// Throws an InvalidOperationException if the specified condition is true.
+        /// </summary>
+        /// <param name="condition">The condition to evaluate. If true, an exception is thrown.</param>
+        /// <param name="message">The message to include in the thrown InvalidOperationException.</param>
+        /// <exception cref="InvalidOperationException">Thrown when the condition is true.</exception>
         public static void AgainstInvalidCondition(bool condition, string message)
         {
             if (condition)
                 throw new InvalidOperationException(message);
         }
 
+        /// <summary>
+        /// Validates that the provided enum value is defined within its enum type.
+        /// </summary>
+        /// <typeparam name="TEnum">The type of the enum to validate.</typeparam>
+        /// <param name="value">The enum value to check.</param>
+        /// <param name="paramName">The name of the parameter being validated, used in the exception message.</param>
+        /// <exception cref="ArgumentException">Thrown when the enum value is not defined in the specified enum type.</exception>
         public static void AgainstInvalidEnum<TEnum>(TEnum value, string paramName) where TEnum : struct, Enum
         {
             if (!Enum.IsDefined(typeof(TEnum), value))
                 throw new ArgumentException($"Invalid value for enum {typeof(TEnum).Name}.", paramName);
         }
 
+        /// <summary>
+        /// Checks for duplicate items in a collection based on a key selector function.
+        /// </summary>
+        /// <typeparam name="T">The type of items in the collection.</typeparam>
+        /// <param name="collection">The collection to check for duplicates.</param>
+        /// <param name="keySelector">A function to extract the key for each item to compare for duplicates.</param>
+        /// <param name="paramName">The name of the parameter being validated, used in the exception message.</param>
+        /// <exception cref="ArgumentException">Thrown when duplicate values are found in the collection.</exception>
         public static void AgainstDuplicate<T>(IEnumerable<T> collection, Func<T, object> keySelector, string paramName)
         {
             var duplicates = collection.GroupBy(keySelector).Where(g => g.Count() > 1).ToList();
