@@ -1,34 +1,151 @@
 ﻿@model IEnumerable<ForekBase.Domain.Entities.ViewModels.Projects.OpportunityViewModel>
 
+<style>
+    .bg-gradient-primary {
+        background: linear-gradient(135deg, #0d6efd 0%, #6610f2 100%);
+    }
+
+    .opportunity-card {
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+        border-radius: 15px;
+        overflow: hidden;
+        background: #fff;
+    }
+
+        .opportunity-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.2) !important;
+        }
+
+    .icon-box {
+        width: 50px;
+        height: 50px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 0.3s ease;
+    }
+
+    .opportunity-card:hover .icon-box {
+        transform: scale(1.1);
+    }
+
+    .card-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(13,110,253,0.1) 100%);
+        pointer-events: none;
+        transition: opacity 0.3s ease;
+    }
+
+    .opportunity-card:hover .card-overlay {
+        opacity: 0.5;
+    }
+
+    .btn-primary {
+        background: #0d6efd;
+        border: none;
+        transition: background 0.3s ease, transform 0.2s ease;
+    }
+
+        .btn-primary:hover {
+            background: #0a58ca;
+            transform: scale(1.05);
+        }
+
+    @@keyframes fadeInDown {
+        from {
+            opacity: 0;
+            transform: translateY(-20px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @@keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+</style>
 <div class="container-fluid py-2">
     <div class="row">
-        <div class="ms-3">
-            <h3 class="mb-0 h4 font-weight-bolder">Opportunities based on Village Projects</h3>
-            <p class="mb-4">
-                Keep your eye on the ball, new opportunities keep being added here.
-            </p>
-        </div>
-
-        @foreach(var opportunities in Model)
-        {
-            <div class="col-xl-4 col-sm-6 mb-xl-0 mb-4">
-                <div class="card">
-                    <div class="card-header p-2 ps-3">
-                        <div class="d-flex justify-content-between">
-                            <div>
-                                <p class="text-sm mb-0 text-capitalize">@opportunities.Name <span class="text-danger">(@opportunities.AvailableSlots openings)</span></p>
-                                <h4 class="mb-0">@opportunities.Duration Months</h4>
-                            </div>
-                            <div class="icon icon-md icon-shape bg-gradient-dark shadow-dark shadow text-center border-radius-lg">
-                                <i class="material-symbols-rounded opacity-10">person</i>
-                            </div>
-                        </div>
+        <div class="col-12">
+            <div class="card my-4">
+                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
+                        <h6 class="text-white text-capitalize ps-3">Available Opportunities</h6>
                     </div>
-                    <hr class="dark horizontal my-0">
-                    <div class="card-footer p-2 ps-3">
-                        <p class="mb-0 text-sm"><span class="text-danger font-weight-bolder">Closing Date:@opportunities.Deadline.ToShortDateString()</span></p>
+                </div>
+                <div class="card-body px-0 pb-2 m-2">
+                    <div class="row g-4">
+                        @foreach (var opportunity in Model)
+                        {
+                            <div class="col-xl-4 col-md-6">
+                                <div class="card border-0 shadow-lg h-100 overflow-hidden position-relative opportunity-card">
+                                    <div class="card-header p-4 bg-gradient-primary text-white border-0">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <div>
+                                                <p class="text-sm mb-2 text-capitalize fw-medium">
+                                                    @opportunity.Name
+                                                    <span class="badge bg-danger ms-2">@opportunity.AvailableSlots Openings</span>
+                                                </p>
+                                                <h4 class="mb-0 fw-bold">@opportunity.Duration Months</h4>
+                                            </div>
+                                            <div class="icon-box bg-white text-primary rounded-circle p-3 shadow-sm">
+                                                <i class="fa-solid fa-briefcase fa-lg"></i>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="card-body p-4 bg-white">
+                                        <p class="text-muted mb-3">
+                                            <i class="fa-solid fa-calendar-alt me-2 text-primary"></i>
+                                            @if (opportunity.Deadline >= DateTime.Today)
+                                            {
+                                                <span class="fw-bold text-danger">Closes On: @opportunity.Deadline.ToShortDateString()</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="fw-bold text-secondary">Closed On: @opportunity.Deadline.ToShortDateString()</span>
+                                            }
+                                        </p>
+
+                                        <p class="text-sm text-muted">
+                                            Join a transformative project and make an impact. Limited spots available!
+                                        </p>
+                                    </div>
+                                    <div class="card-footer p-4 bg-white border-0 text-center">
+                                        @if (opportunity.Deadline >= DateTime.Today)
+                                        {
+                                            <a href="#" class="btn btn-primary btn-lg fw-medium rounded-pill px-4 animate__animated animate__pulse animate__infinite">
+                                                Apply Now <i class="fa-solid fa-arrow-right ms-2"></i>
+                                            </a>
+                                        }else
+                                        {
+                                            <a href="#" class="btn btn-danger btn-lg fw-medium rounded-pill px-4 animate__animated animate__pulse animate__infinite">
+                                                Closed <i class="fa-solid fa-ban ms-2"></i>
+                                            </a>
+                                        }
+                                    </div>
+                                    <div class="card-overlay"></div>
+                                </div>
+                            </div>
+                        }
                     </div>
                 </div>
             </div>
-        }
+        </div>
     </div>
+</div>

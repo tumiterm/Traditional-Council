@@ -230,6 +230,12 @@ namespace ForekBase.Web.Controllers.Handlers.Community
             return File(pdf, "application/pdf", $"{certificate.DeceasedName}BurialCertificate.pdf");
         }
 
+        /// <summary>
+        /// Retrieves the burial certificate view.
+        /// </summary>
+        /// <returns>
+        /// An IActionResult that renders the burial certificate view with a new BurialCertificateViewModel.
+        /// </returns>
         public IActionResult GetBurialCertificate()
         {
             return View(new BurialCertificateViewModel());
@@ -385,6 +391,16 @@ namespace ForekBase.Web.Controllers.Handlers.Community
 
             return View(viewModel);
         }
+
+        /// <summary>
+        /// Generates and returns a PDF residence confirmation letter for a specified community member.
+        /// </summary>
+        /// <param name="id">The unique identifier (GUID) of the community member.</param>
+        /// <returns>
+        /// A FileStreamResult containing the generated PDF document, or an error if validation fails.
+        /// </returns>
+        /// <exception cref="ArgumentException">Thrown when the provided <paramref name="id"/> is an empty GUID.</exception>
+        /// <exception cref="ArgumentNullException">Thrown when the community member or village data is not found.</exception>
         public async Task<IActionResult> PrintMemberResidenceLetter(Guid id)
         {
             Guard.AgainstEmptyGuid(id, nameof(id));

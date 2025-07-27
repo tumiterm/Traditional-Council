@@ -121,6 +121,25 @@
                 </li>
 
                 <li class="nav-item">
+                    <a class="nav-link text-dark" data-bs-toggle="collapse" href="#providerConfigSubmenu" role="button" aria-expanded="false" aria-controls="providerConfigSubmenu">
+                        <i class="material-symbols-rounded opacity-5">table_view</i>
+                        <span class="nav-link-text ms-1">Service Providers</span>
+                    </a>
+                    <div class="collapse" id="providerConfigSubmenu">
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="AddServiceProvider" asp-controller="ServiceProvider">Add Provider</a>
+                            </li>
+                        </ul>
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="GetAllServiceProviders" asp-controller="ServiceProvider">View Providers</a>
+                            </li>
+                        </ul>
+                    </div>
+                </li>
+
+                <li class="nav-item">
                     <a class="nav-link text-dark" data-bs-toggle="collapse" href="#projectConfigSubmenu" role="button" aria-expanded="false" aria-controls="systemConfigSubmenu">
                         <i class="material-symbols-rounded opacity-5">table_view</i>
                         <span class="nav-link-text ms-1">Community Projects</span>
@@ -134,6 +153,11 @@
                         <ul class="nav flex-column ms-3">
                             <li class="nav-item">
                                 <a class="nav-link text-dark" asp-action="GetProjectSubcontractors" asp-controller="Project">Subcontractors</a>
+                            </li>
+                        </ul>
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="GetOpportunities" asp-controller="Project">Opportunities</a>
                             </li>
                         </ul>
                     </div>
@@ -163,7 +187,6 @@
                         
                     </div>
                 </li>
-
 
                 <li class="nav-item">
                     <a class="nav-link text-dark" asp-action="AssignMemberOpportunity" asp-controller="Project">
@@ -203,11 +226,22 @@
                 </li>
 
                 <li class="nav-item">
-                    <a class="nav-link text-dark" asp-action="Manage" asp-controller="Trade">
-                        <i class="material-symbols-rounded opacity-5">format_textdirection_r_to_l</i>
+                    <a class="nav-link text-dark" data-bs-toggle="collapse" href="#tradeConfigSubmenu" role="button" aria-expanded="false" aria-controls="tradeConfigSubmenu">
+                        <i class="material-symbols-rounded opacity-5">table_view</i>
                         <span class="nav-link-text ms-1">Trade Management</span>
                     </a>
+                    <div class="collapse" id="tradeConfigSubmenu">
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="Manage" asp-controller="Trade">Manage</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="SpazaHawkerList" asp-controller="Trade">View All</a>
+                            </li>
+                        </ul>
+                    </div>
                 </li>
+
 
                 <li class="nav-item">
                     <a class="nav-link text-dark" data-bs-toggle="collapse" href="#eventsConfigSubmenu" role="button" aria-expanded="false" aria-controls="eventsConfigSubmenu">
@@ -231,22 +265,48 @@
                     <h6 class="ps-4 ms-2 text-uppercase text-xs text-dark font-weight-bolder opacity-5">Additional</h6>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link text-dark" asp-action="PlotRegistration" asp-controller="Plot">
-                        <i class="material-symbols-rounded opacity-5">person</i>
+                    <a class="nav-link text-dark" data-bs-toggle="collapse" href="#plotConfigSubmenu" role="button" aria-expanded="false" aria-controls="eventsConfigSubmenu">
+                        <i class="material-symbols-rounded opacity-5">table_view</i>
                         <span class="nav-link-text ms-1">Plot Management</span>
                     </a>
+                    <div class="collapse" id="plotConfigSubmenu">
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="Manage" asp-controller="Plot">Manage</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="GetAllPlots" asp-controller="Plot">View All</a>
+                            </li>
+                        </ul>
+                    </div>
                 </li>
+
                 <li class="nav-item">
                     <a asp-controller="Dispute" asp-action="CreateDisputeCase" class="nav-link text-dark">
                         <i class="material-symbols-rounded opacity-5">login</i>
                         <span class="nav-link-text ms-1">Dispute Management</span>
                     </a>
                 </li>
+
                 <li class="nav-item">
-                    <a class="nav-link text-dark" asp-action="ConfigureVillageBurials" asp-controller="Cemetery">
-                        <i class="material-symbols-rounded opacity-5">assignment</i>
-                        <span class="nav-link-text ms-1">Burial Management</span>
+                    <a class="nav-link text-dark" data-bs-toggle="collapse" href="#cemeteryConfigSubmenu" role="button" aria-expanded="false" aria-controls="eventsConfigSubmenu">
+                        <i class="material-symbols-rounded opacity-5">table_view</i>
+                        <span class="nav-link-text ms-1">Cemetery Management</span>
                     </a>
+                    <div class="collapse" id="cemeteryConfigSubmenu">
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="ConfigureVillageBurials" asp-controller="Cemetery">
+                                    <span class="nav-link-text ms-1">Cemetery Management</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-action="GetAllBurialSites" asp-controller="BurialSite">
+                                    <span class="nav-link-text ms-1">Burial Sites</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
                 </li>
             </ul>
         </div>

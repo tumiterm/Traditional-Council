@@ -17,6 +17,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using ForekBase.Domain.Entities.Enums;
+using ForekBase.Application.Exceptions;
 #endregion
 
 namespace ForekBase.Application.Service.Burial
@@ -28,6 +30,7 @@ namespace ForekBase.Application.Service.Burial
     {
         #region Private Fields
         private readonly IUnitOfWork _context;
+        private readonly IBurialSiteService _burialSiteService;
         private readonly ILogger<DeathReportService> _logger;
         private readonly IMapper _mapper;
         #endregion
@@ -38,11 +41,12 @@ namespace ForekBase.Application.Service.Burial
         /// <param name="context">The database context.</param>
         /// <param name="logger">The logger instance.</param>
         /// <param name="mapper">The auto mapper instance.</param>
-        public DeathReportService(IUnitOfWork context, ILogger<DeathReportService> logger, IMapper mapper)
+        public DeathReportService(IUnitOfWork context, ILogger<DeathReportService> logger, IMapper mapper, IBurialSiteService burialSiteService)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
+            _burialSiteService = burialSiteService ?? throw new ArgumentNullException(nameof(burialSiteService));
         }
 
         /// <summary>
@@ -53,67 +57,65 @@ namespace ForekBase.Application.Service.Burial
         /// <exception cref="Exception">Thrown if an unexpected error occurs during the operation.</exception>
         public async Task<ValidationResponse> AddDeathReportAsync(DeathReportViewModel deathReportViewModel)
         {
-            Guard.AgainstNull(deathReportViewModel, nameof(deathReportViewModel));
-
-            var exists = await _context.DeathReport.DoesEntityExistAsync<DeathReport>(dr => dr.CommunityMemberId == deathReportViewModel.CommunityMemberId && dr.DateOfDeath == deathReportViewModel.DateOfDeath);
-
-            if (exists)
+            if (await DeathReportExistsAsync(deathReportViewModel.CommunityMemberId, deathReportViewModel.DateOfDeath))
             {
-                string errorMessage = "Death-Report with this community-member already flagged";
-                _logger.LogError(errorMessage);
+                const string errorMessage = "A death report for this community member on the specified date already exists.";
+                _logger.LogWarning(errorMessage);
                 return new ValidationResponse(errorMessage);
             }
 
             try
             {
-                Guid key = Guid.NewGuid();
-                var deathReport = new DeathReport
-                {
-                    Id = key,
-                    DateOfDeath = deathReportViewModel.DateOfDeath,
-                    CommunityMemberId = deathReportViewModel.CommunityMemberId,
-                    CommunityMember = deathReportViewModel.CommunityMember,
-                    Name = "DeathReport",
-                    Notes = deathReportViewModel.Notes,
-                    BurialRecord = new()
-                    {
-                        Id = Guid.NewGuid(),
-                        DeathReportId = key,
-                        BurialDate = deathReportViewModel.BurialDate,
-                        CeremonyDetails = deathReportViewModel.CeremonyDetails,
-                        BurialPreference = deathReportViewModel.BurialPreference,
-                        BurialSite = deathReportViewModel.BurialSite,   
-                        BurialSiteId = deathReportViewModel.BurialSiteId,
-                        BurialType = deathReportViewModel.BurialType,
-                        Name = "BurialRecord",
-                        ServiceProviders = deathReportViewModel.ServiceProviders,
-                        ServiceProvidersId = deathReportViewModel.ServiceProvidersId,
-                        DeathReport = deathReportViewModel.DeathReport,
-                    }
-                };
+                var deathReportId = Guid.NewGuid();
+                var deathReport = CreateDeathReportEntity(deathReportViewModel, deathReportId);
 
-                var results = await _context.DeathReport.CreateEntityAsync(deathReport);
-
+                await _context.DeathReport.CreateEntityAsync(deathReport);
                 var saveResult = await _context.SaveChangesAsync();
 
-                if (!saveResult.IsError)
+                _logger.LogInformation("Successfully created death report with ID {DeathReportId}", deathReportId);
+
+                // Update burial site status (if applicable) and keep reference to the burial site
+                BurialSiteViewModel? burialSite = null;
+                if (deathReportViewModel.BurialSiteId.HasValue)
                 {
-                    return new ValidationResponse();
+                    burialSite = await GetBurialSiteAsync(deathReportViewModel.BurialSiteId.Value);
+                    burialSite.BurialPlotStatus = eBurialPlotStatus.Reserved;
+                    await _burialSiteService.UpdateBurialSiteAsync(burialSite);
                 }
-                else
+
+                if (saveResult.IsError)
                 {
-                    string errorMessage = "Death-Report failed to save...";
+                    // Compensating action: revert burial site status if it was updated
+                    if (burialSite != null)
+                    {
+                        try
+                        {
+                            // Reuse the existing burialSite instance to avoid tracking conflicts
+                            burialSite.BurialPlotStatus = eBurialPlotStatus.Available;
+                            await _burialSiteService.UpdateBurialSiteAsync(burialSite);
+                            await _context.SaveChangesAsync();
+                        }
+                        catch (Exception revertEx)
+                        {
+                            _logger.LogError(revertEx, "Failed to revert burial site status for ID {BurialSiteId}", deathReportViewModel.BurialSiteId);
+                        }
+                    }
+
+                    const string errorMessage = "Failed to save death report.";
                     _logger.LogError(errorMessage);
                     return new ValidationResponse(errorMessage);
                 }
+
+
+                return new ValidationResponse();
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An error occurred while adding the Death-Report");
-                return new ValidationResponse("An error occurred while adding the Death-Report");
+                _logger.LogError(ex, "Failed to create death report for community member ID {CommunityMemberId}", deathReportViewModel.CommunityMemberId);
+                return new ValidationResponse("An error occurred while creating the death report.");
             }
         }
-
+    
         /// <summary>
         /// Asynchronously deletes a Death-Report from the database.
         /// </summary>
@@ -267,5 +269,103 @@ namespace ForekBase.Application.Service.Burial
             }
         }
 
+        /// <summary>
+        /// Asynchronously retrieves a burial site by its ID using a no-tracking query to avoid change tracking conflicts.
+        /// </summary>
+        /// <param name="id">The unique identifier of the burial site.</param>
+        /// <returns>A <see cref="BurialSiteViewModel"/> representing the burial site.</returns>
+        /// <exception cref="ArgumentException">Thrown when the ID is empty.</exception>
+        /// <exception cref="EntityNotFoundException">Thrown when the burial site is not found.</exception>
+        private async Task<BurialSiteViewModel> GetBurialSiteAsync(Guid id)
+        {
+            if (id == Guid.Empty)
+            {
+                throw new ArgumentException("Burial site ID cannot be empty.", nameof(id));
+            }
+
+            try
+            {
+                var burialSite = await _burialSiteService.GetBurialSiteByIdAsync(id);
+                if (burialSite == null)
+                {
+                    _logger.LogWarning("Burial site with ID {BurialSiteId} not found.", id);
+                    throw new EntityNotFoundException($"Burial site with ID {id} not found.");
+                }
+
+                return burialSite;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error retrieving burial site with ID {BurialSiteId}", id);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Checks if a death report already exists for the given community member and date.
+        /// </summary>
+        /// <param name="communityMemberId">The ID of the community member.</param>
+        /// <param name="dateOfDeath">The date of death.</param>
+        /// <returns>True if a death report exists, false otherwise.</returns>
+        private async Task<bool> DeathReportExistsAsync(Guid communityMemberId, DateTime dateOfDeath)
+        {
+            return await _context.DeathReport
+                .DoesEntityExistAsync<DeathReport>(dr =>
+                    dr.CommunityMemberId == communityMemberId &&
+                    dr.DateOfDeath.Date == dateOfDeath.Date);
+        }
+
+        /// <summary>
+        /// Creates a new death report entity from the provided view model.
+        /// </summary>
+        /// <param name="viewModel">The death report view model.</param>
+        /// <param name="deathReportId">The ID for the new death report.</param>
+        /// <returns>A configured <see cref="DeathReport"/> entity.</returns>
+        private DeathReport CreateDeathReportEntity(DeathReportViewModel viewModel, Guid deathReportId)
+        {
+            return new DeathReport
+            {
+                Id = deathReportId,
+                DateOfDeath = viewModel.DateOfDeath,
+                CommunityMemberId = viewModel.CommunityMemberId,
+                CommunityMember = viewModel.CommunityMember,
+                Name = "DeathReport",
+                Notes = viewModel.Notes,
+                BurialRecord = new BurialRecord
+                {
+                    Id = Guid.NewGuid(),
+                    DeathReportId = deathReportId,
+                    BurialDate = viewModel.BurialDate,
+                    CeremonyDetails = viewModel.CeremonyDetails,
+                    BurialPreference = viewModel.BurialPreference,
+                    BurialSite = viewModel.BurialSite,
+                    BurialSiteId = viewModel.BurialSiteId,
+                    BurialType = viewModel.BurialType,
+                    Name = "BurialRecord",
+                    ServiceProviders = viewModel.ServiceProviders,
+                    ServiceProvidersId = viewModel.ServiceProvidersId,
+                    DeathReport = viewModel.DeathReport
+                }
+            };
+        }
+
+        /// <summary>
+        /// Validates the death report view model.
+        /// </summary>
+        /// <param name="viewModel">The view model to validate.</param>
+        /// <exception cref="ArgumentException">Thrown when validation fails.</exception>
+        private void ValidateDeathReportViewModel(DeathReportViewModel viewModel)
+        {
+            if (viewModel.CommunityMemberId == Guid.Empty)
+                throw new ArgumentException("Community member ID cannot be empty.", nameof(viewModel.CommunityMemberId));
+
+            if (viewModel.DateOfDeath == default)
+                throw new ArgumentException("Date of death must be specified.", nameof(viewModel.DateOfDeath));
+
+            if (viewModel.BurialSiteId.HasValue && viewModel.BurialSiteId == Guid.Empty)
+                throw new ArgumentException("Burial site ID cannot be empty when specified.", nameof(viewModel.BurialSiteId));
+        }
     }
+
 }
+

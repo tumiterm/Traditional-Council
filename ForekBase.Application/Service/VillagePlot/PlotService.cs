@@ -144,7 +144,7 @@ namespace ForekBase.Application.Service.VillagePlot
         {
             try
             {
-                var plots = await _context.Plot.GetAllAsync<Plot>(includes: "Village,CommunityMember,Ward,Transactions,Documents");
+                var plots = await _context.Plot.GetAllAsync<Plot>(includes: "Village,CommunityMember,Ward,Transactions,Documents,History");
 
                 if (plots == null || !plots.Any())
                 {
@@ -167,7 +167,7 @@ namespace ForekBase.Application.Service.VillagePlot
 
             try
             {
-                var plot = await _context.Plot.GetEntityAsync<Plot>(p => p.Id == Id, includes: "Village,CommunityMember,Ward,Transactions,Documents");
+                var plot = await _context.Plot.GetEntityAsync<Plot>(p => p.Id == Id, includes: "Village,CommunityMember,Ward,Transactions,Documents,History");
 
                 Guard.AgainstNull(plot, nameof(plot));
 

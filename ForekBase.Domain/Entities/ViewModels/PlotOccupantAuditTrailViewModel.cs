@@ -15,5 +15,6 @@ namespace ForekBase.Domain.Entities.ViewModels
         public PlotOccupantViewModel PlotOccupantViewModel { get; set; }
         public PlotHistoryViewModel PlotHistoryViewModel { get; set; }
         public PlotTransactionViewModel PlotTransactionViewModel { get; set; }
+        public PlotViewModel PlotViewModel { get; set; }
     }
 }

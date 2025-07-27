@@ -60,6 +60,15 @@ namespace ForekBase.Application.Service.Community
             _logger = logger;
             _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
         }
+
+        /// <summary>
+        /// Asynchronously adds a new community member to the database.
+        /// </summary>
+        /// <param name="request">The view model containing the community member's details.</param>
+        /// <returns>
+        /// A <see cref="ValidationResponse"/> indicating the success or failure of the operation.
+        /// </returns>
+        /// <exception cref="Exception">Thrown when an unexpected error occurs during the operation.</exception>
         public async Task<ValidationResponse> AddCommunityMemberAsync(CommunityMemberViewModel request)
         {
             _logger.LogInformation("Adding new community member...");
@@ -175,10 +184,27 @@ namespace ForekBase.Application.Service.Community
                 return new ValidationResponse("An unexpected error occurred.");
             }
         }
+
+        /// <summary>
+        /// Deletes a community member by their unique identifier.
+        /// </summary>
+        /// <param name="id">The unique identifier (GUID) of the community member to delete.</param>
+        /// <returns>
+        /// A <see cref="Task{bool}"/> representing the asynchronous operation, indicating whether the deletion was successful.
+        /// </returns>
+        /// <exception cref="NotImplementedException">Thrown as the method is not yet implemented.</exception>
         public Task<bool> DeleteCommunityMemberAsync(Guid id)
         {
             throw new NotImplementedException();
         }
+
+        /// <summary>
+        /// Retrieves all community members who are not deceased, including their related contact details, qualifications, address, village, and ward.
+        /// </summary>
+        /// <returns>
+        /// A collection of <see cref="CommunityMemberViewModel"/> representing all active community members.
+        /// Returns an empty collection if no members are found.
+        /// </returns>
         public async Task<IEnumerable<CommunityMemberViewModel>> GetAllCommunityMembersAsync()
         {
             var members = await _context.CommunityMembers.GetAllAsync<CommunityMember>(filter: cm => !cm.IsDeceased, includes: "ContactDetails,Qualification,Address,Village,Ward");
@@ -225,6 +251,15 @@ namespace ForekBase.Application.Service.Community
             }).ToList();
 
         }
+
+        /// <summary>
+        /// Retrieves a community member by their unique identifier, including related contact details, qualifications, address, ward, and village.
+        /// </summary>
+        /// <param name="id">The unique identifier (GUID) of the community member.</param>
+        /// <returns>
+        /// A <see cref="CommunityMemberViewModel"/> representing the community member's details.
+        /// </returns>
+        /// <exception cref="ArgumentNullException">Thrown when the provided <paramref name="id"/> is an empty GUID.</exception>
         public async Task<CommunityMemberViewModel> GetCommunityMemberByIdAsync(Guid id)
         {
             if(id == Guid.Empty)
@@ -269,13 +304,23 @@ namespace ForekBase.Application.Service.Community
 
             return memberViewModel;
         }
+
+        /// <summary>
+        /// Retrieves a community member by their ID number, including related contact details, qualifications, address, ward, and village.
+        /// </summary>
+        /// <param name="idNumber">The ID number of the community member.</param>
+        /// <returns>
+        /// A <see cref="CommunityMemberViewModel"/> representing the community member's details.
+        /// </returns>
+        /// <exception cref="ArgumentNullException">Thrown when the <paramref name="idNumber"/> is null or empty.</exception>
+        /// <exception cref="Exception">Thrown when an unexpected error occurs during the operation.</exception>
         public async Task<CommunityMemberViewModel> GetCommunityMemberByIdNumberAsync(string idNumber)
         {
             Guard.AgainstNullOrEmpty(idNumber, nameof(idNumber));
 
             try
             {
-                var member = await _context.CommunityMembers.GetEntityAsync<CommunityMember>(cm => cm.IDNumber == idNumber, includes: "ContactDetails,Qualification,Address,Ward,Village");
+                var member = await _context.CommunityMembers.GetEntityAsync<CommunityMember>(cm => cm.IDNumber == idNumber, includes: "ContactDetails,Qualification,Address,Ward.Municipality,Village");
                 Guard.AgainstNull(member, nameof(member));
 
                 var getMember = _mapper.Map<CommunityMemberViewModel>(member);
@@ -313,6 +358,12 @@ namespace ForekBase.Application.Service.Community
             return contacts;
         }
 
+        /// <summary>
+        /// Asynchronously retrieves a collection of partial community member information, including name, last name, and ID.
+        /// </summary>
+        /// <returns>
+        /// A <see cref="Task{ICollection{CommunityMemberPartialViewModel}}"/> containing a collection of partial community member view models.
+        /// </returns>
         public async Task<ICollection<CommunityMemberPartialViewModel>> GetCommunityMembersPartialInfoAsync()
         {
             var contacts = await _context.CommunityMembers.GetAllByAsync<CommunityMember, CommunityMemberPartialViewModel>(

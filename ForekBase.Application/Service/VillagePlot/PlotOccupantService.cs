@@ -69,6 +69,14 @@ namespace ForekBase.Application.Service.VillagePlotOccupant
                     return new ValidationResponse(errorMessage);
                 }
 
+                Guard.AgainstInvalidEnum(plotOccupantViewModel.Role, nameof(plotOccupantViewModel.Role));
+
+                if(plotOccupantViewModel.Role == ePlotOccupantRole.Inherited)
+                {
+                    //not yet supported as i dont have a clear workaround this
+                    return new ValidationResponse("Functionality for 'Inheritance' not yet supported.");
+                }
+
                 var auditModel = await CreateAuditTrailModel(plotOccupantViewModel);
 
                 var plotOccupant = _mapper.Map<PlotOccupant>(plotOccupantViewModel);
@@ -165,7 +173,7 @@ namespace ForekBase.Application.Service.VillagePlotOccupant
         {
             try
             {
-                var plots = await _context.PlotOccupants.GetAllAsync<PlotOccupant>();
+                var plots = await _context.PlotOccupants.GetAllAsync<PlotOccupant>(includes: "Plot.Ward,CommunityMember");
 
                 if (plots == null || !plots.Any())
                 {

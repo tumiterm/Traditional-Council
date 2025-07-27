@@ -1,0 +1,309 @@
+﻿@model IEnumerable<ForekBase.Domain.Entities.ViewModels.PlotViewModel>
+@using ForekBase.Domain.Entities.Enums
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+   body {
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #333;
+        }
+        .table-container {
+            max-width: 1300px;
+            margin: 40px auto;
+            padding: 30px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 6px 25px rgba(0, 0, 0, 0.15);
+            border: 1px solid #dee2e6;
+        }
+        .filter-container {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+        .filter-container select, .filter-container input {
+            border-radius: 25px;
+            padding: 10px 20px;
+            border: 1px solid #ced4da;
+            transition: all 0.3s ease;
+        }
+        .filter-container select:focus, .filter-container input:focus {
+            border-color: #dc3545;
+            box-shadow: 0 0 8px rgba(220, 53, 69, 0.3);
+            outline: none;
+        }
+        .summary-card {
+            background: #dc3545;
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .summary-card i {
+            font-size: 1.5rem;
+        }
+        .table thead {
+            background: linear-gradient(to right, #dc3545, #c82333);
+            color: white;
+        }
+        .table th, .table td {
+            vertical-align: middle;
+            padding: 12px;
+        }
+        .table-hover tbody tr:hover {
+            background-color: #ffe5e7;
+            transition: background-color 0.2s;
+        }
+        .expandable-row {
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .expandable-row .fa-chevron-circle-right {
+            transition: transform 0.3s ease;
+            color: #dc3545;
+        }
+        .expandable-row.expanded .fa-chevron-circle-right {
+            transform: rotate(90deg);
+        }
+        .drilldown-content {
+            display: none;
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-top: 2px solid #dc3545;
+        }
+        .drilldown-content.show {
+            display: table-row !important;
+        }
+        .badge-status, .badge-type {
+            font-size: 0.85em;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-weight: 500;
+        }
+        .drilldown-content h6 {
+            color: #dc3545;
+            font-weight: 600;
+        }
+        .drilldown-content .nested-table {
+            width: 100%;
+            margin-top: 10px;
+            background: #fff;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+        }
+        .drilldown-content .nested-table th {
+            background: #f1f1f1;
+            color: #333;
+        }
+        .drilldown-content .no-data {
+            color: #6c757d;
+            font-style: italic;
+        }
+        @@media (max-width: 768px) {
+            .table-container {
+                padding: 15px;
+            }
+            .filter-container {
+                flex-direction: column;
+            }
+            .table, .nested-table {
+                font-size: 0.85em;
+            }
+            .summary-card {
+                font-size: 0.9em;
+            }
+        }
+    </style>
+</head>
+<body>
+        <div class="container table-container">
+            <div class="summary-card">
+                <i class="fas fa-chart-area"></i>
+                <div>
+                    <strong>Total Assigned Land:</strong>
+                    <span id="totalLand">0 m²</span>
+                    <span>(Ward: <span id="selectedWard">All</span>)</span>
+                </div>
+            </div>
+            <div class="filter-container">
+                <input type="text" id="searchInput" class="form-control" placeholder="Search by Community Member or Plot ID...">
+                <select id="wardFilter" class="form-select">
+                    <option value="">All Wards</option>
+                    @foreach (var ward in ViewBag.Wards ?? new List<string> { "Ward 1", "Ward 2", "Ward 3" })
+                    {
+                        <option value="@ward">@ward</option>
+                    }
+                </select>
+
+            <select id="typeFilter" name="Type" class="form-select" asp-items="Html.GetEnumSelectList<ePlotType>()">
+                        <option selected="selected" value="">Select Plot Type</option>
+                    </select>
+
+
+            </div>
+            <table class="table table-hover table-bordered">
+                <thead>
+                    <tr>
+                    <th scope="col" class="text-white"><i class="fas fa-expand-arrows-alt"></i></th>
+                    <th scope="col" class="text-white">Community Member</th>
+                    <th scope="col" class="text-white">Plot Number</th>
+                    <th scope="col" class="text-white">Ward</th>
+                    <th scope="col" class="text-white">Plot Type</th>
+                    <th scope="col" class="text-white">Plot Size</th>
+                    <th scope="col" class="text-white">Status</th>
+                    </tr>
+                </thead>
+                <tbody id="plotOccupantsTable">
+                    @foreach (var item in Model)
+                    {
+                        <tr class="expandable-row" data-ward="@item.Ward?.Number" data-type="@item.Type" data-size="@item.Size">
+                            <td class="expand-icon"><i class="fas fa-chevron-circle-right"></i></td>
+                            <td>
+                                @if (item.CommunityMember == null)
+                                {
+                                    <span class="text-danger">Needs Approval</span>
+                                }
+                                else
+                                {
+                                <span>@item.CommunityMember.Title</span> @item.CommunityMember.FullName <span>@item.CommunityMember.LastName</span>
+                                }
+                            </td>
+                            <td>@item.PlotNumber</td>
+                            <td>@item.Ward?.Number</td>
+                            <td><span class="badge badge-type bg-primary">@item.Type</span></td>
+                            <td>@item.Size m²</td>
+                            <td><span class="badge badge-status bg-success">@item.Status</span></td>
+                        </tr>
+                        <tr class="drilldown-content">
+                            <td colspan="7">
+                                <div>
+                                    <h6><i class="fas fa-history me-2"></i>Plot History</h6>
+                                    @if (item.History == null || !item.History.Any())
+                                    {
+                                        <p class="no-data">No history records available.</p>
+                                    }
+                                    else
+                                    {
+                                        <table class="nested-table table-sm">
+                                            <thead>
+                                                <tr>
+                                                    <th>Change Reason</th>
+                                                    <th>Timestamp</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (var history in item.History)
+                                                {
+                                                    <tr>
+                                                        <td>@history.ChangeReason</td>
+                                                        <td>@history.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    }
+                                    <h6><i class="fas fa-exchange-alt me-2"></i>Transaction Details</h6>
+                                    @if (item.Transactions == null || !item.Transactions.Any())
+                                    {
+                                        <p class="no-data">No transaction records available.</p>
+                                    }
+                                    else
+                                    {
+                                        <table class="nested-table table-sm">
+                                            <thead>
+                                                <tr>
+                                                    <th>Type</th>
+                                                    <th>Amount</th>
+                                                    <th>Transaction Date</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (var transaction in item.Transactions)
+                                                {
+                                                    <tr>
+                                                        <td>@transaction.Type</td>
+                                                        <td>@transaction.Amount?.ToString("C")</td>
+                                                        <td>@transaction.TransactionDate.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    <script>
+        document.querySelectorAll('.expandable-row, .expand-icon').forEach(element => {
+            element.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const row = element.closest('.expandable-row');
+                const drilldown = row.nextElementSibling;
+                const isExpanded = row.classList.toggle('expanded');
+                drilldown.classList.toggle('show', isExpanded);
+                console.log(`Toggled row: ${row.cells[2].textContent}, Expanded: ${isExpanded}`);
+            });
+        });
+
+        const searchInput = document.getElementById('searchInput');
+        const wardFilter = document.getElementById('wardFilter');
+        const typeFilter = document.getElementById('typeFilter');
+        const totalLandSpan = document.getElementById('totalLand');
+        const selectedWardSpan = document.getElementById('selectedWard');
+        const rows = document.querySelectorAll('#plotOccupantsTable .expandable-row');
+
+        function updateTable() {
+            const searchTerm = searchInput.value.toLowerCase();
+            const selectedWard = wardFilter.value;
+            const selectedType = typeFilter.value;
+
+            let totalLand = 0;
+
+            rows.forEach(row => {
+                const communityMember = row.cells[1].textContent.toLowerCase();
+                const plotId = row.cells[2].textContent.toLowerCase();
+                const ward = row.dataset.ward || '';
+                const type = row.dataset.type || '';
+                const size = parseFloat(row.dataset.size) || 0;
+                const drilldown = row.nextElementSibling;
+
+                const matchesSearch = communityMember.includes(searchTerm) || plotId.includes(searchTerm);
+                const matchesWard = !selectedWard || ward === selectedWard;
+                const matchesType = !selectedType || type === selectedType;
+
+                if (matchesSearch && matchesWard && matchesType) {
+                    row.style.display = '';
+                    drilldown.style.display = row.classList.contains('expanded') ? 'table-row' : 'none';
+                    if (selectedWard === ward || !selectedWard) {
+                        totalLand += size;
+                    }
+                } else {
+                    row.style.display = 'none';
+                    drilldown.style.display = 'none';
+                }
+            });
+
+            totalLandSpan.textContent = `${totalLand.toFixed(2)} m²`;
+            selectedWardSpan.textContent = selectedWard || 'All';
+        }
+
+        searchInput.addEventListener('input', updateTable);
+        wardFilter.addEventListener('change', updateTable);
+        typeFilter.addEventListener('change', updateTable);
+
+        updateTable();
+    </script>
+</body>
+</html>

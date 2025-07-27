@@ -79,6 +79,11 @@ namespace ForekBase.Domain.Entities
         /// </summary>
         public ICollection<PlotDocument> Documents { get; set; } = new List<PlotDocument>();
 
+        /// <summary>
+        /// Ownership History
+        /// </summary>
+        public ICollection<PlotHistory> History { get; set; } = new List<PlotHistory>();
+
         #region IEntity
 
         /// <summary>

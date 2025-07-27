@@ -174,6 +174,21 @@ namespace ForekBase.Domain.Entities.ViewModels.Community
         public Qualification Qualification { get; set; }
 
         /// <summary>
+        /// Gets or sets the Ward Navigation Property of the Municipality.
+        /// </summary>
+        public Municipality Municipality { get; set; }
+
+        /// <summary>
+        /// Gets or sets the Addres Navigation Property of the Community Member.
+        /// </summary>
+        public Address Address { get; set; }
+
+        /// <summary>
+        /// Gets or sets the Navigation Property of the Community Member.
+        /// </summary>
+        public ContactDetails ContactDetails { get; set; }
+
+        /// <summary>
         /// Indicates whether the community member is deceased.
         /// </summary>
         public bool IsDeceased { get; set; } = false;
