@@ -74,38 +74,12 @@ namespace ForekBase.Application.Service.Burial
 
                 _logger.LogInformation("Successfully created death report with ID {DeathReportId}", deathReportId);
 
-                // Update burial site status (if applicable) and keep reference to the burial site
-                BurialSiteViewModel? burialSite = null;
-                if (deathReportViewModel.BurialSiteId.HasValue)
-                {
-                    burialSite = await GetBurialSiteAsync(deathReportViewModel.BurialSiteId.Value);
-                    burialSite.BurialPlotStatus = eBurialPlotStatus.Reserved;
-                    await _burialSiteService.UpdateBurialSiteAsync(burialSite);
-                }
-
                 if (saveResult.IsError)
                 {
-                    // Compensating action: revert burial site status if it was updated
-                    if (burialSite != null)
-                    {
-                        try
-                        {
-                            // Reuse the existing burialSite instance to avoid tracking conflicts
-                            burialSite.BurialPlotStatus = eBurialPlotStatus.Available;
-                            await _burialSiteService.UpdateBurialSiteAsync(burialSite);
-                            await _context.SaveChangesAsync();
-                        }
-                        catch (Exception revertEx)
-                        {
-                            _logger.LogError(revertEx, "Failed to revert burial site status for ID {BurialSiteId}", deathReportViewModel.BurialSiteId);
-                        }
-                    }
-
-                    const string errorMessage = "Failed to save death report.";
+                     string errorMessage = $"Failed to save death report with ID {deathReportId}";
                     _logger.LogError(errorMessage);
                     return new ValidationResponse(errorMessage);
                 }
-
 
                 return new ValidationResponse();
             }

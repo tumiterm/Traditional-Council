@@ -233,6 +233,11 @@ namespace ForekBase.Infrastructure.Data
         /// </summary>
         public DbSet<PlotTransaction> PlotTransactions { get; set; }
 
+        /// <summary>
+        /// Represents the collection of the Beneficiary.
+        /// </summary>
+        public DbSet<Beneficiary> Beneficiary { get; set; }
+
         #endregion
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)

@@ -1,5 +1,11 @@
 ﻿@model ForekBase.Domain.Entities.ViewModels.TradCouncil.TraditionalCouncilViewModel
 
+@{
+    string imageSrc = string.IsNullOrEmpty(Model.Logo)
+     ? Url.Content("~/images/noimage.png")
+     : (Model.Logo.StartsWith("http") ? Model.Logo : Url.Content(Model.Logo));
+}
+
 <div class="container-fluid py-2">
     <div class="col-md-12 mt-4">
         <div class="card">
@@ -13,10 +19,7 @@
                 <div class="container py-5">
                     <div class="row mb-4">
                         <div class="col-md-3 text-center">
-                            <img src="@(string.IsNullOrEmpty(Model.Logo) ? Url.Content("~/images/noimage.png") : Model.Logo)"
-                                 alt="Council Logo"
-                                 class="img-fluid rounded-circle border shadow-sm"
-                                 style="width: 150px; height: 150px; object-fit: cover;" />
+                            <img src="~/Logos/@imageSrc" />
                         </div>
                         <div class="col-md-9 d-flex flex-column justify-content-center">
                             <h2 class="fw-bold">@Model.Name</h2>

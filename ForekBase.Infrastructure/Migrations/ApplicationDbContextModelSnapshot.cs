@@ -163,6 +163,92 @@ namespace ForekBase.Infrastructure.Migrations
                     b.ToTable("UserAccount", "Authentication");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.Beneficiary", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("CommunityMemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContactNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DateOfBirth")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("Gender")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IdNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("OtherNames")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal?>("PercentageShare")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("Relationship")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CommunityMemberId");
+
+                    b.ToTable("Beneficiaries", "MasterData");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.BurialRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -536,6 +622,9 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.Property<Guid?>("MunicipalityId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Occupation")
                         .HasColumnType("nvarchar(max)");
@@ -2633,6 +2722,17 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("Question");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.Beneficiary", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.CommunityMember", "CommunityMember")
+                        .WithMany("GetBeneficiaries")
+                        .HasForeignKey("CommunityMemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CommunityMember");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.BurialRecord", b =>
                 {
                     b.HasOne("ForekBase.Domain.Entities.BurialSite", "BurialSite")
@@ -2994,7 +3094,7 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasForeignKey("OwnerId");
 
                     b.HasOne("ForekBase.Domain.Entities.Plot", "Plot")
-                        .WithMany()
+                        .WithMany("History")
                         .HasForeignKey("PlotId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -3310,6 +3410,8 @@ namespace ForekBase.Infrastructure.Migrations
             modelBuilder.Entity("ForekBase.Domain.Entities.CommunityMember", b =>
                 {
                     b.Navigation("Children");
+
+                    b.Navigation("GetBeneficiaries");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.DeathReport", b =>
@@ -3342,6 +3444,8 @@ namespace ForekBase.Infrastructure.Migrations
             modelBuilder.Entity("ForekBase.Domain.Entities.Plot", b =>
                 {
                     b.Navigation("Documents");
+
+                    b.Navigation("History");
 
                     b.Navigation("Transactions");
                 });

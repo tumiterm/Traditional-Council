@@ -454,6 +454,22 @@ namespace ForekBase.Domain.Entities.Enums
     }
 
     #endregion
+    #region Relationship
+    public enum eRelationshipType
+    {
+        Unknown = 0,
+        Spouse = 1,
+        Child = 2,
+        Parent = 3,
+        Sibling = 4,
+        Friend = 5,
+        [Display(Name = "Legal Representative")]
+        LegalRepresentative = 6,
+        Organization = 7,
+        Other = 99
+    }
+
+    #endregion
     #region Role
     public enum eRole
     {
