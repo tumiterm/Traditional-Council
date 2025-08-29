@@ -97,6 +97,8 @@ namespace ForekBase.Web.Mappings
             CreateMap<PlotTransactionViewModel, PlotTransaction>().ReverseMap();
 
             CreateMap<CommunityMemberViewModel, CommunityMember>().ReverseMap(); 
+
+            CreateMap<BeneficiaryViewModel, Beneficiary>().ReverseMap(); 
         }
     }
 

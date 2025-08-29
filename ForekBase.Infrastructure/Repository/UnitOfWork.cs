@@ -45,6 +45,11 @@ namespace ForekBase.Infrastructure.Repository
         private readonly ApplicationDbContext _db;
 
         /// <summary>
+        /// Gets the repository for Beneficiary entities.
+        /// </summary>
+        public IBeneficiaryRepository Beneficiary { get; private set; }
+
+        /// <summary>
         /// Gets the repository for Burial Record entities.
         /// </summary>
         public IBurialRecordRepository BurialRecord { get; private set; }
@@ -286,6 +291,7 @@ namespace ForekBase.Infrastructure.Repository
             PlotHistory = new PlotHistoryRepository(_db);
             PlotOccupants = new PlotOccupantsRepository(_db);
             PlotTransaction = new PlotTransactionRepository(_db);
+            Beneficiary = new BeneficiaryRepository(_db);   
         }
 
         /// <summary>

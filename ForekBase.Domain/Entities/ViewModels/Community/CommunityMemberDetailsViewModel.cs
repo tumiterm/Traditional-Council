@@ -19,5 +19,6 @@ namespace ForekBase.Domain.Entities.ViewModels.Community
         public Guid CommunityMemberId { get; set; }
         public string FullName { get; set; }
         public List<CommunityMemberOpportunityViewModel> AssignedOpportunities { get; set; } = new();
+        public string? ProfileImageUrl { get; set; }    
     }
 }

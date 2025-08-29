@@ -1,0 +1,45 @@
+﻿// <copyright file="IBeneficiaryService.cs" company="Forek ICT Services">
+//     Copyright © Forek ICT Services.
+// </copyright>
+// Created By:      Itumeleng Oliphant - (on DESKTOP-72504AI)
+// Created Date:    23/Aug/2025 14:32 PM
+// Purpose:         Defines the IBeneficiaryService service
+
+#region Usings
+using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.ViewModels;
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+#endregion
+
+namespace ForekBase.Application.Service.Community
+{
+    /// <summary>
+    /// Defines the contract for beneficiary-related operations.
+    /// </summary>
+    public interface IBeneficiaryService
+    {
+        /// <summary>
+        /// Adds a new beneficiary to the system.
+        /// </summary>
+        Task<ValidationResponse> AddBeneficiaryAsync(BeneficiaryViewModel beneficiaryViewModel);
+
+        /// <summary>
+        /// Retrieves a beneficiary by their unique identifier.
+        /// </summary>
+        /// <param name="id">The unique identifier of the beneficiary.</param>
+        /// <returns>The beneficiary view model if found; otherwise, null.</returns>
+        Task<BeneficiaryViewModel> GetBeneficiaryByIdAsync(Guid id);
+
+        /// <summary>
+        /// Updates an existing beneficiary asynchronously.
+        /// </summary>
+        /// <param name="beneficiaryViewModel">The beneficiary view model containing updated beneficiary details.</param>
+        /// <returns>
+        /// A <see cref="ValidationResponse"/> indicating the result of the operation, including any validation errors.
+        /// </returns>
+        Task<ValidationResponse> UpdateBeneficiaryAsync(BeneficiaryViewModel beneficiaryViewModel);
+
+    }
+}

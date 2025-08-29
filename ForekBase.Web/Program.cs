@@ -96,6 +96,7 @@ builder.Services.AddScoped<IPlotHistoryService, PlotHistoryService>();
 builder.Services.AddScoped<IPlotOccupantService, PlotOccupantService>();
 builder.Services.AddScoped<IPlotDocumentService, PlotDocumentService>();
 builder.Services.AddScoped<IPlotTransactionService, PlotTransactionService>();
+builder.Services.AddScoped<IBeneficiaryService, BeneficiaryService>();
 builder.Services.AddAutoMapper(typeof(MappingProfiles));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();

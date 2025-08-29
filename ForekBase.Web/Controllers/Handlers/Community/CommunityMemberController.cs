@@ -161,7 +161,6 @@ namespace ForekBase.Web.Controllers.Handlers.Community
                 TempData["error"] = "An unexpected error occurred. Please try again later.";
                 return View(model);
             }
-
         }
 
         /// <summary>

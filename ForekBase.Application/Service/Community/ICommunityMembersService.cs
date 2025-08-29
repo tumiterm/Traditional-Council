@@ -1,4 +1,4 @@
-﻿// <copyright file="IVillage.cs" company="Forek ICT Services">
+﻿// <copyright file="ICommunityMembersService.cs" company="Forek ICT Services">
 //     Copyright © Forek ICT Services.
 // </copyright>
 // Created By:      Itumeleng Oliphant - (on DESKTOP-72504AI)

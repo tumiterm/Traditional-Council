@@ -14,13 +14,10 @@ using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities.ViewModels.Community;
-using ForekBase.Domain.Entities.ViewModels.Family;
-using ForekBase.Domain.Entities.ViewModels.Village;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 #endregion
@@ -77,6 +74,8 @@ namespace ForekBase.Application.Service.Community
             {
                 return new ValidationResponse("Input data is null");
             }
+
+            List<Beneficiary> beneficiaries = new();
 
             try
             {
@@ -159,7 +158,10 @@ namespace ForekBase.Application.Service.Community
                     },
                     WardId = request.WardId,
                     VillageId = request.VillageId,
-                };
+                    GetBeneficiaries = new List<Beneficiary>
+                    {
+                        new Beneficiary { FirstName = request.FullName, LastName = request.LastName } }
+                    };
 
                 var result = await _context.CommunityMembers.CreateEntityAsync(communityMember);
 
@@ -262,7 +264,7 @@ namespace ForekBase.Application.Service.Community
         /// <exception cref="ArgumentNullException">Thrown when the provided <paramref name="id"/> is an empty GUID.</exception>
         public async Task<CommunityMemberViewModel> GetCommunityMemberByIdAsync(Guid id)
         {
-            if(id == Guid.Empty)
+            if (id == Guid.Empty)
             {
                 throw new ArgumentNullException(nameof(id));
             }
@@ -283,7 +285,7 @@ namespace ForekBase.Application.Service.Community
                 HighSchoolName = member.Qualification.HighSchoolName,
                 HasPostMatricQualification = member.Qualification.HasPostMatricQualification,
                 DateOfBirth = member.DateOfBirth,
-                Email = member.ContactDetails.Email,    
+                Email = member.ContactDetails.Email,
                 PhoneNumber = member.ContactDetails.PrimaryCellphoneNumber,
                 HighestGradePassed = member.Qualification.HighestGradePassed,
                 IsDisabled = member.IsDisabled,
@@ -294,7 +296,7 @@ namespace ForekBase.Application.Service.Community
                 IsEmployed = member.IsEmployed,
                 QualificationId = member.QualificationId,
                 QualificationName = member.Qualification.Name,
-                IsForeigner = member.IsForeigner, 
+                IsForeigner = member.IsForeigner,
                 Ward = member.Ward,
                 WardId = member.WardId,
                 Village = member.Village,
@@ -390,11 +392,11 @@ namespace ForekBase.Application.Service.Community
         /// </returns>
         public async Task<IEnumerable<SelectViewModel>> GetCommunityMembersForSelectAsync(CancellationToken cancellationToken = default)
         {
-            return await _context.CommunityMembers.GetAllByAsync<CommunityMember, SelectViewModel>(cm => !cm.IsDeceased,selector: cm => new SelectViewModel
+            return await _context.CommunityMembers.GetAllByAsync<CommunityMember, SelectViewModel>(cm => !cm.IsDeceased, selector: cm => new SelectViewModel
             {
                 Id = cm.Id,
                 DisplayText = $"{cm.Title} {cm.FullName} {cm.LastName}"
-            });       
+            });
         }
 
         /// <summary>
@@ -406,7 +408,7 @@ namespace ForekBase.Application.Service.Community
         public async Task<ValidationResponse> UpdateCommunityMemberAsync(CommunityMemberViewModel communityMemberViewModel)
         {
             Guard.AgainstNull(communityMemberViewModel, nameof(communityMemberViewModel));
-            Guard.AgainstEmptyGuid(communityMemberViewModel.Id, nameof(communityMemberViewModel.Id));   
+            Guard.AgainstEmptyGuid(communityMemberViewModel.Id, nameof(communityMemberViewModel.Id));
 
             try
             {

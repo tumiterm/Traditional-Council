@@ -34,6 +34,11 @@ namespace ForekBase.Application.Common.Interfaces
     public interface IUnitOfWork
     {
         /// <summary>
+        /// Gets the repository for managing the beneficiary-related operations.
+        /// </summary>
+        IBeneficiaryRepository Beneficiary { get; }
+
+        /// <summary>
         /// Gets the repository for managing the BurialRecord-related operations.
         /// </summary>
         IBurialRecordRepository BurialRecord { get; }
