@@ -1,4 +1,5 @@
-﻿@model ForekBase.Domain.Entities.ViewModels.Community.CommunityMemberDetailsViewModel
+﻿@using ForekBase.Domain.Entities.Enums
+@model ForekBase.Domain.Entities.ViewModels.Community.CommunityMemberDetailsViewModel
 @using static ForekBase.Application.Common.Utility.ValidationHelper
 
 <style>
@@ -224,7 +225,7 @@
                                     </div>
                                     <h5 class="text-center fw-semibold text-dark mb-2">@Model.FullName</h5>
                                     <p class="text-center text-muted mb-4">[@Model.CommunityMember.Gender]</p>
-                                    <button class="btn btn-primary rounded-pill px-5 shadow-sm hover-scale"><i class="fa-solid fa-plus me-2"></i>Add Beneficiary</button>
+                                    <button class="btn btn-primary rounded-pill px-5 shadow-sm hover-scale" data-bs-toggle="modal" data-bs-target="#BeneficiaryBackdrop"><i class="fa-solid fa-plus me-2"></i>Add Beneficiary</button>
                                 </div>
                             </div>
                             <div class="col-lg-9 col-md-8">
@@ -376,6 +377,112 @@
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="BeneficiaryBackdrop" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="staticBackdropLabel">Add Beneficiary</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form asp-action="Register" asp-controller="Chief" method="post">
+                <div class="modal-body">
+                    <input name="CommunityMemberId" value="@Model.CommunityMemberId" hidden/>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Name</label>
+                                <input required name="FirstName" type="text" autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Surname</label>
+                                <input required name="LastName" autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Gender" required class="form-control Type" asp-items="Html.GetEnumSelectList<eGender>()">
+                                    <option selected="selected" value="">Select Gender</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Id Number</label>
+                                <input required name="IdNumber" type="number" autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-static mb-3">
+                                <label>Date of Birth</label>
+                                <input name="DateOfBirth" type="date" class="form-control" />
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label"></label>
+                                <select name="Relationship" required class="form-control Type" asp-items="Html.GetEnumSelectList<eRelationshipType>()">
+                                    <option selected="selected" value="">Select Relationship</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Percentage Share</label>
+                                <input required name="PercentageShare" type="number" autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Contact Number</label>
+                                <input required name="ContactNumber" type="number" autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Email</label>
+                                <input required name="ContactNumber" type="email" autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" name="IsPrimary" />
+                                <label class="form-check-label">Is Primary Beneficiary?</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-12">
+                        <div class="input-group input-group-outline mb-3">
+                            <div class="input-group input-group-outline mb-3">
+                                @*                                     <label class="form-label">About Village</label>
+                                    *@                                    <textarea name="Address" type="text" class="form-control" placeholder="Enter Address here..." style="text-wrap:normal" type="text"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-12">
+                        <div class="input-group input-group-outline mb-3">
+                            <div class="input-group input-group-outline mb-3">
+                                @*                                     <label class="form-label">About Village</label>
+                                    *@                                    <textarea name="Notes" type="text" class="form-control" placeholder="Enter Notes here..." style="text-wrap:normal" type="text"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Save</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 
 
 
