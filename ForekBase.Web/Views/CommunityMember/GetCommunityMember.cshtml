@@ -201,7 +201,7 @@
                             <div class="card-body text-center py-5">
                                 <div class="mx-auto mb-4 profile-image-container">
                                     <i class="fa-solid fa-user-circle text-white opacity-50" style="font-size: 100px;"></i>
-                                    <!-- Future Image: Replace with <img src="@Model.ProfileImageUrl" alt="Profile" class="img-fluid rounded-circle profile-image"> -->
+                                    <!-- Reminder TODO Image: Replace with <img src="@Model.ProfileImageUrl" alt="Profile" class="img-fluid rounded-circle profile-image"> -->
                                 </div>
                                 <p class="display-5 fw-semibold text-white mb-2">@Model.FullName</p>
                                 <p class="text-light opacity-75 mb-0">Passed on: @Model.CommunityMember.DateOfBirth.ToString("dd MMM yyyy")</p>
@@ -236,15 +236,15 @@
                                             <div class="col-md-6 col-lg-4">
                                                 <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
                                                     <div class="card-body p-3">
-                                                        <span class="text-danger fw-semibold d-block mb-1">Full Name</span>
-                                                        <span class="text-dark">@Model.FullName <small class="text-muted">[@Model.CommunityMember.Gender]</small></span>
+                                                        <span class="text-danger fw-bold d-block mb-1">Full Name</span>
+                                                        <span class="text-dark">@Model.FullName <small class="text-muted"> @Model.LastName</small></span>
                                                     </div>
                                                 </div>
                                             </div>
                                             <div class="col-md-6 col-lg-4">
                                                 <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
                                                     <div class="card-body p-3">
-                                                        <span class="text-danger fw-semibold d-block mb-1">Race</span>
+                                                        <span class="text-danger fw-bold d-block mb-1">Race</span>
                                                         <span class="text-dark">@GetEnumDisplayName(@Model.CommunityMember.Race)</span>
                                                     </div>
                                                 </div>
@@ -252,7 +252,7 @@
                                             <div class="col-md-6 col-lg-4">
                                                 <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
                                                     <div class="card-body p-3">
-                                                        <span class="text-danger fw-semibold d-block mb-1">ID Number</span>
+                                                        <span class="text-danger fw-bold d-block mb-1">ID Number</span>
                                                         <span class="text-dark">@Model.CommunityMember.IDNumber</span>
                                                     </div>
                                                 </div>
@@ -260,7 +260,7 @@
                                             <div class="col-md-6 col-lg-4">
                                                 <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
                                                     <div class="card-body p-3">
-                                                        <span class="text-danger fw-semibold d-block mb-1">High School</span>
+                                                        <span class="text-danger fw-bold d-block mb-1">High School</span>
                                                         <span class="text-dark">@Model.CommunityMember.HighSchoolName | @GetEnumDisplayName(@Model.CommunityMember.HighestGradePassed)</span>
                                                     </div>
                                                 </div>
@@ -268,20 +268,23 @@
                                             <div class="col-md-6 col-lg-4">
                                                 <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
                                                     <div class="card-body p-3">
-                                                        <span class="text-danger fw-semibold d-block mb-1">Post-Matric</span>
+                                                        <span class="text-danger fw-bold d-block mb-1">Post-Matric</span>
                                                         <span class="text-dark">@Model.CommunityMember.QualificationName</span>
                                                     </div>
                                                 </div>
                                             </div>
                                             <div class="col-md-6 col-lg-4">
-                                                <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
+                                                <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100 beneficiary-card"
+                                                     data-member-id="@Model.CommunityMemberId"
+                                                     role="button"
+                                                     tabindex="0"
+                                                     onkeydown="if(event.key === 'Enter') this.click();">
                                                     <div class="card-body p-3">
-                                                        <span class="text-danger fw-semibold d-block mb-1">Beneficiaries</span>
-                                                        <span class="text-dark">0</span>
+                                                        <span class="text-danger fw-bold d-block mb-1">Beneficiaries</span>
+                                                        <span class="text-dark"><span class="badge bg-danger">@Model.BeneficiaryCount</span></span>
                                                     </div>
                                                 </div>
                                             </div>
-
                                         </div>
                                     </div>
                                     <div class="col-12">
@@ -290,7 +293,7 @@
                                             <div class="col-md-6 col-lg-4">
                                                 <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
                                                     <div class="card-body p-3">
-                                                        <span class="text-danger fw-semibold d-block mb-1">Contact</span>
+                                                        <span class="text-danger fw-bold d-block mb-1">Contact</span>
                                                         <span class="text-dark">@Model.CommunityMember.ContactDetails.PrimaryCellphoneNumber | @Model.CommunityMember.ContactDetails.Email</span>
                                                     </div>
                                                 </div>
@@ -298,7 +301,7 @@
                                             <div class="col-md-6 col-lg-4">
                                                 <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
                                                     <div class="card-body p-3">
-                                                        <span class="text-danger fw-semibold d-block mb-1">Address</span>
+                                                        <span class="text-danger fw-bold d-block mb-1">Address</span>
                                                         <span class="text-dark">@Model.CommunityMember.Address.StreetLine, @Model.CommunityMember.Address.city, @Model.CommunityMember.Address.Province, @Model.CommunityMember.Address.PostalCode</span>
                                                     </div>
                                                 </div>
@@ -306,7 +309,7 @@
                                             <div class="col-md-6 col-lg-4">
                                                 <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
                                                     <div class="card-body p-3">
-                                                        <span class="text-danger fw-semibold d-block mb-1">Ward</span>
+                                                        <span class="text-danger fw-bold d-block mb-1">Ward</span>
                                                         <span class="text-dark">@Model.CommunityMember.Ward.Description</span>
                                                     </div>
                                                 </div>
@@ -314,7 +317,7 @@
                                             <div class="col-md-6 col-lg-4">
                                                 <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
                                                     <div class="card-body p-3">
-                                                        <span class="text-danger fw-semibold d-block mb-1">Municipality</span>
+                                                        <span class="text-danger fw-bold d-block mb-1">Municipality</span>
                                                         <span class="text-dark">@Model.CommunityMember.Ward.Municipality.Name</span>
                                                     </div>
                                                 </div>
@@ -322,7 +325,7 @@
                                             <div class="col-md-6 col-lg-4">
                                                 <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
                                                     <div class="card-body p-3">
-                                                        <span class="text-danger fw-semibold d-block mb-1">Proof of Residence</span>
+                                                        <span class="text-danger fw-bold d-block mb-1">Proof of Residence</span>
                                                         <span class="text-dark">
                                                             <a asp-action="PrintMemberResidenceLetter" asp-route-id="@Model.CommunityMemberId" class="text-primary hover-underline">
                                                                 <i class="fa-solid fa-download me-1"></i> Download
@@ -385,7 +388,7 @@
                 <h5 class="modal-title" id="staticBackdropLabel">Add Beneficiary</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form asp-action="Register" asp-controller="Chief" method="post">
+            <form asp-action="AddBeneficiary" asp-controller="Beneficiary" method="post">
                 <div class="modal-body">
                     <input name="CommunityMemberId" value="@Model.CommunityMemberId" hidden/>
                     <div class="row">
@@ -412,13 +415,13 @@
                         <div class="col-md-6">
                             <div class="input-group input-group-outline mb-3">
                                 <label class="form-label">Id Number</label>
-                                <input required name="IdNumber" type="number" autocomplete="off" class="form-control">
+                                <input required id="IdNumber" name="IdNumber" type="number" autocomplete="off" class="form-control">
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="input-group input-group-static mb-3">
                                 <label>Date of Birth</label>
-                                <input name="DateOfBirth" type="date" class="form-control" />
+                                <input name="DateOfBirth" id="Dob" type="date" readonly class="form-control" />
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -446,7 +449,7 @@
                         <div class="col-md-4">
                             <div class="input-group input-group-outline mb-3">
                                 <label class="form-label">Email</label>
-                                <input required name="ContactNumber" type="email" autocomplete="off" class="form-control">
+                                <input required name="Email" type="email" autocomplete="off" class="form-control">
                             </div>
                         </div>
 
@@ -473,6 +476,8 @@
                             </div>
                         </div>
                     </div>
+                    <span id="idError" style="color:red; display:none;">Invalid South African ID</span>
+
                 </div>
                 <div class="modal-footer">
                     <button type="submit" class="btn btn-primary">Save</button>
@@ -482,6 +487,125 @@
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="beneficiaryListModal" tabindex="-1" aria-labelledby="beneficiaryListModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="beneficiaryListModalLabel">Beneficiaries</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="beneficiaryListContent" class="row row-cols-1 row-cols-md-2 g-3">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+<script>
+       document.getElementById("IdNumber").addEventListener("input", function () {
+        const idNumber = this.value.trim();
+        const dobField = document.getElementById("Dob");
+        const errorField = document.getElementById("idError");
+
+        dobField.value = "";
+        errorField.style.display = "none";
+        errorField.textContent = ""; 
+
+        if (idNumber.length === 13 && /^\d+$/.test(idNumber)) {
+            const yy = parseInt(idNumber.substring(0, 2), 10);
+            const mm = parseInt(idNumber.substring(2, 4), 10);
+            const dd = parseInt(idNumber.substring(4, 6), 10);
+
+            if (mm < 1 || mm > 12) {
+                errorField.textContent = "Invalid month in ID number.";
+                errorField.style.display = "inline";
+                return;
+            }
+            if (dd < 1 || dd > 31) {
+                errorField.textContent = "Invalid day in ID number.";
+                errorField.style.display = "inline";
+                return;
+            }
+
+            const currentYear = new Date().getFullYear() % 100; 
+            const century = yy <= currentYear ? 2000 : 1900;
+            const year = century + yy;
+
+            const dob = new Date(year, mm - 1, dd);
+
+            if (
+                dob.getFullYear() === year &&
+                dob.getMonth() === mm - 1 &&
+                dob.getDate() === dd
+            ) {
+                const formattedDate = `${year}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+                dobField.value = formattedDate;
+            } else {
+                errorField.textContent = "Invalid date in ID number.";
+                errorField.style.display = "inline";
+            }
+        } else if (idNumber.length > 0) {
+            errorField.textContent = "ID number must be 13 digits.";
+            errorField.style.display = "inline";
+        }
+    });
+
+    $(document).ready(function () {
+            $('.beneficiary-card').click(function () {
+                var memberId = $(this).data('member-id');
+                var $modalContent = $('#beneficiaryListContent');
+
+                $.ajax({
+                    url: '@Url.Action("BeneficiaryList", "Beneficiary")',
+                    type: 'GET',
+                    data: { memberId: memberId },
+                    success: function (data) {
+                        $modalContent.empty(); // Clear previous content
+
+                        if (data.length === 0) {
+                            $modalContent.append('<p class="text-muted">No beneficiaries found for this member.</p>');
+                        } else {
+                            data.forEach(function (beneficiary) {
+                                var percentageClass = beneficiary.percentageShare > 50 ? 'text-danger' : 'text-primary';
+                                var cardHtml = `
+                                    <div class="col">
+                                        <div class="card h-100 border-0 shadow-sm">
+                                            <div class="card-body d-flex align-items-center">
+                                                <div class="me-3">
+                                                    <div class="rounded-circle bg-light d-flex align-items-center justify-content-center shadow-sm" style="width: 60px; height: 60px;">
+                                                        <i class="fas fa-user text-secondary" style="font-size: 24px;"></i>
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <h6 class="card-title mb-1 fw-bold">${beneficiary.name} ${beneficiary.lastName}</h6>
+                                                    <p class="card-text mb-0">
+                                                        <span class="${percentageClass} fw-bold">${beneficiary.percentageShare}%</span>
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>`;
+                                $modalContent.append(cardHtml);
+                            });
+                        }
+
+                        $('#beneficiaryListModal').modal('show');
+                    },
+                    error: function (xhr, status, error) {
+                        $modalContent.empty().append('<p class="text-danger">Error loading beneficiaries. Please try again.</p>');
+                        $('#beneficiaryListModal').modal('show');
+                    }
+                });
+            });
+        });
+
+</script>
 
 
 

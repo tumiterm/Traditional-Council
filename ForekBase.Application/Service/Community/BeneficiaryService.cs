@@ -14,9 +14,12 @@ using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Finance;
 using ForekBase.Domain.Entities.ViewModels;
+using ForekBase.Domain.Entities.ViewModels.Community;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 #endregion
 
@@ -31,6 +34,7 @@ namespace ForekBase.Application.Service.Community
         private readonly IUnitOfWork _context;
         private readonly ILogger<Beneficiary> _logger;
         private readonly IMapper _mapper;
+        private readonly ICommunityMembersService _communityMembersService;
         #endregion
 
         /// <summary>
@@ -39,11 +43,13 @@ namespace ForekBase.Application.Service.Community
         /// <param name="context">The database context.</param>
         /// <param name="logger">The logger instance.</param>
         /// <param name="mapper">The auto mapper instance.</param>
-        public BeneficiaryService(IUnitOfWork context, ILogger<Beneficiary> logger, IMapper mapper)
+        /// <param name="communityMembersService">The community member services.</param>
+        public BeneficiaryService(IUnitOfWork context, ILogger<Beneficiary> logger, IMapper mapper, ICommunityMembersService communityMembersService)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
+            _communityMembersService = communityMembersService ?? throw new ArgumentNullException(nameof(communityMembersService));
         }
 
         /// <summary>
@@ -55,19 +61,86 @@ namespace ForekBase.Application.Service.Community
         public async Task<ValidationResponse> AddBeneficiaryAsync(BeneficiaryViewModel beneficiaryViewModel)
         {
             Guard.AgainstNull(beneficiaryViewModel, nameof(beneficiaryViewModel));
+            Guard.AgainstEmptyGuid(beneficiaryViewModel.CommunityMemberId, nameof(beneficiaryViewModel.CommunityMemberId));
 
-            var exists = await _context.Beneficiary.DoesEntityExistAsync<Beneficiary>(b => b.IdNumber == beneficiaryViewModel.IdNumber);
+            #region keys
+            Guid AddressId = Guid.NewGuid();
+            Guid ContactId = Guid.NewGuid();
+            #endregion
 
-            if (exists)
+            if (string.IsNullOrWhiteSpace(beneficiaryViewModel.IdNumber) || !Regex.IsMatch(beneficiaryViewModel.IdNumber, @"^\d{13}$"))
             {
-                const string errorMessage = "This beneficiary is already registered and existing.";
-                _logger.LogError(errorMessage);
-                return new ValidationResponse(errorMessage);
+                _logger.LogWarning("Invalid IdNumber format: {IdNumber}", beneficiaryViewModel.IdNumber);
+                return new ValidationResponse("Invalid ID number.");
+            }
+
+            if (beneficiaryViewModel.PercentageShare <= 0 || beneficiaryViewModel.PercentageShare > 100)
+            {
+                _logger.LogWarning("Invalid percentage share: {PercentageShare}", beneficiaryViewModel.PercentageShare);
+                return new ValidationResponse("Percentage share must be between 1 and 100.");
             }
 
             try
             {
-                var beneficiary = _mapper.Map<Beneficiary>(beneficiaryViewModel);
+                var mainMember = await _communityMembersService.GetCommunityMemberByIdAsync(beneficiaryViewModel.CommunityMemberId);
+                if (mainMember == null)
+                {
+                    _logger.LogWarning("Community member with ID {CommunityMemberId} not found.", beneficiaryViewModel.CommunityMemberId);
+                    return new ValidationResponse("Community member does not exist.");
+                }
+
+                if (mainMember.IDNumber == beneficiaryViewModel.IdNumber)
+                {
+                    _logger.LogWarning("Beneficiary IdNumber {IdNumber} matches main member's IdNumber for CommunityMemberId {CommunityMemberId}.",
+                        beneficiaryViewModel.IdNumber, beneficiaryViewModel.CommunityMemberId);
+                    return new ValidationResponse("A community member cannot be their own beneficiary.");
+                }
+
+                var exists = await _context.Beneficiary.DoesEntityExistAsync<Beneficiary>(b => b.IdNumber == beneficiaryViewModel.IdNumber);
+
+                if (exists)
+                {
+                     string errorMessage = $"Beneficiary with IdNumber {beneficiaryViewModel.IdNumber} already exists.";
+                    _logger.LogWarning(errorMessage);
+                    return new ValidationResponse(errorMessage);
+                }
+
+                var beneficiary = new Beneficiary
+                {
+                    DateOfBirth = beneficiaryViewModel.DateOfBirth,
+                    IdNumber = beneficiaryViewModel.IdNumber,
+                    Notes = beneficiaryViewModel.Notes,
+                    FirstName = beneficiaryViewModel.FirstName,
+                    LastName = beneficiaryViewModel.LastName,
+                    Gender = beneficiaryViewModel.Gender,
+                    PercentageShare = beneficiaryViewModel.PercentageShare,
+                    CommunityMemberId = beneficiaryViewModel.CommunityMemberId,
+                    IsPrimary = beneficiaryViewModel.IsPrimary,
+                    Relationship = beneficiaryViewModel.Relationship,
+                    ContactId = ContactId,
+                    AddressId = AddressId,
+                    Address = new Address
+                    {
+                        StreetLine = beneficiaryViewModel.Address,
+                        AddressType = Domain.Entities.Enums.eAddressType.Residential,
+                        Id = AddressId
+                    },
+                    Contact = new()
+                    {
+                        PhoneNumber = beneficiaryViewModel.ContactNumber,
+                        Email = beneficiaryViewModel.Email,
+                        SocialMediaHandle = null,
+                        Website = null,
+                        Id = ContactId
+                    },
+                    OtherNames = "N/A"
+                };
+
+                if (beneficiary == null)
+                {
+                    _logger.LogError("Failed to map BeneficiaryViewModel to Beneficiary entity.");
+                    return new ValidationResponse("Failed to process beneficiary data.");
+                }
 
                 var results = await _context.Beneficiary.CreateEntityAsync(beneficiary);
 
@@ -79,14 +152,20 @@ namespace ForekBase.Application.Service.Community
                 }
                 else
                 {
-                    string errorMessage = "Failed to save the beneficiary";
-                    _logger.LogError(errorMessage);
+                    string errorMessage = $"Failed to save beneficiary with IdNumber {beneficiary.IdNumber}.";
+                    _logger.LogWarning(errorMessage);
                     return new ValidationResponse(errorMessage);
                 }
             }
+            catch (DbUpdateException ex)
+            {
+                _logger.LogError(ex, "Unexpected error occurred while adding beneficiary with IdNumber {IdNumber}.", beneficiaryViewModel.IdNumber);
+                return new ValidationResponse("An unexpected error occurred while processing the request.");
+            }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An error occurred while adding the beneficiary.");
+                _logger.LogError(ex, "Unexpected error in AddBeneficiaryAsync for CommunityMemberId {CommunityMemberId}.",
+                    beneficiaryViewModel.CommunityMemberId);
                 return new ValidationResponse("An unexpected error occurred while processing the request.");
             }
         }
@@ -113,6 +192,53 @@ namespace ForekBase.Application.Service.Community
             catch (Exception ex)
             {
                 _logger.LogError(ex, "An error occurred while retrieving the beneficiary");
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Retrieves all beneficiaries associated with a main member.
+        /// </summary>
+        /// <param name="mainMemberId">The ID of the main community member.</param>
+        /// <returns>A collection of BeneficiaryViewModel objects.</returns>
+        /// <exception cref="ArgumentException">Thrown when mainMemberId is empty.</exception>
+        /// <exception cref="KeyNotFoundException">Thrown when the main member does not exist.</exception>
+        /// <exception cref="InvalidOperationException">Thrown when mapping fails.</exception>
+        public async Task<ICollection<BeneficiaryViewModel>> GetBeneficiariesByMainMemberIdAsync(Guid mainMemberId)
+        {
+            if (mainMemberId == Guid.Empty)
+            {
+                _logger.LogWarning("GetBeneficiariesByMainMemberIdAsync called with empty mainMemberId.");
+                throw new ArgumentException("Main member ID cannot be empty.", nameof(mainMemberId));
+            }
+
+            try
+            {
+                var mainMemberExists = await _communityMembersService.GetCommunityMemberByIdAsync(mainMemberId);
+                if (mainMemberExists == null)
+                {
+                    _logger.LogWarning("Community member with ID {MainMemberId} not found.", mainMemberId);
+                    throw new KeyNotFoundException($"Community member with ID {mainMemberId} does not exist.");
+                }
+
+
+                var beneficiaries = await _context.Beneficiary.GetAllAsync<Beneficiary>(bn => bn.CommunityMemberId == mainMemberId);
+
+                // Map to view models
+                var beneficiaryViewModels = _mapper.Map<ICollection<BeneficiaryViewModel>>(beneficiaries);
+                if (beneficiaryViewModels == null)
+                {
+                    _logger.LogError("Failed to map Beneficiaries to BeneficiaryViewModels for MainMemberId {MainMemberId}.", mainMemberId);
+                    throw new InvalidOperationException("Failed to map beneficiaries to view models.");
+                }
+
+                _logger.LogInformation("Successfully retrieved {Count} beneficiaries for MainMemberId {MainMemberId}.",
+                    beneficiaryViewModels.Count, mainMemberId);
+                return beneficiaryViewModels;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unexpected error occurred while retrieving beneficiaries for MainMemberId {MainMemberId}.", mainMemberId);
                 throw;
             }
         }

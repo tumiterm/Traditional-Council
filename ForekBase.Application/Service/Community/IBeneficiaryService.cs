@@ -41,5 +41,11 @@ namespace ForekBase.Application.Service.Community
         /// </returns>
         Task<ValidationResponse> UpdateBeneficiaryAsync(BeneficiaryViewModel beneficiaryViewModel);
 
+        /// <summary>
+        /// Retrieves all beneficiaries associated with a main member.
+        /// </summary>
+        /// <param name="mainMemberId">The ID of the main community member.</param>
+        Task<ICollection<BeneficiaryViewModel>> GetBeneficiariesByMainMemberIdAsync(Guid mainMemberId);
+
     }
 }

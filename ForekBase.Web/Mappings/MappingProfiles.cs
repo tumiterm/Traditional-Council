@@ -98,7 +98,10 @@ namespace ForekBase.Web.Mappings
 
             CreateMap<CommunityMemberViewModel, CommunityMember>().ReverseMap(); 
 
-            CreateMap<BeneficiaryViewModel, Beneficiary>().ReverseMap(); 
+            CreateMap<BeneficiaryViewModel, Beneficiary>().ReverseMap();
+
+            CreateMap<ICollection<BeneficiaryViewModel>, Beneficiary>().ReverseMap();
+
         }
     }
 

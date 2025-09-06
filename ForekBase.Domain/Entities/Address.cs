@@ -28,7 +28,7 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Gets or sets the unique identifier for the address.
         /// </summary>
-        public Guid Id { get; set; }
+        public Guid Id { get; set; } = Guid.NewGuid();
 
         /// <summary>
         /// Gets or sets the postal code of the address.
@@ -54,7 +54,6 @@ namespace ForekBase.Domain.Entities
         /// Gets or sets the city of the address. This field is optional.
         /// </summary>
         public string? city { get; set; }
-
 
         #region IEntity
 

@@ -32,7 +32,7 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Primary key for the Beneficiary record.
         /// </summary>
-        public Guid Id { get; set; }
+        public Guid Id { get; set; } = Guid.NewGuid();  
 
         /// <summary>
         /// Foreign key referencing the <see cref="CommunityMember"/> that this beneficiary belongs to.
@@ -110,6 +110,18 @@ namespace ForekBase.Domain.Entities
         /// Gets or sets the contact details of the beneficiary
         /// </summary>
         public Contact Contact { get; set; }
+
+        /// <summary>
+        /// Gets or sets the unique identifier of the associated contact.
+        /// This links the beneficiary to a person or organization record.
+        /// </summary>
+        public Guid? ContactId { get; set; }
+
+        /// <summary>
+        /// Gets or sets the unique identifier of the associated address.
+        /// This links the beneficiary to a specific address record.
+        /// </summary>
+        public Guid? AddressId { get; set; }
 
         /// <summary>
         /// Optional national id or passport number for identity verification.

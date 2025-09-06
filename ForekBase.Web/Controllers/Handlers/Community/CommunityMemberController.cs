@@ -52,6 +52,7 @@ namespace ForekBase.Web.Controllers.Handlers.Community
         private readonly IDeathReportService _deathReportService;
         private readonly IBurialSiteService _burialSiteService;
         private readonly IServiceProviderService _serviceProviderService;
+        private readonly IBeneficiaryService _beneficiaryService;
         #endregion
 
         /// <summary>
@@ -60,7 +61,7 @@ namespace ForekBase.Web.Controllers.Handlers.Community
         /// <param name="context">Service for managing community members-related operations.</param>
         /// <param name="contextAccessor">Provides access to the current HTTP context.</param>
         /// <param name="logger">Logger instance for logging family controller events.</param>
-        public CommunityMemberController(ICommunityMembersService context, IHttpContextAccessor contextAccessor, ILogger<CommunityMemberController> logger, IWardService wardService, IVillageService villageService, ICommunityMemberOpportunityService communityMemberOpportunityService, IPdfService pdfService, ITraditionalCouncilService traditionalCouncilService, IProjectService projectService, IDeathReportService deathReportService, IBurialSiteService burialSiteService, IServiceProviderService serviceProviderService)
+        public CommunityMemberController(ICommunityMembersService context, IHttpContextAccessor contextAccessor, ILogger<CommunityMemberController> logger, IWardService wardService, IVillageService villageService, ICommunityMemberOpportunityService communityMemberOpportunityService, IPdfService pdfService, ITraditionalCouncilService traditionalCouncilService, IProjectService projectService, IDeathReportService deathReportService, IBurialSiteService burialSiteService, IServiceProviderService serviceProviderService, IBeneficiaryService beneficiaryService)
         {
             _context = context;
             _contextAccessor = contextAccessor;
@@ -74,6 +75,7 @@ namespace ForekBase.Web.Controllers.Handlers.Community
             _deathReportService = deathReportService;
             _burialSiteService = burialSiteService;
             _serviceProviderService = serviceProviderService;
+            _beneficiaryService = beneficiaryService;
         }
 
         /// <summary>
@@ -377,15 +379,18 @@ namespace ForekBase.Web.Controllers.Handlers.Community
 
             Guard.AgainstNull(member, nameof(member));
 
-            var assignedOpportunities = await _communityMemberOpportunityService
-                .GetOpportunityByCommunityMemberIdAsync(member.Id);
+            var assignedOpportunities = await _communityMemberOpportunityService.GetOpportunityByCommunityMemberIdAsync(member.Id);
+            var beneficiaries = await _beneficiaryService.GetBeneficiariesByMainMemberIdAsync(member.Id);
 
             var viewModel = new CommunityMemberDetailsViewModel
             {
                 CommunityMember = member,
                 AssignedOpportunities = assignedOpportunities,
                 CommunityMemberId = member.Id,
-                FullName = member.FullName
+                FullName = member.FullName,
+                LastName = member.LastName,
+                BeneficiaryCount = beneficiaries.Count(),
+                Beneficiaries = beneficiaries
             };
 
             return View(viewModel);

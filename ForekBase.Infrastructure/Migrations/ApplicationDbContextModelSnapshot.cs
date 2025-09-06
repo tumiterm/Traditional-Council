@@ -169,16 +169,14 @@ namespace ForekBase.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("Address")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                    b.Property<Guid?>("AddressId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("CommunityMemberId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("ContactNumber")
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
+                    b.Property<Guid?>("ContactId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("CreatedBy")
                         .IsRequired()
@@ -189,10 +187,6 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.Property<DateTime?>("DateOfBirth")
                         .HasColumnType("datetime2");
-
-                    b.Property<string>("Email")
-                        .HasMaxLength(254)
-                        .HasColumnType("nvarchar(254)");
 
                     b.Property<string>("FirstName")
                         .IsRequired()
@@ -244,7 +238,11 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AddressId");
+
                     b.HasIndex("CommunityMemberId");
+
+                    b.HasIndex("ContactId");
 
                     b.ToTable("Beneficiaries", "MasterData");
                 });
@@ -2724,13 +2722,25 @@ namespace ForekBase.Infrastructure.Migrations
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Beneficiary", b =>
                 {
+                    b.HasOne("ForekBase.Domain.Entities.Address", "Address")
+                        .WithMany()
+                        .HasForeignKey("AddressId");
+
                     b.HasOne("ForekBase.Domain.Entities.CommunityMember", "CommunityMember")
                         .WithMany("GetBeneficiaries")
                         .HasForeignKey("CommunityMemberId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("ForekBase.Domain.Entities.Contact", "Contact")
+                        .WithMany()
+                        .HasForeignKey("ContactId");
+
+                    b.Navigation("Address");
+
                     b.Navigation("CommunityMember");
+
+                    b.Navigation("Contact");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.BurialRecord", b =>

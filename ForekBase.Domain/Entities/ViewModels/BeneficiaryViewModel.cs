@@ -18,7 +18,7 @@ namespace ForekBase.Domain.Entities.ViewModels
     /// </summary>
     /// <remarks>
     /// The ViewModel omits navigation objects to keep the payload light for UI binding
-    /// and includes additional UI-friendly properties such as <see cref="FullName"/>.
+    /// and includes additional UI-friendly properties such as <see cref="FirstName"/>.
     /// </remarks>
     public record BeneficiaryViewModel
     {
@@ -111,6 +111,5 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// </summary>
         [MaxLength(2000, ErrorMessage = "Notes cannot exceed 2000 characters.")]
         public string? Notes { get; set; }
-
     }
 }

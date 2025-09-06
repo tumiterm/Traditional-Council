@@ -15,6 +15,9 @@ using System.Linq;
 
 namespace ForekBase.Domain.Entities.ViewModels
 {
+    /// <summary>
+    /// Represents a village senior traditional leader.
+    /// </summary>
     public record ChiefViewModel
     {
         /// <summary>
