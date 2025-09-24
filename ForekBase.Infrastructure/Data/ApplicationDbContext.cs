@@ -11,6 +11,7 @@ using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Authentication;
 using ForekBase.Domain.Entities.Events;
 using ForekBase.Domain.Entities.Finance;
+using ForekBase.Domain.Entities.Permissions;
 using ForekBase.Domain.Entities.Trading;
 using Microsoft.EntityFrameworkCore;
 #endregion
@@ -238,6 +239,25 @@ namespace ForekBase.Infrastructure.Data
         /// </summary>
         public DbSet<Beneficiary> Beneficiary { get; set; }
 
+        /// <summary>
+        /// Represents the collection of user roles.
+        /// </summary>
+        public DbSet<Role> Role { get; set; }
+
+        /// <summary>
+        /// Represents the collection of the user role mappings.
+        /// </summary>
+        public DbSet<UserRole> UserRole { get; set; }
+
+        /// <summary>
+        /// Represents the controllers and its corresponding actions.
+        /// </summary>
+        public DbSet<ControllerAction> ControllerAction { get; set; }
+
+        /// <summary>
+        /// Represents the collection of role permissions.
+        /// </summary>
+        public DbSet<RolePermission> RolePermission { get; set; }
         #endregion
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)

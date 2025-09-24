@@ -1,0 +1,107 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Notification Module</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f9fafb;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .card {
+            border: none;
+            border-radius: 1rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+
+        .btn-check:checked + .btn {
+            box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="card p-4">
+                    <h4 class="mb-4 text-center fw-bold">📢 Send Notification</h4>
+                    <label class="form-label fw-semibold">Who to Notify</label>
+                    <div class="btn-group w-100 mb-4" role="group" aria-label="Notify Options">
+                        <input type="radio" class="btn-check" name="notifyOption" id="notifyEveryone" autocomplete="off" checked>
+                        <label class="btn btn-outline-primary" for="notifyEveryone">🌍 Everyone</label>
+
+                        <input type="radio" class="btn-check" name="notifyOption" id="notifyWard" autocomplete="off">
+                        <label class="btn btn-outline-primary" for="notifyWard">🏘️ By Ward</label>
+
+                        <input type="radio" class="btn-check" name="notifyOption" id="notifyCustom" autocomplete="off">
+                        <label class="btn btn-outline-primary" for="notifyCustom">👤 Custom</label>
+                    </div>
+
+                    <div id="wardSelect" class="mb-3 d-none">
+                        <label class="form-label">Select Ward</label>
+                        <select class="form-select">
+                            <option>Select Ward...</option>
+                            <option>Ward 1</option>
+                            <option>Ward 2</option>
+                            <option>Ward 3</option>
+                        </select>
+                    </div>
+
+                    <div id="customSelect" class="mb-3 d-none">
+                        <label class="form-label">Select People</label>
+                        <input type="text" class="form-control" placeholder="Search people...">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Message</label>
+                        <textarea class="form-control" rows="4" placeholder="Write your notification..."></textarea>
+                    </div>
+
+                    <!-- Delivery Method -->
+                    <label class="form-label fw-semibold">Delivery Method</label>
+                    <div class="btn-group mb-4 w-100" role="group" aria-label="Delivery Method">
+                        <input type="checkbox" class="btn-check" id="methodEmail" autocomplete="off">
+                        <label class="btn btn-outline-success" for="methodEmail">📩 Email</label>
+
+                        <input type="checkbox" class="btn-check" id="methodSms" autocomplete="off">
+                        <label class="btn btn-outline-success" for="methodSms">📱 SMS</label>
+                    </div>
+
+                    <!-- Submit -->
+                    <div class="d-grid mt-4">
+                        <button class="btn btn-primary btn-lg rounded-pill">🚀 Send Notification</button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const notifyWard = document.getElementById("notifyWard");
+        const notifyCustom = document.getElementById("notifyCustom");
+        const wardSelect = document.getElementById("wardSelect");
+        const customSelect = document.getElementById("customSelect");
+
+        notifyWard.addEventListener("change", () => {
+          wardSelect.classList.remove("d-none");
+          customSelect.classList.add("d-none");
+        });
+
+        notifyCustom.addEventListener("change", () => {
+          customSelect.classList.remove("d-none");
+          wardSelect.classList.add("d-none");
+        });
+
+        document.getElementById("notifyEveryone").addEventListener("change", () => {
+          wardSelect.classList.add("d-none");
+          customSelect.classList.add("d-none");
+        });
+    </script>
+</body>
+</html>

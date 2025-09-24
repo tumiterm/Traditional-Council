@@ -36,7 +36,9 @@ using ForekBase.Web.Middleware.Exceptions;
 using ForekBase.Web.ReportConfigs;
 using ForekBase.Web.UIHelper;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Reflection;
 #endregion
 
 var builder = WebApplication.CreateBuilder(args);
@@ -110,6 +112,17 @@ builder.Services.AddSignalR();
 #endregion
 
 var app = builder.Build();
+
+var controllerActions = Assembly.GetExecutingAssembly()
+    .GetTypes()
+    .Where(t => typeof(Controller).IsAssignableFrom(t))
+    .SelectMany(t => t.GetMethods(BindingFlags.Instance | BindingFlags.DeclaredOnly | BindingFlags.Public))
+    .Where(m => m.IsPublic && !m.IsDefined(typeof(NonActionAttribute)))
+    .Select(m => new {
+        Controller = m.DeclaringType.Name.Replace("Controller", ""),
+        Action = m.Name
+    })
+    .ToList();
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

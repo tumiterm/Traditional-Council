@@ -234,6 +234,26 @@ namespace ForekBase.Application.Common.Interfaces
         IYardBurialApprovalRepository YardBurialApproval { get; }
 
         /// <summary>
+        /// Gets the repository for managing role-related operations.
+        /// </summary>
+        IRoleRepository Role { get; }
+
+        /// <summary>
+        /// Gets the repository for managing role permission-related operations.
+        /// </summary>
+        IRolePermissionRepository RolePermission { get; }
+
+        /// <summary>
+        /// Gets the repository for managing user role-related operations.
+        /// </summary>
+        IUserRoleRepository UserRole { get; }
+
+        /// <summary>
+        /// Gets the repository for managing controller action-related operations.
+        /// </summary>
+        IControllerActionRepository ControllerAction { get; }
+
+        /// <summary>
         /// Commits all changes made within the unit of work to the database asynchronously.
         /// </summary>
         /// <returns>

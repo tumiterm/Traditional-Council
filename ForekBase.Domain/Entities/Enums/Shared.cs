@@ -344,6 +344,18 @@ namespace ForekBase.Domain.Entities.Enums
     }
 
     #endregion
+    #region Permissions
+    public enum ePermission : int
+    {
+        None = 0,
+        View = 1 << 0,
+        Create = 1 << 1,
+        Edit = 1 << 2,
+        Delete = 1 << 3,
+        Export = 1 << 4
+    }
+
+    #endregion
     #region Plot Occupant Role
     public enum ePlotOccupantRole
     {

@@ -42,12 +42,40 @@ namespace ForekBase.Domain.Entities
         /// Gets or sets the Gender of the Chief.
         /// </summary>
         public eGender Gender { get; set; }
+
+        /// <summary>
+        /// Represents the date when the chief was formally installed.
+        /// </summary>
         public DateTime InstalledDate { get; set; }
+
+        /// <summary>
+        /// Indicates whether the chief is officially recognized by the government.
+        /// </summary>
         public bool IsGovernmentRecognized { get; set; }
+
+        /// <summary>
+        /// The date on which the chief received government recognition, if applicable.
+        /// </summary>
         public DateTime? RecognitionDate { get; set; }
+
+        /// <summary>
+        /// The name of the clan to which the chief belongs.
+        /// </summary>
         public string ClanName { get; set; }
+
+        /// <summary>
+        /// The lineage or ancestral line associated with the chief.
+        /// </summary>
         public string Lineage { get; set; }
+
+        /// <summary>
+        /// The current status of the chief's appointment.
+        /// </summary>
         public eAppointmentStatus AppointmentStatus { get; set; }
+
+        /// <summary>
+        /// A collection of headmen serving under the chief.
+        /// </summary>
         public List<Headsman> Headmen { get; set; } = new();
 
         /// <summary>

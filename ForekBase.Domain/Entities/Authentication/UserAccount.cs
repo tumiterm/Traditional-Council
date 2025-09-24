@@ -8,7 +8,9 @@
 #region Usings
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
+using ForekBase.Domain.Entities.Permissions;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 #endregion
@@ -77,6 +79,7 @@ namespace ForekBase.Domain.Entities.Authentication
         [Display(Name = "Last Login Date")]
         public DateTime? LastLoginDate { get; set; }
         public eRole Role { get; set; }
+        public ICollection<UserRole> UserRoles { get; set; }
 
         #region IEntity
 
