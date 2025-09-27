@@ -8,64 +8,87 @@
 #region Usings
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Service.Authentication;
+using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using System.Security.Claims;
-using ForekBase.Domain.Entities.Enums;
 #endregion
 
 namespace ForekBase.Web.Controllers.Handlers.Authentication
 {
+    [AutoValidateAntiforgeryToken]
     public class AuthController : Controller
     {
-        #region Private Variables
-        private IConfiguration _configuration;
-        private readonly IUnitOfWork _context;
-        private IWebHostEnvironment _hostEnvironment;
+        #region Fields
+        private readonly IConfiguration _configuration;
         private readonly ILogger<AuthController> _logger;
         private readonly IUserAccountService _userAccountService;
         #endregion
-        public AuthController(IConfiguration configuration, IUnitOfWork context, IWebHostEnvironment hostEnvironment, ILogger<AuthController> logger, IUserAccountService userAccountService)
+
+        private static class AuthConstants
+        {
+            internal const string SessionUserKey = "SessionUser";
+            internal const string CustomCookieClaim = "TribalAppCookie";
+            internal const string CustomCookieClaimValue = "Code";
+        }
+
+        public AuthController(IConfiguration configuration, ILogger<AuthController> logger, IUserAccountService userAccountService)
         {
             _configuration = configuration;
-            _context = context;
-            _hostEnvironment = hostEnvironment;
             _logger = logger;
             _userAccountService = userAccountService;
         }
 
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public IActionResult Register() => View();
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Register(UserAccountViewModel userAccountViewModel)
+        public async Task<IActionResult> Register([Bind("Name,LastName,Username,Password")] UserAccountViewModel userAccountViewModel, CancellationToken cancellationToken)
         {
             if (!ModelState.IsValid)
             {
-                _logger.LogWarning("Invalid model state during registration attempt.");
+                _logger.LogWarning("Invalid model state during registration attempt. Errors: {Errors}",
+                    string.Join("|", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage)));
                 return View(userAccountViewModel);
             }
 
-            var user = await _userAccountService.RegisterAsync(userAccountViewModel);
-
-            if (user.IsError)
+            try
             {
-                _logger.LogError("Registration failed: {ErrorMessage}", user.Message);
-                ModelState.AddModelError(string.Empty, user.Message ?? "An error occurred during registration.");
-                return View(userAccountViewModel);
-            }
+                var result = await _userAccountService.RegisterAsync(userAccountViewModel);
 
-            _logger.LogInformation("User registered successfully: {Username}", userAccountViewModel.Username);
-            return RedirectToAction(nameof(SignIn));
+                if (result.IsError)
+                {
+                    _logger.LogWarning("Registration failed for {Email}. Message: {Message}",
+                        userAccountViewModel.Username, result.Message);
+                    ModelState.AddModelError(string.Empty, result.Message ?? "An error occurred during registration.");
+                    return View(userAccountViewModel);
+                }
+
+                _logger.LogInformation("User registered successfully: {Email}", userAccountViewModel.Username);
+                return RedirectToAction(nameof(SignIn));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unhandled exception during registration for {Email}", userAccountViewModel.Username);
+                return StatusCode(StatusCodes.Status500InternalServerError);
+            }
         }
-        public IActionResult SignIn() => View();
+
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult SignIn(string? returnUrl = null)
+        {
+            ViewData["ReturnUrl"] = returnUrl;
+            return View();
+        }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SignIn(string username, string password)
+        public async Task<IActionResult> SignIn(string username, string password, string? returnUrl = null, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
             {
@@ -74,79 +97,181 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
                 return View();
             }
 
-            var user = await _userAccountService.SignInAsync(username, password);
-
-            if (user == null)
+            try
             {
-                _logger.LogWarning("Sign-in failed for username: {Username}", username);
-                ModelState.AddModelError(string.Empty, "Invalid username or password.");
+                var user = await _userAccountService.SignInAsync(username, password);
+
+                if (user == null)
+                {
+                    _logger.LogWarning("Sign-in failed (invalid credentials) for username: {Username}", username);
+                    // Intentional generic message (avoid user enumeration)
+                    ModelState.AddModelError(string.Empty, "Invalid username or password.");
+                    return View();
+                }
+
+                await SignInUserAsync(user, rememberMe: true, cancellationToken);
+                SetUserSession(user);
+
+                _logger.LogInformation("User signed in successfully: {Username}", username);
+
+                return RedirectUserBasedOnRole(user, returnUrl);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unhandled exception during sign-in for {Username}", username);
+                ModelState.AddModelError(string.Empty, "An unexpected error occurred.");
                 return View();
             }
+        }
 
-            await SignInUserAsync(user, true);
-            SetUserSession(user);
-            _logger.LogInformation("User signed in successfully: {Username}", username);
-            return RedirectUserBasedOnRole(user, null);
+        [HttpPost]
+        public async Task<IActionResult> SignOut(CancellationToken cancellationToken)
+        {
+            try
+            {
+                await _userAccountService.SignOutAsync();
+                await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                HttpContext.Session.Remove(AuthConstants.SessionUserKey);
+                _logger.LogInformation("User signed out successfully (UserId: {UserId})",
+                    User.FindFirstValue(ClaimTypes.NameIdentifier));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error during sign-out.");
+            }
+            return RedirectToAction(nameof(SignIn));
         }
 
         /// <summary>
-        /// Sets the user session information after a successful login.
+        /// Retrieves all users. Restricted to administrative roles.
         /// </summary>
-        /// <param name="userAccountViewModel">The user information.</param>
+        /// <param name="ct">Cancellation token.</param>
+        /// <returns>JSON payload containing a sanitized list of users.</returns>
+        [Authorize(Roles = "Admin,SuperAdmin")]
+        [HttpGet]
+        [Route("auth/users")]
+        public async Task<IActionResult> GetAllUsers(CancellationToken ct)
+        {
+            try
+            {
+                var users = await _userAccountService.GetAllUsersAsync(ct);
+                var result = users?.Select(u => new
+                {
+                    u.Id,
+                    u.Name,
+                    u.LastName,
+                    u.Username,
+                    Role = u.Role.ToString()
+                }) ?? Enumerable.Empty<object>();
+
+                _logger.LogInformation("Fetched {Count} users.", result.Count());
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error retrieving all users.");
+                return StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        }
+
+        /// <summary>
+        /// Retrieves a single user by ID. Restricted to administrative roles.
+        /// </summary>
+        /// <param name="id">The user identifier.</param>
+        /// <param name="ct">Cancellation token.</param>
+        /// <returns>JSON payload with the user or 404 if not found.</returns>
+        [Authorize(Roles = "Admin,SuperAdmin")]
+        [HttpGet]
+        [Route("auth/users/{id:guid}")]
+        public async Task<IActionResult> GetUserById(Guid id, CancellationToken ct)
+        {
+            if (id == Guid.Empty)
+            {
+                return BadRequest("Invalid user id.");
+            }
+
+            try
+            {
+                var user = await _userAccountService.GetUserByIdAsync(id, ct);
+                if (user == null)
+                {
+                    _logger.LogInformation("User {UserId} not found.", id);
+                    return NotFound();
+                }
+
+                return Ok(new
+                {
+                    user.Id,
+                    user.Name,
+                    user.LastName,
+                    user.Username,
+                    Role = user.Role.ToString()
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error retrieving user {UserId}.", id);
+                return StatusCode(StatusCodes.Status500InternalServerError);
+            }
+
+        }
+
+        #region Private Methods
         private void SetUserSession(UserAccountViewModel userAccountViewModel)
         {
+            // Keep payload minimal (avoid PII beyond what you need)
             var sessionUser = new
             {
-                Id = userAccountViewModel.Id,
-                Name = userAccountViewModel.Name,
-                LastName = userAccountViewModel.LastName,
-                Role = userAccountViewModel.Role
+                userAccountViewModel.Id,
+                userAccountViewModel.Name,
+                userAccountViewModel.LastName,
+                Role = userAccountViewModel.Role.ToString()
             };
-            HttpContext.Session.SetString("SessionUser", JsonConvert.SerializeObject(sessionUser));
+
+            HttpContext.Session.SetString(AuthConstants.SessionUserKey, JsonConvert.SerializeObject(sessionUser));
         }
 
-        /// <summary>
-        /// Signs in the user by creating claims and setting authentication cookies.
-        /// </summary>
-        /// <param name="userAccountViewModel">The user information.</param>
-        /// <param name="rememberMe">Indicates whether to persist the login.</param>
-        /// <returns>A Task representing the asynchronous operation.</returns>
-        private async Task SignInUserAsync(UserAccountViewModel userAccountViewModel, bool rememberMe)
+        private async Task SignInUserAsync(UserAccountViewModel userAccountViewModel, bool rememberMe, CancellationToken cancellationToken)
         {
             var claims = new List<Claim>
             {
-                new Claim(ClaimTypes.NameIdentifier, userAccountViewModel.Id.ToString()),
-                new Claim(ClaimTypes.Name, userAccountViewModel.Name),
-                new Claim(ClaimTypes.Surname, userAccountViewModel.LastName),
-                new Claim(ClaimTypes.Role, userAccountViewModel.Role.ToString()),
-                new Claim("TribalAppCookie", "Code")
+                new(ClaimTypes.NameIdentifier, userAccountViewModel.Id.ToString()),
+                new(ClaimTypes.Name, userAccountViewModel.Name),
+                new(ClaimTypes.Surname, userAccountViewModel.LastName),
+                new(ClaimTypes.Role, userAccountViewModel.Role.ToString()),
+                new(AuthConstants.CustomCookieClaim, AuthConstants.CustomCookieClaimValue)
             };
 
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-
             var principal = new ClaimsPrincipal(identity);
 
-            await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal, new AuthenticationProperties
+            var authProps = new AuthenticationProperties
             {
-                IsPersistent = rememberMe
-            });
+                IsPersistent = rememberMe,
+                AllowRefresh = true,
+                IssuedUtc = DateTimeOffset.UtcNow,
+                ExpiresUtc = rememberMe ? DateTimeOffset.UtcNow.AddHours(8) : DateTimeOffset.UtcNow.AddMinutes(30)
+            };
 
-            // await UpdateUserLastLoginAsync(userInfo);
-
+            await HttpContext.SignInAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                principal,
+                authProps);
         }
 
-        /// <summary>
-        /// Redirects the user to the appropriate page based on their role and active status.
-        /// </summary>
-        /// <param name="userInfo">The user information containing role and status.</param>
-        /// <param name="returnUrl">Optional return URL after login.</param>
-        /// <returns>An IActionResult representing the redirect.</returns>
         private IActionResult RedirectUserBasedOnRole(UserAccountViewModel userInfo, string? returnUrl)
         {
             if (userInfo == null)
             {
                 _logger.LogError("RedirectUserBasedOnRole called with null userInfo.");
                 throw new ArgumentNullException(nameof(userInfo));
+            }
+
+            // Safe local return URL support
+            if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                _logger.LogDebug("Redirecting {UserId} to returnUrl {ReturnUrl}", userInfo.Id, returnUrl);
+                return Redirect(returnUrl);
             }
 
             var roleRedirectMap = new Dictionary<eRole, Func<IActionResult>>
@@ -162,9 +287,10 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
                 return redirectAction();
             }
 
-            _logger.LogWarning("Unknown role for user: {Role}", userInfo.Role);
+            _logger.LogWarning("Unknown role for user {UserId}: {Role}", userInfo.Id, userInfo.Role);
             return RedirectToAction("AccessDenied", "Global");
         }
+        #endregion
     }
 }
 

@@ -80,6 +80,11 @@ namespace ForekBase.Infrastructure.Repository
         public ICommunityMemberOpportunityRepository CommunityMemberOpportunity { get; }
 
         /// <summary>
+        /// Gets the repository for ControllerAction entities.
+        /// </summary>
+        public IControllerActionRepository ControllerAction { get; }
+
+        /// <summary>
         /// Gets the repository for Circumcision-Initiates entities.
         /// </summary>
         public ICircumcisionInitiatesRepository CircumcisionInitiates { get; private set; }
@@ -165,9 +170,19 @@ namespace ForekBase.Infrastructure.Repository
         public IProjectSubcontractorRepository ProjectSubcontractor { get; private set; }
 
         /// <summary>
+        /// Gets the repository for the Role.
+        /// </summary>
+        public IRoleRepository Role { get; private set; }
+
+        /// <summary>
         /// Gets the repository for the Trading entities.
         /// </summary>
         public ISpazaHawkerRepository SpazaHawker { get; private set; }
+
+        /// <summary>
+        /// Gets the repository for the Trading entities.
+        /// </summary>
+        public IUserRoleRepository UserRole { get; private set; }
 
         /// <summary>
         /// Gets the repository for Levy entities.
@@ -208,6 +223,11 @@ namespace ForekBase.Infrastructure.Repository
         /// Gets the repository for Question entities.
         /// </summary>
         public IQuestionRepository Question { get; private set; }
+
+        /// <summary>
+        /// Gets the repository for RolePermission entities.
+        /// </summary>
+        public IRolePermissionRepository RolePermission { get; private set; }
 
         /// <summary>
         /// Gets the repository for ServiceProvider entities.
@@ -291,7 +311,11 @@ namespace ForekBase.Infrastructure.Repository
             PlotHistory = new PlotHistoryRepository(_db);
             PlotOccupants = new PlotOccupantsRepository(_db);
             PlotTransaction = new PlotTransactionRepository(_db);
-            Beneficiary = new BeneficiaryRepository(_db);   
+            Beneficiary = new BeneficiaryRepository(_db); 
+            Role = new RoleRepository(_db);
+            UserRole = new UserRoleRepository(_db);
+            RolePermission = new RolePermissionRepository(_db);
+            ControllerAction = new ControllerActionRepository(_db);
         }
 
         /// <summary>

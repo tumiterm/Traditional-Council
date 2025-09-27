@@ -17,6 +17,7 @@ using ForekBase.Application.Service.Initiation;
 using ForekBase.Application.Service.Legal;
 using ForekBase.Application.Service.Municipal;
 using ForekBase.Application.Service.Opportunitys;
+using ForekBase.Application.Service.Permissions;
 using ForekBase.Application.Service.Projects;
 using ForekBase.Application.Service.TradCouncil;
 using ForekBase.Application.Service.Trading;
@@ -30,6 +31,7 @@ using ForekBase.Domain.Entities.Alerts;
 using ForekBase.Domain.Entities.Finance.Payfast;
 using ForekBase.Infrastructure.Data;
 using ForekBase.Infrastructure.Repository;
+using ForekBase.Infrastructure.Security;
 using ForekBase.Web.Hubs;
 using ForekBase.Web.Mappings;
 using ForekBase.Web.Middleware.Exceptions;
@@ -108,6 +110,9 @@ builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IPayfastService, PayfastService>();
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("EmailSettings"));
 builder.Services.Configure<PayFastSettings>(builder.Configuration.GetSection("PayFast"));
+builder.Services.AddScoped<ICurrentUserContext, CurrentUserContext>();
+//builder.Services.AddSingleton<IPermissionCache, PermissionCache>();
+builder.Services.AddHostedService<ControllerActionDiscoveryHostedService>();
 builder.Services.AddSignalR();
 #endregion
 

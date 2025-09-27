@@ -11,70 +11,60 @@ using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Common.Utility;
 using ForekBase.Domain.Entities.Authentication;
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels.Authentication;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using System;
-using System.Net;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Threading;
 using System.Threading.Tasks;
 #endregion
 
 namespace ForekBase.Application.Service.Authentication
 {
     /// <summary>
-    /// Provides implementation for userAccount-related operations.
+    /// Provides implementation for user account operations (registration, sign-in, maintenance).
     /// </summary>
     public class UserAccountService : IUserAccountService
     {
-        #region Private Fields
-        /// <summary>
-        /// The unit of work used for accessing repositories and committing changes.
-        /// </summary>
+        #region Fields
         private readonly IUnitOfWork _context;
-
-        /// <summary>
-        /// Logger instance for logging service operations and errors.
-        /// </summary
         private readonly ILogger<UserAccountService> _logger;
-
-        /// <summary>
-        /// Auto-Mapper instance for for mapping.
-        /// </summary
         private readonly IMapper _mapper;
+        private readonly IPasswordHasher<UserAccount> _passwordHasher;
 
+        private const string SystemUser = "System";
+        private const int ResetCodeBytes = 32;
         #endregion
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="UserAccountService"/> class.
-        /// </summary>
-        /// <param name="context">The unit of work context for database operations.</param>
-        /// <param name="logger">The logger for logging information and errors.</param>
-        /// <param name="mapper">The mapper for converting between entities and view models.</param>
-        public UserAccountService(IUnitOfWork context, ILogger<UserAccountService> logger, IMapper mapper)
+        public UserAccountService(IUnitOfWork context,ILogger<UserAccountService> logger,IMapper mapper)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
+            _passwordHasher = new PasswordHasher<UserAccount>();
         }
 
         /// <summary>
-        /// Deletes a user account based on the provided user ID.
+        /// Deletes a user account by ID (no-op if not found).
         /// </summary>
-        /// <param name="id">The unique identifier of the user to delete.</param>
-        /// <returns>A task that represents the asynchronous operation.</returns>
-        public async Task DeleteUserAsync(Guid id)
+        public async Task DeleteUserAsync(Guid id, CancellationToken ct = default)
         {
+            if (id == Guid.Empty)
+            {
+                _logger.LogWarning("Delete aborted: empty user ID.");
+                return;
+            }
+
             try
             {
-                if(id == Guid.Empty)
-                {
-                    _logger.LogWarning("Invalid user ID format: {id}", id);
-                    return;
-                }
-
                 var user = await _context.UserAccount.GetEntityAsync<UserAccount>(u => u.Id == id);
                 if (user == null)
                 {
-                    _logger.LogInformation("User with ID {id} not found.", id);
+                    _logger.LogInformation("Delete skipped: user {UserId} not found.", id);
                     return;
                 }
 
@@ -83,36 +73,38 @@ namespace ForekBase.Application.Service.Authentication
 
                 if (saveResult.IsError)
                 {
-                    _logger.LogError("Failed to delete user with ID {id}: {message}", id, saveResult.Message);
+                    _logger.LogError("Delete failed for user {UserId}: {Message}", id, saveResult.Message);
                 }
-
+                else
+                {
+                    _logger.LogInformation("User {UserId} deleted.", id);
+                }
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An error occurred while deleting user with ID {id}.", id);
+                _logger.LogError(ex, "Unhandled exception deleting user {UserId}.", id);
             }
         }
 
         /// <summary>
-        /// Retrieves a user account by their email address (assumed to be the username).
+        /// Retrieves a user by (normalized) email.
         /// </summary>
-        /// <param name="email">The email address (username) of the user to retrieve.</param>
-        /// <returns>A task that represents the asynchronous operation, containing the user account view model if found, or null if not found.</returns>
-        public async Task<UserAccountViewModel> GetUserByEmailAsync(string email)
+        public async Task<UserAccountViewModel> GetUserByEmailAsync(string email, CancellationToken ct = default)
         {
             if (string.IsNullOrWhiteSpace(email))
             {
-                _logger.LogWarning("Email parameter cannot be null or empty.");
+                _logger.LogWarning("GetUserByEmailAsync: email empty.");
                 return null;
             }
 
+            var normalized = email.Trim().ToLowerInvariant();
+
             try
             {
-                var user = await _context.UserAccount.GetEntityAsync<UserAccount>(u => u.Username == email);
-
+                var user = await _context.UserAccount.GetEntityAsync<UserAccount>(u => u.Username == normalized);
                 if (user == null)
                 {
-                    _logger.LogInformation("No user found with email '{Email}'.", email);
+                    _logger.LogInformation("User not found for email {Email}.", normalized);
                     return null;
                 }
 
@@ -120,199 +112,562 @@ namespace ForekBase.Application.Service.Authentication
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An error occurred while retrieving user with email '{Email}'.", email);
+                _logger.LogError(ex, "Error retrieving user {Email}.", normalized);
                 return null;
             }
         }
 
         /// <summary>
-        /// Registers a new user account with the provided details.
+        /// Returns all users (no passwords). Large datasets should be paginated (future enhancement).
         /// </summary>
-        /// <param name="userAccountVM">The user account view model containing registration details.</param>
-        /// <returns>A task that represents the asynchronous operation, containing a validation response indicating success or failure.</returns>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="userAccountVM"/> is null.</exception>
-        public async Task<ValidationResponse> RegisterAsync(UserAccountViewModel userAccountVM)
+        public async Task<IEnumerable<UserAccountViewModel>> GetAllUsersAsync(CancellationToken ct = default)
         {
-            if (userAccountVM == null)
+            try
             {
-                throw new ArgumentNullException(nameof(userAccountVM), "User account view model cannot be null.");
+                var entities = await _context.UserAccount.GetAllAsync<UserAccount>();
+                return entities?
+                    .Select(e => _mapper.Map<UserAccountViewModel>(e))
+                    .ToList() ?? new List<UserAccountViewModel>();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error fetching all users.");
+                return Enumerable.Empty<UserAccountViewModel>();
+            }
+        }
+
+        /// <summary>
+        /// Gets a single user by Id.
+        /// </summary>
+        public async Task<UserAccountViewModel?> GetUserByIdAsync(Guid userId, CancellationToken ct = default)
+        {
+            if (userId == Guid.Empty)
+            {
+                return null;
             }
 
-            if (string.IsNullOrWhiteSpace(userAccountVM.Username) || string.IsNullOrWhiteSpace(userAccountVM.Password))
+            try
+            {
+                var entity = await _context.UserAccount.GetEntityAsync<UserAccount>(u => u.Id == userId);
+                return entity == null ? null : _mapper.Map<UserAccountViewModel>(entity);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error fetching user {UserId}.", userId);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Registers a new user (ensures uniqueness, hashes password).
+        /// </summary>
+        public async Task<ValidationResponse> RegisterAsync(UserAccountViewModel userAccountVM, CancellationToken ct = default)
+        {
+            if (userAccountVM == null)
+                throw new ArgumentNullException(nameof(userAccountVM));
+
+            userAccountVM.Username = userAccountVM.Username?.Trim().ToLowerInvariant();
+
+            if (string.IsNullOrWhiteSpace(userAccountVM.Username) ||
+                string.IsNullOrWhiteSpace(userAccountVM.Password))
             {
                 return new ValidationResponse("Username and password are required.");
             }
 
-            if (ValidationHelper.IsValidEmailAddress(userAccountVM.Username))
+            if (!ValidationHelper.IsValidEmailAddress(userAccountVM.Username))
             {
-                return new ValidationResponse("Invalid username provided");
+                return new ValidationResponse("A valid email address is required.");
             }
 
-            var userAccount = new UserAccount
+            if (!IsPasswordStrong(userAccountVM.Password))
             {
-                Id = Guid.NewGuid(),
-                LastLoginDate = DateTime.UtcNow,
-                ActivationCode = Guid.NewGuid(),
-                ResetPasswordCode = string.Empty,
-                Password = EncryptionHelper.Encrypt(userAccountVM.Password), // TODO: Replace with proper hashing (e.g., bcrypt)
-                IsActive = true,
-                IsEmailVerified = false,
-                CreatedBy = "System",
-                CreatedOn = DateTime.UtcNow,
-                LastName = userAccountVM.LastName,
-                Name = userAccountVM.Name,
-                ModifiedBy = "System",
-                ModifiedOn = DateTime.UtcNow,
-                Role = Domain.Entities.Enums.eRole.Admin, //for now
-                Username = userAccountVM.Username,
-                Version = "1.0.0"
-            };
-
-            var isUserExist = await _context.UserAccount.DoesEntityExistAsync<UserAccount>(u => u.Username == userAccountVM.Username);
-
-            if (isUserExist)
-            {
-                string errorMessage = $"User with username: {userAccountVM.Username} already exists";
-                _logger.LogError(errorMessage);
-                return new ValidationResponse(errorMessage); //ValidationResponse + overload == error, no overload is success
-            }
-
-            var user = _context.UserAccount.CreateEntityAsync(userAccount);
-
-            if (user == null)
-            {
-                string errorMessage = "Failed to create user account.";
-                _logger.LogError(errorMessage);
-                return new ValidationResponse(errorMessage);
-            }
-
-            var saveResult = await _context.SaveChangesAsync();
-
-            if (saveResult.IsError)
-            {
-                _logger.LogError("Failed to save user account to database: {message}", saveResult.Message);
-            }
-
-            return saveResult;
-        }
-
-        /// <summary>
-        /// Authenticates a user based on their email and password.
-        /// </summary>
-        /// <param name="email">The email address (username) of the user.</param>
-        /// <param name="password">The password of the user.</param>
-        /// <returns>A task that represents the asynchronous operation, containing the user account view model if authenticated, or null if authentication fails.</returns>
-        public async Task<UserAccountViewModel> SignInAsync(string email, string password)
-        {
-            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
-            {
-                _logger.LogWarning("Email and password are required for sign-in.");
-                return null;
+                return new ValidationResponse("Password does not meet complexity requirements.");
             }
 
             try
             {
-                var user = await _context.UserAccount.GetEntityAsync<UserAccount>(u => u.Username == email);
+                var exists = await _context
+                    .UserAccount
+                    .DoesEntityExistAsync<UserAccount>(u => u.Username == userAccountVM.Username);
 
-                if (user == null)
+                if (exists)
                 {
-                    _logger.LogInformation("Sign-in failed: No user found with email '{Email}'.", email);
-                    return null;
+                    var msg = $"User with username '{userAccountVM.Username}' already exists.";
+                    _logger.LogWarning(msg);
+                    return new ValidationResponse(msg);
                 }
 
-                var hashedPassword = EncryptionHelper.Encrypt(password);
-
-                if (user.Password != hashedPassword)
+                var userAccount = new UserAccount
                 {
-                    _logger.LogInformation("Sign-in failed: Incorrect password for email '{Email}'.", email);
-                    return null;
-                }
+                    Id = Guid.NewGuid(),
+                    Username = userAccountVM.Username,
+                    Name = userAccountVM.Name,
+                    LastName = userAccountVM.LastName,
+                    ActivationCode = Guid.NewGuid(),
+                    ResetPasswordCode = string.Empty,
+                    LastLoginDate = null,
+                    IsActive = true,
+                    IsEmailVerified = false,
+                    CreatedBy = SystemUser,
+                    CreatedOn = DateTime.UtcNow,
+                    ModifiedBy = SystemUser,
+                    ModifiedOn = DateTime.UtcNow,
+                    Role = userAccountVM.Role == eRole.None ? eRole.Basic : userAccountVM.Role,
+                    Version = "1.0.0"
+                };
 
-                user.LastLoginDate = DateTime.UtcNow;
-                await _context.UserAccount.UpdateEntityAsync(user);
-                await _context.SaveChangesAsync();
+                userAccount.Password = _passwordHasher.HashPassword(userAccount, userAccountVM.Password);
 
-                return _mapper.Map<UserAccountViewModel>(user);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "An error occurred during sign-in for email '{Email}'.", email);
-                return null;
-            }
+                await _context.UserAccount.CreateEntityAsync(userAccount);
 
-        }
-
-        /// <summary>
-        /// Signs out the current user.
-        /// </summary>
-        /// <returns>A task that represents the asynchronous operation, containing null as sign-out does not return user data.</returns>
-        /// <remarks>
-        /// This implementation assumes sign-out is handled client-side (e.g., token invalidation). 
-        /// Returning null aligns with the method signature but may need adjustment based on requirements.
-        /// </remarks>
-        public async Task SignOutAsync()
-        {
-            
-        }
-
-        /// <summary>
-        /// Updates an existing user account with the provided details.
-        /// </summary>
-        /// <param name="userAccountVM">The user account view model containing updated details.</param>
-        /// <returns>A task that represents the asynchronous operation, containing a validation response indicating success or failure.</returns>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="userAccountVM"/> is null.</exception>
-        public async Task<ValidationResponse> UpdateUserAsync(UserAccountViewModel userAccountVM)
-        {
-            if (userAccountVM == null)
-            {
-                throw new ArgumentNullException(nameof(userAccountVM), "User account view model cannot be null.");
-            }
-
-            try
-            {
-                var user = await _context.UserAccount.GetEntityAsync<UserAccount>(u => u.Id == userAccountVM.Id);
-
-                if (user == null)
-                {
-                    string errorMessage = $"User with ID '{userAccountVM.Id}' not found.";
-                    _logger.LogWarning(errorMessage);
-                    return new ValidationResponse(errorMessage);
-                }
-
-                user.Name = userAccountVM.Name;
-                user.LastName = userAccountVM.LastName;
-                user.Username = userAccountVM.Username;
-                user.ModifiedOn = DateTime.UtcNow;
-                user.ModifiedBy = "System";
-
-                if (user.Username != userAccountVM.Username)
-                {
-                    var usernameExists = await _context.UserAccount.DoesEntityExistAsync<UserAccount>(u => u.Username == userAccountVM.Username && u.Id != userAccountVM.Id);
-
-                    if (usernameExists)
-                    {
-                        string errorMessage = $"Username '{userAccountVM.Username}' is already taken.";
-                        _logger.LogWarning(errorMessage);
-                        return new ValidationResponse(errorMessage);
-                    }
-                }
-
-                await _context.UserAccount.UpdateEntityAsync(user);
                 var saveResult = await _context.SaveChangesAsync();
-
                 if (saveResult.IsError)
                 {
-                    _logger.LogError("Failed to update user with ID {UserId}: {message}", userAccountVM.Id, saveResult.Message);
-                    return new ValidationResponse("Failed to update user");
+                    _logger.LogError("Register failed for {Username}: {Message}", userAccountVM.Username, saveResult.Message);
+                }
+                else
+                {
+                    saveResult.Message ??= "Registration successful. Please verify your email.";
+                    _logger.LogInformation("User registered: {Username}", userAccountVM.Username);
                 }
 
                 return saveResult;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An error occurred while updating user with ID {UserId}.", userAccountVM.Id);
-                return new ValidationResponse("An error occurred while updating the user.");
+                _logger.LogError(ex, "Unhandled exception during registration for {Username}.", userAccountVM.Username);
+                return new ValidationResponse("Registration failed due to an internal error.");
             }
         }
+
+        /// <summary>
+        /// Authenticates a user with username + password.
+        /// </summary>
+        public async Task<UserAccountViewModel> SignInAsync(string email, string password, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+            {
+                _logger.LogWarning("SignInAsync: missing credentials.");
+                return null;
+            }
+
+            var normalized = email.Trim().ToLowerInvariant();
+
+            try
+            {
+                var user = await _context.UserAccount.GetEntityAsync<UserAccount>(u => u.Username == normalized);
+
+                if (user == null)
+                {
+                    _logger.LogInformation("Sign-in failed: user {Email} not found.", normalized);
+                    return null;
+                }
+
+                if (!VerifyPassword(user, password))
+                {
+                    _logger.LogInformation("Sign-in failed: invalid password for {Email}.", normalized);
+                    return null;
+                }
+
+                user.LastLoginDate = DateTime.UtcNow;
+                await _context.UserAccount.UpdateEntityAsync(user);
+                var saveResult = await _context.SaveChangesAsync();
+                if (saveResult.IsError)
+                {
+                    _logger.LogWarning("Failed saving last login for {UserId}: {Message}", user.Id, saveResult.Message);
+                }
+
+                return _mapper.Map<UserAccountViewModel>(user);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unhandled exception during sign-in for {Email}.", normalized);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Placeholder (logic delegated to web/auth layer). Exists for interface symmetry.
+        /// </summary>
+        public async Task SignOutAsync(CancellationToken ct = default)
+        {
+            await Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// Updates mutable user fields (name, surname, username).
+        /// </summary>
+        public async Task<ValidationResponse> UpdateUserAsync(UserAccountViewModel userAccountVM, CancellationToken ct = default)
+        {
+            if (userAccountVM == null)
+                throw new ArgumentNullException(nameof(userAccountVM));
+
+            try
+            {
+                var user = await _context.UserAccount.GetEntityAsync<UserAccount>(u => u.Id == userAccountVM.Id);
+                if (user == null)
+                {
+                    var msg = $"User with ID '{userAccountVM.Id}' not found.";
+                    _logger.LogWarning(msg);
+                    return new ValidationResponse(msg);
+                }
+
+                var oldUsername = user.Username;
+                var newUsername = userAccountVM.Username?.Trim().ToLowerInvariant();
+
+                if (string.IsNullOrWhiteSpace(newUsername) ||
+                    !ValidationHelper.IsValidEmailAddress(newUsername))
+                {
+                    return new ValidationResponse("A valid email is required.");
+                }
+
+                if (!string.Equals(oldUsername, newUsername, StringComparison.OrdinalIgnoreCase))
+                {
+                    var usernameExists = await _context
+                        .UserAccount
+                        .DoesEntityExistAsync<UserAccount>(u => u.Username == newUsername && u.Id != userAccountVM.Id);
+
+                    if (usernameExists)
+                    {
+                        var msg = $"Username '{newUsername}' is already taken.";
+                        _logger.LogWarning(msg);
+                        return new ValidationResponse(msg);
+                    }
+
+                    user.Username = newUsername;
+                }
+
+                user.Name = userAccountVM.Name;
+                user.LastName = userAccountVM.LastName;
+                user.ModifiedOn = DateTime.UtcNow;
+                user.ModifiedBy = SystemUser;
+
+                await _context.UserAccount.UpdateEntityAsync(user);
+                var saveResult = await _context.SaveChangesAsync();
+
+                if (saveResult.IsError)
+                {
+                    _logger.LogError("Update failed for user {UserId}: {Message}", userAccountVM.Id, saveResult.Message);
+                    return new ValidationResponse("Failed to update user.");
+                }
+
+                return saveResult;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unhandled exception updating user {UserId}.", userAccountVM.Id);
+                return new ValidationResponse("An internal error occurred.");
+            }
+        }
+
+        /// <summary>
+        /// Confirms a user's email address using an activation code.
+        /// Idempotent: if already confirmed, returns success.
+        /// </summary>
+        /// <param name="userId">User identifier.</param>
+        /// <param name="activationCode">Activation (verification) code that was issued at registration.</param>
+        /// <param name="ct">Cancellation token.</param>
+        /// <returns>Validation response indicating success or failure.</returns>
+        public async Task<ValidationResponse> ConfirmEmailAsync(Guid userId, Guid activationCode, CancellationToken ct = default)
+        {
+            if (userId == Guid.Empty || activationCode == Guid.Empty)
+            {
+                return new ValidationResponse("Invalid confirmation parameters.");
+            }
+
+            try
+            {
+                var user = await _context.UserAccount.GetEntityAsync<UserAccount>(u => u.Id == userId);
+                if (user == null)
+                {
+                    _logger.LogWarning("ConfirmEmail: user {UserId} not found.", userId);
+                    return new ValidationResponse("Confirmation failed.");
+                }
+
+                if (user.IsEmailVerified)
+                {
+                    var already = new ValidationResponse();
+                    already.Message = "Email already confirmed.";
+                    already.IsSuccess = true;
+                    return already;
+                }
+
+                if (!user.ActivationCode.HasValue || user.ActivationCode.Value != activationCode)
+                {
+                    _logger.LogWarning("ConfirmEmail: invalid activation code for user {UserId}.", userId);
+                    return new ValidationResponse("Invalid activation code.");
+                }
+
+                user.IsEmailVerified = true;
+                user.ActivationCode = null;
+                user.ModifiedOn = DateTime.UtcNow;
+                user.ModifiedBy = SystemUser;
+
+                await _context.UserAccount.UpdateEntityAsync(user);
+                var save = await _context.SaveChangesAsync();
+                if (!save.IsError)
+                {
+                    save.Message ??= "Email confirmed.";
+                }
+                return save;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unhandled exception confirming email for user {UserId}.", userId);
+                return new ValidationResponse("Failed to confirm email.");
+            }
+        }
+
+        /// <summary>
+        /// Initiates a password reset. Always returns a generic success response
+        /// to avoid account enumeration. If the user exists, a reset code is generated
+        /// and persisted for later verification.
+        /// </summary>
+        /// <param name="email">User email (case-insensitive).</param>
+        /// <param name="ct">Cancellation token.</param>
+        /// <returns>Validation response (never discloses user existence).</returns>
+        public async Task<ValidationResponse> RequestPasswordResetAsync(string email, CancellationToken ct = default)
+        {
+            var generic = new ValidationResponse();
+            generic.Message = "If the account exists, password reset instructions have been sent.";
+            generic.IsSuccess = true;
+
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                return generic; // Maintain enumeration protection
+            }
+
+            var normalized = email.Trim().ToLowerInvariant();
+
+            try
+            {
+                var user = await _context.UserAccount.GetEntityAsync<UserAccount>(u => u.Username == normalized);
+                if (user == null)
+                {
+                    return generic;
+                }
+
+                user.ResetPasswordCode = GenerateResetCode();
+                user.ModifiedOn = DateTime.UtcNow;
+                user.ModifiedBy = SystemUser;
+
+                await _context.UserAccount.UpdateEntityAsync(user);
+                var save = await _context.SaveChangesAsync();
+                if (save.IsError)
+                {
+                    // Still return generic message, log error internally.
+                    _logger.LogError("Failed to persist reset code for {Email}: {Message}", normalized, save.Message);
+                }
+                else
+                {
+                    // TODO: dispatch email/message containing the reset link/token externally.
+                    _logger.LogInformation("Password reset code generated for {Email}.", normalized);
+                }
+
+                return generic;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unhandled exception requesting password reset for {Email}.", normalized);
+                return generic;
+            }
+        }
+
+        /// <summary>
+        /// Resets a user's password using a previously issued reset code.
+        /// </summary>
+        /// <param name="email">User email (case-insensitive).</param>
+        /// <param name="resetCode">Reset code issued by RequestPasswordReset.</param>
+        /// <param name="newPassword">New plaintext password.</param>
+        /// <param name="ct">Cancellation token.</param>
+        /// <returns>Validation response indicating result.</returns>
+        public async Task<ValidationResponse> ResetPasswordAsync(string email, string resetCode, string newPassword, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(email) ||
+                string.IsNullOrWhiteSpace(resetCode) ||
+                string.IsNullOrWhiteSpace(newPassword))
+            {
+                return new ValidationResponse("Invalid reset request.");
+            }
+
+            if (!IsPasswordStrong(newPassword))
+            {
+                return new ValidationResponse("Password does not meet complexity requirements.");
+            }
+
+            var normalized = email.Trim().ToLowerInvariant();
+            try
+            {
+                var user = await _context.UserAccount.GetEntityAsync<UserAccount>(u => u.Username == normalized);
+                if (user == null ||
+                    string.IsNullOrWhiteSpace(user.ResetPasswordCode) ||
+                    !TimeConstantEquals(user.ResetPasswordCode, resetCode))
+                {
+                    _logger.LogWarning("ResetPassword: invalid reset attempt for {Email}.", normalized);
+                    return new ValidationResponse("Invalid reset code.");
+                }
+
+                user.Password = _passwordHasher.HashPassword(user, newPassword);
+                user.ResetPasswordCode = string.Empty;
+                user.ModifiedOn = DateTime.UtcNow;
+                user.ModifiedBy = SystemUser;
+
+                await _context.UserAccount.UpdateEntityAsync(user);
+                var save = await _context.SaveChangesAsync();
+                if (!save.IsError)
+                {
+                    save.Message ??= "Password reset successfully.";
+                }
+                return save;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unhandled exception resetting password for {Email}.", normalized);
+                return new ValidationResponse("Password reset failed.");
+            }
+        }
+
+        /// <summary>
+        /// Changes a user's password after validating the current password.
+        /// </summary>
+        /// <param name="userId">User identifier.</param>
+        /// <param name="currentPassword">Existing password (plaintext).</param>
+        /// <param name="newPassword">Desired new password (plaintext).</param>
+        /// <param name="ct">Cancellation token.</param>
+        /// <returns>Validation response indicating success or failure.</returns>
+        public async Task<ValidationResponse> ChangePasswordAsync(Guid userId, string currentPassword, string newPassword, CancellationToken ct = default)
+        {
+            if (userId == Guid.Empty ||
+                string.IsNullOrWhiteSpace(currentPassword) ||
+                string.IsNullOrWhiteSpace(newPassword))
+            {
+                return new ValidationResponse("Invalid change password request.");
+            }
+
+            if (!IsPasswordStrong(newPassword))
+            {
+                return new ValidationResponse("New password does not meet complexity requirements.");
+            }
+
+            try
+            {
+                var user = await _context.UserAccount.GetEntityAsync<UserAccount>(u => u.Id == userId);
+                if (user == null)
+                {
+                    _logger.LogWarning("ChangePassword: user {UserId} not found.", userId);
+                    return new ValidationResponse("Change password failed.");
+                }
+
+                if (!VerifyPassword(user, currentPassword))
+                {
+                    _logger.LogInformation("ChangePassword: current password mismatch for user {UserId}.", userId);
+                    return new ValidationResponse("Current password is incorrect.");
+                }
+
+                user.Password = _passwordHasher.HashPassword(user, newPassword);
+                user.ModifiedOn = DateTime.UtcNow;
+                user.ModifiedBy = SystemUser;
+
+                await _context.UserAccount.UpdateEntityAsync(user);
+                var save = await _context.SaveChangesAsync();
+                if (!save.IsError)
+                {
+                    save.Message ??= "Password changed successfully.";
+                }
+                return save;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unhandled exception changing password for user {UserId}.", userId);
+                return new ValidationResponse("Failed to change password.");
+            }
+        }
+
+        #region Private Helpers
+
+        /// <summary>
+        /// Verifies a password (supports legacy encrypted values, upgrades to hashed if needed).
+        /// </summary>
+        private bool VerifyPassword(UserAccount user, string providedPassword)
+        {
+            if (string.IsNullOrEmpty(user.Password))
+                return false;
+
+            var result = _passwordHasher.VerifyHashedPassword(user, user.Password, providedPassword);
+            if (result == PasswordVerificationResult.Success ||
+                result == PasswordVerificationResult.SuccessRehashNeeded)
+            {
+                if (result == PasswordVerificationResult.SuccessRehashNeeded)
+                {
+                    user.Password = _passwordHasher.HashPassword(user, providedPassword);
+                }
+                return true;
+            }
+
+            try
+            {
+                var legacy = EncryptionHelper.Encrypt(providedPassword);
+                if (legacy == user.Password)
+                {
+                    user.Password = _passwordHasher.HashPassword(user, providedPassword);
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "Legacy password verification failed (non-fatal).");
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Generates a cryptographically strong, URL-safe reset code.
+        /// </summary>
+        private static string GenerateResetCode()
+        {
+            Span<byte> buffer = stackalloc byte[ResetCodeBytes];
+            RandomNumberGenerator.Fill(buffer);
+            return Convert.ToBase64String(buffer)
+                .Replace('+', '-')
+                .Replace('/', '_')
+                .TrimEnd('=');
+        }
+
+        /// <summary>
+        /// Performs constant-time comparison to mitigate timing attacks.
+        /// </summary>
+        private static bool TimeConstantEquals(string a, string b)
+        {
+            if (a == null || b == null || a.Length != b.Length) return false;
+            var result = 0;
+            for (int i = 0; i < a.Length; i++)
+            {
+                result |= a[i] ^ b[i];
+            }
+            return result == 0;
+        }
+
+        /// <summary>
+        /// Basic password complexity rule (adjust as needed).
+        /// </summary>
+        private static bool IsPasswordStrong(string password)
+        {
+            if (string.IsNullOrWhiteSpace(password) || password.Length < 8) return false;
+
+            bool hasUpper = false, hasLower = false, hasDigit = false;
+            foreach (var c in password)
+            {
+                if (char.IsUpper(c)) hasUpper = true;
+                else if (char.IsLower(c)) hasLower = true;
+                else if (char.IsDigit(c)) hasDigit = true;
+
+                if (hasUpper && hasLower && hasDigit)
+                    return true;
+            }
+            return false;
+        }
+
+        #endregion
     }
 }

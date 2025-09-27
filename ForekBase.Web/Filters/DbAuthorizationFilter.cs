@@ -23,35 +23,35 @@ namespace ForekBase.Web.Filters
             _cache = cache;
         }
 
-        public void OnAuthorization(AuthorizationFilterContext context)
-        {
-            var user = _httpContextAccessor.HttpContext.User.Identity?.Name;
-            if (string.IsNullOrEmpty(user))
-            {
-                context.Result = new UnauthorizedResult();
-                return;
-            }
+        //public void OnAuthorization(AuthorizationFilterContext context)
+        //{
+        //    var user = _httpContextAccessor.HttpContext.User.Identity?.Name;
+        //    if (string.IsNullOrEmpty(user))
+        //    {
+        //        context.Result = new UnauthorizedResult();
+        //        return;
+        //    }
 
-            var routeData = context.RouteData;
-            var controller = routeData.Values["controller"]?.ToString();
-            var action = routeData.Values["action"]?.ToString();
+        //    var routeData = context.RouteData;
+        //    var controller = routeData.Values["controller"]?.ToString();
+        //    var action = routeData.Values["action"]?.ToString();
 
-            var userRoles = _context.UserAccount.
-                .Where(u => u.Username == user)
-                .SelectMany(u => u.UserRoles.Select(ur => ur.Role))
-                .ToList();
+        //    var userRoles = _context.UserAccount.
+        //        .Where(u => u.Username == user)
+        //        .SelectMany(u => u.UserRoles.Select(ur => ur.Role))
+        //        .ToList();
 
-            var userRoless = _userService.
+        //    var userRoless = _userService.
 
-            bool allowed = _context.Role
-                .Any(rp => userRoles.Contains(rp.Role) &&
-                           rp.ControllerAction.ControllerName == controller &&
-                           rp.ControllerAction.ActionName == action);
+        //    bool allowed = _context.Role
+        //        .Any(rp => userRoles.Contains(rp.Role) &&
+        //                   rp.ControllerAction.ControllerName == controller &&
+        //                   rp.ControllerAction.ActionName == action);
 
-            if (!allowed)
-            {
-                context.Result = new ForbidResult();
-            }
-        }
+        //    if (!allowed)
+        //    {
+        //        context.Result = new ForbidResult();
+        //    }
+        //}
     }
 }

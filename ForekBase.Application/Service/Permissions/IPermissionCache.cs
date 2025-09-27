@@ -6,68 +6,38 @@
 // Purpose:         Defines the IPermissionCache.
 
 #region Usings
-using ForekBase.Domain.Entities.Permissions;
 using System;
-using System.Collections.Generic;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 #endregion
 
 namespace ForekBase.Application.Service.Permissions
 {
     /// <summary>
-    /// Defines caching operations for permissions, controller actions, and user roles.
-    /// Provides methods to retrieve and invalidate cached permission-related data.
+    /// Provides a fast in-memory cache of role/action permissions.
     /// </summary>
     public interface IPermissionCache
     {
         /// <summary>
-        /// Retrieves the cached controller action for the specified controller and action name.
+        /// Ensures the cache is fully loaded (idempotent).
         /// </summary>
-        /// <param name="controller">The name of the controller.</param>
-        /// <param name="action">The name of the action.</param>
-        /// <returns>
-        /// A task that represents the asynchronous operation. 
-        /// The task result contains the <see cref="ControllerAction"/> if found; otherwise, <c>null</c>.
-        /// </returns>
-        Task<ControllerAction?> GetControllerActionAsync(string controller, string action);
+        Task EnsureInitializedAsync();
 
         /// <summary>
-        /// Retrieves the cached roles assigned to the specified user.
+        /// Authorizes the current request based on cached configuration.
         /// </summary>
-        /// <param name="username">The username of the user.</param>
-        /// <returns>
-        /// A task that represents the asynchronous operation. 
-        /// The task result contains an array of role names if found; otherwise, <c>null</c>.
-        /// </returns>
-        Task<string[]?> GetUserRolesAsync(string username);
+        /// <param name="httpContext">The request context.</param>
+        /// <returns>True if authorized; otherwise false.</returns>
+        Task<bool> AuthorizeAsync(HttpContext httpContext);
 
         /// <summary>
-        /// Retrieves the cached role permissions for the specified controller action.
+        /// Invalidates the cached permission graph (triggers reload on next request).
         /// </summary>
-        /// <param name="controllerActionId">The unique identifier of the controller action.</param>
-        /// <returns>
-        /// A task that represents the asynchronous operation. 
-        /// The task result contains a list of <see cref="RolePermission"/> objects if found; otherwise, <c>null</c>.
-        /// </returns>
-        Task<List<RolePermission>?> GetRolePermissionsForActionAsync(int controllerActionId);
+        void Invalidate();
 
         /// <summary>
-        /// Invalidates the cached controller action entry for the specified controller and action name.
+        /// Registers a callback to be invoked after a cache rebuild (optional).
         /// </summary>
-        /// <param name="controller">The name of the controller.</param>
-        /// <param name="action">The name of the action.</param>
-        void InvalidateControllerAction(string controller, string action);
-
-        /// <summary>
-        /// Invalidates the cached roles for the specified user.
-        /// </summary>
-        /// <param name="username">The username of the user.</param>
-        void InvalidateUserRoles(string username);
-
-        /// <summary>
-        /// Invalidates the cached role permissions for the specified controller action.
-        /// </summary>
-        /// <param name="controllerActionId">The unique identifier of the controller action.</param>
-        void InvalidateRolePermissions(Guid controllerActionId);
+        void OnReload(Action callback);
     }
 }
