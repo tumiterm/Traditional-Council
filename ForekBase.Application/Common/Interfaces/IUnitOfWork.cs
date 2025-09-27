@@ -254,6 +254,16 @@ namespace ForekBase.Application.Common.Interfaces
         IControllerActionRepository ControllerAction { get; }
 
         /// <summary>
+        /// Gets the repository for managing the product key.
+        /// </summary>
+        IProductKeyRepository ProductKey { get; }
+
+        /// <summary>
+        /// Gets the repository for managing the tenant.
+        /// </summary>
+        ITenantRepository Tenant { get; }
+
+        /// <summary>
         /// Commits all changes made within the unit of work to the database asynchronously.
         /// </summary>
         /// <returns>

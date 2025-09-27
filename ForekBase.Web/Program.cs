@@ -1,6 +1,7 @@
 #region Usings
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Common.Interfaces.Community;
+using ForekBase.Application.Common.Interfaces.Licensing;
 using ForekBase.Application.Service;
 using ForekBase.Application.Service.Alerts;
 using ForekBase.Application.Service.Alerts.Email;
@@ -15,6 +16,7 @@ using ForekBase.Application.Service.Finance;
 using ForekBase.Application.Service.Finance.Payfast;
 using ForekBase.Application.Service.Initiation;
 using ForekBase.Application.Service.Legal;
+using ForekBase.Application.Service.Licensing;
 using ForekBase.Application.Service.Municipal;
 using ForekBase.Application.Service.Opportunitys;
 using ForekBase.Application.Service.Permissions;
@@ -107,13 +109,17 @@ builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
 builder.Services.AddTransient<IEmailTemplateService, EmailTemplateService>();
 builder.Services.AddHttpClient<ISmsSender, WinSmsMessageSender>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<ITenantService, TenantService>();
+//builder.Services.AddScoped<IProductKeyService, ProductKeyService>();
 builder.Services.AddScoped<IPayfastService, PayfastService>();
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("EmailSettings"));
 builder.Services.Configure<PayFastSettings>(builder.Configuration.GetSection("PayFast"));
 builder.Services.AddScoped<ICurrentUserContext, CurrentUserContext>();
+builder.Services.AddHostedService<ProductKeyHousekeepingHostedService>();
 //builder.Services.AddSingleton<IPermissionCache, PermissionCache>();
 builder.Services.AddHostedService<ControllerActionDiscoveryHostedService>();
 builder.Services.AddSignalR();
+builder.Services.AddMemoryCache();
 #endregion
 
 var app = builder.Build();

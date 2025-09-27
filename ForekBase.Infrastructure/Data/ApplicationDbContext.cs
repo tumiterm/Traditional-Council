@@ -258,6 +258,16 @@ namespace ForekBase.Infrastructure.Data
         /// Represents the collection of role permissions.
         /// </summary>
         public DbSet<RolePermission> RolePermission { get; set; }
+
+        /// <summary>
+        /// Represents the collection of Primary Keys.
+        /// </summary>
+        public DbSet<ProductKey> ProductKeys { get; set; }
+
+        /// <summary>
+        /// Represents the collection of role tenants.
+        /// </summary>
+        public DbSet<Tenant> Tenants { get; set; }
         #endregion
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -325,6 +335,21 @@ namespace ForekBase.Infrastructure.Data
                .WithMany()
                .HasForeignKey(e => e.HeadsmanId)
                .OnDelete(DeleteBehavior.NoAction);
+
+            modelBuilder.Entity<ProductKey>(e =>
+            {
+                e.Property(p => p.Key).HasMaxLength(64).IsRequired();
+                e.HasOne(p => p.Tenant)
+                    .WithMany(t => t.ProductKeys)
+                    .HasForeignKey(p => p.TenantId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<Tenant>(e =>
+            {
+                e.Property(t => t.Name).HasMaxLength(128).IsRequired();
+                e.Property(t => t.ContactEmail).HasMaxLength(256);
+            });
         }
     }
 }

@@ -1,0 +1,16 @@
+@model ForekBase.Domain.Entities.ProductKey
+<h2>License Status</h2>
+@if (Model == null)
+{
+    <div class="alert alert-warning">No active product key.</div>
+}
+else
+{
+    <table class="table table-bordered">
+        <tr><th>Key</th><td>@Model.Key</td></tr>
+        <tr><th>Status</th><td>@Model.Status</td></tr>
+        <tr><th>Activated</th><td>@Model.ActivationDate?.ToString("u")</td></tr>
+        <tr><th>Expires</th><td>@Model.ExpirationDate?.ToString("u")</td></tr>
+        <tr><th>Tenant</th><td>@Model.Tenant?.Name</td></tr>
+    </table>
+}

@@ -1,0 +1,78 @@
+@model ForekBase.Web.Models.Licensing.ActivateProductKeyViewModel
+@{
+    ViewBag.Title = "Activate License";
+    var tenants = ViewBag.Tenants as System.Collections.Generic.List<dynamic>;
+    var activeKey = ViewBag.ActiveKey;
+}
+<h2>License Activation</h2>
+
+@if (activeKey != null)
+{
+    <div class="alert alert-success">
+        <strong>Active Key:</strong> @activeKey.Key |
+        Expires: @(activeKey.ExpirationDate?.ToString("u") ?? "N/A")
+    </div>
+}
+
+@if (TempData["GenKey"] != null)
+{
+    <div class="alert alert-info">
+        Generated Key: <code>@TempData["GenKey"]</code>
+    </div>
+}
+
+@* @if (!string.IsNullOrWhiteSpace(Model.Message))
+{
+    <div class="alert @(Model.Success ? "alert-success" : "alert-danger")">
+        @Model.Message
+    </div>
+} *@
+
+<form asp-action="Activate" method="post">
+    <div class="mb-3">
+        <label asp-for="TenantId" class="form-label"></label>
+        <select asp-for="TenantId" class="form-select" required>
+            <option value="">-- Select Tenant --</option>
+            @foreach (var t in tenants)
+            {
+                <option value="@t.Id">@t.Name</option>
+            }
+        </select>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Key" class="form-label"></label>
+        <input asp-for="Key" class="form-control" />
+        <span asp-validation-for="Key" class="text-danger"></span>
+    </div>
+    <button class="btn btn-primary" type="submit">Activate</button>
+</form>
+
+<hr />
+<h3>Generate New Key (Admin)</h3>
+<form asp-action="Generate" method="post">
+    <div class="row g-2">
+        <div class="col-md-4">
+            <select name="tenantId" class="form-select" required>
+                <option value="">-- Tenant --</option>
+                @foreach (var t in tenants)
+                {
+                    <option value="@t.Id">@t.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <input type="number" name="durationDays" class="form-control" value="30" min="1" max="1825" />
+        </div>
+        <div class="col-md-3">
+            <input type="number" name="price" class="form-control" value="0" step="0.01" />
+        </div>
+        <div class="col-md-2">
+            <button class="btn btn-secondary w-100" type="submit">Generate</button>
+        </div>
+    </div>
+    @Html.AntiForgeryToken()
+</form>
+
+@section Scripts{
+    <partial name="_ValidationScriptsPartial" />
+}

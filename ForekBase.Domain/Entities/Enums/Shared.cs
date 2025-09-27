@@ -406,6 +406,16 @@ namespace ForekBase.Domain.Entities.Enums
     }
 
     #endregion
+    #region Product Key Status
+    public enum eProductKeyStatus
+    {
+        Unused,
+        Active,
+        Expired,
+        Revoked
+    }
+
+    #endregion
     #region Project Status
     public enum eProjectStatus
     {
@@ -522,6 +532,14 @@ namespace ForekBase.Domain.Entities.Enums
         ChiefsAndLeaders,
         InvitedGuests,
         Other
+    }
+    #endregion
+    #region Target Tenant Status
+    public enum eTenantStatus
+    {
+        Active,
+        Suspended,
+        Deleted // Soft delete for auditing
     }
     #endregion
     #region Titles

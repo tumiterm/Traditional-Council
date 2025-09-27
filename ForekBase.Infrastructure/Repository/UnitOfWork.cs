@@ -220,6 +220,11 @@ namespace ForekBase.Infrastructure.Repository
         public IPlotTransactionRepository PlotTransaction { get; private set; }
 
         /// <summary>
+        /// Gets the repository for ProductKey entities.
+        /// </summary>
+        public IProductKeyRepository ProductKey { get; private set; }
+
+        /// <summary>
         /// Gets the repository for Question entities.
         /// </summary>
         public IQuestionRepository Question { get; private set; }
@@ -238,6 +243,11 @@ namespace ForekBase.Infrastructure.Repository
         /// Gets the repository for Survey entities.
         /// </summary>
         public ISurveyRepository Survey { get; private set; }
+
+        /// <summary>
+        /// Gets the repository for Tenant entities.
+        /// </summary>
+        public ITenantRepository Tenant { get; private set; }
 
         /// <summary>
         /// Gets the repository for Traditional Council entities.
@@ -316,6 +326,8 @@ namespace ForekBase.Infrastructure.Repository
             UserRole = new UserRoleRepository(_db);
             RolePermission = new RolePermissionRepository(_db);
             ControllerAction = new ControllerActionRepository(_db);
+            Tenant = new TenantRepository(_db);
+            ProductKey = new ProductKeyRepository(_db); 
         }
 
         /// <summary>
