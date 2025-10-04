@@ -414,6 +414,18 @@ namespace ForekBase.Domain.Entities.Enums
         Expired,
         Revoked
     }
+    #endregion
+    #region Product Key Activation Code
+    public enum eProductKeyActivationCode
+    {
+        Success,
+        NotFound,
+        TenantMismatch,
+        Revoked,
+        AlreadyActive,
+        Expired
+    }
+
 
     #endregion
     #region Project Status

@@ -8,14 +8,16 @@
 #region Usings
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations.Schema;
 #endregion
 
 namespace ForekBase.Domain.Entities
 {
+    [Table("Tenant", Schema = "Authentication")]
     [Index(nameof(Name), IsUnique = true)]
     /// <summary>
     /// Represents a tenant within the system. 

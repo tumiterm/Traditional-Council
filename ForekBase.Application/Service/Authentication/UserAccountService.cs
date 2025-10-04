@@ -8,6 +8,7 @@
 #region Usings
 using AutoMapper;
 using ForekBase.Application.Common.Interfaces;
+using ForekBase.Application.Common.Interfaces.Licensing;
 using ForekBase.Application.Common.Utility;
 using ForekBase.Domain.Entities.Authentication;
 using ForekBase.Domain.Entities.Common;
@@ -35,17 +36,19 @@ namespace ForekBase.Application.Service.Authentication
         private readonly ILogger<UserAccountService> _logger;
         private readonly IMapper _mapper;
         private readonly IPasswordHasher<UserAccount> _passwordHasher;
+        private readonly IProductKeyService _productKeyService;
 
         private const string SystemUser = "System";
         private const int ResetCodeBytes = 32;
         #endregion
 
-        public UserAccountService(IUnitOfWork context,ILogger<UserAccountService> logger,IMapper mapper)
+        public UserAccountService(IUnitOfWork context,ILogger<UserAccountService> logger,IMapper mapper, IProductKeyService productKeyService)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
             _passwordHasher = new PasswordHasher<UserAccount>();
+            _productKeyService = productKeyService ?? throw new ArgumentNullException(nameof(productKeyService));
         }
 
         /// <summary>
@@ -124,7 +127,7 @@ namespace ForekBase.Application.Service.Authentication
         {
             try
             {
-                var entities = await _context.UserAccount.GetAllAsync<UserAccount>();
+                var entities = await _context.UserAccount.GetAllAsync<UserAccount>(includes: "Tenant");
                 return entities?
                     .Select(e => _mapper.Map<UserAccountViewModel>(e))
                     .ToList() ?? new List<UserAccountViewModel>();
@@ -179,10 +182,10 @@ namespace ForekBase.Application.Service.Authentication
                 return new ValidationResponse("A valid email address is required.");
             }
 
-            if (!IsPasswordStrong(userAccountVM.Password))
-            {
-                return new ValidationResponse("Password does not meet complexity requirements.");
-            }
+            //if (!IsPasswordStrong(userAccountVM.Password))
+            //{
+            //    return new ValidationResponse("Password does not meet complexity requirements.");
+            //}
 
             try
             {
@@ -213,10 +216,15 @@ namespace ForekBase.Application.Service.Authentication
                     ModifiedBy = SystemUser,
                     ModifiedOn = DateTime.UtcNow,
                     Role = userAccountVM.Role == eRole.None ? eRole.Basic : userAccountVM.Role,
-                    Version = "1.0.0"
+                    Version = "1.0.0",
+                    TenantId = userAccountVM.TenantId
                 };
 
                 userAccount.Password = _passwordHasher.HashPassword(userAccount, userAccountVM.Password);
+
+                var licenseResult = await _productKeyService.ValidateTenantLicenseAsync(userAccountVM.TenantId, projectedUserCount: 1);
+                if (!licenseResult.IsValid)
+                    return new ValidationResponse(licenseResult.Error ?? "License invalid or capacity exceeded.");
 
                 await _context.UserAccount.CreateEntityAsync(userAccount);
 

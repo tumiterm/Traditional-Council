@@ -95,12 +95,17 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<int>("QuestionId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("SurveyResponseId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 
                     b.HasIndex("QuestionId");
+
+                    b.HasIndex("SurveyResponseId");
 
                     b.ToTable("Answer", "Test");
                 });
@@ -152,6 +157,9 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<int>("Role")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Username")
                         .HasColumnType("nvarchar(max)");
 
@@ -159,6 +167,8 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
 
                     b.ToTable("UserAccount", "Authentication");
                 });
@@ -1573,6 +1583,180 @@ namespace ForekBase.Infrastructure.Migrations
                     b.ToTable("opportunities");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.Permissions.ControllerAction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ActionName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ControllerName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DefaultRequiredPermission")
+                        .HasColumnType("int");
+
+                    b.Property<string>("HttpMethod")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsSecured")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ControllerAction", "Authentication");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.Permissions.Role", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Role", "Authentication");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.Permissions.RolePermission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AllowedPermissions")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ControllerActionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ControllerActionId");
+
+                    b.HasIndex("RoleId");
+
+                    b.ToTable("RolePermission", "Authentication");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.Permissions.UserRole", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("UserAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("UserId1")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoleId");
+
+                    b.HasIndex("UserAccountId");
+
+                    b.HasIndex("UserId1");
+
+                    b.ToTable("UserRole", "Authentication");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.Plot", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1858,6 +2042,71 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasIndex("ToOwnerId");
 
                     b.ToTable("PlotTransaction", "VillagePlot");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.ProductKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ActivationDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DurationInDays")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("MaxAllowedUsers")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("ProductKey", "Authentication");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Project", b =>
@@ -2150,6 +2399,99 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Survey", "Test");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.SurveyResponse", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("SurveyId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SurveyId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("SurveyResponse");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.Tenant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContactEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Settings")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Tenant", "Authentication");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Trading.BusinessHour", b =>
@@ -2468,6 +2810,28 @@ namespace ForekBase.Infrastructure.Migrations
                     b.ToTable("Offices", "MasterData");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.User", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Email")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PasswordHash")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Username")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("User");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.Village", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2717,7 +3081,20 @@ namespace ForekBase.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("ForekBase.Domain.Entities.SurveyResponse", null)
+                        .WithMany("Answers")
+                        .HasForeignKey("SurveyResponseId");
+
                     b.Navigation("Question");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.Authentication.UserAccount", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId");
+
+                    b.Navigation("Tenant");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Beneficiary", b =>
@@ -3063,6 +3440,46 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("ProjectSubContractor");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.Permissions.RolePermission", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.Permissions.ControllerAction", "ControllerAction")
+                        .WithMany()
+                        .HasForeignKey("ControllerActionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ForekBase.Domain.Entities.Permissions.Role", "Role")
+                        .WithMany("RolePermissions")
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ControllerAction");
+
+                    b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.Permissions.UserRole", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.Permissions.Role", "Role")
+                        .WithMany("UserRoles")
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ForekBase.Domain.Entities.Authentication.UserAccount", null)
+                        .WithMany("UserRoles")
+                        .HasForeignKey("UserAccountId");
+
+                    b.HasOne("ForekBase.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId1");
+
+                    b.Navigation("Role");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.Plot", b =>
                 {
                     b.HasOne("ForekBase.Domain.Entities.CommunityMember", "CommunityMember")
@@ -3156,6 +3573,17 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("ToOwner");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.ProductKey", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.Tenant", "Tenant")
+                        .WithMany("ProductKeys")
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Tenant");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.Project", b =>
                 {
                     b.HasOne("ForekBase.Domain.Entities.Village", "Village")
@@ -3210,6 +3638,25 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasForeignKey("ProjectId");
 
                     b.Navigation("ContactDetails");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.SurveyResponse", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.Survey", "Survey")
+                        .WithMany()
+                        .HasForeignKey("SurveyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ForekBase.Domain.Entities.User", "User")
+                        .WithMany("SurveyResponses")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Survey");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Trading.BusinessHour", b =>
@@ -3402,6 +3849,11 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("Village");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.Authentication.UserAccount", b =>
+                {
+                    b.Navigation("UserRoles");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.BurialSite", b =>
                 {
                     b.Navigation("BurialRecord");
@@ -3451,6 +3903,13 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("Wards");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.Permissions.Role", b =>
+                {
+                    b.Navigation("RolePermissions");
+
+                    b.Navigation("UserRoles");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.Plot", b =>
                 {
                     b.Navigation("Documents");
@@ -3489,6 +3948,16 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("Questions");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.SurveyResponse", b =>
+                {
+                    b.Navigation("Answers");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.Tenant", b =>
+                {
+                    b.Navigation("ProductKeys");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.Trading.SpazaHawker", b =>
                 {
                     b.Navigation("BusinessHours");
@@ -3501,6 +3970,11 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("Office");
 
                     b.Navigation("Villages");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.User", b =>
+                {
+                    b.Navigation("SurveyResponses");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.InitiationSchool", b =>

@@ -36,6 +36,7 @@ using ForekBase.Infrastructure.Repository;
 using ForekBase.Infrastructure.Security;
 using ForekBase.Web.Hubs;
 using ForekBase.Web.Mappings;
+using ForekBase.Web.Middleware;
 using ForekBase.Web.Middleware.Exceptions;
 using ForekBase.Web.ReportConfigs;
 using ForekBase.Web.UIHelper;
@@ -110,13 +111,13 @@ builder.Services.AddTransient<IEmailTemplateService, EmailTemplateService>();
 builder.Services.AddHttpClient<ISmsSender, WinSmsMessageSender>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<ITenantService, TenantService>();
-//builder.Services.AddScoped<IProductKeyService, ProductKeyService>();
+builder.Services.AddScoped<IProductKeyService, ProductKeyService>();
 builder.Services.AddScoped<IPayfastService, PayfastService>();
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("EmailSettings"));
 builder.Services.Configure<PayFastSettings>(builder.Configuration.GetSection("PayFast"));
 builder.Services.AddScoped<ICurrentUserContext, CurrentUserContext>();
 builder.Services.AddHostedService<ProductKeyHousekeepingHostedService>();
-//builder.Services.AddSingleton<IPermissionCache, PermissionCache>();
+builder.Services.AddScoped<IPermissionCache, PermissionCache>();
 builder.Services.AddHostedService<ControllerActionDiscoveryHostedService>();
 builder.Services.AddSignalR();
 builder.Services.AddMemoryCache();
@@ -129,7 +130,8 @@ var controllerActions = Assembly.GetExecutingAssembly()
     .Where(t => typeof(Controller).IsAssignableFrom(t))
     .SelectMany(t => t.GetMethods(BindingFlags.Instance | BindingFlags.DeclaredOnly | BindingFlags.Public))
     .Where(m => m.IsPublic && !m.IsDefined(typeof(NonActionAttribute)))
-    .Select(m => new {
+    .Select(m => new
+    {
         Controller = m.DeclaringType.Name.Replace("Controller", ""),
         Action = m.Name
     })
@@ -152,9 +154,11 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 
 app.UseRouting();
-app.UseAuthentication();
-app.UseAuthorization();
+app.UseProductKeyValidation();
 app.UseSession();
+app.UseAuthentication();
+app.UseMiddleware<DbAuthorizationMiddleware>();
+app.UseAuthorization();
 app.UseCookiePolicy();
 
 app.MapControllerRoute(

@@ -23,11 +23,12 @@ namespace ForekBase.Infrastructure.Security
     /// </summary>
     public sealed class ControllerActionDiscoveryHostedService : IHostedService
     {
+        #region Fields
         private readonly IServiceProvider _sp;
         private readonly ILogger<ControllerActionDiscoveryHostedService> _logger;
+        #endregion
 
-        public ControllerActionDiscoveryHostedService(IServiceProvider sp,
-            ILogger<ControllerActionDiscoveryHostedService> logger)
+        public ControllerActionDiscoveryHostedService(IServiceProvider sp, ILogger<ControllerActionDiscoveryHostedService> logger)
         {
             _sp = sp;
             _logger = logger;

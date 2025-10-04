@@ -18,16 +18,37 @@ namespace ForekBase.Domain.Entities.Permissions
     /// Represents an action within a controller, 
     /// typically used for mapping or tracking application endpoints.
     /// </summary>
-    [Table("ControllerAction", Schema = "Permissions")]
+    [Table("ControllerAction", Schema = "Authentication")]
     public class ControllerAction : IEntity
     {
         /// <summary>
         /// Gets or sets the name of the action.
         /// </summary>
+        /// <summary>
+        /// Gets or sets the name of the controller that contains the action.
+        /// </summary>
+        public string ControllerName { get; set; }
+
+        /// <summary>
+        /// Gets or sets the name of the action method.
+        /// </summary>
+        /// <summary>
+        /// Gets or sets the name of the action method.
+        /// </summary>
         public string ActionName { get; set; }
-        public string ControllerName { get; set; }  
-        public string HttpMethod { get; set; }      
+
+        /// <summary>
+        /// Gets or sets the HTTP method (e.g., GET, POST, PUT, DELETE) 
+        /// that the action responds to.
+        /// </summary>
+        public string HttpMethod { get; set; }
+
+        /// <summary>
+        /// Gets or sets the default permission required to access the action.
+        /// Defaults to <see cref="ePermission.View"/>.
+        /// </summary>
         public ePermission DefaultRequiredPermission { get; set; } = ePermission.View;
+        public bool IsSecured { get; set; } = true;
 
         #region IEntity
 

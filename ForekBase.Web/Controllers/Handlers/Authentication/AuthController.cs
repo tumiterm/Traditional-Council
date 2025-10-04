@@ -7,6 +7,7 @@
 
 #region Usings
 using ForekBase.Application.Common.Interfaces;
+using ForekBase.Application.Common.Interfaces.Licensing;
 using ForekBase.Application.Service.Authentication;
 using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels.Authentication;
@@ -27,6 +28,7 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
         private readonly IConfiguration _configuration;
         private readonly ILogger<AuthController> _logger;
         private readonly IUserAccountService _userAccountService;
+        private readonly IProductKeyService _productKeyService;
         #endregion
 
         private static class AuthConstants
@@ -36,11 +38,12 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
             internal const string CustomCookieClaimValue = "Code";
         }
 
-        public AuthController(IConfiguration configuration, ILogger<AuthController> logger, IUserAccountService userAccountService)
+        public AuthController(IConfiguration configuration, ILogger<AuthController> logger, IUserAccountService userAccountService, IProductKeyService productKeyService)
         {
             _configuration = configuration;
             _logger = logger;
-            _userAccountService = userAccountService;
+            _userAccountService = userAccountService ?? throw new ArgumentException(nameof(userAccountService));
+            _productKeyService = productKeyService ?? throw new ArgumentNullException(nameof(productKeyService));
         }
 
         [HttpGet]
@@ -104,10 +107,21 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
                 if (user == null)
                 {
                     _logger.LogWarning("Sign-in failed (invalid credentials) for username: {Username}", username);
-                    // Intentional generic message (avoid user enumeration)
                     ModelState.AddModelError(string.Empty, "Invalid username or password.");
                     return View();
                 }
+
+                var licenseResult = await _productKeyService.ValidateTenantLicenseAsync(user.TenantId);
+                if ((!licenseResult.IsValid) && user.Role != eRole.SuperAdmin)
+                {
+                    _logger.LogWarning("Blocked sign-in for {Username}. License issue: {Error}", username, licenseResult.Error);
+                    ModelState.AddModelError(string.Empty, licenseResult.Error ?? "License invalid.");
+                    return View();
+                }
+
+                // Optional: If no license and user is SuperAdmin, you could redirect them directly:
+                // if (!hasValidLicense && user.Role == eRole.SuperAdmin)
+                //     return RedirectToAction("Activate", "License");
 
                 await SignInUserAsync(user, rememberMe: true, cancellationToken);
                 SetUserSession(user);

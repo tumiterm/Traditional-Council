@@ -18,7 +18,7 @@ namespace ForekBase.Domain.Entities.Permissions
     /// Represents a role within the system.
     /// Roles are used to group permissions and assign them to users.
     /// </summary>
-    [Table("Role", Schema = "Permissions")]
+    [Table("Role", Schema = "Authentication")]
     public class Role : IEntity
     {
         /// <summary>

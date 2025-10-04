@@ -17,7 +17,7 @@ namespace ForekBase.Domain.Entities.Permissions
     /// Represents the association between a user and a role.
     /// Used to define which roles are assigned to a given user.
     /// </summary>
-    [Table("UserRole", Schema = "Permissions")]
+    [Table("UserRole", Schema = "Authentication")]
     public class UserRole : IEntity
     {
         /// <summary>

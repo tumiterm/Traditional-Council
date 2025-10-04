@@ -80,6 +80,9 @@ namespace ForekBase.Domain.Entities.Authentication
         public DateTime? LastLoginDate { get; set; }
         public eRole Role { get; set; }
         public ICollection<UserRole> UserRoles { get; set; }
+        public Guid? TenantId { get; set; }
+        public Tenant? Tenant { get; set; }
+        public bool IsActive { get; set; } = true; // used to count licensed seats
 
         #region IEntity
 
@@ -107,8 +110,7 @@ namespace ForekBase.Domain.Entities.Authentication
         /// <summary>
         /// Indicates whether the village record is currently active.
         /// </summary>
-        public bool IsActive { get; set; } = true;
-
+        
         /// <summary>
         /// The version identifier for tracking changes or updates to the village record.
         /// </summary>

@@ -1,10 +1,5 @@
 using ForekBase.Application.Service.Permissions;
-using ForekBase.Web.Security;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Logging;
-using System;
 using System.Net;
-using System.Threading.Tasks;
 
 namespace ForekBase.Web.Middleware
 {
@@ -24,7 +19,6 @@ namespace ForekBase.Web.Middleware
 
         public async Task InvokeAsync(HttpContext context, IPermissionCache permissionCache)
         {
-            // Skip static files, diagnostics, health endpoints etc. (tune as needed)
             var path = context.Request.Path.Value;
             if (string.IsNullOrWhiteSpace(path) ||
                 path.StartsWith("/css", StringComparison.OrdinalIgnoreCase) ||

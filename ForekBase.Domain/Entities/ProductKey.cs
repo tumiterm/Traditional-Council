@@ -16,6 +16,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ForekBase.Domain.Entities
 {
+    [Table("ProductKey", Schema = "Authentication")]
     [Index(nameof(Key), IsUnique = true)]
     /// <summary>
     /// Represents a license or product key assigned to a tenant.
@@ -103,6 +104,15 @@ namespace ForekBase.Domain.Entities
         /// </summary>
         [NotMapped]
         public bool IsValid => Status == eProductKeyStatus.Active && !IsExpired;
+
+        /// <summary>
+        /// Gets or sets the maximum number of allowed users for this product key.
+        /// Defaults to 10.
+        /// </summary>
+        public int MaxAllowedUsers { get; set; } = 10;
+
+        // Optional: Uncomment if needed
+        // public int? MaxConcurrentUsers { get; set; }
 
         #region IEntity
 

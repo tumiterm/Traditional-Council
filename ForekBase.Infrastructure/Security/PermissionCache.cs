@@ -2,6 +2,8 @@ using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Service.Permissions;
 using ForekBase.Domain.Entities.Permissions;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
 using System;
@@ -18,7 +20,7 @@ namespace ForekBase.Infrastructure.Security
     /// </summary>
     public sealed class PermissionCache : IPermissionCache
     {
-        private readonly IUnitOfWork _uow;
+        private readonly IServiceScopeFactory _serviceScopeFactory;
         private readonly ICurrentUserContext _currentUser;
         private readonly ILogger<PermissionCache> _logger;
         private volatile bool _initialized;
@@ -33,11 +35,9 @@ namespace ForekBase.Infrastructure.Security
         private ConcurrentDictionary<string, byte> _publicEndpoints =
             new(StringComparer.OrdinalIgnoreCase);
 
-        public PermissionCache(IUnitOfWork uow,
-                               ICurrentUserContext currentUser,
-                               ILogger<PermissionCache> logger)
+        public PermissionCache(IServiceScopeFactory serviceScopeFactory, ICurrentUserContext currentUser, ILogger<PermissionCache> logger)
         {
-            _uow = uow ?? throw new ArgumentNullException(nameof(uow));
+            _serviceScopeFactory = serviceScopeFactory ?? throw new ArgumentNullException(nameof(serviceScopeFactory));
             _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
@@ -60,20 +60,19 @@ namespace ForekBase.Infrastructure.Security
         {
             await EnsureInitializedAsync();
 
-            //var routeValues = httpContext.Request.RouteValues;
-            //if (!routeValues.TryGetValue("controller", out var cObj) ||
-            //    !routeValues.TryGetValue("action", out var aObj))
-            //{
-            //    // Non MVC endpoint (e.g. static files); allow
-            //    return true;
-            //}
+            var routeValues = httpContext.GetRouteData()?.Values;
+            if (!routeValues.TryGetValue("controller", out var cObj) ||
+                !routeValues.TryGetValue("action", out var aObj))
+            {
+                // Non MVC endpoint (e.g. static files); allow
+                return true;
+            }
 
-            //string controller = cObj?.ToString() ?? string.Empty;
-            //string action = aObj?.ToString() ?? string.Empty;
-            //string method = httpContext.Request.Method;
+            string controller = cObj?.ToString() ?? string.Empty;
+            string action = aObj?.ToString() ?? string.Empty;
+            string method = httpContext.Request.Method;
 
-            // string key = BuildKey(controller, action, method);
-            string key = BuildKey("", "", "");
+            string key = BuildKey(controller, action, method);
 
             if (_publicEndpoints.ContainsKey(key))
                 return true;
@@ -85,26 +84,28 @@ namespace ForekBase.Infrastructure.Security
             if (userId == Guid.Empty)
                 return false;
 
-            // Fetch roles of user (cached at call time for minimal coupling)
-            // Lightweight query for user roles each request; could be cached per user session if needed.
-            var userRoles = await _uow.UserRole.GetAllByAsync<UserRole, Guid>(
-                filter: ur => ur.UserId == userId,
-                selector: ur => ur.RoleId);
-
-            if (userRoles == null || userRoles.Count == 0)
-                return false;
-
-            if (_actionRoles.TryGetValue(key, out var allowedRoleMap))
+            using (var scope = _serviceScopeFactory.CreateScope())
             {
-                foreach (var rid in userRoles)
+                var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+                var userRolez = await uow.UserRole.GetAllByAsync<UserRole, Guid>(
+                    filter: ur => ur.UserId == userId,
+                    selector: ur => ur.RoleId);
+
+                if (userRolez == null || userRolez.Count == 0)
+                    return false;
+
+                if (_actionRoles.TryGetValue(key, out var allowedRoleMapz))
                 {
-                    if (allowedRoleMap.ContainsKey(rid))
-                        return true;
+                    foreach (var rid in userRolez)
+                    {
+                        if (allowedRoleMapz.ContainsKey(rid))
+                            return true;
+                    }
+                    return false;
                 }
-                return false;
             }
 
-            // If action not registered -> treat as secured & not configured => deny (fail closed)
             _logger.LogWarning("No authorization mapping found for endpoint {EndpointKey}. Access denied.", key);
             return false;
         }
@@ -113,7 +114,6 @@ namespace ForekBase.Infrastructure.Security
         {
             if (Interlocked.Exchange(ref _reloading, 1) == 1)
             {
-                // Another thread loading; spin-wait
                 while (!_initialized)
                     await Task.Delay(25);
                 return;
@@ -123,42 +123,47 @@ namespace ForekBase.Infrastructure.Security
             {
                 _logger.LogInformation("Loading permission cache...");
 
-                var controllerActions = await _uow.ControllerAction.GetAllAsync<ControllerAction>();
-                var rolePermissions = await _uow.RolePermission.GetAllAsync<RolePermission>();
-                var roles = await _uow.Role.GetAllAsync<Role>();
-
-                var tempActionRoles = new ConcurrentDictionary<string, ConcurrentDictionary<Guid, byte>>(StringComparer.OrdinalIgnoreCase);
-                var tempPublic = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
-
-                foreach (var ca in controllerActions ?? Enumerable.Empty<ControllerAction>())
+                using (var scope = _serviceScopeFactory.CreateScope())
                 {
-                    string httpMethod = string.IsNullOrWhiteSpace(ca.HttpMethod) ? "GET" : ca.HttpMethod.ToUpperInvariant();
-                    var key = BuildKey(ca.ControllerName, ca.ActionName, httpMethod);
+                    var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
-                    if (ca.IsActive /*&& !ca.IsSecured*/)
+                    var controllerActions = await uow.ControllerAction.GetAllAsync<ControllerAction>();
+                    var rolePermissions = await uow.RolePermission.GetAllAsync<RolePermission>();
+                    var roles = await uow.Role.GetAllAsync<Role>();
+
+                    var tempActionRoles = new ConcurrentDictionary<string, ConcurrentDictionary<Guid, byte>>(StringComparer.OrdinalIgnoreCase);
+                    var tempPublic = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+
+                    foreach (var ca in controllerActions ?? Enumerable.Empty<ControllerAction>())
                     {
-                        tempPublic[key] = 1;
-                        continue;
+                        string httpMethod = string.IsNullOrWhiteSpace(ca.HttpMethod) ? "GET" : ca.HttpMethod.ToUpperInvariant();
+                        var key = BuildKey(ca.ControllerName, ca.ActionName, httpMethod);
+
+                        if (ca.IsActive && !ca.IsSecured)
+                        {
+                            tempPublic[key] = 1;
+                            continue;
+                        }
+
+                        var granted = rolePermissions?
+                            .Where(rp => rp.ControllerActionId == ca.Id)
+                            .Select(rp => rp.RoleId)
+                            .Distinct()
+                            .ToList();
+
+                        if (granted != null && granted.Count > 0)
+                        {
+                            var map = new ConcurrentDictionary<Guid, byte>();
+                            foreach (var gid in granted)
+                                map.TryAdd(gid, 1);
+                            tempActionRoles[key] = map;
+                        }
                     }
 
-                    // Collect roleIds granted through RolePermission
-                    var granted = rolePermissions?
-                        .Where(rp => rp.ControllerActionId == ca.Id)
-                        .Select(rp => rp.RoleId)
-                        .Distinct()
-                        .ToList();
-
-                    if (granted != null && granted.Count > 0)
-                    {
-                        var map = new ConcurrentDictionary<Guid, byte>();
-                        foreach (var gid in granted)
-                            map.TryAdd(gid, 1);
-                        tempActionRoles[key] = map;
-                    }
+                    _actionRoles = tempActionRoles;
+                    _publicEndpoints = tempPublic;
                 }
 
-                _actionRoles = tempActionRoles;
-                _publicEndpoints = tempPublic;
                 _initialized = true;
                 _logger.LogInformation("Permission cache loaded. Secured endpoints: {Secured} Public endpoints: {Public}",
                     _actionRoles.Count, _publicEndpoints.Count);
@@ -179,4 +184,34 @@ namespace ForekBase.Infrastructure.Security
         private static string BuildKey(string controller, string action, string method)
             => $"{controller}:{action}:{method}".ToLowerInvariant();
     }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }

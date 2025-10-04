@@ -18,7 +18,7 @@ namespace ForekBase.Domain.Entities.Permissions
     /// Represents the association between a role and a controller action.
     /// Defines which actions a given role is permitted to execute.
     /// </summary>
-    [Table("RolePermission", Schema = "Permissions")]
+    [Table("RolePermission", Schema = "Authentication")]
     public class RolePermission : IEntity
     {
         /// <summary>
@@ -41,8 +41,10 @@ namespace ForekBase.Domain.Entities.Permissions
         /// </summary>
         public ControllerAction ControllerAction { get; set; }
 
+        /// <summary>
+        /// Gets or sets the permissions allowed.
+        /// </summary>
         public ePermission AllowedPermissions { get; set; }
-
 
         #region IEntity
 

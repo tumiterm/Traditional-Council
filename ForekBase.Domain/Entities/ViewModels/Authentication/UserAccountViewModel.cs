@@ -7,7 +7,9 @@
 
 #region Usings
 using ForekBase.Domain.Entities.Enums;
+using ForekBase.Domain.Entities.Permissions;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 #endregion
 
@@ -74,5 +76,9 @@ namespace ForekBase.Domain.Entities.ViewModels.Authentication
         [Display(Name = "Last Login Date")]
         public DateTime? LastLoginDate { get; set; }
         public eRole Role { get; set; }
+        public ICollection<UserRole> UserRoles { get; set; }
+        public Guid TenantId { get; set; }
+        public Tenant Tenant { get; set; }
+        public bool IsActive { get; set; } = true; // used to count licensed seats
     }
 }

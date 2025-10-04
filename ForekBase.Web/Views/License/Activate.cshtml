@@ -1,78 +1,192 @@
-@model ForekBase.Web.Models.Licensing.ActivateProductKeyViewModel
+@model ForekBase.Domain.Entities.ViewModels.Authentication.ActivateLicenseViewModel
 @{
     ViewBag.Title = "Activate License";
-    var tenants = ViewBag.Tenants as System.Collections.Generic.List<dynamic>;
+    var tenants = ViewBag.Tenants as System.Collections.Generic.IEnumerable<dynamic> ?? System.Linq.Enumerable.Empty<dynamic>();
+    //var tenants = ViewBag.Tenants;
     var activeKey = ViewBag.ActiveKey;
+    Layout = null;
 }
-<h2>License Activation</h2>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Key Management</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        body {
+            background-color: #f5f7fa;
+            font-family: 'Inter', sans-serif;
+        }
+        .card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+        }
+        .alert {
+            border-radius: 8px;
+            padding: 1rem 1.5rem;
+            font-size: 0.95rem;
+        }
+        .alert-success {
+            background-color: #e6f4ea;
+            color: #2e7d32;
+        }
+        .alert-info {
+            background-color: #e3f2fd;
+            color: #1565c0;
+        }
+        .form-label {
+            font-weight: 500;
+            color: #344767;
+        }
+        .form-control, .form-select {
+            border-radius: 8px;
+            border: 1px solid #ced4da;
+            padding: 0.75rem;
+            transition: border-color 0.3s ease;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.25);
+        }
+        .btn-primary {
+            background-color: #3b82f6;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 500;
+            transition: background-color 0.3s ease;
+        }
+        .btn-primary:hover {
+            background-color: #2563eb;
+        }
+        .btn-secondary {
+            background-color: #6b7280;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 500;
+            transition: background-color 0.3s ease;
+        }
+        .btn-secondary:hover {
+            background-color: #4b5563;
+        }
+        .section-title {
+            color: #1e293b;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+        }
+        hr {
+            border-top: 1px solid #e2e8f0;
+            margin: 2rem 0;
+        }
+        .text-danger {
+            font-size: 0.85rem;
+            margin-top: 0.25rem;
+        }
+    </style>
+</head>
+<body class="bg-light">
+    <div class="container py-5">
 
-@if (activeKey != null)
-{
-    <div class="alert alert-success">
-        <strong>Active Key:</strong> @activeKey.Key |
-        Expires: @(activeKey.ExpirationDate?.ToString("u") ?? "N/A")
-    </div>
-}
+        @if (Model.ActiveKey != null)
+        {
+            <div class="alert alert-success shadow-sm rounded-3 d-flex align-items-center mb-4">
+                <i class="fas fa-key me-2 fs-5"></i>
+                <div>
+                    <strong>Active Key:</strong>
+                    <code>@(Model.ActiveKey?.Key)</code>
+                    <span class="text-muted ms-2">
+                        Expires: @(activeKey?.ExpirationDate?.ToString("u") ?? "N/A")
+                    </span>
+                </div>
+            </div>
+        }
 
-@if (TempData["GenKey"] != null)
-{
-    <div class="alert alert-info">
-        Generated Key: <code>@TempData["GenKey"]</code>
-    </div>
-}
+        @if (TempData["GenKey"] != null)
+        {
+            <div class="alert alert-info shadow-sm rounded-3 d-flex align-items-center mb-4">
+                <i class="fas fa-info-circle me-2 fs-5"></i>
+                <div>
+                    Generated Key: <code>@TempData["GenKey"]</code>
+                </div>
+            </div>
+        }
 
-@* @if (!string.IsNullOrWhiteSpace(Model.Message))
-{
-    <div class="alert @(Model.Success ? "alert-success" : "alert-danger")">
-        @Model.Message
-    </div>
-} *@
-
-<form asp-action="Activate" method="post">
-    <div class="mb-3">
-        <label asp-for="TenantId" class="form-label"></label>
-        <select asp-for="TenantId" class="form-select" required>
-            <option value="">-- Select Tenant --</option>
-            @foreach (var t in tenants)
-            {
-                <option value="@t.Id">@t.Name</option>
-            }
-        </select>
-    </div>
-    <div class="mb-3">
-        <label asp-for="Key" class="form-label"></label>
-        <input asp-for="Key" class="form-control" />
-        <span asp-validation-for="Key" class="text-danger"></span>
-    </div>
-    <button class="btn btn-primary" type="submit">Activate</button>
-</form>
-
-<hr />
-<h3>Generate New Key (Admin)</h3>
-<form asp-action="Generate" method="post">
-    <div class="row g-2">
-        <div class="col-md-4">
-            <select name="tenantId" class="form-select" required>
-                <option value="">-- Tenant --</option>
-                @foreach (var t in tenants)
-                {
-                    <option value="@t.Id">@t.Name</option>
-                }
-            </select>
+        <div class="card shadow-sm border-0 rounded-4 mb-5">
+            <div class="card-body p-4">
+                <h5 class="fw-semibold text-muted mb-4">
+                    <i class="fas fa-unlock-alt me-2 text-primary"></i> Activate Key
+                </h5>
+                <form asp-action="Activate" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-3">
+                        <label asp-for="TenantId" class="form-label fw-medium">Select Tenant</label>
+                        <select asp-for="TenantId" class="form-select shadow-sm" required>
+                            <option value="">-- Select Tenant --</option>
+                            @foreach (var t in Model.Tenants)
+                            {
+                                <option value="@t.Id">@t.Name</option>
+                            }
+                        </select>
+                        <span asp-validation-for="TenantId" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Key" class="form-label fw-medium">Key</label>
+                        <input asp-for="Key" class="form-control shadow-sm" placeholder="Enter your key" required />
+                        <span asp-validation-for="Key" class="text-danger small"></span>
+                    </div>
+                    <button class="btn btn-primary rounded-pill px-4 shadow-sm" type="submit">
+                        <i class="fas fa-key me-2"></i> Activate
+                    </button>
+                </form>
+            </div>
         </div>
-        <div class="col-md-3">
-            <input type="number" name="durationDays" class="form-control" value="30" min="1" max="1825" />
-        </div>
-        <div class="col-md-3">
-            <input type="number" name="price" class="form-control" value="0" step="0.01" />
-        </div>
-        <div class="col-md-2">
-            <button class="btn btn-secondary w-100" type="submit">Generate</button>
-        </div>
-    </div>
-    @Html.AntiForgeryToken()
-</form>
 
-@section Scripts{
-    <partial name="_ValidationScriptsPartial" />
-}
+        <div class="card shadow-sm border-0 rounded-4">
+            <div class="card-body p-4">
+                <h5 class="fw-semibold text-muted mb-4">
+                    <i class="fas fa-cogs me-2 text-secondary"></i> Generate New Key (Admin)
+                </h5>
+                <form asp-action="Generate" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-medium">Tenant</label>
+                            <select name="tenantId" class="form-select shadow-sm" required>
+                                <option value="">-- Tenant --</option>
+                                @foreach (var t in Model.Tenants)
+                                {
+                                    <option value="@t.Id">@t.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-medium">Duration (Days)</label>
+                            <input type="number" name="durationDays" class="form-control shadow-sm" value="30" min="1" max="1825" required />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-medium">Price</label>
+                            <input type="number" name="price" class="form-control shadow-sm" value="0" step="0.01" required />
+                        </div>
+                        <div class="col-md-2 d-flex align-items-end">
+                            <button class="btn btn-outline-secondary w-100 rounded-pill shadow-sm" type="submit">
+                                <i class="fas fa-plus-circle me-2"></i> Generate
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+    </div>
+</body>
+
+</html>

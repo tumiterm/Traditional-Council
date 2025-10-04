@@ -1,22 +1,25 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 using ForekBase.Application.Common.Interfaces.Licensing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using System;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace ForekBase.Infrastructure.Security
 {
     public class ProductKeyHousekeepingHostedService : BackgroundService
     {
-        private readonly ILogger<ProductKeyHousekeepingHostedService> _logger;
         private readonly IServiceScopeFactory _scopeFactory;
+        private readonly ILogger<ProductKeyHousekeepingHostedService> _logger;
+        private static readonly TimeSpan Interval = TimeSpan.FromHours(6);
 
-        public ProductKeyHousekeepingHostedService(ILogger<ProductKeyHousekeepingHostedService> logger, IServiceScopeFactory scopeFactory)
+        public ProductKeyHousekeepingHostedService(
+            IServiceScopeFactory scopeFactory,
+            ILogger<ProductKeyHousekeepingHostedService> logger)
         {
-            _logger = logger;
             _scopeFactory = scopeFactory;
+            _logger = logger;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -34,7 +37,11 @@ namespace ForekBase.Infrastructure.Security
                     _logger.LogError(ex, "Error running product key housekeeping.");
                 }
 
-                await Task.Delay(TimeSpan.FromHours(6), stoppingToken);
+                try
+                {
+                    await Task.Delay(Interval, stoppingToken);
+                }
+                catch (OperationCanceledException) { }
             }
         }
     }

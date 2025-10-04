@@ -1,4 +1,5 @@
 using ForekBase.Application.Common.Interfaces.Licensing;
+using ForekBase.Domain.Entities.ViewModels.Authentication;
 using ForekBase.Web.Models.Licensing;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -14,9 +15,7 @@ namespace ForekBase.Web.Controllers
         private readonly ITenantService _tenantService;
         private readonly ILogger<LicenseController> _logger;
 
-        public LicenseController(IProductKeyService productKeyService,
-                                 ITenantService tenantService,
-                                 ILogger<LicenseController> logger)
+        public LicenseController(IProductKeyService productKeyService, ITenantService tenantService, ILogger<LicenseController> logger)
         {
             _productKeyService = productKeyService;
             _tenantService = tenantService;
@@ -27,34 +26,45 @@ namespace ForekBase.Web.Controllers
         public async Task<IActionResult> Activate()
         {
             var tenants = await _tenantService.GetAllAsync();
-            ViewBag.Tenants = tenants.Select(t => new { t.Id, t.Name }).ToList();
             var active = await _productKeyService.GetActiveAsync();
-            if (active != null && active.IsValid)
+
+            var vm = new ActivateLicenseViewModel
             {
-                ViewBag.ActiveKey = active;
-            }
-            return View(new ActivateProductKeyViewModel());
+                Tenants = tenants.Select(t => new TenantOptionViewModel { Id = t.Id, Name = t.Name }).ToList(),
+
+                ActiveKey = active == null ? null : new ProductKeyDto
+                {
+                    Key = active.Key,
+                    ExpirationDate = active.ExpirationDate,
+                    IsValid = active.IsValid
+                }
+            };
+
+            return View(vm);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Activate(ActivateProductKeyViewModel vm)
+        public async Task<IActionResult> Activate(ActivateLicenseViewModel vm)
         {
-            var tenants = await _tenantService.GetAllAsync();
-            ViewBag.Tenants = tenants.Select(t => new { t.Id, t.Name }).ToList();
+            vm.Tenants = (await _tenantService.GetAllAsync())
+         .Select(t => new TenantOptionViewModel { Id = t.Id, Name = t.Name }).ToList();
 
             if (!ModelState.IsValid)
                 return View(vm);
 
-            var (success, error, entity) = await _productKeyService.ActivateAsync(vm.Key, vm.TenantId, User?.Identity?.Name ?? "System");
-            vm.Success = success;
-            vm.Message = success ? "Product key activated." : error;
-
-            if (success)
+            var result = await _productKeyService.ActivateWithResultAsync(vm.Key, vm.TenantId, User?.Identity?.Name ?? "System");
+            vm.Success = result.Success;
+            vm.Message = result.Message;
+            if (result.Entity != null)
             {
-                ViewBag.ActiveKey = entity;
+                vm.ActiveKey = new ProductKeyDto
+                {
+                    Key = result.Entity.Key,
+                    ExpirationDate = result.Entity.ExpirationDate,
+                    IsValid = result.Entity.IsValid
+                };
             }
-
             return View(vm);
         }
 

@@ -30,6 +30,7 @@ namespace ForekBase.Application.Service.Permissions
         private readonly IUnitOfWork _context;
         private readonly ILogger<RoleService> _logger;
         private readonly IMapper _mapper;
+        private readonly IPermissionCache _permissionCache;
         #endregion
 
         /// <summary>
@@ -38,11 +39,13 @@ namespace ForekBase.Application.Service.Permissions
         /// <param name="context">Provides access to repositories via Unit of Work.</param>
         /// <param name="logger">The logger instance.</param>
         /// <param name="mapper">The AutoMapper instance.</param>
-        public RoleService(IUnitOfWork context, ILogger<RoleService> logger, IMapper mapper)
+        public RoleService(IUnitOfWork context, ILogger<RoleService> logger, IMapper mapper, IPermissionCache permissionCache)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
+            _permissionCache = permissionCache ?? throw new ArgumentException(nameof(permissionCache));
+            _permissionCache = permissionCache;
         }
 
         /// <summary>
@@ -91,6 +94,7 @@ namespace ForekBase.Application.Service.Permissions
                 var saveResult = await _context.SaveChangesAsync();
                 if (!saveResult.IsError)
                     return new ValidationResponse();
+                _permissionCache.Invalidate();
 
                 _logger.LogWarning("Failed to save new role {RoleName}: {Error}", role.Name, saveResult.ErrorDescription);
                 return saveResult;
@@ -175,6 +179,7 @@ namespace ForekBase.Application.Service.Permissions
                 var saveResult = await _context.SaveChangesAsync();
                 if (!saveResult.IsError)
                     return new ValidationResponse();
+                _permissionCache.Invalidate();
 
                 _logger.LogWarning("Failed to update role {RoleId}: {Error}", role.Id, saveResult.ErrorDescription);
                 return saveResult;
@@ -219,6 +224,7 @@ namespace ForekBase.Application.Service.Permissions
                 var saveResult = await _context.SaveChangesAsync();
                 if (!saveResult.IsError)
                     return new ValidationResponse();
+                _permissionCache.Invalidate();
 
                 _logger.LogWarning("Failed to delete role {RoleId}: {Error}", role.Id, saveResult.ErrorDescription);
                 return saveResult;
