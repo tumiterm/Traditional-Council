@@ -9,6 +9,7 @@
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Common.Interfaces.Licensing;
 using ForekBase.Application.Service.Authentication;
+using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels.Authentication;
 using Microsoft.AspNetCore.Authentication;
@@ -21,7 +22,7 @@ using System.Security.Claims;
 
 namespace ForekBase.Web.Controllers.Handlers.Authentication
 {
-    [AutoValidateAntiforgeryToken]
+    //[AutoValidateAntiforgeryToken]
     public class AuthController : Controller
     {
         #region Fields
@@ -160,25 +161,28 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
         /// </summary>
         /// <param name="ct">Cancellation token.</param>
         /// <returns>JSON payload containing a sanitized list of users.</returns>
-        [Authorize(Roles = "Admin,SuperAdmin")]
-        [HttpGet]
-        [Route("auth/users")]
+        //[Authorize(Roles = "Admin,SuperAdmin")]
+        //[HttpGet]
+        //[Route("auth/users")]
         public async Task<IActionResult> GetAllUsers(CancellationToken ct)
         {
             try
             {
                 var users = await _userAccountService.GetAllUsersAsync(ct);
-                var result = users?.Select(u => new
+                var result = users?.Select(u => new UserAccountViewModel
                 {
-                    u.Id,
-                    u.Name,
-                    u.LastName,
-                    u.Username,
-                    Role = u.Role.ToString()
-                }) ?? Enumerable.Empty<object>();
+                    Name = u.Name,
+                    LastName = u.LastName,
+                    Id = u.Id,
+                    Username = u.Username,
+                    Tenant = u.Tenant,
+                    LastLoginDate = u.LastLoginDate,
+                    IsActive = u.IsActive,
+                    Role = u.Role
+                });
 
                 _logger.LogInformation("Fetched {Count} users.", result.Count());
-                return Ok(result);
+                return View(result);
             }
             catch (Exception ex)
             {
