@@ -21,11 +21,12 @@ namespace ForekBase.Application.Service.Licensing
 {
     public class ProductKeyService : IProductKeyService
     {
-        #region Usings
+        #region Fields
         private readonly IUnitOfWork _uow;
         private readonly IMemoryCache _cache;
         private readonly ILogger<ProductKeyService> _logger;
         private const string CacheKey = "ACTIVE_LICENSE_KEY";
+        private const string DummyProductKeyValue = "UNLICENSED-PENDING-ACTIVATION";
         #endregion
 
         public ProductKeyService(IUnitOfWork uow, IMemoryCache cache, ILogger<ProductKeyService> logger)
@@ -201,14 +202,14 @@ namespace ForekBase.Application.Service.Licensing
 
         public async Task<bool> HasValidActiveAsync(Guid tenantId)
         {
-            var key = await GetActiveForTenantAsync(tenantId);
+            var key = await GetActiveProductKeyForTenantAsync(tenantId);
             return key is { Status: eProductKeyStatus.Active } && key.ActivationDate.HasValue &&
                    key.ActivationDate.Value.AddDays(key.DurationInDays) > DateTime.UtcNow;
         }
 
         public async Task<LicenseValidationResult> ValidateTenantLicenseAsync(Guid tenantId, int projectedUserCount = 0)
         {
-            var key = await GetActiveForTenantAsync(tenantId);
+            var key = await GetActiveProductKeyForTenantAsync(tenantId);
             if (key == null)
                 return new(false, "No active license for tenant.", null, 0, 0);
 
@@ -226,8 +227,8 @@ namespace ForekBase.Application.Service.Licensing
             return new(true, null, key, userCount, key.MaxAllowedUsers);
         }
 
-        #region Usings
-        private async Task<ProductKey?> GetActiveForTenantAsync(Guid tenantId)
+        #region Private Methods
+        private async Task<ProductKey?> GetActiveProductKeyForTenantAsync(Guid tenantId)
         {
             var pks = await _uow.ProductKey.GetAllAsync<ProductKey>(pk => pk.TenantId == tenantId && pk.Status == eProductKeyStatus.Active);
             return pks.OrderByDescending(pk => pk.ActivationDate).OrderByDescending(pk => pk.ActivationDate).FirstOrDefault();

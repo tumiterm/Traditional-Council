@@ -10,6 +10,7 @@ using AutoMapper;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Common.Interfaces.Licensing;
 using ForekBase.Application.Common.Utility;
+using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Authentication;
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
@@ -40,9 +41,12 @@ namespace ForekBase.Application.Service.Authentication
 
         private const string SystemUser = "System";
         private const int ResetCodeBytes = 32;
+        private const string DummyProductKeyValue = "UNLICENSED-PENDING-ACTIVATION";
+        private static readonly Guid DefaultUnlicensedTenantId = Guid.Parse("C3E7078B-118E-4775-9346-01B5F61997A2");
+        private const string PendingLicenseMessage = "Account created under unlicensed tenant. Inactive until a valid license is assigned.";
         #endregion
 
-        public UserAccountService(IUnitOfWork context,ILogger<UserAccountService> logger,IMapper mapper, IProductKeyService productKeyService)
+        public UserAccountService(IUnitOfWork context, ILogger<UserAccountService> logger, IMapper mapper, IProductKeyService productKeyService)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -182,10 +186,10 @@ namespace ForekBase.Application.Service.Authentication
                 return new ValidationResponse("A valid email address is required.");
             }
 
-            //if (!IsPasswordStrong(userAccountVM.Password))
-            //{
-            //    return new ValidationResponse("Password does not meet complexity requirements.");
-            //}
+            if (!IsPasswordStrong(userAccountVM.Password))
+            {
+                return new ValidationResponse("Password does not meet complexity requirements.");
+            }
 
             try
             {
@@ -199,6 +203,10 @@ namespace ForekBase.Application.Service.Authentication
                     _logger.LogWarning(msg);
                     return new ValidationResponse(msg);
                 }
+
+                var effectiveTenantId = userAccountVM.TenantId == Guid.Empty ? DefaultUnlicensedTenantId : userAccountVM.TenantId;
+                bool requiresLicenseValidation = effectiveTenantId != DefaultUnlicensedTenantId;
+                string? advisory = null;
 
                 var userAccount = new UserAccount
                 {
@@ -217,26 +225,38 @@ namespace ForekBase.Application.Service.Authentication
                     ModifiedOn = DateTime.UtcNow,
                     Role = userAccountVM.Role == eRole.None ? eRole.Basic : userAccountVM.Role,
                     Version = "1.0.0",
-                    TenantId = userAccountVM.TenantId
+                    TenantId = effectiveTenantId
                 };
 
                 userAccount.Password = _passwordHasher.HashPassword(userAccount, userAccountVM.Password);
 
-                var licenseResult = await _productKeyService.ValidateTenantLicenseAsync(userAccountVM.TenantId, projectedUserCount: 1);
-                if (!licenseResult.IsValid)
-                    return new ValidationResponse(licenseResult.Error ?? "License invalid or capacity exceeded.");
+                if (requiresLicenseValidation)
+                {
+                    var licenseResult = await _productKeyService.ValidateTenantLicenseAsync(userAccount.TenantId.Value, projectedUserCount: 1);
+
+                    if (!licenseResult.IsValid)
+                    {
+                        userAccount.IsActive = false;
+                        advisory = (licenseResult.Error ?? "Tenant license invalid. Account inactive.");
+                        _logger.LogInformation("User {Username} registered under invalid license for tenant {TenantId}. Marked inactive.", userAccount.Username, userAccount.TenantId);
+                    }
+                }else
+                {
+                    userAccount.IsActive = false;
+                    advisory = PendingLicenseMessage;
+                    _logger.LogInformation("User {Username} registered under unlicensed tenant. Marked inactive.", userAccount.Username);
+                }
 
                 await _context.UserAccount.CreateEntityAsync(userAccount);
-
                 var saveResult = await _context.SaveChangesAsync();
+
                 if (saveResult.IsError)
                 {
                     _logger.LogError("Register failed for {Username}: {Message}", userAccountVM.Username, saveResult.Message);
                 }
                 else
                 {
-                    saveResult.Message ??= "Registration successful. Please verify your email.";
-                    _logger.LogInformation("User registered: {Username}", userAccountVM.Username);
+                    saveResult.Message = advisory ?? "Registration successful. Please verify your email.";
                 }
 
                 return saveResult;
@@ -271,10 +291,33 @@ namespace ForekBase.Application.Service.Authentication
                     return null;
                 }
 
+                if (!user.IsActive)
+                {
+                    _logger.LogInformation("Sign-in blocked: user {UserId} is inactive.", user.Id);
+                    return null;
+                }
+
+                if (user.TenantId == DefaultUnlicensedTenantId)
+                {
+                    _logger.LogInformation("Sign-in blocked: user {UserId} assigned to unlicensed sentinel tenant.", user.Id);
+                    return null;
+                }
+
                 if (!VerifyPassword(user, password))
                 {
                     _logger.LogInformation("Sign-in failed: invalid password for {Email}.", normalized);
                     return null;
+                }
+
+                if (user.TenantId.HasValue)
+                {
+                    var licenseResult = await _productKeyService.ValidateTenantLicenseAsync(user.TenantId.Value);
+                    if (!licenseResult.IsValid)
+                    {
+                        _logger.LogInformation("Sign-in blocked: invalid or expired license for tenant {TenantId}, user {UserId}.",
+                            user.TenantId, user.Id);
+                        return null;
+                    }
                 }
 
                 user.LastLoginDate = DateTime.UtcNow;
@@ -675,6 +718,9 @@ namespace ForekBase.Application.Service.Authentication
             }
             return false;
         }
+
+        private static bool IsUnlicensedTenant(Guid? tenantId)
+        => tenantId.HasValue && tenantId.Value == DefaultUnlicensedTenantId;
 
         #endregion
     }

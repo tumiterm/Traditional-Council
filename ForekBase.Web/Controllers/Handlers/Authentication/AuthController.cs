@@ -66,8 +66,7 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
 
                 if (result.IsError)
                 {
-                    _logger.LogWarning("Registration failed for {Email}. Message: {Message}",
-                        userAccountViewModel.Username, result.Message);
+                    _logger.LogWarning("Registration failed for {Email}. Message: {Message}",userAccountViewModel.Username, result.Message);
                     ModelState.AddModelError(string.Empty, result.Message ?? "An error occurred during registration.");
                     return View(userAccountViewModel);
                 }
