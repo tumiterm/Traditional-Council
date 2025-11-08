@@ -1,280 +1,436 @@
 ﻿@model ForekBase.Domain.Entities.ViewModels.CircumcisionInitiateViewModel
 @using ForekBase.Domain.Entities.Enums
 
-<div class="container-fluid py-2">
-    <div class="row">
+@{
+    // (Adjust these to real values when the ViewModel exposes them)
+    // var totalSchools = Model?.InitiationSchool. ?? 12;
+    // var totalInitiates = Model?.InitiatesCount ?? 234;
+    // var activeSeason = Model?.ActiveSeasonLabel ?? "2025 Winter";
+    // var pendingApprovals = Model?.PendingSchoolApprovals ?? 3;
+    // var yardBurials = Model?.YardBurials ?? 7;
+}
+
+<section class="init-wrapper container-fluid py-4">
+    <div class="row justify-content-center">
         <div class="col-12">
-            <div class="card my-4">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">Circumcision and Initiation Section</h6>
-                    </div>
-                </div>
-                <div class="card-body px-0 pb-2 m-2">
-                    <div class="container mt-4">
-                        <div class="row g-3">
-                            <div class="col-6 col-md-3">
-                                <div class="d-flex justify-content-between align-items-center p-3 rounded shadow-sm bg-white border">
-                                    <div class="d-flex align-items-center">
-                                        <i class="fas fa-house fa-lg text-success me-3"></i>
-                                        <div>
-                                            <div class="fw-bold small text-success">Circum.. School</div>
-                                            <div class="fs-5 text-dark">12</div>
-                                        </div>
-                                    </div>
-                                    <button class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#initiationBackdrop">
-                                        <i class="fas fa-cog text-success"> Manage</i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="col-6 col-md-3">
-                                <div class="d-flex justify-content-between align-items-center p-3 rounded shadow-sm bg-white border">
-                                    <div class="d-flex align-items-center">
-                                        <i class="fas fa-users fa-lg text-danger me-3"></i>
-                                        <div>
-                                            <div class="fw-bold small text-danger">Register Initiates</div>
-                                            <div class="fs-5 text-danger">234</div>
-                                        </div>
-                                    </div>
-                                    <button class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#circInitiate">
-                                        <i class="fas fa-cog text-danger text-white"> Manage</i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="col-6 col-md-3">
-                                <div class="d-flex justify-content-between align-items-center p-3 rounded shadow-sm bg-white border">
-                                    <div class="d-flex align-items-center">
-                                        <i class="fas fa-list fa-lg text-warning me-3"></i>
-                                        <div>
-                                            <div class="fw-bold small text-warning">List of Initiate</div>
-                                            <div class="fs-5 text-warning">234</div>
-                                        </div>
-                                    </div>
-                                    <a class="btn btn-sm btn-outline-warning" asp-action="GetAllInitiates">
-                                        <i class="fas fa-cog text-danger"> Manage</i>
-                                    </a>
-                                </div>
-                            </div>
-                            <div class="col-6 col-md-3">
-                                <div class="d-flex justify-content-between align-items-center p-3 rounded shadow-sm bg-white border">
-                                    <div class="d-flex align-items-center">
-                                        <i class="fas fa-home fa-lg text-dark me-3"></i>
-                                        <div>
-                                            <div class="fw-bold small text-dark">Yard-Burials</div>
-                                            <div class="fs-5 text-dark">7</div>
-                                        </div>
-                                    </div>
-                                    <button class="btn btn-sm btn-dark">
-                                        <i class="fas fa-cog text-white"> Manage</i>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="container mt-4">
-                        <div class="p-4 mb-3 bg-white border rounded shadow-sm">
-                            <h5 class="mb-2">Circumcision & Initiation School Management</h5>
-                            <p class="mb-0 text-muted">
-                                This module enables the community to manage the <strong>registration and approval</strong> of <strong>initiation schools</strong>,
-                                monitor <strong>initiates</strong> enrolled in circumcision programs, and ensure <strong>compliance with cultural regulations</strong>.
-                                Admins can validate permits, approve or suspend schools, and track the full journey of each initiate — from admission to completion.
+            <!-- HERO / SUMMARY -->
+            <div class="card border-0 shadow-sm hero-card mb-4">
+                <div class="hero-overlay"></div>
+                <div class="card-body p-4 p-md-5">
+                    <div class="d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+                        <div class="flex-grow-1">
+                            <h1 class="h5 fw-semibold text-white mb-2">
+                                <i class="fa-solid fa-mountain-sun me-2"></i>Circumcision & Initiation Management
+                            </h1>
+                            <p class="small mb-0 text-white-50">
+                                Oversee schools, track initiate journeys, validate permits & enforce compliance.
                             </p>
                         </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#registerSchoolModal">
+                                <i class="fa-solid fa-school-flag me-1"></i> New School
+                            </button>
+                            <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#registerInitiateModal">
+                                <i class="fa-solid fa-user-plus me-1"></i> Register Initiate
+                            </button>
+                            <a asp-action="GetAllInitiates" class="btn btn-outline-light btn-sm">
+                                <i class="fa-solid fa-list me-1"></i> View Initiates
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- METRIC TILES -->
+            <div class="row g-3 mb-4">
+                <div class="col-6 col-md-4">
+                    <div class="metric-tile">
+                        <div class="icon bg-dark text-white"><i class="fa-solid fa-school-flag"></i></div>
+                        <div class="data">
+                            <div class="label">Schools</div>
+                            <div class="value">12</div>
+                            <div class="sub">
+                                <button class="btn btn-xs btn-outline-dark" data-bs-toggle="modal" data-bs-target="#registerSchoolModal">Add</button>
+                            </div>
+                        </div>
+                        <div class="accent-bar"></div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4">
+                    <div class="metric-tile">
+                        <div class="icon bg-danger text-white"><i class="fa-solid fa-users"></i></div>
+                        <div class="data">
+                            <div class="label">Initiates</div>
+                            <div class="value text-danger">6</div>
+                            <div class="sub">
+                                <button class="btn btn-xs btn-outline-danger" data-bs-toggle="modal" data-bs-target="#registerInitiateModal">Register</button>
+                            </div>
+                        </div>
+                        <div class="accent-bar bg-danger"></div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4">
+                    <div class="metric-tile">
+                        <div class="icon bg-warning text-white"><i class="fa-solid fa-hourglass-half"></i></div>
+                        <div class="data">
+                            <div class="label">Pending Approvals</div>
+                            <div class="value text-warning">3</div>
+                            <div class="sub">Awaiting review</div>
+                        </div>
+                        <div class="accent-bar bg-warning"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CONTEXT PANEL -->
+            <div class="card border-0 shadow-sm info-panel mb-4">
+                <div class="card-body p-4">
+                    <div class="d-flex flex-column flex-lg-row gap-4">
+                        <div class="flex-grow-1">
+                            <h2 class="h6 fw-bold mb-2 text-uppercase tracking-wide"><i class="fa-solid fa-circle-info me-2"></i>Module Overview</h2>
+                            <p class="small text-muted mb-2">
+                                Manage <strong>registration</strong>, <strong>permit validation</strong>, <strong>initiate tracking</strong>, and <strong>compliance auditing</strong>.
+                                Each initiation school must provide an operating range and a valid permit before initiates can be associated.
+                            </p>
+                            <ul class="small text-muted mb-0 ps-3">
+                                <li>Track progress from enrolment to completion.</li>
+                                <li>Identify risk indicators (overdue end dates, missing docs).</li>
+                            </ul>
+                        </div>
+                        <div class="side-stats">
+                            <div class="side-block">
+                                <div class="mini-label">Active Season</div>
+                                <div class="mini-value">Winter</div>
+                            </div>
+                            <div class="side-block">
+                                <div class="mini-label">Completion Ratio</div>
+                                <div class="progress tiny">
+                                    <div class="progress-bar bg-dark" style="width:62%"></div>
+                                </div>
+                                <div class="mini-sub">60%</div>
+                            </div>
+                            <div class="side-block">
+                                <div class="mini-label">Permit Validity</div>
+                                <div class="progress tiny">
+                                    <div class="progress-bar bg-success" style="width:80%"></div>
+                                </div>
+                                <div class="mini-sub">88% Valid</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LIST PLACEHOLDER / FUTURE TABLE -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header d-flex flex-wrap align-items-center gap-2 bg-white border-0 pb-0 pt-3 px-3">
+                    <h2 class="h6 fw-bold mb-0 text-uppercase"><i class="fa-solid fa-school me-2"></i>Registered Schools (Preview)</h2>
+                    <div class="ms-auto d-flex gap-2">
+                        <input id="schoolSearch" class="form-control form-control-sm" placeholder="Search school / instructor..." />
+                        <button class="btn btn-sm btn-outline-dark" id="refreshSchoolsBtn"><i class="fa-solid fa-rotate"></i></button>
+                    </div>
+                </div>
+                <div class="card-body p-3">
+                    <div id="schoolsPlaceholder" class="small text-muted fst-italic">
+                        (Server integration placeholder) – implement a table or grid listing schools with status, permit, dates and actions.
                     </div>
                 </div>
             </div>
         </div>
     </div>
-</div>
+</section>
 
-<div class="modal fade" id="initiationBackdrop" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
+<!-- MODAL: REGISTER SCHOOL -->
+<div class="modal fade" id="registerSchoolModal" tabindex="-1" aria-labelledby="registerSchoolLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <form role="form" method="post" asp-action="AddInitiationSchool" enctype="multipart/form-data" class="modal-content needs-validation" novalidate>
+            @Html.AntiForgeryToken()
             <div class="modal-header">
-                <h5 class="modal-title" id="staticBackdropLabel">Register Initiation School</h5>
+                <h5 id="registerSchoolLabel" class="modal-title fw-semibold">
+                    <i class="fa-solid fa-school-flag me-2 text-dark"></i> Register Initiation School
+                </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form role="form" method="post" asp-action="AddInitiationSchool" enctype="multipart/form-data">
-                <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select name="MunicipalityId" required class="form-control" asp-items="@ViewBag.MunicipalityId">
-                                    <option selected="selected" value="">Select Applicable Municipality</option>
-                                </select>
-                            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Municipality</label>
+                        <select name="MunicipalityId" class="form-select form-select-sm" required asp-items="@ViewBag.MunicipalityId">
+                            <option value="">Select Municipality</option>
+                        </select>
+                        <div class="invalid-feedback">Municipality required</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Village</label>
+                        <select name="VillageId" class="form-select form-select-sm" required asp-items="@ViewBag.VillageId">
+                            <option value="">Select Village</option>
+                        </select>
+                        <div class="invalid-feedback">Village required</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">School Name</label>
+                        <input name="Name" class="form-control form-control-sm" required autocomplete="off" />
+                        <div class="invalid-feedback">School name required</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Lead Instructor</label>
+                        <input name="LeadInstructorName" class="form-control form-control-sm" required autocomplete="off" />
+                        <div class="invalid-feedback">Instructor required</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Operating From</label>
+                        <input name="OperatingFrom" id="OperatingFrom" type="date" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Operating To</label>
+                        <input name="OperatingTo" id="OperatingTo" type="date" class="form-control form-control-sm" />
+                        <div class="form-text tiny text-muted" id="operatingSpan"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Phone</label>
+                        <input name="PhoneNumber" type="tel" class="form-control form-control-sm" required />
+                        <div class="invalid-feedback">Phone required</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Email</label>
+                        <input name="Email" type="email" class="form-control form-control-sm" required />
+                        <div class="invalid-feedback">Valid email required</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Practice Number</label>
+                        <input name="PracticeNumber" class="form-control form-control-sm" required />
+                        <div class="invalid-feedback">Required</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Registration Fee</label>
+                        <input name="RegistrationFee" type="number" step="0.01" class="form-control form-control-sm" required />
+                        <div class="invalid-feedback">Fee required</div>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label small fw-semibold text-uppercase">Permit (PDF/Image)</label>
+                        <div class="input-group input-group-sm">
+                            <input type="text" class="form-control form-control-sm" placeholder="Select file..." id="permitFileFake" readonly />
+                            <button class="btn btn-outline-dark btn-sm" type="button" id="browsePermitBtn"><i class="fa-solid fa-file-arrow-up"></i></button>
                         </div>
-
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select name="VillageId" required class="form-control Type" asp-items="@ViewBag.VillageId">
-                                    <option selected="selected" value="">Select Applicable Village</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Initiation School Name</label>
-                                <input name="Name" type="text" class="form-control" required/>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Lead Instructor Name</label>
-                                <input name="LeadInstructorName" type="text" class="form-control" required/>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="input-group input-group-static mb-3">
-                                <label>Operating From</label>
-                                <input name="OperatingFrom" type="date" class="form-control">
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="input-group input-group-static mb-3">
-                                <label>Operating To</label>
-                                <input name="OperatingTo" type="date" class="form-control">
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Phone Number</label>
-                                <input name="PhoneNumber" type="number" class="form-control" required />
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Email Address</label>
-                                <input name="Email" type="email" class="form-control" required />
-                            </div>
-                        </div>
-
-                        <div class="col-md-12">
-                            <div class="form-group form-file-upload form-file-simple mb-3">
-                            <input type="text" class="form-control inputFileVisible" placeholder="Upload Permit">
-                            <input name="PermitFile" type="file" class="inputFileHidden">
-                        </div>
-                        </div>
-
-
-                        <div class="col-md-6">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Practice Number</label>
-                                <input name="PracticeNumber" type="text" class="form-control" required />
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Registration Fee</label>
-                                <input name="RegistrationFee" type="number" class="form-control" required />
-                            </div>
-                        </div>
-
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                @*                                     <label class="form-label">Remarks</label>
-                                *@                                    <textarea name="AdminRemarks" class="form-control" rows="2" placeholder="Add remarks or notes here..."></textarea>
-                            </div>
-                        </div>
+                        <input name="PermitFile" type="file" class="d-none" id="permitFileInput" accept=".pdf,.png,.jpg,.jpeg,.heic" />
+                        <div class="form-text tiny text-muted">Accepted: PDF / Image formats</div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold text-uppercase">Admin Remarks</label>
+                        <textarea name="AdminRemarks" rows="2" class="form-control form-control-sm" placeholder="Internal notes..."></textarea>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Save</button>
-                    <button type="button" class="btn btn-danger" data-bs-dismiss="modal"><i class="fa fa-window-close"></i> Close</button>
-                </div>
-            </form>
-        </div>
+            </div>
+            <div class="modal-footer d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark me-1"></i> Close
+                </button>
+                <button type="submit" class="btn btn-dark btn-sm">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Save
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 
-<div class="modal fade" id="circInitiate" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
+<!-- MODAL: REGISTER INITIATE -->
+<div class="modal fade" id="registerInitiateModal" tabindex="-1" aria-labelledby="registerInitiateLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <form role="form" method="post" asp-action="AddCircumcisionInitiate" enctype="multipart/form-data" class="modal-content needs-validation" novalidate>
+            @Html.AntiForgeryToken()
             <div class="modal-header">
-                <h5 class="modal-title" id="staticBackdropLabel">Register an Initiate</h5>
+                <h5 id="registerInitiateLabel" class="modal-title fw-semibold">
+                    <i class="fa-solid fa-user-plus me-2 text-dark"></i> Register Initiate
+                </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form role="form" method="post" asp-action="AddCircumcisionInitiate" enctype="multipart/form-data">
-                <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select name="CommunityMemberId" required class="form-control Type" asp-items="@ViewBag.CommunityMemberId">
-                                    <option selected="selected" value="">Select Initiate</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select name="InitiationSchoolId" required class="form-control Type" asp-items="@ViewBag.InitiationSchoolId">
-                                    <option selected="selected" value="">Select Initiation School</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="input-group input-group-static mb-3">
-                                <label>Initiation Start Date</label>
-                                <input name="InitiationStartDate" type="date" class="form-control">
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="input-group input-group-static mb-3">
-                                <label>Initiation End Date</label>
-                                <input name="InitiationEndDate" type="date" class="form-control">
-                            </div>
-                        </div>
-
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Medical Examination Report</label>
-                                <input name="MedicalExaminationFile" type="file" class="form-control" />
-                            </div>
-                        </div>
-
-
-                        <div class="col-md-4">
-                            <div class="form-check form-switch mb-3">
-                                <input class="form-check-input" type="checkbox" asp-for="IsParentalConsentGranted" style="background-color:red" />
-                                <label class="form-check-label">Is Parental Consent Granted?</label>
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="form-check form-switch mb-3">
-                                <input class="form-check-input" type="checkbox" asp-for="HasPaidInitiationFee" style="background-color:red" />
-                                <label class="form-check-label">Has Paid Initiation Fee?</label>
-                            </div>
-                        </div>
-
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                @*                                     <label class="form-label">Remarks</label>
-                                *@                                    <textarea name="FatalityDetail" class="form-control" rows="2" placeholder="Add fatality details or notes here..."></textarea>
-                            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-12">
+                        <label class="form-label small fw-semibold text-uppercase">Community Member</label>
+                        <select name="CommunityMemberId" class="form-select form-select-sm" required asp-items="@ViewBag.CommunityMemberId">
+                            <option value="">Select Initiate</option>
+                        </select>
+                        <div class="invalid-feedback">Select an initiate</div>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label small fw-semibold text-uppercase">Initiation School</label>
+                        <select name="InitiationSchoolId" class="form-select form-select-sm" required asp-items="@ViewBag.InitiationSchoolId">
+                            <option value="">Select School</option>
+                        </select>
+                        <div class="invalid-feedback">Select a school</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Start Date</label>
+                        <input name="InitiationStartDate" id="InitiationStart" type="date" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">End Date</label>
+                        <input name="InitiationEndDate" id="InitiationEnd" type="date" class="form-control form-control-sm" />
+                        <div class="form-text tiny text-muted" id="initiationSpan"></div>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label small fw-semibold text-uppercase">Medical Examination Report</label>
+                        <input name="MedicalExaminationFile" type="file" class="form-control form-control-sm" />
+                        <div class="form-text tiny text-muted">Optional supporting document</div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-check form-switch mt-4">
+                            <input class="form-check-input" type="checkbox" asp-for="IsParentalConsentGranted" />
+                            <label class="form-check-label small">Parental Consent</label>
                         </div>
                     </div>
+                    <div class="col-md-4">
+                        <div class="form-check form-switch mt-4">
+                            <input class="form-check-input" type="checkbox" asp-for="HasPaidInitiationFee" />
+                            <label class="form-check-label small">Fee Paid</label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold text-uppercase">Fatality / Notes</label>
+                        <textarea name="FatalityDetail" rows="2" class="form-control form-control-sm" placeholder="Add incident/fatality info only if applicable..."></textarea>
+                    </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Save</button>
-                    <button type="button" class="btn btn-danger" data-bs-dismiss="modal"><i class="fa fa-window-close"></i> Close</button>
-                </div>
-            </form>
-        </div>
+            </div>
+            <div class="modal-footer d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark me-1"></i> Close
+                </button>
+                <button type="submit" class="btn btn-dark btn-sm">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Save
+                </button>
+            </div>
+        </form>
     </div>
 </div>
+<script>
+ (function () {
+            // Bootstrap validation
+            document.querySelectorAll('.needs-validation').forEach(form => {
+                form.addEventListener('submit', function (e) {
+                    if (!form.checkValidity()) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+                    form.classList.add('was-validated');
+                }, false);
+            });
+
+            // File picker for permit
+            const fileInput = document.getElementById('permitFileInput');
+            const fakeInput = document.getElementById('permitFileFake');
+            document.getElementById('browsePermitBtn').addEventListener('click', () => fileInput.click());
+            fileInput.addEventListener('change', () => {
+                fakeInput.value = fileInput.files?.length ? fileInput.files[0].name : '';
+            });
+
+            // Operating span calculator
+            const opFrom = document.getElementById('OperatingFrom');
+            const opTo = document.getElementById('OperatingTo');
+            const opSpan = document.getElementById('operatingSpan');
+
+            function updateOperatingSpan() {
+                if (opFrom.value && opTo.value) {
+                    const start = new Date(opFrom.value);
+                    const end = new Date(opTo.value);
+                    if (end >= start) {
+                        const days = Math.round((end - start) / 86400000) + 1;
+                        opSpan.textContent = `${days} day(s) planned`;
+                    } else {
+                        opSpan.textContent = 'End date is before start.';
+                    }
+                } else {
+                    opSpan.textContent = '';
+                }
+            }
+            opFrom?.addEventListener('change', updateOperatingSpan);
+            opTo?.addEventListener('change', updateOperatingSpan);
+
+            // Initiation period calculator
+            const initStart = document.getElementById('InitiationStart');
+            const initEnd = document.getElementById('InitiationEnd');
+            const initSpan = document.getElementById('initiationSpan');
+            function updateInitiationSpan() {
+                if (initStart.value && initEnd.value) {
+                    const s = new Date(initStart.value);
+                    const e = new Date(initEnd.value);
+                    if (e >= s) {
+                        const d = Math.round((e - s) / 86400000) + 1;
+                        initSpan.textContent = `${d} day(s)`;
+                    } else {
+                        initSpan.textContent = 'Invalid period';
+                    }
+                } else initSpan.textContent = '';
+            }
+            initStart?.addEventListener('change', updateInitiationSpan);
+            initEnd?.addEventListener('change', updateInitiationSpan);
+
+            // Simple search placeholder (future server filtering)
+            const schoolSearch = document.getElementById('schoolSearch');
+            const schoolsPlaceholder = document.getElementById('schoolsPlaceholder');
+            schoolSearch?.addEventListener('input', () => {
+                if (!schoolSearch.value.trim()) {
+                    schoolsPlaceholder.style.opacity = 1;
+                    return;
+                }
+                schoolsPlaceholder.style.opacity = 0.6;
+            });
+
+        })();
+</script>
+
+<style>
+.init-wrapper { background: linear-gradient(135deg,#f5f7fa 0%,#eef1f5 55%,#e8edf3 100%); min-height:100vh; }
+.hero-card { background:#12161f; color:#fff; border-radius:1rem; position:relative; overflow:hidden; }
+.hero-card .hero-overlay {
+    position:absolute; inset:0;
+    background:
+        radial-gradient(circle at 18% 22%, rgba(255,255,255,.08), transparent 60%),
+        radial-gradient(circle at 82% 70%, rgba(255,255,255,.05), transparent 65%);
+    pointer-events:none;
+}
+.metric-tile {
+    display:flex; gap:.9rem; position:relative; background:#fff; border:1px solid #e2e5e9;
+    border-radius:.9rem; padding:.8rem .9rem; box-shadow:0 .35rem 1rem rgba(0,0,0,.07);
+    overflow:hidden; min-height:110px;
+}
+.metric-tile .icon { width:52px; height:52px; border-radius:1rem; display:flex; align-items:center; justify-content:center; font-size:1.2rem; box-shadow:0 .35rem .9rem rgba(0,0,0,.25); }
+.metric-tile .data { flex:1; min-width:0; display:flex; flex-direction:column; }
+.metric-tile .label { font-size:.6rem; font-weight:700; text-transform:uppercase; letter-spacing:.1em; color:#555; }
+.metric-tile .value { font-size:1.55rem; font-weight:600; line-height:1.1; }
+.metric-tile .sub { font-size:.55rem; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:#888; margin-top:auto; }
+.metric-tile .btn-xs { font-size:.55rem; padding:.15rem .45rem; line-height:1; }
+.metric-tile .accent-bar { position:absolute; left:0; bottom:0; height:4px; width:100%; background:#000; }
+.info-panel { border-radius:1rem; }
+.side-stats { display:flex; flex-direction:column; gap:.85rem; min-width:220px; }
+.side-block { background:#fff; border:1px solid #e2e5e9; border-radius:.8rem; padding:.6rem .75rem .7rem; box-shadow:0 .25rem .55rem rgba(0,0,0,.05); }
+.mini-label { font-size:.55rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#555; }
+.mini-value { font-size:.85rem; font-weight:600; }
+.mini-sub { font-size:.55rem; color:#666; margin-top:.2rem; }
+.progress.tiny { height:6px; border-radius:4px; background:#eceff3; overflow:hidden; }
+.progress.tiny .progress-bar { height:100%; }
+.btn-outline-dark { border-color:#000; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.btn-dark { background:#000; }
+.btn-dark:hover { background:#222; }
+.modal-content { border-radius:.9rem; }
+.form-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; }
+.form-control, .form-select { border:1px solid #d1d5db; }
+.form-control:focus, .form-select:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+textarea { resize:vertical; }
+.invalid-feedback { font-size:.6rem; }
+.tiny { font-size:.55rem !important; }
+#schoolsPlaceholder { transition:opacity .3s ease; }
+@@media (max-width: 992px){
+    .side-stats { flex-direction:row; flex-wrap:wrap; }
+    .side-block { flex:1 1 calc(50% - .75rem); }
+}
+@@media (max-width: 576px){
+    .metric-tile { padding:.7rem; }
+    .metric-tile .value { font-size:1.35rem; }
+    .side-block { flex:1 1 100%; }
+}
+</style>
 
 
 

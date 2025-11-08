@@ -1,309 +1,769 @@
 ﻿@model IEnumerable<ForekBase.Domain.Entities.ViewModels.PlotViewModel>
 @using ForekBase.Domain.Entities.Enums
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <style>
-   body {
-            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            color: #333;
-        }
-        .table-container {
-            max-width: 1300px;
-            margin: 40px auto;
-            padding: 30px;
-            background: white;
-            border-radius: 15px;
-            box-shadow: 0 6px 25px rgba(0, 0, 0, 0.15);
-            border: 1px solid #dee2e6;
-        }
-        .filter-container {
-            display: flex;
-            gap: 15px;
-            margin-bottom: 25px;
-            flex-wrap: wrap;
-        }
-        .filter-container select, .filter-container input {
-            border-radius: 25px;
-            padding: 10px 20px;
-            border: 1px solid #ced4da;
-            transition: all 0.3s ease;
-        }
-        .filter-container select:focus, .filter-container input:focus {
-            border-color: #dc3545;
-            box-shadow: 0 0 8px rgba(220, 53, 69, 0.3);
-            outline: none;
-        }
-        .summary-card {
-            background: #dc3545;
-            color: white;
-            padding: 15px;
-            border-radius: 10px;
-            margin-bottom: 20px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        .summary-card i {
-            font-size: 1.5rem;
-        }
-        .table thead {
-            background: linear-gradient(to right, #dc3545, #c82333);
-            color: white;
-        }
-        .table th, .table td {
-            vertical-align: middle;
-            padding: 12px;
-        }
-        .table-hover tbody tr:hover {
-            background-color: #ffe5e7;
-            transition: background-color 0.2s;
-        }
-        .expandable-row {
-            cursor: pointer;
-            transition: background-color 0.2s;
-        }
-        .expandable-row .fa-chevron-circle-right {
-            transition: transform 0.3s ease;
-            color: #dc3545;
-        }
-        .expandable-row.expanded .fa-chevron-circle-right {
-            transform: rotate(90deg);
-        }
-        .drilldown-content {
-            display: none;
-            background-color: #f8f9fa;
-            padding: 20px;
-            border-top: 2px solid #dc3545;
-        }
-        .drilldown-content.show {
-            display: table-row !important;
-        }
-        .badge-status, .badge-type {
-            font-size: 0.85em;
-            padding: 6px 12px;
-            border-radius: 20px;
-            font-weight: 500;
-        }
-        .drilldown-content h6 {
-            color: #dc3545;
-            font-weight: 600;
-        }
-        .drilldown-content .nested-table {
-            width: 100%;
-            margin-top: 10px;
-            background: #fff;
-            border: 1px solid #dee2e6;
-            border-radius: 8px;
-        }
-        .drilldown-content .nested-table th {
-            background: #f1f1f1;
-            color: #333;
-        }
-        .drilldown-content .no-data {
-            color: #6c757d;
-            font-style: italic;
-        }
-        @@media (max-width: 768px) {
-            .table-container {
-                padding: 15px;
-            }
-            .filter-container {
-                flex-direction: column;
-            }
-            .table, .nested-table {
-                font-size: 0.85em;
-            }
-            .summary-card {
-                font-size: 0.9em;
-            }
-        }
-    </style>
-</head>
-<body>
-        <div class="container table-container">
-            <div class="summary-card">
-                <i class="fas fa-chart-area"></i>
-                <div>
-                    <strong>Total Assigned Land:</strong>
-                    <span id="totalLand">0 m²</span>
-                    <span>(Ward: <span id="selectedWard">All</span>)</span>
+@{
+    var plots = Model?.ToList() ?? new List<ForekBase.Domain.Entities.ViewModels.PlotViewModel>();
+
+    // Derive metrics
+    var totalPlots = plots.Count;
+    var totalArea = plots.Sum(p => p.Size);
+    var avgArea = totalPlots == 0 ? 0 : totalArea / totalPlots;
+
+    // Status counts (fallback to string)
+    int CountWithStatus(string s) => plots.Count(p => string.Equals(p.Status.ToString(), s, StringComparison.OrdinalIgnoreCase));
+    var availableCount = CountWithStatus("Available");
+    var reservedCount = CountWithStatus("Reserved");
+    var soldCount = CountWithStatus("Sold");
+
+    var wards = plots.Select(p => p.Ward?.Number).Where(w => !string.IsNullOrWhiteSpace(w.ToString())).Distinct().OrderBy(w => w).ToList();
+    var types = plots.Select(p => p.Type.ToString()).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct().OrderBy(t => t).ToList();
+    var statuses = plots.Select(p => p.Status.ToString()).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
+
+    string StatusChipClass(string status) => status?.ToLowerInvariant() switch {
+        "available" => "status-available",
+        "reserved"  => "status-reserved",
+        "sold"      => "status-sold",
+        _           => "status-neutral"
+    };
+}
+
+<section class="plot-list-wrapper container-fluid py-4">
+    <!-- HERO -->
+    <div class="card border-0 shadow-sm plot-hero mb-4">
+        <div class="hero-overlay"></div>
+        <div class="card-body p-4 d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h5 fw-semibold text-white mb-2">
+                    <i class="fa-solid fa-map-location-dot me-2"></i> Village Plots Registry
+                </h1>
+                <p class="small text-white-50 mb-0">
+                    Browse, filter, export and inspect plot assignments. Expand rows for occupancy history & transactions. Toggle card / table views.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button id="toggleViewBtn" type="button" class="btn btn-outline-light btn-sm" aria-pressed="false">
+                    <i class="fa-solid fa-table-cells-large me-1"></i> Cards
+                </button>
+                <button id="exportCsvBtn" type="button" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-file-csv me-1"></i> CSV
+                </button>
+                <button id="exportJsonBtn" type="button" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-code me-1"></i> JSON
+                </button>
+                <a asp-action="Manage" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-left-long me-1"></i> Back
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- METRICS -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-lg-3">
+            <div class="metric-tile">
+                <div class="icon bg-primary"><i class="fa-solid fa-layer-group"></i></div>
+                <div class="data">
+                    <div class="label">Total Plots</div>
+                    <div class="value" id="metricTotal">@totalPlots</div>
+                    <div class="sub tiny text-muted">Registry size</div>
+                </div>
+                <div class="accent"></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="metric-tile">
+                <div class="icon bg-success"><i class="fa-solid fa-chart-area"></i></div>
+                <div class="data">
+                    <div class="label">Total Area (m²)</div>
+                    <div class="value" id="metricArea">@totalArea</div>
+                    <div class="sub tiny text-muted">Avg @avgArea m²</div>
+                </div>
+                <div class="accent bg-success"></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="metric-tile">
+                <div class="icon bg-info"><i class="fa-solid fa-circle-check"></i></div>
+                <div class="data">
+                    <div class="label">Available</div>
+                    <div class="value" id="metricAvailable">@availableCount</div>
+                    <div class="sub tiny text-muted">Ready for assignment</div>
+                </div>
+                <div class="accent bg-info"></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="metric-tile">
+                <div class="icon bg-warning"><i class="fa-solid fa-lock"></i></div>
+                <div class="data">
+                    <div class="label">Reserved / Sold</div>
+                    <div class="value" id="metricReserved">@reservedCount/@soldCount</div>
+                    <div class="sub tiny text-muted">Reserved / Sold</div>
+                </div>
+                <div class="accent bg-warning"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FILTER BAR -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body py-3 px-3">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold text-uppercase">Search</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-dark text-white border-0">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </span>
+                        <input id="searchInput" class="form-control form-control-sm" placeholder="Member / Plot # / Ward / Type / Status" autocomplete="off" />
+                    </div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Ward</label>
+                    <select id="wardFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var w in wards) { <option value="@w?.ToString().ToLowerInvariant()">@w</option> }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Type</label>
+                    <select id="typeFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var t in types) { <option value="@t?.ToLowerInvariant()">@t</option> }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Status</label>
+                    <select id="statusFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var s in statuses) { <option value="@s?.ToLowerInvariant()">@s</option> }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Page Size</label>
+                    <select id="pageSizeSelect" class="form-select form-select-sm">
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                        <option value="0">All</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <div id="filterMeta" class="small text-muted mt-1" aria-live="polite"></div>
                 </div>
             </div>
-            <div class="filter-container">
-                <input type="text" id="searchInput" class="form-control" placeholder="Search by Community Member or Plot ID...">
-                <select id="wardFilter" class="form-select">
-                    <option value="">All Wards</option>
-                    @foreach (var ward in ViewBag.Wards ?? new List<string> { "Ward 1", "Ward 2", "Ward 3" })
-                    {
-                        <option value="@ward">@ward</option>
-                    }
-                </select>
-
-            <select id="typeFilter" name="Type" class="form-select" asp-items="Html.GetEnumSelectList<ePlotType>()">
-                        <option selected="selected" value="">Select Plot Type</option>
-                    </select>
-
-
-            </div>
-            <table class="table table-hover table-bordered">
-                <thead>
-                    <tr>
-                    <th scope="col" class="text-white"><i class="fas fa-expand-arrows-alt"></i></th>
-                    <th scope="col" class="text-white">Community Member</th>
-                    <th scope="col" class="text-white">Plot Number</th>
-                    <th scope="col" class="text-white">Ward</th>
-                    <th scope="col" class="text-white">Plot Type</th>
-                    <th scope="col" class="text-white">Plot Size</th>
-                    <th scope="col" class="text-white">Status</th>
-                    </tr>
-                </thead>
-                <tbody id="plotOccupantsTable">
-                    @foreach (var item in Model)
-                    {
-                        <tr class="expandable-row" data-ward="@item.Ward?.Number" data-type="@item.Type" data-size="@item.Size">
-                            <td class="expand-icon"><i class="fas fa-chevron-circle-right"></i></td>
-                            <td>
-                                @if (item.CommunityMember == null)
-                                {
-                                    <span class="text-danger">Needs Approval</span>
-                                }
-                                else
-                                {
-                                <span>@item.CommunityMember.Title</span> @item.CommunityMember.FullName <span>@item.CommunityMember.LastName</span>
-                                }
-                            </td>
-                            <td>@item.PlotNumber</td>
-                            <td>@item.Ward?.Number</td>
-                            <td><span class="badge badge-type bg-primary">@item.Type</span></td>
-                            <td>@item.Size m²</td>
-                            <td><span class="badge badge-status bg-success">@item.Status</span></td>
-                        </tr>
-                        <tr class="drilldown-content">
-                            <td colspan="7">
-                                <div>
-                                    <h6><i class="fas fa-history me-2"></i>Plot History</h6>
-                                    @if (item.History == null || !item.History.Any())
-                                    {
-                                        <p class="no-data">No history records available.</p>
-                                    }
-                                    else
-                                    {
-                                        <table class="nested-table table-sm">
-                                            <thead>
-                                                <tr>
-                                                    <th>Change Reason</th>
-                                                    <th>Timestamp</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                @foreach (var history in item.History)
-                                                {
-                                                    <tr>
-                                                        <td>@history.ChangeReason</td>
-                                                        <td>@history.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
-                                                    </tr>
-                                                }
-                                            </tbody>
-                                        </table>
-                                    }
-                                    <h6><i class="fas fa-exchange-alt me-2"></i>Transaction Details</h6>
-                                    @if (item.Transactions == null || !item.Transactions.Any())
-                                    {
-                                        <p class="no-data">No transaction records available.</p>
-                                    }
-                                    else
-                                    {
-                                        <table class="nested-table table-sm">
-                                            <thead>
-                                                <tr>
-                                                    <th>Type</th>
-                                                    <th>Amount</th>
-                                                    <th>Transaction Date</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                @foreach (var transaction in item.Transactions)
-                                                {
-                                                    <tr>
-                                                        <td>@transaction.Type</td>
-                                                        <td>@transaction.Amount?.ToString("C")</td>
-                                                        <td>@transaction.TransactionDate.ToString("yyyy-MM-dd HH:mm:ss")</td>
-                                                    </tr>
-                                                }
-                                            </tbody>
-                                        </table>
-                                    }
-                                </div>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
         </div>
-    <script>
-        document.querySelectorAll('.expandable-row, .expand-icon').forEach(element => {
-            element.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const row = element.closest('.expandable-row');
-                const drilldown = row.nextElementSibling;
-                const isExpanded = row.classList.toggle('expanded');
-                drilldown.classList.toggle('show', isExpanded);
-                console.log(`Toggled row: ${row.cells[2].textContent}, Expanded: ${isExpanded}`);
-            });
+    </div>
+
+    <!-- TABLE VIEW -->
+    <div id="tableView" class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 plots-table">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:40px;" aria-label="Expand"></th>
+                            <th>Member</th>
+                            <th>Plot #</th>
+                            <th>Ward</th>
+                            <th>Type</th>
+                            <th class="text-end">Size (m²)</th>
+                            <th>Status</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="plotsBody">
+                        @if(!plots.Any())
+                        {
+                            <tr>
+                                <td colspan="8" class="text-center py-5">
+                                    <div class="empty-state">
+                                        <p class="fw-semibold mb-1">No plots found.</p>
+                                        <p class="small text-muted mb-0">Register plots to populate this list.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            var i=0;
+                            foreach(var p in plots)
+                            {
+                                var ward = p.Ward.Number;
+                                var type = p.Type.ToString() ?? "";
+                                var status = p.Status.ToString() ?? "";
+                                var member = p.CommunityMember == null 
+                                    ? "Needs Approval" 
+                                    : $"{p.CommunityMember.Title} {p.CommunityMember.FullName} {p.CommunityMember.LastName}".Trim();
+                                var collapseId = $"plot_detail_{i}";
+                                <tr class="plot-row"
+                                    data-search="@($"{member} {p.PlotNumber} {ward} {type} {status}".ToLowerInvariant())"
+                                    data-ward="@ward.ToString().ToLowerInvariant()"
+                                    data-type="@type.ToLowerInvariant()"
+                                    data-status="@status.ToLowerInvariant()"
+                                    data-size="@p.Size"
+                                    data-member="@member.ToLowerInvariant()">
+                                    <td>
+                                        <button type="button" class="btn btn-sm btn-expand" data-target="#@collapseId" aria-expanded="false">
+                                            <span class="chevron"></span>
+                                        </button>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-column">
+                                            <span class="fw-semibold text-truncate" style="max-width:180px;">@member</span>
+                                            <span class="tiny text-muted">@((p.CommunityMember?.IDNumber) ?? "")</span>
+                                        </div>
+                                    </td>
+                                    <td><span class="small fw-medium">@p.PlotNumber</span></td>
+                                    <td><span class="small">@ward</span></td>
+                                    <td><span class="tiny text-muted">@type</span></td>
+                                    <td class="text-end"><span class="small">@p.Size</span></td>
+                                    <td>
+                                        <span class="status-chip @StatusChipClass(status)">@status</span>
+                                    </td>
+                                    <td class="text-end">
+                                        <a asp-action="Manage" class="btn btn-outline-dark btn-sm">
+                                            <i class="fa-solid fa-pen-to-square"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                <tr id="@collapseId" class="detail-row d-none">
+                                    <td></td>
+                                    <td colspan="7">
+                                        <div class="detail-panel small">
+                                            <div class="row g-3">
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-label">Plot #</div>
+                                                    <div class="detail-value">@p.PlotNumber</div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-label">Ward</div>
+                                                    <div class="detail-value">@ward</div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-label">Type</div>
+                                                    <div class="detail-value">@type</div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-label">Size (m²)</div>
+                                                    <div class="detail-value">@p.Size</div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-label">Status</div>
+                                                    <div class="detail-value">@status</div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-label">Member</div>
+                                                    <div class="detail-value">@member</div>
+                                                </div>
+                                            </div>
+
+                                            <div class="mt-3">
+                                                <div class="fw-semibold mb-2"><i class="fa-solid fa-clock-rotate-left me-1"></i> History</div>
+                                                @if (p.History == null || !p.History.Any())
+                                                {
+                                                    <div class="tiny text-muted">No history entries.</div>
+                                                }
+                                                else
+                                                {
+                                                    <div class="table-responsive">
+                                                        <table class="table table-sm table-bordered mb-2">
+                                                            <thead class="table-light">
+                                                                <tr>
+                                                                    <th>Reason</th>
+                                                                    <th>Timestamp</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                @foreach(var h in p.History)
+                                                                {
+                                                                    <tr>
+                                                                        <td class="tiny">@h.ChangeReason</td>
+                                                                        <td class="tiny">@h.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                                                    </tr>
+                                                                }
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                }
+
+                                                <div class="fw-semibold mb-2 mt-3"><i class="fa-solid fa-file-invoice-dollar me-1"></i> Transactions</div>
+                                                @if (p.Transactions == null || !p.Transactions.Any())
+                                                {
+                                                    <div class="tiny text-muted">No transaction records.</div>
+                                                }
+                                                else
+                                                {
+                                                    <div class="table-responsive">
+                                                        <table class="table table-sm table-bordered">
+                                                            <thead class="table-light">
+                                                                <tr>
+                                                                    <th>Type</th>
+                                                                    <th>Amount</th>
+                                                                    <th>Date</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                @foreach(var t in p.Transactions)
+                                                                {
+                                                                    <tr>
+                                                                        <td class="tiny">@t.Type</td>
+                                                                        <td class="tiny">@t.Amount?.ToString("C")</td>
+                                                                        <td class="tiny">@t.TransactionDate.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                                                    </tr>
+                                                                }
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                }
+                                            </div>
+
+                                            <div class="mt-3 d-flex gap-2">
+                                                <button type="button" class="btn btn-sm btn-outline-dark collapse-btn" data-target="#@collapseId">
+                                                    <i class="fa-solid fa-chevron-up me-1"></i> Collapse
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                                i++;
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <nav class="pagination-bar d-flex justify-content-between align-items-center px-3 py-2 border-top">
+                <div id="pageSummary" class="small text-muted"></div>
+                <ul id="pagination" class="pagination pagination-sm mb-0"></ul>
+            </nav>
+        </div>
+    </div>
+
+    <!-- CARD VIEW -->
+    <div id="cardView" class="d-none mb-4">
+        <div class="row g-3" id="cardDeck">
+            @foreach(var p in plots)
+            {
+                var ward = p.Ward?.Number;
+                var type = p.Type.ToString() ?? "";
+                var status = p.Status.ToString() ?? "";
+                var member = p.CommunityMember == null 
+                    ? "Needs Approval" 
+                    : $"{p.CommunityMember.Title} {p.CommunityMember.FullName} {p.CommunityMember.LastName}".Trim();
+                <div class="col-xl-3 col-lg-4 col-md-6 plot-card"
+                     data-search="@($"{member} {p.PlotNumber} {ward} {type} {status}".ToLowerInvariant())"
+                     data-ward="@ward.ToString().ToLowerInvariant()"
+                     data-type="@type.ToLowerInvariant()"
+                     data-status="@status.ToLowerInvariant()"
+                     data-size="@p.Size"
+                     data-member="@member.ToLowerInvariant()">
+                    <div class="card border-0 shadow-sm h-100 card-item">
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex justify-content-between mb-2">
+                                <h6 class="fw-semibold mb-0 text-truncate" title="@p.PlotNumber">@p.PlotNumber</h6>
+                                <span class="status-chip @StatusChipClass(status)">@status</span>
+                            </div>
+                            <div class="tiny text-muted mb-1 text-truncate" title="@member">@member</div>
+                            <div class="tiny text-muted mb-1">@ward • @type</div>
+                            <div class="tiny text-muted mb-2">Size: @p.Size m²</div>
+                            <div class="mt-auto">
+                                <button type="button" class="btn btn-sm btn-outline-dark w-100 card-detail-btn"
+                                        data-plot="@p.PlotNumber"
+                                        data-member="@member"
+                                        data-ward="@ward"
+                                        data-type="@type"
+                                        data-size="@p.Size"
+                                        data-status="@status">
+                                    <i class="fa-solid fa-circle-info me-1"></i> Detail
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+            @if(!plots.Any())
+            {
+                <div class="col-12">
+                    <div class="empty-state text-center py-5">
+                        <p class="fw-semibold mb-1">No plots available.</p>
+                        <p class="small text-muted mb-0">Register plots to view them here.</p>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- CARD DETAIL MODAL -->
+    <div class="modal fade" id="plotCardModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-sm modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold">
+                        <i class="fa-solid fa-circle-info me-2 text-primary"></i> Plot Detail
+                    </h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body small" id="cardModalBody">
+                    <em class="text-muted">Loading...</em>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                        <i class="fa-solid fa-xmark me-1"></i> Close
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="text-center small text-muted py-3">&copy; @DateTime.UtcNow.Year Plot Registry</footer>
+</section>
+
+<script>
+(function(){
+    const searchInput=document.getElementById('searchInput');
+    const wardFilter=document.getElementById('wardFilter');
+    const typeFilter=document.getElementById('typeFilter');
+    const statusFilter=document.getElementById('statusFilter');
+    const pageSizeSelect=document.getElementById('pageSizeSelect');
+    const filterMeta=document.getElementById('filterMeta');
+    const toggleViewBtn=document.getElementById('toggleViewBtn');
+
+    const tableView=document.getElementById('tableView');
+    const cardView=document.getElementById('cardView');
+
+    const plotRows=[...document.querySelectorAll('.plot-row')];
+    const detailRows=[...document.querySelectorAll('.detail-row')];
+    const cards=[...document.querySelectorAll('.plot-card')];
+
+    const paginationEl=document.getElementById('pagination');
+    const pageSummaryEl=document.getElementById('pageSummary');
+
+    let inCardView=false;
+    let currentPage=1;
+
+    // Expand functionality
+    document.querySelectorAll('.btn-expand').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+            const id=btn.dataset.target;
+            const detail=document.querySelector(id);
+            const expanded=!detail.classList.contains('d-none');
+            collapseOthers(expanded? '' : id);
+            if(expanded){
+                detail.classList.add('d-none');
+                btn.classList.remove('expanded');
+                btn.setAttribute('aria-expanded','false');
+            } else {
+                detail.classList.remove('d-none');
+                btn.classList.add('expanded');
+                btn.setAttribute('aria-expanded','true');
+            }
+        });
+    });
+    document.querySelectorAll('.collapse-btn').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+            const target=btn.dataset.target;
+            const detail=document.querySelector(target);
+            if(detail){
+                detail.classList.add('d-none');
+                const exp=document.querySelector(`.btn-expand[data-target="${target}"]`);
+                exp?.classList.remove('expanded');
+                exp?.setAttribute('aria-expanded','false');
+            }
+        });
+    });
+    function collapseOthers(openId){
+        detailRows.forEach(dr=>{
+            if('#'+dr.id!==openId){
+                dr.classList.add('d-none');
+                const exp=document.querySelector(`.btn-expand[data-target="#${dr.id}"]`);
+                exp?.classList.remove('expanded');
+                exp?.setAttribute('aria-expanded','false');
+            }
+        });
+    }
+
+    function matches(el){
+        const q=(searchInput.value||'').toLowerCase().trim();
+        const ward=(wardFilter.value||'').toLowerCase();
+        const type=(typeFilter.value||'').toLowerCase();
+        const status=(statusFilter.value||'').toLowerCase();
+
+        const search=el.dataset.search;
+        const elWard=el.dataset.ward;
+        const elType=el.dataset.type;
+        const elStatus=el.dataset.status;
+
+        const searchHit=!q || search.includes(q);
+        const wardHit=!ward || elWard===ward;
+        const typeHit=!type || elType===type;
+        const statusHit=!status || elStatus===status;
+        return searchHit && wardHit && typeHit && statusHit;
+    }
+
+    function applyFilters(){
+        const items=inCardView?cards:plotRows;
+        const visible=[];
+        items.forEach(el=>{
+            const ok=matches(el);
+            el.classList.toggle('d-none', !ok);
+            if(ok) visible.push(el);
+            if(!inCardView){
+                const detail=el.nextElementSibling;
+                if(detail && detail.classList.contains('detail-row') && !ok){
+                    detail.classList.add('d-none');
+                }
+            }
+        });
+        filterMeta.textContent = visible.length===0 ? 'No matching plots.' : `Filtered: ${visible.length} plot${visible.length===1?'':'s'}`;
+        currentPage=1;
+        buildPagination(visible);
+        updateMetrics(visible);
+    }
+
+    function buildPagination(visibleItems){
+        const pageSize=parseInt(pageSizeSelect.value,10);
+        if(inCardView){
+            paginationEl.innerHTML='';
+            pageSummaryEl.textContent=`${visibleItems.length} plot${visibleItems.length===1?'':'s'} (cards)`;
+            return;
+        }
+        if(pageSize===0){
+            visibleItems.forEach(el=>el.classList.remove('paged-hidden'));
+            paginationEl.innerHTML='';
+            pageSummaryEl.textContent=`${visibleItems.length} total (no pagination)`;
+            return;
+        }
+        const totalPages=Math.ceil(visibleItems.length/pageSize)||1;
+        if(currentPage>totalPages) currentPage=totalPages;
+        visibleItems.forEach((el,i)=>{
+            const show=i>=(currentPage-1)*pageSize && i<currentPage*pageSize;
+            el.classList.toggle('paged-hidden', !show);
+            if(!show){
+                const detail=el.nextElementSibling;
+                if(detail && detail.classList.contains('detail-row')) detail.classList.add('d-none');
+            }
         });
 
-        const searchInput = document.getElementById('searchInput');
-        const wardFilter = document.getElementById('wardFilter');
-        const typeFilter = document.getElementById('typeFilter');
-        const totalLandSpan = document.getElementById('totalLand');
-        const selectedWardSpan = document.getElementById('selectedWard');
-        const rows = document.querySelectorAll('#plotOccupantsTable .expandable-row');
-
-        function updateTable() {
-            const searchTerm = searchInput.value.toLowerCase();
-            const selectedWard = wardFilter.value;
-            const selectedType = typeFilter.value;
-
-            let totalLand = 0;
-
-            rows.forEach(row => {
-                const communityMember = row.cells[1].textContent.toLowerCase();
-                const plotId = row.cells[2].textContent.toLowerCase();
-                const ward = row.dataset.ward || '';
-                const type = row.dataset.type || '';
-                const size = parseFloat(row.dataset.size) || 0;
-                const drilldown = row.nextElementSibling;
-
-                const matchesSearch = communityMember.includes(searchTerm) || plotId.includes(searchTerm);
-                const matchesWard = !selectedWard || ward === selectedWard;
-                const matchesType = !selectedType || type === selectedType;
-
-                if (matchesSearch && matchesWard && matchesType) {
-                    row.style.display = '';
-                    drilldown.style.display = row.classList.contains('expanded') ? 'table-row' : 'none';
-                    if (selectedWard === ward || !selectedWard) {
-                        totalLand += size;
-                    }
-                } else {
-                    row.style.display = 'none';
-                    drilldown.style.display = 'none';
+        paginationEl.innerHTML='';
+        function add(label,page,disabled=false,active=false){
+            const li=document.createElement('li');
+            li.className='page-item'+(disabled?' disabled':'')+(active?' active':'')
+            const b=document.createElement('button');
+            b.type='button'; b.className='page-link'; b.textContent=label;
+            b.addEventListener('click',()=>{
+                if(!disabled && currentPage!==page){
+                    currentPage=page; buildPagination(visibleItems);
                 }
             });
-
-            totalLandSpan.textContent = `${totalLand.toFixed(2)} m²`;
-            selectedWardSpan.textContent = selectedWard || 'All';
+            li.appendChild(b); paginationEl.appendChild(li);
         }
+        add('«',1,currentPage===1);
+        add('‹',currentPage-1,currentPage===1);
+        for(let p=1;p<=totalPages;p++){
+            if(totalPages>7){
+                if(p===1||p===totalPages||Math.abs(p-currentPage)<=2){
+                    add(String(p),p,false,p===currentPage);
+                } else if(p===2 && currentPage>4){
+                    const ell=document.createElement('li');
+                    ell.className='page-item disabled';
+                    ell.innerHTML='<span class="page-link">…</span>';
+                    paginationEl.appendChild(ell);
+                } else if(p===totalPages-1 && currentPage<totalPages-3){
+                    const ell=document.createElement('li');
+                    ell.className='page-item disabled';
+                    ell.innerHTML='<span class="page-link">…</span>';
+                    paginationEl.appendChild(ell);
+                }
+            } else {
+                add(String(p),p,false,p===currentPage);
+            }
+        }
+        add('›',currentPage+1,currentPage===totalPages);
+        add('»',totalPages,currentPage===totalPages);
 
-        searchInput.addEventListener('input', updateTable);
-        wardFilter.addEventListener('change', updateTable);
-        typeFilter.addEventListener('change', updateTable);
+        const showing=Math.min(pageSize, visibleItems.length-(currentPage-1)*pageSize);
+        pageSummaryEl.textContent=`Page ${currentPage}/${totalPages} • Showing ${showing} of ${visibleItems.length}`;
+    }
 
-        updateTable();
-    </script>
-</body>
-</html>
+    function updateMetrics(visibleItems){
+        // Only table or card items
+        const sizes=visibleItems.map(el=>parseFloat(el.dataset.size||'0')).filter(n=>!isNaN(n));
+        const total=sizes.reduce((a,b)=>a+b,0);
+        const avg=sizes.length? total/sizes.length : 0;
+        document.getElementById('metricTotal').textContent=visibleItems.length;
+        document.getElementById('metricArea').textContent=total.toLocaleString('en-ZA',{maximumFractionDigits:0});
+        const avail=visibleItems.filter(e=>e.dataset.status==='available').length;
+        const reserv=visibleItems.filter(e=>e.dataset.status==='reserved').length;
+        const sold=visibleItems.filter(e=>e.dataset.status==='sold').length;
+        document.getElementById('metricAvailable').textContent=avail;
+        document.getElementById('metricReserved').textContent=`${reserv}/${sold}`;
+        // Could show avg somewhere (kept original subtext static)
+    }
+
+    [searchInput,wardFilter,typeFilter,statusFilter,pageSizeSelect].forEach(el=>{
+        el.addEventListener('input',applyFilters);
+        el.addEventListener('change',applyFilters);
+    });
+
+    toggleViewBtn.addEventListener('click',()=>{
+        inCardView=!inCardView;
+        if(inCardView){
+            tableView.classList.add('d-none');
+            cardView.classList.remove('d-none');
+            toggleViewBtn.innerHTML='<i class="fa-solid fa-table me-1"></i> Table';
+            toggleViewBtn.setAttribute('aria-pressed','true');
+        } else {
+            cardView.classList.add('d-none');
+            tableView.classList.remove('d-none');
+            toggleViewBtn.innerHTML='<i class="fa-solid fa-table-cells-large me-1"></i> Cards';
+            toggleViewBtn.setAttribute('aria-pressed','false');
+        }
+        applyFilters();
+    });
+
+    // Card detail modal
+    const cardModal=document.getElementById('plotCardModal');
+    const cardBody=document.getElementById('cardModalBody');
+    document.querySelectorAll('.card-detail-btn').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+            cardBody.innerHTML=
+                `<div><strong>Plot #:</strong> ${escapeHtml(btn.dataset.plot)}</div>`+
+                `<div><strong>Member:</strong> ${escapeHtml(btn.dataset.member)}</div>`+
+                `<div><strong>Ward:</strong> ${escapeHtml(btn.dataset.ward)}</div>`+
+                `<div><strong>Type:</strong> ${escapeHtml(btn.dataset.type)}</div>`+
+                `<div><strong>Status:</strong> ${escapeHtml(btn.dataset.status)}</div>`+
+                `<div><strong>Size:</strong> ${escapeHtml(btn.dataset.size)} m²</div>`;
+            if(window.bootstrap){
+                new bootstrap.Modal(cardModal).show();
+            } else {
+                cardModal.classList.add('show');
+            }
+        });
+    });
+
+    // Export helpers
+    function getFiltered(){
+        const source=inCardView?cards:plotRows;
+        return source.filter(el=>!el.classList.contains('d-none')).map(el=>({
+            member:el.dataset.member,
+            plotNumber: (el.querySelector('.fw-medium')?.textContent || el.querySelector('.fw-semibold')?.textContent || '').trim(),
+            ward:el.dataset.ward,
+            type:el.dataset.type,
+            size:el.dataset.size,
+            status:el.dataset.status
+        }));
+    }
+    function download(blob,filename){
+        const url=URL.createObjectURL(blob);
+        const a=document.createElement('a');
+        a.href=url; a.download=filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+    }
+    document.getElementById('exportJsonBtn').addEventListener('click',()=>{
+        const data=getFiltered();
+        const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+        download(blob,'plots.json');
+    });
+    document.getElementById('exportCsvBtn').addEventListener('click',()=>{
+        const data=getFiltered();
+        if(!data.length) return;
+        const header=Object.keys(data[0]).join(',');
+        const lines=data.map(d=>Object.values(d).map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(','));
+        const blob=new Blob([header+'\r\n'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+        download(blob,'plots.csv');
+    });
+
+    function escapeHtml(str){
+        return String(str||'')
+            .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+            .replace(/'/g,'&#39;');
+    }
+
+    applyFilters();
+})();
+</script>
+
+<style>
+.plot-hero { background:#173139; color:#fff; border-radius:1rem; position:relative; overflow:hidden; }
+.plot-hero .hero-overlay { position:absolute; inset:0;
+    background:
+        radial-gradient(circle at 18% 22%,rgba(255,255,255,.08),transparent 60%),
+        radial-gradient(circle at 82% 70%,rgba(255,255,255,.05),transparent 65%);
+    pointer-events:none;
+}
+
+.metric-tile {
+    display:flex; gap:.85rem; background:#fff; border:1px solid #e2e5e9;
+    border-radius:.95rem; padding:.85rem .95rem; box-shadow:0 .35rem 1rem rgba(0,0,0,.07);
+    position:relative; min-height:115px;
+}
+.metric-tile .icon {
+    width:56px; height:56px; border-radius:1.05rem; display:flex; align-items:center; justify-content:center;
+    font-size:1.35rem; color:#fff; box-shadow:0 .35rem .95rem rgba(0,0,0,.25);
+}
+.metric-tile .data { flex:1; display:flex; flex-direction:column; }
+.metric-tile .label { font-size:.6rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#555; }
+.metric-tile .value { font-size:1.45rem; font-weight:600; line-height:1.1; }
+.metric-tile .sub { font-size:.55rem; letter-spacing:.06em; margin-top:auto; }
+.metric-tile .accent { position:absolute; left:0; bottom:0; width:100%; height:4px; background:#000; }
+
+.form-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; }
+.form-select, .form-control { border:1px solid #d1d5db; font-size:.75rem; }
+.form-select:focus, .form-control:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+
+.plots-table thead th { font-size:.65rem; letter-spacing:.12em; text-transform:uppercase; font-weight:600; }
+.plot-row:hover { background:#fafafa; cursor:pointer; }
+.detail-row { background:#f9fafc; }
+.detail-panel { background:#fff; border:1px solid #e1e4e8; border-radius:.65rem; padding:.85rem .95rem; box-shadow:inset 0 0 0 .5rem rgba(0,0,0,.015); }
+
+.detail-label { font-size:.55rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#555; }
+.detail-value { font-size:.7rem; font-weight:500; }
+
+.btn-expand { background:#fff; border:1px solid #ddd; width:28px; height:28px; display:flex; align-items:center; justify-content:center; border-radius:50%; transition:.25s; }
+.btn-expand .chevron { width:12px; height:12px; position:relative; }
+.btn-expand .chevron::before, .btn-expand .chevron::after {
+    content:''; position:absolute; width:9px; height:2px; background:#333; top:50%; left:50%; transform-origin:center;
+}
+.btn-expand .chevron::before { transform:translate(-50%,-50%) rotate(45deg); }
+.btn-expand .chevron::after { transform:translate(-50%,-50%) rotate(-45deg); }
+.btn-expand.expanded { background:#000; }
+.btn-expand.expanded .chevron::before, .btn-expand.expanded .chevron::after { background:#fff; }
+.btn-expand.expanded .chevron::before { transform:translate(-50%,-50%) rotate(-45deg); }
+.btn-expand.expanded .chevron::after { transform:translate(-50%,-50%) rotate(45deg); }
+
+.status-chip {
+    display:inline-block; padding:.3rem .55rem; font-size:.55rem;
+    border-radius:.5rem; font-weight:600; letter-spacing:.05em; text-transform:uppercase;
+    background:#eceff3; color:#222;
+}
+.status-chip.status-available { background:#dcfce7; color:#065f46; }
+.status-chip.status-reserved { background:#fef9c3; color:#854d0e; }
+.status-chip.status-sold { background:#e5e7eb; color:#374151; }
+.status-chip.status-neutral { background:#e0f2fe; color:#075985; }
+
+.card-item { transition:transform .25s ease, box-shadow .25s ease; }
+.card-item:hover { transform:translateY(-4px); box-shadow:0 .55rem 1.25rem rgba(0,0,0,.12); }
+
+.empty-state { max-width:420px; margin:0 auto; }
+.pagination-bar { background:#fff; }
+.paged-hidden { display:none !important; }
+
+.btn-outline-dark { border-color:#000; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.btn-dark { background:#000; border:0; }
+.btn-dark:hover { background:#222; }
+.btn-outline-light { border-color:#fff; color:#fff; }
+.btn-outline-light:hover { background:#fff; color:#000; }
+
+.tiny { font-size:.55rem !important; }
+.invalid-feedback { font-size:.55rem; }
+
+@@media (max-width: 768px){
+    .plots-table thead { display:none; }
+    .plots-table tbody tr.plot-row,
+    .plots-table tbody tr.detail-row { display:block; }
+    .plot-row td, .detail-row td { display:block; padding:.55rem .75rem; }
+}
+</style>

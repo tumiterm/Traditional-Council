@@ -1,95 +1,356 @@
 ﻿@using ForekBase.Domain.Entities.Enums
 @model ForekBase.Domain.Entities.ViewModels.Projects.OpportunityViewModel
 
-<div class="container-fluid py-2">
-    <div class="row">
-        <div class="col-12">
-            <div class="card my-4">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">Addition of Project Opportunities</h6>
-                    </div>
+@{
+    ViewData["Title"] = "Register Project Opportunity";
+}
+
+<section class="opp-wrapper container-fluid py-4">
+    <!-- Hero -->
+    <div class="card border-0 shadow-sm opp-hero mb-4">
+        <div class="hero-overlay"></div>
+        <div class="card-body p-4 d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h5 fw-semibold text-white mb-2">
+                    <i class="fa-solid fa-bullseye me-2"></i> Add Project Opportunity
+                </h1>
+                <p class="small text-white-50 mb-0">
+                    Define an employment / economic opportunity linked to a project. Configure slots, timeline & classification.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" id="saveDraftBtn" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-save me-1"></i> Save Draft
+                </button>
+                <button type="button" id="clearDraftBtn" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-trash me-1"></i> Clear Draft
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+            <form id="oppForm" asp-action="AddProjectOpportunity" method="post" class="needs-validation" novalidate>
+                @Html.AntiForgeryToken()
+
+                <div id="formProgress" class="progress mb-4" style="height:6px;">
+                    <div class="progress-bar bg-dark" role="progressbar" style="width:0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
                 </div>
-                <div class="card-body px-0 pb-2 m-2">
-                    <form role="form" asp-action="AddProjectOpportunity">
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label"></label>
-                                    <select asp-for="ProjectId" required class="form-control Type" asp-items="@ViewBag.ProjectId">
-                                        <option selected="selected" value="">Select Applicable Project</option>
-                                    </select>
-                                </div>
-                            </div>
 
-                            <div class="col-md-6">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label">Duration (Months)</label>
-                                    <input asp-for="Duration" type="number" class="form-control">
-                                </div>
-                            </div>
-
-                            <div class="col-md-4">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label">Opportunity Name</label>
-                                    <input asp-for="Name" type="text" required autocomplete="off" class="form-control">
-                                </div>
-                            </div>
-
-                            <div class="col-md-4">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label"></label>
-                                    <select asp-for="Type" required class="form-control Type" asp-items="Html.GetEnumSelectList<eOpportunityType>()">
-                                        <option selected="selected" value="">Select Opportunity Type</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div class="col-md-4">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label">No. of Posts</label>
-                                    <input asp-for="AvailableSlots" type="number" required autocomplete="off" class="form-control">
-                                </div>
-                            </div>
-
-                            <div class="col-md-4">
-                                <div class="input-group input-group-static mb-3">
-                                    <label>Deadline</label>
-                                    <input asp-for="Deadline" type="date" required class="form-control">
-                                </div>
-                            </div>
-
-                            <div class="col-md-4">
-                                <div class="input-group input-group-static mb-3">
-                                    <label>Start Date</label>
-                                    <input asp-for="StartDate" type="date" class="form-control">
-                                </div>
-                            </div>
-
-                            <div class="col-md-4">
-                                <div class="input-group input-group-static mb-3">
-                                    <label>End Date</label>
-                                    <input asp-for="EndDate" type="date" class="form-control">
-                                </div>
-                            </div>
-
-                            <div class="col-md-12">
-                                <div class="input-group input-group-outline mb-3">
-                                    <div class="input-group input-group-outline mb-3">
-                                        @*                                     <label class="form-label">About Village</label>
-                                        *@                                    <textarea asp-for="Description" type="text" class="form-control" placeholder="Add Project Description here...." style="text-wrap:normal" type="text"></textarea>
+                <div class="accordion" id="oppAccordion">
+                    <!-- Identification -->
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="headingIdent">
+                            <button class="accordion-button py-2" type="button" data-bs-toggle="collapse" data-bs-target="#collapseIdent" aria-expanded="true">
+                                Identification & Classification
+                            </button>
+                        </h2>
+                        <div id="collapseIdent" class="accordion-collapse collapse show" data-bs-parent="#oppAccordion">
+                            <div class="accordion-body">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label asp-for="ProjectId" class="form-label small fw-semibold text-uppercase">Project</label>
+                                        <select asp-for="ProjectId" class="form-select form-select-sm" required asp-items="@ViewBag.ProjectId">
+                                            <option value="">Select Project</option>
+                                        </select>
+                                        <div class="invalid-feedback">Project required</div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label asp-for="Name" class="form-label small fw-semibold text-uppercase">Opportunity Name</label>
+                                        <input asp-for="Name" class="form-control form-control-sm" required autocomplete="off" />
+                                        <div class="invalid-feedback">Name required</div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label asp-for="Type" class="form-label small fw-semibold text-uppercase">Type</label>
+                                        <select asp-for="Type" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eOpportunityType>()">
+                                            <option value="">Select Type</option>
+                                        </select>
+                                        <div class="invalid-feedback">Type required</div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label asp-for="AvailableSlots" class="form-label small fw-semibold text-uppercase">Number of Posts / Slots</label>
+                                        <input asp-for="AvailableSlots" type="number" min="0" class="form-control form-control-sm" required />
+                                        <div class="invalid-feedback">Enter slot count</div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label asp-for="Duration" class="form-label small fw-semibold text-uppercase">Duration (Months)</label>
+                                        <input asp-for="Duration" type="number" min="0" class="form-control form-control-sm" />
+                                        <div class="form-text tiny text-muted" id="durationHint"></div>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        <div>
-                            <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Save</button>
-                            <button type="reset" class="btn bg-gradient-warning"><i class="fa fa-undo"></i> Reset</button>
-                            <button type="reset" class="btn bg-gradient-danger float-end"><i class="fa fa-window-close"></i> Exit</button>
+                    </div>
+
+                    <!-- Dates -->
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="headingDates">
+                            <button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#collapseDates">
+                                Timeline & Deadline
+                            </button>
+                        </h2>
+                        <div id="collapseDates" class="accordion-collapse collapse" data-bs-parent="#oppAccordion">
+                            <div class="accordion-body">
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label asp-for="Deadline" class="form-label small fw-semibold text-uppercase">Deadline</label>
+                                        <input asp-for="Deadline" type="date" required class="form-control form-control-sm" />
+                                        <div class="invalid-feedback">Deadline required</div>
+                                        <div id="deadlineFeedback" class="form-text tiny"></div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label asp-for="StartDate" class="form-label small fw-semibold text-uppercase">Start Date</label>
+                                        <input asp-for="StartDate" type="date" class="form-control form-control-sm" />
+                                        <div class="form-text tiny text-muted" id="startNote"></div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label asp-for="EndDate" class="form-label small fw-semibold text-uppercase">End Date</label>
+                                        <input asp-for="EndDate" type="date" class="form-control form-control-sm" />
+                                        <div class="form-text tiny text-muted" id="rangeNote"></div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                    </form>
+                    </div>
+
+                    <!-- Description -->
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="headingDesc">
+                            <button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#collapseDesc">
+                                Description & Strategy
+                            </button>
+                        </h2>
+                        <div id="collapseDesc" class="accordion-collapse collapse" data-bs-parent="#oppAccordion">
+                            <div class="accordion-body">
+                                <div class="row g-3">
+                                    <div class="col-12">
+                                        <label asp-for="Description" class="form-label small fw-semibold text-uppercase">Opportunity Narrative</label>
+                                        <textarea asp-for="Description" rows="4" maxlength="1200" class="form-control form-control-sm" placeholder="Describe scope, requirements, benefits, selection criteria..."></textarea>
+                                        <div class="d-flex justify-content-between">
+                                            <small class="text-muted tiny">Max 1200 chars</small>
+                                            <small id="descCount" class="text-muted tiny">0 / 1200</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="mt-3">
+                                    <div id="liveSummary" class="summary-panel border rounded p-3 small">
+                                        <em class="text-muted">Live summary appears here as you fill the form.</em>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-            </div>
+
+                <!-- Actions -->
+                <div class="mt-4 d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-dark px-4">
+                        <i class="fa-solid fa-floppy-disk me-1"></i> Save Opportunity
+                    </button>
+                    <button type="reset" class="btn btn-outline-dark px-4" id="resetBtn">
+                        <i class="fa-solid fa-rotate-left me-1"></i> Reset
+                    </button>
+                    <a asp-action="ProjectInitiation" class="btn btn-outline-secondary px-4 ms-auto">
+                        <i class="fa-solid fa-arrow-left me-1"></i> Back
+                    </a>
+                </div>
+            </form>
+        </div>
+        <div class="card-footer text-center small text-muted py-3">
+            &copy; @DateTime.UtcNow.Year Project Opportunity Registry
         </div>
     </div>
-</div>
+</section>
+
+<script>
+(function(){
+    const form=document.getElementById('oppForm');
+    const progressBar=document.querySelector('#formProgress .progress-bar');
+    const descField=document.getElementById('@Html.IdFor(m=>m.Description)');
+    const descCount=document.getElementById('descCount');
+    const deadlineField=document.getElementById('@Html.IdFor(m=>m.Deadline)');
+    const deadlineFeedback=document.getElementById('deadlineFeedback');
+    const startField=document.getElementById('@Html.IdFor(m=>m.StartDate)');
+    const endField=document.getElementById('@Html.IdFor(m=>m.EndDate)');
+    const rangeNote=document.getElementById('rangeNote');
+    const durationField=document.getElementById('@Html.IdFor(m=>m.Duration)');
+    const durationHint=document.getElementById('durationHint');
+    const summaryPanel=document.getElementById('liveSummary');
+    const draftKey='projectOpportunityDraft_v1';
+
+    const requiredSelectors=[
+        '[name="ProjectId"]',
+        '[name="Name"]',
+        '[name="Type"]',
+        '[name="AvailableSlots"]',
+        '[name="Deadline"]'
+    ];
+
+    function updateProgress(){
+        let filled=0;
+        requiredSelectors.forEach(sel=>{
+            const el=form.querySelector(sel);
+            if(el && el.value.trim()) filled++;
+        });
+        const pct=Math.round((filled/requiredSelectors.length)*100);
+        progressBar.style.width=pct+'%';
+        progressBar.setAttribute('aria-valuenow',pct);
+    }
+
+    function updateDescCount(){
+        if(!descField) return;
+        descCount.textContent = descField.value.length + ' / 1200';
+    }
+
+    function updateDeadlineFeedback(){
+        if(!deadlineField.value){ deadlineFeedback.textContent=''; return; }
+        const dl=new Date(deadlineField.value);
+        const today=new Date();
+        const diff=Math.round((dl - today)/86400000);
+        if(diff < 0){
+            deadlineFeedback.textContent='Deadline already passed.';
+            deadlineFeedback.className='form-text tiny text-danger';
+        } else if (diff === 0){
+            deadlineFeedback.textContent='Deadline is today.';
+            deadlineFeedback.className='form-text tiny text-warning';
+        } else {
+            deadlineFeedback.textContent=`${diff} day(s) remaining`;
+            deadlineFeedback.className= diff <= 7 ? 'form-text tiny text-danger' : 'form-text tiny text-muted';
+        }
+    }
+
+    function updateRangeAndDuration(){
+        if(startField.value && endField.value){
+            const s=new Date(startField.value);
+            const e=new Date(endField.value);
+            if(e>=s){
+                const days=Math.round((e - s)/86400000)+1;
+                rangeNote.textContent=`Range: ${days} day(s)`;
+                // Auto duration (months) if empty or zero
+                if(!durationField.value || durationField.value==='0'){
+                    const months = Math.max(1, Math.round(days/30));
+                    durationHint.textContent='Auto-suggested: '+months+' month(s)';
+                } else {
+                    durationHint.textContent='';
+                }
+            } else {
+                rangeNote.textContent='End precedes start.';
+            }
+        } else {
+            rangeNote.textContent='';
+            durationHint.textContent='';
+        }
+    }
+
+    function buildSummary(){
+        const rows=[];
+        form.querySelectorAll('input[name],select[name],textarea[name]').forEach(el=>{
+            if(el.type==='hidden') return;
+            const val=el.value.trim();
+            if(!val) return;
+            let label=el.name;
+            const lbl=form.querySelector('label[for="'+el.id+'"]');
+            if(lbl && lbl.textContent.trim()) label=lbl.textContent.trim();
+            rows.push(`<div><strong>${escapeHtml(label)}:</strong> ${escapeHtml(val)}</div>`);
+        });
+        summaryPanel.innerHTML = rows.length ? rows.join('') : '<em class="text-muted">Live summary appears here as you fill the form.</em>';
+    }
+
+    function escapeHtml(str){
+        return String(str||'')
+            .replace(/&/g,'&amp;')
+            .replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;')
+            .replace(/"/g,'&quot;')
+            .replace(/'/g,'&#39;');
+    }
+
+    // Draft save / restore
+    document.getElementById('saveDraftBtn').addEventListener('click',()=>{
+        const obj={};
+        form.querySelectorAll('input[name],select[name],textarea[name]').forEach(el=>{
+            obj[el.name]=el.value;
+        });
+        localStorage.setItem(draftKey, JSON.stringify(obj));
+        alert('Draft saved locally.');
+    });
+    document.getElementById('clearDraftBtn').addEventListener('click',()=>{
+        localStorage.removeItem(draftKey);
+        alert('Draft cleared.');
+    });
+    function restoreDraft(){
+        const raw=localStorage.getItem(draftKey);
+        if(!raw) return;
+        try{
+            const obj=JSON.parse(raw);
+            Object.keys(obj).forEach(k=>{
+                const el=form.querySelector(`[name="${CSS.escape(k)}"]`);
+                if(el) el.value=obj[k];
+            });
+            updateProgress();
+            updateDescCount();
+            updateDeadlineFeedback();
+            updateRangeAndDuration();
+            buildSummary();
+        }catch{}
+    }
+    restoreDraft();
+
+    // Events
+    form.addEventListener('input',()=>{
+        updateProgress();
+        updateDescCount();
+        updateDeadlineFeedback();
+        updateRangeAndDuration();
+        buildSummary();
+    });
+    form.addEventListener('change',()=>{
+        updateProgress();
+        updateDeadlineFeedback();
+        updateRangeAndDuration();
+        buildSummary();
+    });
+
+    // Validation
+    form.addEventListener('submit', e=>{
+        if(!form.checkValidity()){
+            e.preventDefault(); e.stopPropagation();
+        }
+        form.classList.add('was-validated');
+    });
+
+    // Init
+    updateProgress();
+    updateDescCount();
+})();
+</script>
+<style>
+.opp-wrapper { background:linear-gradient(135deg,#f5f7fa 0%,#eef1f5 55%,#e8edf3 100%); min-height:100vh; }
+.opp-hero { background:#12161f; color:#fff; border-radius:1rem; position:relative; overflow:hidden; }
+.opp-hero .hero-overlay { position:absolute; inset:0;
+    background:
+        radial-gradient(circle at 18% 22%, rgba(255,255,255,.08), transparent 60%),
+        radial-gradient(circle at 82% 70%, rgba(255,255,255,.05), transparent 65%);
+    pointer-events:none;
+}
+.accordion-button { font-size:.65rem; font-weight:600; letter-spacing:.12em; text-transform:uppercase; }
+.form-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; }
+.form-control, .form-select { border:1px solid #d1d5db; font-size:.75rem; }
+.form-control:focus, .form-select:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+.progress-bar { transition:width .4s ease; }
+.summary-panel { background:#fafbfc; border:1px solid #e1e4e8; border-radius:.65rem; min-height:140px; }
+.btn-dark { background:#000; border:0; }
+.btn-dark:hover { background:#222; }
+.btn-outline-dark { border-color:#000; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.btn-outline-light { border-color:#fff; color:#fff; }
+.btn-outline-light:hover { background:#fff; color:#000; }
+.small, .tiny { font-size:.7rem; }
+.tiny { font-size:.55rem !important; }
+.invalid-feedback { font-size:.55rem; }
+@@media (max-width: 768px){
+    .accordion-button { font-size:.58rem; }
+    .opp-hero { border-radius:.85rem; }
+}
+</style>

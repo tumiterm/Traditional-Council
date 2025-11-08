@@ -1,195 +1,379 @@
 ﻿@model ForekBase.Domain.Entities.ViewModels.TradCouncil.TraditionalCouncilViewModel
 
 @{
-    string imageSrc = string.IsNullOrEmpty(Model.Logo)
-     ? Url.Content("~/images/noimage.png")
-     : (Model.Logo.StartsWith("http") ? Model.Logo : Url.Content(Model.Logo));
+    var logoSrc = string.IsNullOrWhiteSpace(Model.Logo)
+        ? Url.Content("~/images/noimage.png")
+        : (Model.Logo.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? Model.Logo : Url.Content(Model.Logo));
+
+    var establishedDate = Model.EstablishedDate;
+    var yearsActive = establishedDate == default
+        ? 0
+        : (int)Math.Max(0, (DateTime.UtcNow.Date - establishedDate.Date).TotalDays / 365.25);
+
+    var chiefInstalled = Model?.Chief?.InstalledDate;
+    var chiefYears = chiefInstalled == null || chiefInstalled == DateTime.MinValue
+        ? 0
+        : (int)Math.Max(0, (DateTime.UtcNow.Date - chiefInstalled.Value.Date).TotalDays / 365.25);
+
+    var villagesCount = Model?.Villages?.Count ?? 0;
+    var membersCount = Model?.CouncilMembers?.Count() ?? 0;
+    var municipalityName = Model?.Municipality?.Name ?? "—";
+    var province = Model?.Province.ToString() ?? "—";
 }
 
-<div class="container-fluid py-2">
-    <div class="col-md-12 mt-4">
-        <div class="card">
-            <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                    <h6 class="text-white text-capitalize ps-3">Traditional Council Details Section</h6>
+<section class="tc-detail-wrapper container-fluid py-4">
+    <!-- Hero / Header -->
+    <div class="tc-hero card border-0 shadow-sm mb-4 overflow-hidden">
+        <div class="hero-bg"></div>
+        <div class="card-body position-relative">
+            <div class="row g-4 align-items-center">
+                <div class="col-12 col-md-3 text-center">
+                    <div class="logo-frame mx-auto mb-2">
+                        <img src="@logoSrc" alt="@Model.Name Logo" class="img-fluid council-logo" />
+                    </div>
+                    <span class="badge rounded-pill bg-dark-subtle text-dark-emphasis px-3 py-2 small">
+                        @province
+                    </span>
                 </div>
-            </div>
-            <div class="card-body pt-4 p-3">
-
-                <div class="container py-5">
-                    <div class="row mb-4">
-                        <div class="col-md-3 text-center">
-                            <img src="~/Logos/@imageSrc" />
+                <div class="col-12 col-md-9">
+                    <h1 class="display-6 council-title mb-2 text-white">@Model.Name</h1>
+                    <p class="lead mb-1 text-muted">@Model.Region</p>
+                    <div class="d-flex flex-wrap gap-3 small mt-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="fa-solid fa-calendar-days text-primary"></i>
+                            <span>Established: @establishedDate.ToString("dd MMM yyyy")</span>
                         </div>
-                        <div class="col-md-9 d-flex flex-column justify-content-center">
-                            <h2 class="fw-bold">@Model.Name</h2>
-                            <p class="text-muted mb-0">@Model.Region</p>
-                            <small class="text-secondary">Established on: @Model.EstablishedDate.ToString("dd MMM yyyy")</small>
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="fa-solid fa-hourglass-half text-warning"></i>
+                            <span>@yearsActive year(s) active</span>
                         </div>
-
-                        <div class="col-md-4">
-                            <button type="button" class="btn btn-outline-primary mt-4" data-bs-toggle="modal" data-bs-target="#councilMembersModal">
-                                <i class="fas fa-users me-1"></i> View Council Members
-                            </button>
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="fa-solid fa-building text-info"></i>
+                            <span>Municipality: @municipalityName</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="fa-solid fa-location-dot text-danger"></i>
+                            <span>Province: @province</span>
                         </div>
                     </div>
-
-                    <div class="row g-4">
-                        @* Municipality *@
-                        <div class="col-md-6">
-                            <div class="card shadow-sm border-0 h-100">
-                                <div class="card-body d-flex justify-content-between align-items-center">
-                                    <div>
-                                        <h5 class="card-title">Municipality</h5>
-                                        <p class="card-text">@Model.Municipality.Name</p>
-                                    </div>
-                                    <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center" style="width: 45px; height: 45px;">
-                                        <i class="fas fa-city"></i>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        @* Number of Villages *@
-                        <div class="col-md-6">
-                            <div class="card shadow-sm border-0 h-100">
-                                <div class="card-body d-flex justify-content-between align-items-center">
-                                    <div>
-                                        <h5 class="card-title">Number of Villages</h5>
-                                        <p class="card-text">@Model.Villages.Count</p>
-                                    </div>
-                                    <div class="rounded-circle bg-warning text-white d-flex align-items-center justify-content-center" style="width: 45px; height: 45px;">
-                                        <i class="fas fa-tree"></i>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        @* Chief *@
-                        <div class="col-md-6">
-                            <div class="card shadow-sm border-0 h-100">
-                                <div class="card-body d-flex justify-content-between align-items-center">
-                                    <div>
-                                        <h5 class="card-title">Chief</h5>
-                                        <p class="card-text">@Model.Chief.Title - @Model.Chief.Name @Model.Chief.LastName</p>
-                                        <small class="text-muted">Appointed: @Model.Chief.InstalledDate.ToString("dd MMM yyyy")</small>
-                                    </div>
-                                    <div class="rounded-circle bg-success text-white d-flex align-items-center justify-content-center" style="width: 45px; height: 45px;">
-                                        <i class="fas fa-user-crown"></i> @* Requires Pro or fallback to 'user-tie' *@
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        @* Contact Details *@
-                        <div class="col-md-6">
-                            <div class="card shadow-sm border-0 h-100">
-                                <div class="card-body d-flex justify-content-between align-items-center">
-                                    <div>
-                                        <h5 class="card-title">Office Details</h5>
-                                        <ul class="list-unstyled mb-0">
-                                            <li><i class="fas fa-building text-primary me-2"></i>@Model.Office.Name</li>
-                                            <li><i class="fas fa-map-marker-alt text-success me-2"></i>@Model.Office.Address.Province | @Model.Office.Address.PostalCode  </li>
-                                            <li><i class="fas fa-phone-alt text-danger me-2"></i>@Model.Office.ContactDetails.PrimaryCellphoneNumber | @Model.Office.ContactDetails.Email</li>
-                                        </ul>
-                                    </div>
-                                    <div class="rounded-circle bg-info text-white d-flex align-items-center justify-content-center" style="width: 45px; height: 45px;">
-                                        <i class="fas fa-address-book"></i>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+                    <div class="mt-4 d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#councilMembersModal">
+                            <i class="fa-solid fa-users me-1"></i> Council Members
+                        </button>
+                        <button type="button" class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#registerCouncilModal">
+                            <i class="fa-solid fa-pen-to-square me-1"></i> Register Council
+                        </button>
                     </div>
                 </div>
-
             </div>
         </div>
     </div>
-</div>
-<div class="modal fade" id="councilModal" tabindex="-1" role="dialog" aria-labelledby="councilModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg" role="document">
-        <form asp-action="RegisterTraditionalCouncil" asp-controller="TraditionalCouncil">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title font-weight-normal" id="councilModalLabel">Traditional Council Members Registration</h5>
-                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
+
+    <!-- Infographics / Metrics -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="metric-card h-100">
+                <div class="metric-icon bg-primary">
+                    <i class="fa-solid fa-tree"></i>
                 </div>
+                <div class="metric-body">
+                    <div class="metric-label">Villages</div>
+                    <div class="metric-value">@villagesCount</div>
+                    <div class="metric-bar">
+                        <div class="metric-bar-fill" style="width:@Math.Min(100, villagesCount * 5)%"></div>
+                    </div>
+                    <div class="metric-sub">Associated Villages</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="metric-card h-100">
+                <div class="metric-icon bg-warning">
+                    <i class="fa-solid fa-users"></i>
+                </div>
+                <div class="metric-body">
+                    <div class="metric-label">Council Members</div>
+                    <div class="metric-value">@membersCount</div>
+                    <div class="metric-bar">
+                        <div class="metric-bar-fill bg-warning" style="width:@Math.Min(100, (membersCount * 7))%"></div>
+                    </div>
+                    <div class="metric-sub">Active Profiles</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="metric-card h-100">
+                <div class="metric-icon bg-success">
+                    <i class="fa-solid fa-crown"></i>
+                </div>
+                <div class="metric-body">
+                    <div class="metric-label">Chief Tenure</div>
+                    <div class="metric-value">@chiefYears</div>
+                    <div class="metric-bar">
+                        <div class="metric-bar-fill bg-success" style="width:@Math.Min(100, chiefYears * 5)%"></div>
+                    </div>
+                    <div class="metric-sub">Years in Role</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="metric-card h-100">
+                <div class="metric-icon bg-info">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <div class="metric-body">
+                    <div class="metric-label">Stability</div>
+                    @{
+                        var stability = Math.Min(100, (yearsActive * 2) + (membersCount * 1.5));
+                    }
+                    <div class="metric-value">@Math.Round(stability)%</div>
+                    <div class="metric-bar">
+                        <div class="metric-bar-fill bg-info" style="width:@stability%"></div>
+                    </div>
+                    <div class="metric-sub">Composite Score</div>
+                </div>
+            </div>
+        </div>
+    </div>
 
-                <div class="modal-body">
-                    <input name="VillageId" type="text" required autocomplete="off" value="@Model.Id" class="form-control" hidden>
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Traditional Council Name</label>
-                                <input name="Name" required autocomplete="off" class="form-control">
+    <!-- Core Panels -->
+    <div class="row g-4 mb-4">
+        <!-- Municipality -->
+        <div class="col-md-6">
+            <div class="info-card h-100">
+                <div class="info-card-header">
+                    <i class="fa-solid fa-city me-2 text-primary"></i>
+                    Municipality
+                </div>
+                <div class="info-card-body">
+                    <p class="mb-2 fw-semibold">@municipalityName</p>
+                    <div class="small text-muted">Province: @province</div>
+                    <div class="small text-muted">Region: @Model.Region</div>
+                </div>
+            </div>
+        </div>
+        <!-- Villages -->
+        <div class="col-md-6">
+            <div class="info-card h-100">
+                <div class="info-card-header">
+                    <i class="fa-solid fa-mountain-sun me-2 text-warning"></i>
+                    Villages Overview
+                </div>
+                <div class="info-card-body">
+                    @if (Model.Villages != null && Model.Villages.Any())
+                    {
+                        <ul class="list-unstyled mb-0 villages-list">
+                            @foreach (var v in Model.Villages.Take(8))
+                            {
+                                <li>
+                                    <i class="fa-solid fa-leaf text-success me-1"></i>
+                                    @v.Name
+                                </li>
+                            }
+                            @if (Model.Villages.Count > 8)
+                            {
+                                <li class="text-muted small">+ @(Model.Villages.Count - 8) more</li>
+                            }
+                        </ul>
+                    }
+                    else
+                    {
+                        <p class="text-muted mb-0 small">No villages linked.</p>
+                    }
+                </div>
+            </div>
+        </div>
+        <!-- Chief -->
+        <div class="col-md-6">
+            <div class="info-card h-100">
+                <div class="info-card-header">
+                    <i class="fa-solid fa-crown me-2 text-success"></i>
+                    Chief
+                </div>
+                <div class="info-card-body">
+                    @if (Model.Chief != null)
+                    {
+                        <p class="mb-1 fw-semibold">
+                            @Model.Chief.Title @Model.Chief.Name @Model.Chief.LastName
+                        </p>
+                        <div class="small text-muted mb-2">
+                            Installed: @Model.Chief.InstalledDate.ToString("dd MMM yyyy")
+                        </div>
+                        <div class="chief-timeline">
+                            <div class="timeline-bar">
+                                <div class="timeline-fill" style="width:@Math.Min(100, chiefYears * 5)%"></div>
+                            </div>
+                            <div class="timeline-caption small">
+                                Tenure Strength (@chiefYears yr)
                             </div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Region</label>
-                                <input name="Region" required autocomplete="off" class="form-control">
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="input-group input-group-static mb-3">
-                                <label class="form-label">Established Date</label>
-                                <input name="EstablishedDate" type="date" required autocomplete="off" class="form-control">
-                            </div>
-                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-muted small mb-0">No chief record.</p>
+                    }
+                </div>
+            </div>
+        </div>
+        <!-- Office -->
+        <div class="col-md-6">
+            <div class="info-card h-100">
+                <div class="info-card-header">
+                    <i class="fa-solid fa-building-user me-2 text-info"></i>
+                    Office Details
+                </div>
+                <div class="info-card-body">
+                    @if (Model.Office != null)
+                    {
+                        <ul class="list-unstyled mb-2 small">
+                            <li><i class="fa-solid fa-building text-primary me-2"></i>@Model.Office.Name</li>
+                            <li><i class="fa-solid fa-location-dot text-danger me-2"></i>@Model.Office.Address?.Province | @Model.Office.Address?.PostalCode</li>
+                            <li><i class="fa-solid fa-phone text-success me-2"></i>@Model.Office.ContactDetails?.PrimaryCellphoneNumber</li>
+                            <li><i class="fa-solid fa-envelope text-warning me-2"></i>@Model.Office.ContactDetails?.Email</li>
+                        </ul>
+                        <div class="small text-muted">Street: @Model.Office.Address?.StreetLine</div>
+                    }
+                    else
+                    {
+                        <p class="text-muted small mb-0">Office details not available.</p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
 
-
-                        <div class="col-md-3">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Address Line 1</label>
-                                <input name="StreetLine" required autocomplete="off" class="form-control">
+    <!-- Council Members Inline (preview) -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white d-flex align-items-center justify-content-between">
+            <h5 class="mb-0 fw-semibold">
+                <i class="fa-solid fa-people-group me-2 text-primary"></i> Council Members
+            </h5>
+            <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#councilMembersModal">
+                <i class="fa-solid fa-up-right-from-square me-1"></i> Full View
+            </button>
+        </div>
+        <div class="card-body">
+            @if (Model.CouncilMembers != null && Model.CouncilMembers.Any())
+            {
+                <div class="row g-3">
+                    @foreach (var m in Model.CouncilMembers.Take(6))
+                    {
+                        <div class="col-6 col-md-4 col-lg-2">
+                            <div class="member-mini card border-0 shadow-xs h-100 text-center p-2">
+                                <div class="avatar-circle mx-auto mb-2">
+                                    <i class="fa-solid fa-user text-secondary"></i>
+                                </div>
+                                <div class="small fw-semibold text-truncate">@m.Name</div>
+                                <div class="text-muted x-small text-truncate">@m.Position</div>
                             </div>
                         </div>
-                        <div class="col-md-3">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Postal Code</label>
-                                <input name="PostalCode" required autocomplete="off" class="form-control">
-                            </div>
+                    }
+                    @if (membersCount > 6)
+                    {
+                        <div class="col-12">
+                            <div class="text-muted small">+ @(membersCount - 6) more members (open full view)</div>
                         </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <p class="text-muted small mb-0">No council members recorded.</p>
+            }
+        </div>
+    </div>
 
+    <!-- Footer -->
+    <div class="text-center small text-muted py-3">
+        &copy; @DateTime.UtcNow.Year Traditional Council Registry
+    </div>
+</section>
+
+<!-- Modal: Register Council -->
+<div class="modal fade" id="registerCouncilModal" tabindex="-1" aria-labelledby="registerCouncilLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <form asp-action="RegisterTraditionalCouncil" asp-controller="TraditionalCouncil" method="post" class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-semibold" id="registerCouncilLabel">
+                    <i class="fa-solid fa-file-pen me-2 text-primary"></i> Register Traditional Council
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <input name="VillageId" type="hidden" value="@Model.Id" />
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Council Name</label>
+                        <input name="Name" required autocomplete="off" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Region</label>
+                        <input name="Region" required autocomplete="off" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Established Date</label>
+                        <input name="EstablishedDate" type="date" required class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Address Line 1</label>
+                        <input name="StreetLine" required autocomplete="off" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Postal Code</label>
+                        <input name="PostalCode" required autocomplete="off" class="form-control form-control-sm" />
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
-                    <button type="submit" class="btn bg-gradient-primary">Save changes</button>
-                </div>
-
+            </div>
+            <div class="modal-footer d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark me-1"></i> Cancel
+                </button>
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Save
+                </button>
             </div>
         </form>
     </div>
 </div>
 
+<!-- Modal: Council Members -->
 <div class="modal fade" id="councilMembersModal" tabindex="-1" aria-labelledby="councilMembersModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="councilMembersModalLabel">Council Members</h5>
+                <h5 class="modal-title fw-semibold" id="councilMembersModalLabel">
+                    <i class="fa-solid fa-users me-2 text-primary"></i> Council Members
+                </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 @if (Model.CouncilMembers != null && Model.CouncilMembers.Any())
                 {
-                    <div class="row row-cols-1 row-cols-md-2 g-4">
+                    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-3">
                         @foreach (var member in Model.CouncilMembers)
                         {
                             <div class="col">
-                                <div class="card h-100 border-0 shadow-sm">
-                                    <div class="card-body d-flex align-items-center">
-                                        <div class="me-3">
-                                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center shadow-sm" style="width: 60px; height: 60px;">
-                                                <i class="fas fa-user text-secondary" style="font-size: 24px;"></i>
+                                <div class="card member-card h-100 border-0 shadow-sm">
+                                    <div class="card-body">
+                                        <div class="d-flex align-items-start gap-3">
+                                            <div class="avatar-circle-lg">
+                                                <i class="fa-solid fa-user text-secondary"></i>
+                                            </div>
+                                            <div>
+                                                <h6 class="fw-semibold mb-1 text-truncate">@member.Name</h6>
+                                                <div class="small text-muted mb-1 text-truncate">@member.Position</div>
+                                                <div class="member-tags">
+                                                    <span class="badge bg-light text-dark border small">
+                                                        <i class="fa-solid fa-id-badge me-1"></i>Since: @member.AppointmentDate.Year
+                                                    </span>
+                                                </div>
                                             </div>
                                         </div>
-                                        <div>
-                                            <h6 class="card-title mb-1 fw-bold">@member.Name</h6>
-                                            <p class="card-text text-muted mb-0">@member.Position</p>
-                                        </div>
+                                    </div>
+                                    <div class="card-footer bg-transparent border-0 pt-0">
+                                        <button type="button" class="btn btn-outline-primary btn-sm w-100">
+                                            <i class="fa-solid fa-eye me-1"></i> View
+                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -198,12 +382,99 @@
                 }
                 else
                 {
-                    <p class="text-muted">No council members found.</p>
+                    <p class="text-muted mb-0">No council members found.</p>
                 }
             </div>
-
         </div>
     </div>
 </div>
+
+<style>
+    .tc-detail-wrapper { background: linear-gradient(135deg,#f4f5f9 0%,#eef1f6 60%,#e8eef5 100%); }
+    .tc-hero { background:#12161f; color:#fff; position:relative; }
+    .tc-hero .hero-bg {
+        position:absolute; inset:0;
+        background:
+            radial-gradient(circle at 15% 20%, rgba(255,255,255,.07), transparent 60%),
+            radial-gradient(circle at 85% 60%, rgba(255,255,255,.05), transparent 65%);
+        opacity:.9;
+        pointer-events:none;
+    }
+    .council-title { font-size:2.1rem; font-weight:700; letter-spacing:.5px; }
+    .logo-frame {
+        width:160px; height:160px; border-radius:50%;
+        background:linear-gradient(135deg,#1e2735,#2a3442);
+        padding:10px; display:flex; align-items:center; justify-content:center;
+        box-shadow:0 .65rem 1.5rem -0.5rem rgba(0,0,0,.4), inset 0 0 0 2px rgba(255,255,255,.08);
+    }
+    .council-logo { max-height:140px; object-fit:contain; filter:drop-shadow(0 2px 4px rgba(0,0,0,.35)); }
+    .metric-card {
+        background:#fff; border-radius:.85rem; padding:.9rem .9rem 1rem;
+        position:relative; overflow:hidden; box-shadow:0 .35rem 1rem rgba(0,0,0,.08);
+        display:flex; gap:.85rem;
+    }
+    .metric-card::after {
+        content:''; position:absolute; inset:0;
+        background:linear-gradient(150deg,rgba(0,0,0,.04),transparent 70%);
+        pointer-events:none;
+    }
+    .metric-icon {
+        width:52px; height:52px; border-radius:1rem;
+        display:flex; align-items:center; justify-content:center;
+        font-size:1.25rem; color:#fff;
+        box-shadow:0 .35rem .75rem rgba(0,0,0,.25);
+    }
+    .metric-body { flex:1; min-width:0; }
+    .metric-label { font-size:.65rem; text-transform:uppercase; letter-spacing:.12em; font-weight:600; color:#666; }
+    .metric-value { font-size:1.6rem; font-weight:600; line-height:1.1; }
+    .metric-sub { font-size:.6rem; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:#888; }
+    .metric-bar { height:6px; background:#eceff3; border-radius:4px; overflow:hidden; margin:.35rem 0 .5rem; position:relative; }
+    .metric-bar-fill { height:100%; background:#222; border-radius:4px; transition:width .6s ease; }
+    .info-card {
+        background:#fff; border-radius:.85rem; box-shadow:0 .35rem 1rem rgba(0,0,0,.07);
+        display:flex; flex-direction:column;
+    }
+    .info-card-header {
+        padding:.75rem 1rem .5rem;
+        font-size:.7rem; font-weight:700; text-transform:uppercase;
+        letter-spacing:.12em; border-bottom:1px solid #f0f2f5;
+        background:linear-gradient(95deg,#fafbfc,#f3f5f8);
+    }
+    .info-card-body { padding:1rem 1.1rem 1.15rem; font-size:.85rem; flex:1; }
+    .villages-list li { padding:.12rem 0; display:flex; align-items:center; font-size:.75rem; }
+    .chief-timeline .timeline-bar {
+        height:7px; background:#e5e8ec; border-radius:4px; overflow:hidden; margin:.4rem 0 .25rem;
+    }
+    .chief-timeline .timeline-fill {
+        height:100%; background:linear-gradient(90deg,#16a34a,#4ade80); animation:fillGrow 1.2s ease;
+    }
+    @@keyframes fillGrow { from { width:0; } to { } }
+    .avatar-circle, .avatar-circle-lg {
+        background:#f0f2f5; border-radius:50%; display:flex; align-items:center; justify-content:center;
+        box-shadow:0 .25rem .5rem rgba(0,0,0,.12);
+    }
+    .avatar-circle { width:48px; height:48px; }
+    .avatar-circle-lg { width:60px; height:60px; font-size:26px; }
+    .member-mini { font-size:.75rem; border-radius:.75rem; background:#fff; }
+    .member-card { border-radius:.9rem; }
+    .member-tags .badge { font-weight:500; }
+    .shadow-xs { box-shadow:0 .15rem .4rem rgba(0,0,0,.1); }
+    .x-small { font-size:.65rem; }
+    .modal-content { border-radius:.9rem; }
+    .modal-header { border-bottom:1px solid #f0f2f5; }
+    .modal-footer { border-top:1px solid #f0f2f5; }
+    .form-label { font-size:.65rem; text-transform:uppercase; letter-spacing:.1em; font-weight:600; }
+    .form-control:focus { box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+    @@media (max-width: 992px) {
+        .council-title { font-size:1.75rem; }
+        .logo-frame { width:130px; height:130px; }
+    }
+    @@media (max-width: 576px) {
+        .metric-value { font-size:1.3rem; }
+        .metric-card { padding:.75rem; }
+        .info-card-body { padding:.85rem; }
+        .logo-frame { width:110px; height:110px; }
+    }
+</style>
 
 

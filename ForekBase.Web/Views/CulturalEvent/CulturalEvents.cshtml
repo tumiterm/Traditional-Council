@@ -1,322 +1,680 @@
 ﻿@model IEnumerable<ForekBase.Domain.Entities.ViewModels.Events.CulturalEventViewModel>
 @using ForekBase.Domain.Entities.Enums
-<!DOCTYPE html>
-<head>
-    <meta charset="UTF-8">
-    <style>
-        body {
-            background-color: #f4f6f9;
-        }
-
-        .event-card {
-            border-left: 5px solid #0d6efd;
-            border-radius: 1rem;
-            transition: all 0.3s ease-in-out;
-            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.05);
-        }
-
-            .event-card:hover {
-                transform: translateY(-5px);
-                box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
-            }
-
-        .card-icon-large {
-            font-size: 3rem;
-            opacity: 0.2;
-        }
-
-        .status-badge {
-            font-size: 0.75rem;
-        }
-
-        .action-icon {
-            width: 35px;
-            height: 35px;
-            border-radius: 50%;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            margin-left: 0.5rem;
-            transition: all 0.3s ease;
-        }
-
-            .action-icon:hover {
-                opacity: 0.8;
-            }
-
-        .icon-edit {
-            background-color: #0d6efd;
-        }
-
-        .icon-calendar {
-            background-color: #198754;
-        }
-
-        .icon-trash {
-            background-color: #dc3545;
-        }
-
-        .icon-reminder {
-            background-color: #fd7e14;
-        }
-
-        .event-title {
-            font-weight: 600;
-            font-size: 1.25rem;
-        }
-
-        .carousel-inner .carousel-item {
-            border-radius: 1rem;
-            overflow: hidden;
-        }
-
-        .carousel-caption {
-            background-color: rgba(0, 0, 0, 0.5);
-            border-radius: 0.5rem;
-        }
-    </style>
-</head>
 
 @{
-    string GetStatusBadgeClass(eEventStatus status) => status switch
-    {
-        eEventStatus.Scheduled => "bg-success",
-        eEventStatus.Postponed => "bg-warning",
-        eEventStatus.Cancelled => "bg-danger",
-        eEventStatus.Rescheduled => "bg-primary",
-        eEventStatus.Moved => "bg-secondary",
-        _ => "bg-light"
+    var events = Model?.ToList() ?? new List<ForekBase.Domain.Entities.ViewModels.Events.CulturalEventViewModel>();
+    var statusValues = Enum.GetValues(typeof(eEventStatus)).Cast<eEventStatus>().Select(s => s.ToString()).ToList();
+    var ceremonyValues = events.Select(e => e.CeremonyType.ToString()).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
+    var tribeValues = events.Select(e => e.TribeName.ToString()).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
+    var audienceValues = events.Select(e => e.Audience.ToString()).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
+
+    string StatusCss(eEventStatus s) => s switch {
+        eEventStatus.Scheduled   => "status-ok",
+        eEventStatus.Rescheduled => "status-info",
+        eEventStatus.Postponed   => "status-warn",
+        eEventStatus.Cancelled   => "status-fail",
+        eEventStatus.Moved       => "status-neutral",
+        _                        => "status-neutral"
     };
 }
 
-<div class="container-fluid py-2">
-    <div class="row">
-        <div class="col-12">
-            <div class="card my-4">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">List of all Cultural Events</h6>
-                    </div>
-                </div>
-
-                <div class="row m-2">
-                    <div class="col-md-4">
-                        <div class="input-group input-group-outline">
-                            <input type="text" id="searchInput" required autocomplete="off" placeholder="🔍 Search events by title, keyword..." class="form-control">
-                        </div>
-                    </div>
-
-                    <div class="col-md-4">
-                        <div class="input-group input-group-outline mb-3">
-                            <label class="form-label"></label>
-                            <select class="form-control mb-3" id="statusFilter">
-                                <option value="">Select Event Status</option>
-                                @foreach (var status in Enum.GetValues(typeof(eEventStatus)))
-                                {
-                                    <option value="@status">@status</option>
-                                }
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="col-md-2">
-                        <button class="btn btn-primary w-100" id="filterBtn"><i class="fas fa-filter"></i> Filter</button>
-                    </div>
-
-                    <div class="col-md-2">
-                        <button class="btn btn-warning w-100" onclick="location.reload()">
-                            <i class="fas fa-undo"></i> Reset
-                        </button>
-                    </div>
-                </div>
-
-                <div class="card-body px-0 pb-2 m-2">
-                    <div id="eventCarousel" class="carousel slide" data-bs-ride="carousel">
-                        <div class="carousel-inner">
-                            @foreach (var events in Model)
-                            {
-                                <div class="carousel-item active">
-                                    <div class="row g-4">
-                                        <div class="col-md-4">
-                                            <div class="card event-card p-3" data-title="@events.Name.ToLower()" data-status="@events.Status.ToString().ToLower()">
-                                                <div class="card-body">
-                                                    <div class="d-flex justify-content-between align-items-start">
-                                                        <div>
-                                                            <div class="event-title">@events.Name</div>
-                                                            <p class="mb-1 text-muted"><strong>Event Date:</strong> @events.StartDate.ToShortDateString()</p>
-                                                            <p class="mb-2 text-muted"><strong>Closing Date:</strong> @events?.EndDate.Value.ToShortDateString()</p>
-                                                            <span class="badge @GetStatusBadgeClass(events.Status) status-badge">@events.Status</span>
-                                                        </div>
-                                                        <div class="text-end">
-                                                            <i class="fas fa-calendar-check card-icon-large text-primary"></i>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                                <div class="card-footer bg-white border-top-0 d-flex justify-content-end pt-0">
-                                                    <div class="action-icon icon-trash" data-bs-toggle="tooltip" title="Delete"><i class="fas fa-trash"></i></div>
-                                                    <div class="action-icon icon-calendar" data-bs-toggle="tooltip" title="Add to Calendar"
-                                                         onclick="addToGoogleCalendar(
-                                                         '@events.Name',
-                                                         '@events.StartDate.ToString("yyyyMMddTHHmmssZ")',
-                                                         '@events.EndDate?.ToString("yyyyMMddTHHmmssZ")',
-                                                         '@events.Headsman.FullName @events.Headsman.LastName',
-                                                         '@events.Village.Name - @events.Ward.Description',
-                                                         `@Html.Raw(events.Description?.Replace(Environment.NewLine, " "))`
-                                                        )">
-                                                        <i class="fas fa-calendar-plus"></i>
-                                                    </div>
-                                                    <div class="action-icon icon-edit"
-                                                         data-bs-toggle="tooltip"
-                                                         title="Edit"
-                                                         onclick="openEditModal('@events.Id', '@events.Name', `@events.Description`, '@events.StartDate.ToString("yyyy-MM-dd")', '@events.EndDate?.ToString("yyyy-MM-dd")', '@events.Status')">
-                                                        <i class="fas fa-pen"></i>
-                                                    </div>
-                                                    <div class="action-icon icon-reminder" data-bs-toggle="tooltip" title="Set Reminder"><i class="fas fa-bell"></i></div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            }
-                            <button class="carousel-control-prev" type="button" data-bs-target="#eventCarousel" data-bs-slide="prev">
-                                <span class="carousel-control-prev-icon"></span>
-                            </button>
-                            <button class="carousel-control-next" type="button" data-bs-target="#eventCarousel" data-bs-slide="next">
-                                <span class="carousel-control-next-icon"></span>
-                            </button>
-                        </div>
-                    </div>
-
-                </div>
+<section class="ce-list-wrapper container-fluid py-4">
+    <!-- HERO -->
+    <div class="card border-0 shadow-sm ce-hero mb-4">
+        <div class="hero-overlay"></div>
+        <div class="card-body p-4 d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h5 fw-semibold text-white mb-2">
+                    <i class="fa-solid fa-calendar-days me-2"></i> Cultural Events
+                </h1>
+                <p class="small text-white-50 mb-0">
+                    Browse, filter, switch views, export, add to calendar or update event metadata.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button id="toggleViewBtn" type="button" class="btn btn-outline-light btn-sm" aria-pressed="false">
+                    <i class="fa-solid fa-table-cells-large me-1"></i> Cards
+                </button>
+                <button id="exportCsvBtn" type="button" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-file-csv me-1"></i> CSV
+                </button>
+                <button id="exportJsonBtn" type="button" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-code me-1"></i> JSON
+                </button>
+                <a asp-action="Manage" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-left-long me-1"></i> Back
+                </a>
             </div>
         </div>
     </div>
-</div>
 
-
-<div class="modal fade" id="editEventModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5>Update Cultural Event</h5>
-            </div>
-            <form asp-action="UpdateCulturalEvent" asp-controller="CulturalEvent" id="editEventForm">
-                <div class="modal-body">
-                    <input type="hidden" id="eventId" name="Id" />
-                    <div class="row">
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <select class="form-control" id="status" name="Status">
-                                    @foreach (var status in Enum.GetValues(typeof(ForekBase.Domain.Entities.Enums.eEventStatus)))
-                                    {
-                                        <option value="@status">@status</option>
-                                    }
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="input-group input-group-outline mb-4">
-                                <label class="form-label">Event Name</label>
-                                <input name="Name" id="eventName" type="text" autocomplete="off" class="form-control">
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Resource Link</label>
-                                <input name="ResourceLink" type="text" autocomplete="off" class="form-control">
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="input-group input-group-static mb-3">
-                                <label>Start Date</label>
-                                <input name="StartDate" type="date" id="startDate" class="form-control">
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="input-group input-group-static mb-3">
-                                <label>End Date</label>
-                                <input name="EndDate" type="date" id="endDate" class="form-control">
-                            </div>
-                        </div>
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline">
-                                <div class="input-group input-group-outline mb-3">
-                                    @*                                     <label class="form-label">About Village</label>
-                                    *@                                    <textarea name="Notes" type="text" class="form-control" placeholder="Add notes here..." style="text-wrap:normal" type="text"></textarea>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    @*                                     <label class="form-label">About Village</label>
-                                    *@                                    <textarea id="eventDescription" name="Description" type="text" class="form-control" placeholder="Add description here..." style="text-wrap:normal" type="text"></textarea>
-                                </div>
-                            </div>
-                        </div>
-
+    <!-- FILTERS -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body py-3 px-3">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold text-uppercase">Search</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-dark text-white border-0">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </span>
+                        <input id="searchInput" class="form-control form-control-sm"
+                               placeholder="Title / Description / Organiser / Location" autocomplete="off" />
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
-                    <button type="submit" class="btn bg-gradient-primary">Save changes</button>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Status</label>
+                    <select id="statusFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var s in statusValues) { <option value="@s.ToLowerInvariant()">@s</option> }
+                    </select>
                 </div>
-            </form>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Ceremony</label>
+                    <select id="ceremonyFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var c in ceremonyValues) { <option value="@c?.ToLowerInvariant()">@c</option> }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Tribe</label>
+                    <select id="tribeFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var t in tribeValues) { <option value="@t?.ToLowerInvariant()">@t</option> }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Audience</label>
+                    <select id="audienceFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var a in audienceValues) { <option value="@a?.ToLowerInvariant()">@a</option> }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">From</label>
+                    <input id="fromDate" type="date" class="form-control form-control-sm" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">To</label>
+                    <input id="toDate" type="date" class="form-control form-control-sm" />
+                    <div id="rangeHint" class="form-text tiny text-muted"></div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Page Size</label>
+                    <select id="pageSizeSelect" class="form-select form-select-sm">
+                        <option value="12">12</option>
+                        <option value="24">24</option>
+                        <option value="48">48</option>
+                        <option value="0">All</option>
+                    </select>
+                </div>
+            </div>
+            <div id="filterMeta" class="small text-muted mt-2" aria-live="polite"></div>
         </div>
+    </div>
+
+    <!-- CARD VIEW -->
+    <div id="cardView" class="row g-3 mb-4">
+        @foreach (var e in events)
+        {
+            var status = e.Status;
+            var statusCss = StatusCss(status);
+            var start = e.StartDate;
+            var end = e.EndDate;
+            var organiser = $"{e.Headsman?.FullName} {e.Headsman?.LastName}".Trim();
+            var location = $"{e.Village?.Name} • {e.Ward?.Description}";
+            var durationDays = (end.HasValue && end.Value.Date >= start.Date)
+                ? (int)(end.Value.Date - start.Date).TotalDays + 1
+                : (int?)null;
+            <div class="col-xl-3 col-lg-4 col-md-6 event-card-wrapper event-card-item"
+                 data-search="@($"{e.Name} {e.Description} {organiser} {location} {status} {e.CeremonyType} {e.TribeName} {e.Audience} {e.Significance}".ToLowerInvariant())"
+                 data-status="@status.ToString().ToLowerInvariant()"
+                 data-ceremony="@e.CeremonyType.ToString().ToLowerInvariant()"
+                 data-tribe="@e.TribeName.ToString().ToLowerInvariant()"
+                 data-audience="@e.Audience.ToString().ToLowerInvariant()"
+                 data-start="@start.ToString("yyyy-MM-dd")"
+                 data-end="@end?.ToString("yyyy-MM-dd")"
+                 data-id="@e.Id">
+                <div class="card event-card h-100 p-3 shadow-sm">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div class="flex-grow-1 pe-2">
+                            <div class="ev-title fw-semibold text-truncate">@e.Name</div>
+                            <div class="tiny text-muted mb-1">
+                                <i class="fa-solid fa-calendar-day me-1"></i>@start:dd MMM yyyy
+                                @if (end.HasValue)
+                                {
+                                    <span> - @end:dd MMM yyyy</span>
+                                }
+                            </div>
+                            <div class="tiny text-muted mb-1">@location</div>
+                            <div class="tiny text-muted mb-1">@organiser</div>
+                            <div class="tiny text-muted mb-1">
+                                @e.CeremonyType • @e.TribeName • @e.Audience
+                            </div>
+                            @if (durationDays.HasValue)
+                            {
+                                <div class="tiny text-muted mb-1">Duration: @durationDays.Value day(s)</div>
+                            }
+                        </div>
+                        <div class="text-end">
+                            <span class="status-chip @statusCss">@status</span>
+                        </div>
+                    </div>
+                    <div class="ev-desc small text-muted flex-grow-1">
+                        @((string.IsNullOrWhiteSpace(e.Description) ? "No description." :
+                            (e.Description.Length > 140 ? e.Description[..140] + "…" : e.Description)))
+                    </div>
+                    <div class="mt-3 d-flex flex-wrap gap-2">
+                        <button type="button"
+                                class="btn btn-sm btn-outline-dark edit-btn"
+                                data-id="@e.Id"
+                                data-name="@e.Name"
+                                data-description="@Html.Raw((e.Description ?? "").Replace("\"","&quot;"))"
+                                data-start="@start.ToString("yyyy-MM-dd")"
+                                data-end="@end?.ToString("yyyy-MM-dd")"
+                                data-status="@status"
+                                data-resource="@e.ResourceLink">
+                            <i class="fa-solid fa-pen-to-square me-1"></i> Edit
+                        </button>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-success cal-btn"
+                                data-title="@e.Name"
+                                data-start="@start.ToString("yyyyMMddTHHmmssZ")"
+                                data-end="@end?.ToString("yyyyMMddTHHmmssZ")"
+                                data-organiser="@organiser"
+                                data-location="@location"
+                                data-details="@Html.Raw((e.Description ?? "").Replace(Environment.NewLine," ").Replace("\"","&quot;"))">
+                            <i class="fa-solid fa-calendar-plus me-1"></i> Calendar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        }
+        @if(!events.Any())
+        {
+            <div class="col-12">
+                <div class="empty-state text-center py-5">
+                    <p class="fw-semibold mb-1">No events available.</p>
+                    <p class="small text-muted mb-0">Create a new cultural event from Manage section.</p>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- TABLE VIEW -->
+    <div id="tableView" class="d-none mb-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 events-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Event</th>
+                                <th>Range</th>
+                                <th>Status</th>
+                                <th>Classification</th>
+                                <th>Location</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="eventsTableBody">
+                        @foreach (var e in events)
+                        {
+                            var statusCss = StatusCss(e.Status);
+                            var organiser = $"{e.Headsman?.FullName} {e.Headsman?.LastName}".Trim();
+                            var location = $"{e.Village?.Name} • {e.Ward?.Description}";
+                            <tr class="evt-row"
+                                data-search="@($"{e.Name} {e.Description} {organiser} {location} {e.Status} {e.CeremonyType} {e.TribeName} {e.Audience} {e.Significance}".ToLowerInvariant())"
+                                data-status="@e.Status.ToString().ToLowerInvariant()"
+                                data-ceremony="@e.CeremonyType.ToString().ToLowerInvariant()"
+                                data-tribe="@e.TribeName.ToString().ToLowerInvariant()"
+                                data-audience="@e.Audience.ToString().ToLowerInvariant()"
+                                data-start="@e.StartDate.ToString("yyyy-MM-dd")"
+                                data-end="@e.EndDate?.ToString("yyyy-MM-dd")"
+                                data-id="@e.Id">
+                                <td>
+                                    <div class="d-flex flex-column">
+                                        <span class="fw-semibold">@e.Name</span>
+                                        <span class="tiny text-muted text-truncate">
+                                            @((string.IsNullOrWhiteSpace(e.Description) ? "No description." :
+                                                (e.Description.Length > 68 ? e.Description[..68] + "…" : e.Description)))
+                                        </span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="small">@e.StartDate:dd MMM yyyy</span>
+                                    @if(e.EndDate.HasValue){<div class="tiny text-muted">@e.EndDate:dd MMM yyyy</div>}
+                                </td>
+                                <td>
+                                    <span class="status-chip @statusCss">@e.Status</span>
+                                </td>
+                                <td>
+                                    <div class="tiny text-muted">
+                                        @e.CeremonyType • @e.TribeName • @e.Audience
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="tiny text-muted">@location</div>
+                                    <div class="tiny text-muted">@organiser</div>
+                                </td>
+                                <td class="text-end">
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button"
+                                                class="btn btn-outline-dark edit-btn"
+                                                data-id="@e.Id"
+                                                data-name="@e.Name"
+                                                data-description="@Html.Raw((e.Description ?? "").Replace("\"","&quot;"))"
+                                                data-start="@e.StartDate.ToString("yyyy-MM-dd")"
+                                                data-end="@e.EndDate?.ToString("yyyy-MM-dd")"
+                                                data-status="@e.Status"
+                                                data-resource="@e.ResourceLink">
+                                            <i class="fa-solid fa-pen-to-square"></i>
+                                        </button>
+                                        <button type="button"
+                                                class="btn btn-outline-success cal-btn"
+                                                title="Add to Calendar"
+                                                data-title="@e.Name"
+                                                data-start="@e.StartDate.ToString("yyyyMMddTHHmmssZ")"
+                                                data-end="@e.EndDate?.ToString("yyyyMMddTHHmmssZ")"
+                                                data-organiser="@organiser"
+                                                data-location="@location"
+                                                data-details="@Html.Raw((e.Description ?? "").Replace(Environment.NewLine," ").Replace("\"","&quot;"))">
+                                            <i class="fa-solid fa-calendar-plus"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        @if(!events.Any())
+                        {
+                            <tr><td colspan="6" class="text-center py-5">
+                                <div class="empty-state">
+                                    <p class="fw-semibold mb-1">No events found.</p>
+                                    <p class="small text-muted mb-0">Nothing to display yet.</p>
+                                </div>
+                            </td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+                <nav class="pagination-bar d-flex justify-content-between align-items-center px-3 py-2 border-top">
+                    <div id="pageSummary" class="small text-muted"></div>
+                    <ul id="pagination" class="pagination pagination-sm mb-0"></ul>
+                </nav>
+            </div>
+        </div>
+    </div>
+
+    <footer class="text-center small text-muted py-3">&copy; @DateTime.UtcNow.Year Cultural Events Ledger</footer>
+</section>
+
+<!-- EDIT MODAL -->
+<div class="modal fade" id="editEventModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <form asp-action="UpdateCulturalEvent" asp-controller="CulturalEvent" method="post" class="modal-content needs-validation" novalidate>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="Id" id="editId" />
+            <div class="modal-header">
+                <h5 class="modal-title fw-semibold">
+                    <i class="fa-solid fa-calendar-pen me-2 text-primary"></i> Update Cultural Event
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-uppercase">Status</label>
+                        <select name="Status" id="editStatus" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eEventStatus>()">
+                            <option value="">Select Status</option>
+                        </select>
+                        <div class="invalid-feedback">Status required</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-uppercase">Start Date</label>
+                        <input name="StartDate" id="editStart" type="date" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-uppercase">End Date</label>
+                        <input name="EndDate" id="editEnd" type="date" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Name</label>
+                        <input name="Name" id="editName" class="form-control form-control-sm" required />
+                        <div class="invalid-feedback">Name required</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Resource Link</label>
+                        <input name="ResourceLink" id="editResource" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label small fw-semibold text-uppercase">Description</label>
+                        <textarea name="Description" id="editDescription" rows="3" class="form-control form-control-sm" maxlength="1500"></textarea>
+                        <small class="text-muted tiny">Max 1500 chars</small>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label small fw-semibold text-uppercase">Notes (Optional)</label>
+                        <textarea name="Notes" id="editNotes" rows="2" class="form-control form-control-sm" maxlength="600"></textarea>
+                        <small class="text-muted tiny">Internal notes only.</small>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark me-1"></i> Close
+                </button>
+                <button type="submit" class="btn btn-dark btn-sm">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Save
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 
 <script>
-    document.getElementById('filterBtn').addEventListener('click', function () {
-        const keyword = document.getElementById('searchInput').value.toLowerCase().trim();
-        const status = document.getElementById('statusFilter').value.toLowerCase();
+(function(){
+    // Elements
+    const searchInput=document.getElementById('searchInput');
+    const statusFilter=document.getElementById('statusFilter');
+    const ceremonyFilter=document.getElementById('ceremonyFilter');
+    const tribeFilter=document.getElementById('tribeFilter');
+    const audienceFilter=document.getElementById('audienceFilter');
+    const fromDate=document.getElementById('fromDate');
+    const toDate=document.getElementById('toDate');
+    const rangeHint=document.getElementById('rangeHint');
+    const pageSizeSelect=document.getElementById('pageSizeSelect');
+    const filterMeta=document.getElementById('filterMeta');
+    const toggleViewBtn=document.getElementById('toggleViewBtn');
+    const cardView=document.getElementById('cardView');
+    const tableView=document.getElementById('tableView');
+    const eventsTableBody=document.getElementById('eventsTableBody');
+    const paginationEl=document.getElementById('pagination');
+    const pageSummary=document.getElementById('pageSummary');
+    const exportCsvBtn=document.getElementById('exportCsvBtn');
+    const exportJsonBtn=document.getElementById('exportJsonBtn');
 
-        // Loop through all cards inside all slides
-        const cards = document.querySelectorAll('.event-card');
-        let matchCount = 0;
+    let inCardView=true;
+    let currentPage=1;
 
-        cards.forEach(card => {
-            const title = card.getAttribute('data-title');
-            const cardStatus = card.getAttribute('data-status');
+    const cardItems=[...document.querySelectorAll('.event-card-item')];
+    const tableRows=[...document.querySelectorAll('.evt-row')];
 
-            const matchesKeyword = title.includes(keyword);
-            const matchesStatus = !status || cardStatus === status;
-
-            if (matchesKeyword && matchesStatus) {
-                card.closest('.col-md-4').style.display = 'block';
-                matchCount++;
+    function updateRangeHint(){
+        rangeHint.textContent='';
+        if(fromDate.value && toDate.value){
+            const f=new Date(fromDate.value);
+            const t=new Date(toDate.value);
+            if(t>=f){
+                const d=Math.round((t - f)/86400000)+1;
+                rangeHint.textContent=`Range: ${d} day(s)`;
+                rangeHint.className='form-text tiny text-muted';
             } else {
-                card.closest('.col-md-4').style.display = 'none';
+                rangeHint.textContent='End precedes start.';
+                rangeHint.className='form-text tiny text-danger';
             }
+        }
+    }
+
+    function matches(el){
+        const q=(searchInput.value||'').toLowerCase().trim();
+        const st=(statusFilter.value||'').toLowerCase();
+        const cer=(ceremonyFilter.value||'').toLowerCase();
+        const tri=(tribeFilter.value||'').toLowerCase();
+        const aud=(audienceFilter.value||'').toLowerCase();
+        const f=fromDate.value ? new Date(fromDate.value) : null;
+        const t=toDate.value ? new Date(toDate.value) : null;
+
+        const search=el.dataset.search;
+        const status=el.dataset.status;
+        const ceremony=el.dataset.ceremony;
+        const tribe=el.dataset.tribe;
+        const audience=el.dataset.audience;
+        const startStr=el.dataset.start;
+        const endStr=el.dataset.end;
+
+        const startDate=startStr ? new Date(startStr) : null;
+        const endDate=endStr ? new Date(endStr) : null;
+
+        const searchHit=!q || search.includes(q);
+        const statusHit=!st || status===st;
+        const ceremonyHit=!cer || ceremony===cer;
+        const tribeHit=!tri || tribe===tri;
+        const audienceHit=!aud || audience===aud;
+
+        let dateHit=true;
+        if(f && startDate && startDate < f) dateHit=false;
+        if(t && endDate && endDate > t) dateHit=false;
+        if(f && !startDate) dateHit=false;
+        if(t && !endDate) dateHit=false;
+
+        return searchHit && statusHit && ceremonyHit && tribeHit && audienceHit && dateHit;
+    }
+
+    function applyFilters(){
+        const items=inCardView?cardItems:tableRows;
+        const visible=[];
+        items.forEach(el=>{
+            const ok=matches(el);
+            el.classList.toggle('d-none', !ok);
+            if(ok) visible.push(el);
+        });
+        filterMeta.textContent = visible.length===0
+            ? 'No matching events.'
+            : `Filtered: ${visible.length} event${visible.length===1?'':'s'}`;
+        currentPage=1;
+        buildPagination(visible);
+    }
+
+    function buildPagination(visibleItems){
+        const pageSize=parseInt(pageSizeSelect.value,10);
+        if(pageSize===0){
+            visibleItems.forEach(el=>el.classList.remove('paged-hidden'));
+            if(!inCardView){pageSummary.textContent=`${visibleItems.length} total (no pagination)`;}
+            paginationEl.innerHTML='';
+            return;
+        }
+        const totalPages=Math.ceil(visibleItems.length / pageSize) || 1;
+        if(currentPage>totalPages) currentPage=totalPages;
+        visibleItems.forEach((el,i)=>{
+            const show=i>=(currentPage-1)*pageSize && i<currentPage*pageSize;
+            el.classList.toggle('paged-hidden', !show);
+        });
+        paginationEl.innerHTML='';
+        function add(label,page,disabled=false,active=false){
+            const li=document.createElement('li');
+            li.className='page-item'+(disabled?' disabled':'')+(active?' active':'');
+            const btn=document.createElement('button');
+            btn.type='button'; btn.className='page-link'; btn.textContent=label;
+            btn.addEventListener('click',()=>{
+                if(!disabled && currentPage!==page){
+                    currentPage=page;
+                    buildPagination(visibleItems);
+                }
+            });
+            li.appendChild(btn); paginationEl.appendChild(li);
+        }
+        add('«',1,currentPage===1);
+        add('‹',currentPage-1,currentPage===1);
+        for(let p=1;p<=totalPages;p++){
+            if(totalPages>7){
+                if(p===1||p===totalPages||Math.abs(p-currentPage)<=2){
+                    add(String(p),p,false,p===currentPage);
+                } else if(p===2 && currentPage>4){
+                    const ell=document.createElement('li');
+                    ell.className='page-item disabled';
+                    ell.innerHTML='<span class="page-link">…</span>';
+                    paginationEl.appendChild(ell);
+                } else if(p===totalPages-1 && currentPage<totalPages-3){
+                    const ell=document.createElement('li');
+                    ell.className='page-item disabled';
+                    ell.innerHTML='<span class="page-link">…</span>';
+                    paginationEl.appendChild(ell);
+                }
+            } else {
+                add(String(p),p,false,p===currentPage);
+            }
+        }
+        add('›',currentPage+1,currentPage===totalPages);
+        add('»',totalPages,currentPage===totalPages);
+        const showing=Math.min(pageSize, visibleItems.length - (currentPage-1)*pageSize);
+        if(!inCardView){
+            pageSummary.textContent=`Page ${currentPage}/${totalPages} • Showing ${showing} of ${visibleItems.length}`;
+        }
+    }
+
+    [searchInput,statusFilter,ceremonyFilter,tribeFilter,audienceFilter,fromDate,toDate,pageSizeSelect]
+        .forEach(el=>{
+            el.addEventListener('input',()=>{ updateRangeHint(); applyFilters(); });
+            el.addEventListener('change',()=>{ updateRangeHint(); applyFilters(); });
         });
 
-        // Optionally, hide carousel if no matches
-        document.getElementById('eventCarousel').style.display = matchCount === 0 ? 'none' : 'block';
+    // Toggle view
+    toggleViewBtn.addEventListener('click',()=>{
+        inCardView=!inCardView;
+        if(inCardView){
+            tableView.classList.add('d-none');
+            cardView.classList.remove('d-none');
+            toggleViewBtn.innerHTML='<i class="fa-solid fa-table-cells-large me-1"></i> Cards';
+            toggleViewBtn.setAttribute('aria-pressed','false');
+        } else {
+            cardView.classList.add('d-none');
+            tableView.classList.remove('d-none');
+            toggleViewBtn.innerHTML='<i class="fa-solid fa-table me-1"></i> Table';
+            toggleViewBtn.setAttribute('aria-pressed','true');
+        }
+        applyFilters();
     });
-    function addToGoogleCalendar(title, startDateUtc, endDateUtc, speaker, location, details) {
-        const fullDetails = `Speaker: ${speaker}\n\n${details}`;
-        const calendarUrl = `https://calendar.google.com/calendar/u/0/r/eventedit?` +
-            `text=${encodeURIComponent(title)}` +
-            `&dates=${startDateUtc}/${endDateUtc}` +
-            `&details=${encodeURIComponent(fullDetails)}` +
-            `&location=${encodeURIComponent(location)}` +
-            `&sf=true&output=xml`;
 
-        window.open(calendarUrl, '_blank');
-    }
-    function openEditModal(id, name, description, startDate, endDate, status) {
-        document.getElementById("eventId").value = id;
-        document.getElementById("eventName").value = name;
-        document.getElementById("eventDescription").value = description;
-        document.getElementById("startDate").value = startDate;
-        document.getElementById("endDate").value = endDate || '';
-        document.getElementById("status").value = status;
+    // Edit modal population
+    document.querySelectorAll('.edit-btn').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+            document.getElementById('editId').value = btn.dataset.id;
+            document.getElementById('editName').value = btn.dataset.name;
+            document.getElementById('editDescription').value = btn.dataset.description;
+            document.getElementById('editStart').value = btn.dataset.start;
+            document.getElementById('editEnd').value = btn.dataset.end || '';
+            document.getElementById('editStatus').value = btn.dataset.status;
+            document.getElementById('editResource').value = btn.dataset.resource || '';
+            const modal=new bootstrap.Modal(document.getElementById('editEventModal'));
+            modal.show();
+        });
+    });
 
-        const modal = new bootstrap.Modal(document.getElementById("editEventModal"));
-        modal.show();
+    // Calendar
+    document.querySelectorAll('.cal-btn').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+            const url=`https://calendar.google.com/calendar/u/0/r/eventedit?`+
+                `text=${encodeURIComponent(btn.dataset.title)}`+
+                `&dates=${btn.dataset.start}/${btn.dataset.end}`+
+                `&details=${encodeURIComponent('Organiser: '+btn.dataset.organiser+'\\n\\n'+btn.dataset.details)}`+
+                `&location=${encodeURIComponent(btn.dataset.location)}`+
+                `&sf=true&output=xml`;
+            window.open(url,'_blank');
+        });
+    });
+
+    // Export filtered
+    function getFiltered(){
+        const source=inCardView?cardItems:tableRows;
+        return source.filter(i=>!i.classList.contains('d-none')).map(i=>({
+            id:i.dataset.id,
+            name:i.querySelector('.ev-title')?.textContent?.trim() ||
+                 i.querySelector('.fw-semibold')?.textContent?.trim(),
+            status:i.dataset.status,
+            start:i.dataset.start,
+            end:i.dataset.end,
+            ceremony:i.dataset.ceremony,
+            tribe:i.dataset.tribe,
+            audience:i.dataset.audience
+        }));
     }
+    function download(blob,filename){
+        const url=URL.createObjectURL(blob);
+        const a=document.createElement('a');
+        a.href=url; a.download=filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+    }
+    exportJsonBtn.addEventListener('click',()=>{
+        const data=getFiltered();
+        const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+        download(blob,'cultural_events.json');
+    });
+    exportCsvBtn.addEventListener('click',()=>{
+        const data=getFiltered();
+        if(!data.length) return;
+        const header=Object.keys(data[0]).join(',');
+        const lines=data.map(d=>Object.values(d)
+            .map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(','));
+        const blob=new Blob([header+'\r\n'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+        download(blob,'cultural_events.csv');
+    });
+
+    // Edit form validation
+    document.querySelectorAll('.needs-validation').forEach(f=>{
+        f.addEventListener('submit',e=>{
+            if(!f.checkValidity()){
+                e.preventDefault(); e.stopPropagation();
+            }
+            f.classList.add('was-validated');
+        });
+    });
+
+    applyFilters();
+})();
 </script>
+
+<style>
+.ce-list-wrapper { background:linear-gradient(135deg,#f5f7fa 0%,#eef1f5 55%,#e8edf3 100%); min-height:100vh; }
+.ce-hero { background:#12161f; color:#fff; border-radius:1rem; position:relative; overflow:hidden; }
+.ce-hero .hero-overlay { position:absolute; inset:0;
+    background:
+        radial-gradient(circle at 18% 22%,rgba(255,255,255,.08),transparent 60%),
+        radial-gradient(circle at 82% 70%,rgba(255,255,255,.05),transparent 65%);
+    pointer-events:none;
+}
+
+.event-card { border:1px solid #e2e5e9; border-radius:.9rem; transition:.25s; display:flex; flex-direction:column; }
+.event-card:hover { transform:translateY(-4px); box-shadow:0 .55rem 1.25rem rgba(0,0,0,.12); }
+.ev-title { font-size:.85rem; letter-spacing:.02em; }
+.ev-desc { font-size:.7rem; }
+
+.status-chip {
+    display:inline-block; padding:.3rem .6rem; font-size:.55rem; font-weight:600;
+    border-radius:.6rem; letter-spacing:.05em; text-transform:uppercase; background:#eceff3; color:#333;
+}
+.status-chip.status-ok { background:#dcfce7; color:#065f46; }
+.status-chip.status-info { background:#e0f2fe; color:#075985; }
+.status-chip.status-warn { background:#fef9c3; color:#854d0e; }
+.status-chip.status-fail { background:#fee2e2; color:#991b1b; }
+.status-chip.status-neutral { background:#e5e7eb; color:#374151; }
+
+.events-table thead th { font-size:.65rem; letter-spacing:.12em; text-transform:uppercase; font-weight:600; }
+.evt-row:hover { background:#fafafa; }
+.paged-hidden { display:none !important; }
+
+.form-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; }
+.form-select, .form-control { border:1px solid #d1d5db; font-size:.75rem; }
+.form-select:focus, .form-control:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+
+.pagination-bar { background:#fff; }
+.empty-state { max-width:420px; margin:0 auto; }
+
+.modal-content { border-radius:.9rem; }
+.invalid-feedback { font-size:.55rem; }
+.tiny { font-size:.55rem !important; }
+
+.btn-dark { background:#000; border:0; }
+.btn-dark:hover { background:#222; }
+.btn-outline-dark { border-color:#000; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.btn-outline-light { border-color:#fff; color:#fff; }
+.btn-outline-light:hover { background:#fff; color:#000; }
+
+@@media (max-width: 768px){
+    .events-table thead { display:none; }
+    .events-table tbody tr.evt-row { display:block; }
+    .evt-row td { display:block; padding:.55rem .75rem; }
+}
+</style>
 
 

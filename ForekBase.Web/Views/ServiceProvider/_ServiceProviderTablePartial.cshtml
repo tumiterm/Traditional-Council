@@ -1,156 +1,579 @@
 ﻿@using ForekBase.Domain.Entities.Enums
 @model IEnumerable<ForekBase.Domain.Entities.ViewModels.ServiceProviderViewModel>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-EVSTQN3/azprG1Anm3QDgpJLIm9Nao0Yz1ztcQTwFspd3yD65VohhpuuCOmLASjC" crossorigin="anonymous">
 
-<div class="container-fluid py-2">
-    <div class="row">
-        <div class="col-12">
-            <div class="card my-4">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">List of Service Providers</h6>
+@{
+    var providers = Model?.ToList() ?? new List<ForekBase.Domain.Entities.ViewModels.ServiceProviderViewModel>();
+    var types = providers.Select(p => p.ServiceProviderType.ToString()).Distinct().OrderBy(t => t).ToList();
+    var bizTypes = providers.Select(p => p.BusinessType.ToString()).Distinct().OrderBy(t => t).ToList();
+    var opStatuses = Enum.GetValues(typeof(eServiceProviderOperationStatus))
+        .Cast<eServiceProviderOperationStatus>()
+        .Select(s => s.ToString())
+        .ToList();
+}
+
+<section class="sp-table-wrapper">
+    <!-- Controls -->
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-3 px-3">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold text-uppercase">Search</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-dark text-white border-0"><i class="fa-solid fa-magnifying-glass"></i></span>
+                        <input id="spSearch" class="form-control form-control-sm" placeholder="Name / Reg # / Contact / Email" autocomplete="off" />
                     </div>
                 </div>
-                <div class="card-body px-0 pb-2">
-                    <div class="table-responsive p-0">
-                        <table class="table align-items-center mb-0" id="forekBaseDT">
-                            <thead>
-                                <tr>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Company</th>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Type</th>
-                                    <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Status</th>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Contact</th>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">File</th>
-                                    <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var item in Model)
-                                {
-                                    <tr>
-                                        <td>
-                                            <div class="d-flex px-2 py-1">
-                                                <div class="d-flex flex-column justify-content-center">
-                                                    <h6 class="mb-0 text-sm">@item.Name</h6>
-                                                    <p class="text-xs text-secondary mb-0">(@item.ServiceProviderType)</p>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <p class="text-xs font-weight-bold mb-0">@item.BusinessType</p>
-                                            <p class="text-xs text-secondary mb-0">(@item.RegistrationNumber)</p>
-                                        </td>
-                                        <td class="align-middle text-center text-sm">
-                                            <select class="form-select form-select-sm status-dropdown" name="OperationalStatus" data-id="@item.Id">
-                                                @foreach (var status in Enum.GetValues(typeof(eServiceProviderOperationStatus)))
-                                                {
-                                                    <option value="@status" selected="@(status.ToString() == item.OperationalStatus.ToString() ? "selected" : null)">
-                                                        @status
-                                                    </option>
-
-                                                }
-                                            </select>
-                                        </td>
-
-                                        @* <td class="align-middle text-center text-sm">
-                                            <span class="badge badge-sm bg-gradient-success">@item.OperationalStatus</span>
-                                        </td> *@
-
-                                        <td>
-                                            <div class="d-flex px-2 py-1">
-                                                <div class="d-flex flex-column justify-content-center">
-                                                    <h6 class="mb-0 text-sm">@item.ContactPerson</h6>
-                                                    <p class="text-xs text-secondary mb-0">(@item.ContactDetails.PrimaryCellphoneNumber)</p>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <a asp-action="DownloadMedicalCert" asp-route-file="@item.OperatingLicense">
-                                                <i class="fa fa-download text-danger"></i>
-                                            </a>
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Type</label>
+                    <select id="typeFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var t in types)
+                        {
+                            <option value="@t.ToLowerInvariant()">@t</option>
+                        }
+                    </select>
                 </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Business</label>
+                    <select id="bizFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var bt in bizTypes)
+                        {
+                            <option value="@bt.ToLowerInvariant()">@bt</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Status</label>
+                    <select id="statusFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var st in opStatuses)
+                        {
+                            <option value="@st.ToLowerInvariant()">@st</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Page Size</label>
+                    <select id="pageSizeSelect" class="form-select form-select-sm">
+                        <option value="10">10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="0">All</option>
+                    </select>
+                </div>
+            </div>
+            <div class="mt-3 d-flex flex-wrap gap-2">
+                <button id="exportCsvBtn" type="button" class="btn btn-outline-dark btn-sm">
+                    <i class="fa-solid fa-file-csv me-1"></i> CSV
+                </button>
+                <button id="exportJsonBtn" type="button" class="btn btn-outline-dark btn-sm">
+                    <i class="fa-solid fa-code me-1"></i> JSON
+                </button>
+                <button id="resetFiltersBtn" type="button" class="btn btn-outline-secondary btn-sm">
+                    <i class="fa-solid fa-rotate-left me-1"></i> Reset
+                </button>
+                <div id="filterMeta" class="small text-muted ms-auto" aria-live="polite"></div>
             </div>
         </div>
     </div>
-</div>
 
-<div class="modal fade" id="InitiateBackdrop" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg" role="document">
-        <form role="form" asp-action="UpdateInitiate">
-            <input type="hidden" name="Id" id="Id" />
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title font-weight-normal" id="exampleModalLabel">Update Initiate Information</h5>
-                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-                <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select name="Status" required class="form-control Type" asp-items="Html.GetEnumSelectList<eInitiationOutcomes>()">
-                                    <option selected="selected" value="">Select Status</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <input readonly name="FullName" type="text" required autocomplete="off" class="form-control" id="fullNameField">
-                            </div>
-                        </div>
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <input readonly name="School" type="text" required autocomplete="off" class="form-control" id="schoolField">
-                            </div>
-                        </div>
-
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <input readonly name="IdNumber" type="text" required autocomplete="off" class="form-control" id="idNumberField">
-                            </div>
-                        </div>
-
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
-                    <button type="submit" class="btn bg-gradient-primary">Save changes</button>
-                </div>
+    <!-- Table -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 sp-table">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:42px;" aria-label="Expand"></th>
+                            <th>Company</th>
+                            <th>Classification</th>
+                            <th>Operational Status</th>
+                            <th>Contact</th>
+                            <th>Permit</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="spTableBody">
+                        @if (!providers.Any())
+                        {
+                            <tr>
+                                <td colspan="7" class="text-center py-5">
+                                    <div class="empty-state">
+                                        <p class="fw-semibold mb-1">No service providers registered.</p>
+                                        <p class="small text-muted mb-0">Add one to populate this list.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach (var p in providers)
+                            {
+                                var type = p.ServiceProviderType.ToString();
+                                var biz = p.BusinessType.ToString();
+                                var status = p.OperationalStatus.ToString();
+                                var file = p.OperatingLicense;
+                                var reg = p.RegistrationNumber;
+                                var contact = p.ContactPerson;
+                                var phone = p.ContactDetails?.PrimaryCellphoneNumber;
+                                var email = p.Email;
+                                <tr class="sp-row"
+                                    data-name="@p.Name.ToLowerInvariant()"
+                                    data-type="@type.ToLowerInvariant()"
+                                    data-biz="@biz.ToLowerInvariant()"
+                                    data-status="@status.ToLowerInvariant()"
+                                    data-reg="@((reg ?? "").ToLowerInvariant())"
+                                    data-contact="@((contact ?? "").ToLowerInvariant())"
+                                    data-email="@((email ?? "").ToLowerInvariant())"
+                                    data-id="@p.Id">
+                                    <td class="expand-cell">
+                                        <button type="button" class="btn btn-sm btn-expand" aria-expanded="false" aria-label="Expand provider row">
+                                            <span class="chevron"></span>
+                                        </button>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-column">
+                                            <span class="fw-semibold">@p.Name</span>
+                                            <span class="small text-muted">@type</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="small">@biz</div>
+                                        <div class="small text-muted">Reg: @reg</div>
+                                    </td>
+                                    <td>
+                                        <select class="form-select form-select-sm status-dropdown"
+                                                data-id="@p.Id"
+                                                aria-label="Operational Status">
+                                            @foreach (var st in opStatuses)
+                                            {
+                                                <option value="@st" selected="@(st == status ? "selected" : null)">@st</option>
+                                            }
+                                        </select>
+                                        <div class="small mt-1">
+                                            <span class="status-chip" data-value="@status">@status</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="small fw-medium">@contact</div>
+                                        <div class="small text-muted">@phone | @email</div>
+                                    </td>
+                                    <td>
+                                        @if (!string.IsNullOrWhiteSpace(file))
+                                        {
+                                            <a asp-action="DownloadMedicalCert"
+                                               asp-route-file="@file"
+                                               class="text-decoration-none small">
+                                                <i class="fa-solid fa-download me-1"></i> Permit
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <span class="small text-muted">—</span>
+                                        }
+                                    </td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-outline-dark btn-sm view-quick" data-id="@p.Id">
+                                            <i class="fa-solid fa-eye me-1"></i> Quick View
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr class="detail-row d-none" data-detail="@p.Id">
+                                    <td></td>
+                                    <td colspan="6">
+                                        <div class="detail-panel">
+                                            <div class="row g-3">
+                                                <div class="col-6 col-md-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Experience</div>
+                                                        <div class="detail-value">@p.YearsOfExperience yr(s)</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-6 col-md-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Registration #</div>
+                                                        <div class="detail-value">@reg</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-6 col-md-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Type</div>
+                                                        <div class="detail-value">@type</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-6 col-md-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Business</div>
+                                                        <div class="detail-value">@biz</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-12">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Description</div>
+                                                        <div class="detail-value">@p.Description</div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="mt-3 d-flex gap-2">
+                                                <button type="button"
+                                                        class="btn btn-sm btn-dark refresh-status"
+                                                        data-id="@p.Id">
+                                                    <i class="fa-solid fa-rotate me-1"></i> Refresh Status
+                                                </button>
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-dark collapse-btn"
+                                                        data-id="@p.Id">
+                                                    <i class="fa-solid fa-chevron-up me-1"></i> Collapse
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
             </div>
-        </form>
+            <!-- Pagination -->
+            <nav class="pagination-bar d-flex justify-content-between align-items-center px-3 py-2 border-top">
+                <div id="pageSummary" class="small text-muted"></div>
+                <ul id="pagination" class="pagination pagination-sm mb-0"></ul>
+            </nav>
+        </div>
     </div>
-</div>
-<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
-<script>
-    $(document).ready(function () {
-        $('.status-dropdown').change(function () {
-            var selectedStatus = $(this).val();
-            var serviceProviderId = $(this).data('id');
+</section>
 
-            $.ajax({
-                url: '/ServiceProvider/EditServiceProvider',
-                type: 'POST',
-                data: {
-                    id: serviceProviderId,
-                    status: selectedStatus
-                },
-                success: function (response) {
-                    alert('Status updates successfully, an email will be sent to the provider with an update on this.');
-                },
-                error: function () {
-                    alert('Error: Failed to update status. Something went wrong!');
-                }
-            });
+@* Hidden anti-forgery form for status updates *@
+<form id="statusUpdateForm" method="post" asp-action="EditServiceProvider" class="d-none">
+    @Html.AntiForgeryToken()
+</form>
+
+<script>
+(function(){
+    const rows=[...document.querySelectorAll('.sp-row')];
+    const detailRows=[...document.querySelectorAll('.detail-row')];
+    const expandButtons=[...document.querySelectorAll('.btn-expand')];
+    const searchInput=document.getElementById('spSearch');
+    const typeFilter=document.getElementById('typeFilter');
+    const bizFilter=document.getElementById('bizFilter');
+    const statusFilter=document.getElementById('statusFilter');
+    const pageSizeSelect=document.getElementById('pageSizeSelect');
+    const filterMeta=document.getElementById('filterMeta');
+    const paginationEl=document.getElementById('pagination');
+    const pageSummaryEl=document.getElementById('pageSummary');
+    const exportCsvBtn=document.getElementById('exportCsvBtn');
+    const exportJsonBtn=document.getElementById('exportJsonBtn');
+    const resetBtn=document.getElementById('resetFiltersBtn');
+    let currentPage=1;
+    let pageSize=parseInt(pageSizeSelect.value,10);
+
+    // Expand logic
+    expandButtons.forEach(btn=>{
+        btn.addEventListener('click', e=>{
+            e.stopPropagation();
+            const row=btn.closest('.sp-row');
+            const id=row.dataset.id;
+            const detail=document.querySelector(`.detail-row[data-detail="${id}"]`);
+            const expanded=btn.getAttribute('aria-expanded')==='true';
+            collapseOthers(expanded ? '' : id);
+            if(!expanded){
+                detail.classList.remove('d-none');
+                btn.classList.add('expanded');
+                btn.setAttribute('aria-expanded','true');
+            }else{
+                detail.classList.add('d-none');
+                btn.classList.remove('expanded');
+                btn.setAttribute('aria-expanded','false');
+            }
         });
     });
+    function collapseOthers(id){
+        detailRows.forEach(dr=>{
+            if(dr.dataset.detail!==id){
+                dr.classList.add('d-none');
+                const btn=dr.previousElementSibling?.querySelector('.btn-expand');
+                if(btn){
+                    btn.classList.remove('expanded');
+                    btn.setAttribute('aria-expanded','false');
+                }
+            }
+        });
+    }
+
+    // Filters
+    function matches(r){
+        const q=(searchInput.value||'').toLowerCase().trim();
+        const t=(typeFilter.value||'').toLowerCase();
+        const b=(bizFilter.value||'').toLowerCase();
+        const s=(statusFilter.value||'').toLowerCase();
+        const name=r.dataset.name;
+        const reg=r.dataset.reg;
+        const contact=r.dataset.contact;
+        const email=r.dataset.email;
+        const type=r.dataset.type;
+        const biz=r.dataset.biz;
+        const status=r.dataset.status;
+        const searchHit=!q || name.includes(q) || reg.includes(q) || contact.includes(q) || email.includes(q);
+        const typeHit=!t || type===t;
+        const bizHit=!b || biz===b;
+        const statusHit=!s || status===s;
+        return searchHit && typeHit && bizHit && statusHit;
+    }
+
+    function applyFilters(){
+        const visible=[];
+        rows.forEach(r=>{
+            const show=matches(r);
+            r.classList.toggle('d-none', !show);
+            const detail=r.nextElementSibling;
+            if(detail && detail.classList.contains('detail-row')) detail.classList.add('d-none');
+            if(show) visible.push(r);
+        });
+        filterMeta.textContent=visible.length===0 ? 'No matching providers.' : `Filtered: ${visible.length} provider${visible.length!==1?'s':''}`;
+        currentPage=1;
+        buildPagination(visible);
+        colorizeStatus();
+    }
+
+    function buildPagination(visibleRows){
+        pageSize=parseInt(pageSizeSelect.value,10);
+        if(pageSize===0){
+            visibleRows.forEach(r=>r.classList.remove('paged-hidden'));
+            paginationEl.innerHTML='';
+            pageSummaryEl.textContent=`${visibleRows.length} total (no pagination)`;
+            return;
+        }
+        const totalPages=Math.ceil(visibleRows.length/pageSize)||1;
+        if(currentPage>totalPages) currentPage=totalPages;
+        visibleRows.forEach((r,i)=>{
+            const inPage=i>=(currentPage-1)*pageSize && i<currentPage*pageSize;
+            r.classList.toggle('paged-hidden', !inPage);
+            const detail=r.nextElementSibling;
+            if(detail && detail.classList.contains('detail-row')) detail.classList.add('d-none');
+        });
+        paginationEl.innerHTML='';
+        function add(label,page,disabled=false,active=false){
+            const li=document.createElement('li');
+            li.className='page-item'+(disabled?' disabled':'')+(active?' active':'');
+            const btn=document.createElement('button');
+            btn.type='button'; btn.className='page-link'; btn.textContent=label;
+            btn.addEventListener('click',()=>{
+                if(!disabled && currentPage!==page){
+                    currentPage=page;
+                    buildPagination(visibleRows);
+                }
+            });
+            li.appendChild(btn); paginationEl.appendChild(li);
+        }
+        add('«',1,currentPage===1);
+        add('‹',currentPage-1,currentPage===1);
+        for(let p=1;p<=totalPages;p++){
+            if(totalPages>7){
+                if(p===1||p===totalPages||Math.abs(p-currentPage)<=2){
+                    add(String(p),p,false,p===currentPage);
+                } else if(p===2 && currentPage>4){
+                    const ell=document.createElement('li');
+                    ell.className='page-item disabled';
+                    ell.innerHTML='<span class="page-link">…</span>';
+                    paginationEl.appendChild(ell);
+                } else if(p===totalPages-1 && currentPage<totalPages-3){
+                    const ell=document.createElement('li');
+                    ell.className='page-item disabled';
+                    ell.innerHTML='<span class="page-link">…</span>';
+                    paginationEl.appendChild(ell);
+                }
+            } else {
+                add(String(p),p,false,p===currentPage);
+            }
+        }
+        add('›',currentPage+1,currentPage===totalPages);
+        add('»',totalPages,currentPage===totalPages);
+        const showing=Math.min(pageSize, visibleRows.length-(currentPage-1)*pageSize);
+        pageSummaryEl.textContent=`Page ${currentPage}/${totalPages} • Showing ${showing} of ${visibleRows.length}`;
+    }
+
+    [searchInput,typeFilter,bizFilter,statusFilter,pageSizeSelect].forEach(el=>{
+        el.addEventListener('input',applyFilters);
+        el.addEventListener('change',applyFilters);
+    });
+    resetBtn.addEventListener('click', ()=>{
+        searchInput.value='';
+        typeFilter.value='';
+        bizFilter.value='';
+        statusFilter.value='';
+        pageSizeSelect.value='10';
+        applyFilters();
+    });
+
+    // Status color chips
+    function colorizeStatus(){
+        document.querySelectorAll('.status-chip').forEach(chip=>{
+            const val=(chip.dataset.value||'').toLowerCase();
+            chip.className='status-chip';
+            if(val.includes('active')||val.includes('approved')) chip.classList.add('status-ok');
+            else if(val.includes('pending')) chip.classList.add('status-pending');
+            else if(val.includes('suspend')||val.includes('inactive')) chip.classList.add('status-fail');
+            else chip.classList.add('status-neutral');
+        });
+    }
+
+    // Status update (fetch)
+    const token = document.querySelector('#statusUpdateForm input[name="__RequestVerificationToken"]')?.value;
+    document.querySelectorAll('.status-dropdown').forEach(sel=>{
+        sel.addEventListener('change', async ()=>{
+            const id=sel.dataset.id;
+            const newStatus=sel.value;
+            try{
+                sel.disabled=true;
+                const resp=await fetch('/ServiceProvider/EditServiceProvider', {
+                    method:'POST',
+                    headers:{
+                        'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'
+                    },
+                    body:`__RequestVerificationToken=${encodeURIComponent(token||'')}&id=${encodeURIComponent(id)}&status=${encodeURIComponent(newStatus)}`
+                });
+                if(!resp.ok) throw new Error();
+                // update chip text
+                const chip=sel.parentElement.querySelector('.status-chip');
+                if(chip){
+                    chip.textContent=newStatus;
+                    chip.dataset.value=newStatus;
+                }
+                colorizeStatus();
+                toast('Status updated & notification queued.');
+            }catch{
+                toast('Update failed.', true);
+            }finally{
+                sel.disabled=false;
+            }
+        });
+    });
+
+    // Export
+    function getFiltered(){
+        return rows.filter(r=>!r.classList.contains('d-none')).map(r=>({
+            id:r.dataset.id,
+            name:r.dataset.name,
+            type:r.dataset.type,
+            business:r.dataset.biz,
+            status:r.dataset.status,
+            registration:r.dataset.reg,
+            contact:r.dataset.contact,
+            email:r.dataset.email
+        }));
+    }
+    function download(blob, filename){
+        const url=URL.createObjectURL(blob);
+        const a=document.createElement('a');
+        a.href=url; a.download=filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+    }
+    exportJsonBtn.addEventListener('click',()=>{
+        const data=getFiltered();
+        const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+        download(blob,'service_providers.json');
+    });
+    exportCsvBtn.addEventListener('click',()=>{
+        const data=getFiltered();
+        if(!data.length) return;
+        const header=Object.keys(data[0]).join(',');
+        const lines=data.map(d=>Object.values(d).map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(','));
+        const blob=new Blob([header+'\r\n'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+        download(blob,'service_providers.csv');
+    });
+
+    // Quick view action
+    document.querySelectorAll('.view-quick').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+            const id=btn.dataset.id;
+            collapseOthers(id);
+            const detail=document.querySelector(`.detail-row[data-detail="${id}"]`);
+            if(detail.classList.contains('d-none')){
+                detail.classList.remove('d-none');
+                const exp=detail.previousElementSibling.querySelector('.btn-expand');
+                if(exp){
+                    exp.classList.add('expanded');
+                    exp.setAttribute('aria-expanded','true');
+                }
+            }
+            detail.scrollIntoView({behavior:'smooth', block:'center'});
+        });
+    });
+
+    // Simple toast
+    function toast(msg, error){
+        let box=document.getElementById('spToast');
+        if(!box){
+            box=document.createElement('div');
+            box.id='spToast';
+            document.body.appendChild(box);
+        }
+        box.textContent=msg;
+        box.className='sp-toast '+(error?'error':'ok');
+        box.style.opacity='1';
+        setTimeout(()=>{ box.style.opacity='0'; },2500);
+    }
+
+    applyFilters();
+})();
 </script>
+
+<style>
+.sp-table-wrapper { background:linear-gradient(135deg,#f5f7fa 0%,#eef1f5 55%,#e8edf3 100%); padding: .5rem; border-radius:.75rem; }
+.sp-table thead th { font-size:.65rem; letter-spacing:.12em; text-transform:uppercase; font-weight:600; }
+.sp-row { cursor:pointer; }
+.sp-row:hover { background:#fafafa; }
+.expand-cell { text-align:center; }
+.btn-expand { background:#fff; border:1px solid #ddd; width:28px; height:28px; display:flex; align-items:center; justify-content:center; border-radius:50%; transition:.25s; position:relative; }
+.btn-expand .chevron { width:12px; height:12px; position:relative; }
+.btn-expand .chevron::before, .btn-expand .chevron::after {
+    content:''; position:absolute; width:9px; height:2px; background:#333; top:50%; left:50%; transform-origin:center;
+}
+.btn-expand .chevron::before { transform:translate(-50%,-50%) rotate(45deg); }
+.btn-expand .chevron::after { transform:translate(-50%,-50%) rotate(-45deg); }
+.btn-expand.expanded { background:#000; }
+.btn-expand.expanded .chevron::before,
+.btn-expand.expanded .chevron::after { background:#fff; }
+.btn-expand.expanded .chevron::before { transform:translate(-50%,-50%) rotate(-45deg); }
+.btn-expand.expanded .chevron::after { transform:translate(-50%,-50%) rotate(45deg); }
+.detail-row { background:#f9fafc; }
+.detail-panel { background:#fff; border:1px solid #e1e4e8; border-radius:.65rem; padding:.85rem .95rem; box-shadow:inset 0 0 0 .5rem rgba(0,0,0,.015); }
+.detail-block { font-size:.7rem; }
+.detail-label { font-size:.55rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#555; }
+.detail-value { font-size:.75rem; font-weight:500; }
+.status-chip {
+    display:inline-block; padding:.3rem .55rem; font-size:.55rem;
+    border-radius:.5rem; font-weight:600; letter-spacing:.05em;
+    background:#eceff3; color:#222;
+}
+.status-chip.status-ok { background:#dcfce7; color:#065f46; }
+.status-chip.status-pending { background:#fef9c3; color:#854d0e; }
+.status-chip.status-fail { background:#fee2e2; color:#991b1b; }
+.status-chip.status-neutral { background:#e5e7eb; color:#374151; }
+.form-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; }
+.form-control, .form-select { border:1px solid #d1d5db; font-size:.75rem; }
+.form-control:focus, .form-select:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+.pagination-bar { background:#fff; }
+.paged-hidden { display:none !important; }
+.empty-state { max-width:420px; margin:0 auto; }
+.sp-toast {
+    position:fixed; bottom:1.25rem; right:1.25rem;
+    background:#111; color:#fff; padding:.65rem .9rem;
+    border-radius:.55rem; font-size:.7rem; box-shadow:0 .35rem .9rem rgba(0,0,0,.25);
+    transition:opacity .4s ease;
+    z-index:9999;
+}
+.sp-toast.ok { background:#111; }
+.sp-toast.error { background:#991b1b; }
+@@media (max-width: 768px){
+    .sp-table thead { display:none; }
+    .sp-table tbody tr.sp-row,
+    .sp-table tbody tr.detail-row { display:block; }
+    .sp-row td, .detail-row td { display:block; padding:.5rem .75rem; }
+    .expand-cell { text-align:right; }
+}
+</style>
 
 

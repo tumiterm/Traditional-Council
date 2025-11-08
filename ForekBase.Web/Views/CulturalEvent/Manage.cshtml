@@ -1,285 +1,577 @@
 ﻿@model ForekBase.Web.ViewModels.ManageSelectViewModel
 @using ForekBase.Domain.Entities.Enums
 
-<div class="container-fluid py-2">
-    <div class="row">
-        <div class="col-12">
-            <div class="card my-4">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">Manage Village Cultural Events</h6>
-                    </div>
-                </div>
-                <div class="card-body px-3 pb-4 m-3">
-                    <div class="container mt-3">
-                        <div class="row g-4">
-                            <!-- Card 1 -->
-                            <div class="col-6 col-md-3">
-                                <div class="d-flex justify-content-between align-items-center p-3 rounded-3 bg-light shadow-sm border">
-                                    <div class="d-flex align-items-center">
-                                        <i class="fas fa-calendar fa-lg text-success me-3"></i>
-                                        <div>
-                                            <div class="fw-semibold text-muted small">Add Event</div>
-                                        </div>
-                                    </div>
-                                    <button class="btn btn-sm btn-outline-success rounded-pill" data-bs-toggle="modal" data-bs-target="#addEventModal">
-                                        <i class="fas fa-plus-circle me-1"></i> Add
-                                    </button>
-                                </div>
-                            </div>
+@{
+    ViewData["Title"] = "Village Cultural Events";
+    // Optionally expose counts via ViewBag (EventsCount, UpcomingCount, DraftCount, RemindersSent)
+    var eventsCount = ViewBag.EventsCount ?? "--";
+    var upcomingCount = ViewBag.UpcomingCount ?? "--";
+    var draftCount = ViewBag.DraftCount ?? "--";
+    var remindersSent = ViewBag.RemindersSent ?? "--";
+}
 
-                            <!-- Card 2 -->
-                            <div class="col-6 col-md-3">
-                                <div class="d-flex justify-content-between align-items-center p-3 rounded-3 bg-light shadow-sm border">
-                                    <div class="d-flex align-items-center">
-                                        <i class="fas fa-clock fa-lg text-danger me-3"></i>
-                                        <div>
-                                            <div class="fw-semibold text-muted small">Schedule</div>
-                                        </div>
-                                    </div>
-                                    <button class="btn btn-sm btn-danger rounded-pill" data-bs-toggle="modal" data-bs-target="#circInitiate">
-                                        <i class="fas fa-cog me-1"></i> Schedule
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Card 3 -->
-                            <div class="col-6 col-md-3">
-                                <div class="d-flex justify-content-between align-items-center p-3 rounded-3 bg-light shadow-sm border">
-                                    <div class="d-flex align-items-center">
-                                        <i class="fas fa-list fa-lg text-warning me-3"></i>
-                                        <div>
-                                            <div class="fw-semibold text-muted small">View Events</div>
-                                        </div>
-                                    </div>
-                                    <a class="btn btn-sm btn-outline-warning rounded-pill" asp-action="CulturalEvents" asp-controller="CulturalEvent">
-                                        <i class="fas fa-eye me-1"></i> View
-                                    </a>
-                                </div>
-                            </div>
-
-                            <!-- Card 4 -->
-                            <div class="col-6 col-md-3">
-                                <div class="d-flex justify-content-between align-items-center p-3 rounded-3 bg-light shadow-sm border">
-                                    <div class="d-flex align-items-center">
-                                        <i class="far fa-bell fa-lg text-secondary me-3"></i>
-                                        <div>
-                                            <div class="fw-semibold text-muted small">Reminders</div>
-                                        </div>
-                                    </div>
-                                    <button class="btn btn-sm btn-dark rounded-pill">
-                                        <i class="fas fa-paper-plane me-1 text-white"></i> Send
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Description Section -->
-                    <div class="container mt-5">
-                        <div class="p-4 bg-white border rounded-3 shadow-sm">
-                            <h5 class="mb-2 fw-bold">Cultural Events Management Functionality</h5>
-                            <p class="mb-0 text-muted">
-                                This module empowers communities to <strong>register and manage initiation schools</strong>, monitor <strong>initiates</strong>, and uphold cultural practices.
-                                Admins can validate permits, approve or suspend schools, and oversee each initiate’s full journey — from enrollment to completion.
-                            </p>
-                        </div>
-                    </div>
-                </div>
+<section class="ce-wrapper container-fluid py-4">
+    <!-- HERO -->
+    <div class="card border-0 shadow-sm ce-hero mb-4">
+        <div class="hero-overlay"></div>
+        <div class="card-body p-4 p-lg-5 d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h5 fw-semibold text-white mb-2">
+                    <i class="fa-solid fa-calendar-days me-2"></i> Cultural Events Console
+                </h1>
+                <p class="small text-white-50 mb-0">
+                    Register, schedule and communicate ceremonial & heritage activities. Track audience targeting, significance and lifecycle.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#addEventModal">
+                    <i class="fa-solid fa-plus me-1"></i> New Event
+                </button>
+                <a asp-action="CulturalEvents" asp-controller="CulturalEvent" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-list me-1"></i> View Events
+                </a>
+                <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#reminderModal">
+                    <i class="fa-solid fa-bell me-1"></i> Reminders
+                </button>
             </div>
         </div>
     </div>
-</div>
 
-<div class="modal fade" id="addEventModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5>Add New Cultural Event</h5>
-            </div>
-            <form asp-action="AddCulturalEvent" asp-controller="CulturalEvent">
-                <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select id="headsmanDropdown" class="form-control" name="HeadsmanId" asp-items="Model.Headsmen">
-                                    <option value="">-- Select Organiser --</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select id="villageDropdown" class="form-control" name="VillageId">
-                                    <option value="">Select Village</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select id="municipalityDropdown" class="form-control">
-                                    <option value="">Select Municipality</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select id="wardDropdown" class="form-control" name="WardId">
-                                    <option value="">Select Ward</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Event Name</label>
-                                <input name="Name" type="text" autocomplete="off" class="form-control">
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select name="CeremonyType" required class="form-control" asp-items="Html.GetEnumSelectList<eCulturalCeremonyType>()">
-                                    <option selected="selected" value="">Select Ceremony Type</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select name="TribeName" required class="form-control" asp-items="Html.GetEnumSelectList<eTribes>()">
-                                    <option selected="selected" value="">Applicable Tribe</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select name="Audience" required class="form-control" asp-items="Html.GetEnumSelectList<eTargetAudience>()">
-                                    <option selected="selected" value="">Select Target Audience</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select name="Significance" required class="form-control" asp-items="Html.GetEnumSelectList<eCulturalSignificance>()">
-                                    <option selected="selected" value="">Select Cultural Significance</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Resource Link</label>
-                                <input name="ResourceLink" type="text" autocomplete="off" class="form-control">
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="input-group input-group-static mb-3">
-                                <label>Start Date</label>
-                                <input name="StartDate" type="date" class="form-control">
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="input-group input-group-static mb-3">
-                                <label>End Date</label>
-                                <input name="EndDate" type="date" class="form-control">
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="form-check form-switch mb-3">
-                                <input class="form-check-input" type="checkbox" name="NotifyParticipants" style="background-color:red" />
-                                <label class="form-check-label">Notify Participants?</label>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-check form-switch mb-3">
-                                <input class="form-check-input" type="checkbox" name="RequiresAttendanceTracking" style="background-color:red" />
-                                <label class="form-check-label">Requires Attendance Tracking?</label>
-                            </div>
-                        </div>
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline">
-                                <div class="input-group input-group-outline mb-3">
-                                    @*                                     <label class="form-label">About Village</label>
-                                    *@                                    <textarea name="Notes" type="text" class="form-control" placeholder="Add notes here..." style="text-wrap:normal" type="text"></textarea>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    @*                                     <label class="form-label">About Village</label>
-                                    *@                                    <textarea name="Description" type="text" class="form-control" placeholder="Add description here..." style="text-wrap:normal" type="text"></textarea>
-                                </div>
-                            </div>
-                        </div>
-
+    <!-- METRICS / MODULE GRID -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="metric-tile">
+                <div class="icon bg-primary"><i class="fa-solid fa-calendar-check"></i></div>
+                <div class="data">
+                    <div class="label">Events</div>
+                    <div class="value">@eventsCount</div>
+                    <div class="sub">
+                        <a asp-action="CulturalEvents" class="btn btn-xs btn-outline-primary">Browse</a>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
-                    <button type="submit" class="btn bg-gradient-primary">Save changes</button>
+                <div class="accent"></div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="metric-tile">
+                <div class="icon bg-success"><i class="fa-solid fa-hourglass-half"></i></div>
+                <div class="data">
+                    <div class="label">Upcoming</div>
+                    <div class="value">@upcomingCount</div>
+                    <div class="sub">
+                        <button class="btn btn-xs btn-outline-success" data-bs-toggle="modal" data-bs-target="#addEventModal">Add</button>
+                    </div>
+                </div>
+                <div class="accent bg-success"></div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="metric-tile">
+                <div class="icon bg-warning"><i class="fa-solid fa-file-pen"></i></div>
+                <div class="data">
+                    <div class="label">Drafts</div>
+                    <div class="value">@draftCount</div>
+                    <div class="sub">
+                        <button class="btn btn-xs btn-outline-warning" data-bs-toggle="modal" data-bs-target="#addEventModal">Resume</button>
+                    </div>
+                </div>
+                <div class="accent bg-warning"></div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="metric-tile">
+                <div class="icon bg-danger"><i class="fa-solid fa-paper-plane"></i></div>
+                <div class="data">
+                    <div class="label">Reminders Sent</div>
+                    <div class="value">@remindersSent</div>
+                    <div class="sub">
+                        <button class="btn btn-xs btn-outline-danger" data-bs-toggle="modal" data-bs-target="#reminderModal">Send</button>
+                    </div>
+                </div>
+                <div class="accent bg-danger"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- OVERVIEW -->
+    <div class="card border-0 shadow-sm mb-5">
+        <div class="card-body p-4">
+            <h2 class="h6 fw-bold text-uppercase mb-3"><i class="fa-solid fa-circle-info me-1"></i> Module Overview</h2>
+            <p class="small text-muted mb-2">
+                Cultural events capture community heritage practices: ceremonies, gatherings and educational cultural observances.
+                Each event defines organiser (Headsman), location (Village → Municipality → Ward), audience & significance classification.
+            </p>
+            <ul class="small text-muted mb-0 ps-3">
+                <li>Dependent location chain auto-populates (Headsman → Villages → Municipality → Wards).</li>
+                <li>Date range validation with duration summary for schedule clarity.</li>
+                <li>Optional participant notification & attendance tracking flags for engagement metrics.</li>
+                <li>Semantic classification (Ceremony Type, Tribe & Cultural Significance) enables reporting segmentation.</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- ADD EVENT MODAL -->
+    <div class="modal fade" id="addEventModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <form id="eventForm" asp-action="AddCulturalEvent" asp-controller="CulturalEvent" method="post" class="modal-content needs-validation" novalidate>
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold">
+                        <i class="fa-solid fa-calendar-plus me-2 text-primary"></i> Add Cultural Event
+                    </h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="formProgress" class="progress mb-3" style="height:6px;">
+                        <div class="progress-bar bg-dark" role="progressbar" style="width:0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                    </div>
+
+                    <!-- Tabs -->
+                    <ul class="nav nav-tabs small" id="evtTabs" role="tablist">
+                        <li class="nav-item">
+                            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-context" type="button" role="tab">
+                                <i class="fa fa-sitemap me-1"></i> Context
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-classification" type="button" role="tab">
+                                <i class="fa fa-layer-group me-1"></i> Classification
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-flags" type="button" role="tab">
+                                <i class="fa fa-flag me-1"></i> Flags
+                            </button>
+                        </li>
+                        <li class="nav-item ms-auto">
+                            <button type="button" id="saveDraftBtn" class="btn btn-outline-dark btn-sm me-1">
+                                <i class="fa-solid fa-save me-1"></i> Draft
+                            </button>
+                            <button type="button" id="clearDraftBtn" class="btn btn-outline-secondary btn-sm">
+                                <i class="fa-solid fa-trash me-1"></i> Clear
+                            </button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content pt-3">
+                        <!-- CONTEXT -->
+                        <div class="tab-pane fade show active" id="tab-context">
+                            <div class="row g-3">
+                                <div class="col-md-12">
+                                    <label class="form-label small fw-semibold text-uppercase">Organiser (Headsman)</label>
+                                    <select id="headsmanDropdown" name="HeadsmanId" class="form-select form-select-sm" asp-items="Model.Headsmen">
+                                        <option value="">-- Select Organiser --</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Village</label>
+                                    <select id="villageDropdown" name="VillageId" class="form-select form-select-sm">
+                                        <option value="">Select Village</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Municipality</label>
+                                    <select id="municipalityDropdown" class="form-select form-select-sm">
+                                        <option value="">Select Village first</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Ward</label>
+                                    <select id="wardDropdown" name="WardId" class="form-select form-select-sm">
+                                        <option value="">Select Municipality first</option>
+                                    </select>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Event Name</label>
+                                    <input name="Name" class="form-control form-control-sm" required />
+                                    <div class="invalid-feedback">Name required</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Start Date</label>
+                                    <input name="StartDate" id="startDateField" type="date" class="form-control form-control-sm" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">End Date</label>
+                                    <input name="EndDate" id="endDateField" type="date" class="form-control form-control-sm" />
+                                    <div id="durationHint" class="form-text tiny text-muted"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- CLASSIFICATION -->
+                        <div class="tab-pane fade" id="tab-classification">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Ceremony Type</label>
+                                    <select name="CeremonyType" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eCulturalCeremonyType>()">
+                                        <option value="">Select Ceremony Type</option>
+                                    </select>
+                                    <div class="invalid-feedback">Required</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Tribe</label>
+                                    <select name="TribeName" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eTribes>()">
+                                        <option value="">Applicable Tribe</option>
+                                    </select>
+                                    <div class="invalid-feedback">Required</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Audience</label>
+                                    <select name="Audience" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eTargetAudience>()">
+                                        <option value="">Target Audience</option>
+                                    </select>
+                                    <div class="invalid-feedback">Required</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Significance</label>
+                                    <select name="Significance" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eCulturalSignificance>()">
+                                        <option value="">Cultural Significance</option>
+                                    </select>
+                                    <div class="invalid-feedback">Required</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Resource Link</label>
+                                    <input name="ResourceLink" class="form-control form-control-sm" placeholder="External info / media URL" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- FLAGS -->
+                        <div class="tab-pane fade" id="tab-flags">
+                            <div class="row g-3">
+                                <div class="col-md-3">
+                                    <div class="form-check form-switch mt-4">
+                                        <input class="form-check-input" type="checkbox" name="NotifyParticipants" id="notifySwitch" />
+                                        <label class="form-check-label small" for="notifySwitch">Notify Participants</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="form-check form-switch mt-4">
+                                        <input class="form-check-input" type="checkbox" name="RequiresAttendanceTracking" id="attendanceSwitch" />
+                                        <label class="form-check-label small" for="attendanceSwitch">Attendance Tracking</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-12">
+                                    <label class="form-label small fw-semibold text-uppercase">Notes</label>
+                                    <textarea name="Notes" id="notesField" rows="2" maxlength="600" class="form-control form-control-sm" placeholder="Operational / logistical notes..."></textarea>
+                                    <div class="d-flex justify-content-between">
+                                        <small class="text-muted tiny">Max 600 chars</small>
+                                        <small id="notesCount" class="text-muted tiny">0 / 600</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-12">
+                                    <label class="form-label small fw-semibold text-uppercase">Description</label>
+                                    <textarea name="Description" id="descField" rows="3" maxlength="1000" class="form-control form-control-sm" placeholder="Cultural narrative, purpose, traditions..."></textarea>
+                                    <div class="d-flex justify-content-between">
+                                        <small class="text-muted tiny">Max 1000 chars</small>
+                                        <small id="descCount" class="text-muted tiny">0 / 1000</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-12" id="notifyAlert" class="d-none">
+                                    <div class="alert alert-warning small mb-0">
+                                        <i class="fa-solid fa-bell me-1"></i> Notifications will queue after successful save.
+                                    </div>
+                                </div>
+                                <div class="col-md-12" id="attendanceAlert" class="d-none">
+                                    <div class="alert alert-info small mb-0">
+                                        <i class="fa-solid fa-users-viewfinder me-1"></i> Attendance tracking activated for this event.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SUMMARY -->
+                    <div class="mt-4">
+                        <div id="liveSummary" class="summary-panel border rounded small p-3">
+                            <em class="text-muted">Summary builds as required fields are completed.</em>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                        <i class="fa-solid fa-xmark me-1"></i> Close
+                    </button>
+                    <button type="submit" class="btn btn-dark btn-sm">
+                        <i class="fa-solid fa-floppy-disk me-1"></i> Save Event
+                    </button>
                 </div>
             </form>
         </div>
     </div>
-</div>
+
+    <!-- REMINDER MODAL PLACEHOLDER -->
+    <div class="modal fade" id="reminderModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-bell me-2 text-danger"></i> Send Reminders</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body small">
+                    Placeholder – implement audience selection & batch notification dispatch.
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                    <button class="btn btn-dark btn-sm" disabled><i class="fa-solid fa-paper-plane me-1"></i> Send</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="text-center small text-muted py-3">&copy; @DateTime.UtcNow.Year Cultural Events Management</footer>
+</section>
+
 <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
 <script>
-    $(document).ready(function () {
+(function(){
+    const form = document.getElementById('eventForm');
+    const progressBar = document.querySelector('#formProgress .progress-bar');
+    const headsman = document.getElementById('headsmanDropdown');
+    const village = document.getElementById('villageDropdown');
+    const municipality = document.getElementById('municipalityDropdown');
+    const ward = document.getElementById('wardDropdown');
+    const startDate = document.getElementById('startDateField');
+    const endDate = document.getElementById('endDateField');
+    const durationHint = document.getElementById('durationHint');
+    const notesField = document.getElementById('notesField');
+    const descField = document.getElementById('descField');
+    const notesCount = document.getElementById('notesCount');
+    const descCount = document.getElementById('descCount');
+    const notifySwitch = document.getElementById('notifySwitch');
+    const attendanceSwitch = document.getElementById('attendanceSwitch');
+    const notifyAlert = document.getElementById('notifyAlert');
+    const attendanceAlert = document.getElementById('attendanceAlert');
+    const liveSummary = document.getElementById('liveSummary');
+    const draftKey = 'culturalEventDraft_v1';
 
-        $('#headsmanDropdown').change(function () {
-            var headsmanId = $(this).val();
+    const requiredSelectors = [
+        'input[name="Name"]',
+        'select[name="CeremonyType"]',
+        'select[name="TribeName"]',
+        'select[name="Audience"]',
+        'select[name="Significance"]'
+    ];
 
-            $('#villageDropdown').empty().append('<option>Loading villages...</option>');
-            $('#municipalityDropdown').empty().append('<option>Select Village first</option>');
-            $('#wardDropdown').empty().append('<option>Select Municipality first</option>');
-
-            if (headsmanId) {
-                $.get('/Village/GetVillagesByHeadsman', { headsmanId: headsmanId}, function (villages) {
-                    $('#villageDropdown').empty().append('<option value="">Select Village</option>');
-                    $.each(villages, function (i, v) {
-                        $('#villageDropdown').append($('<option>').val(v.id).text(v.name));
-                    });
-                });
-            }
+    function updateProgress(){
+        let filled=0;
+        requiredSelectors.forEach(sel=>{
+            const el=form.querySelector(sel);
+            if(el && el.value.trim()) filled++;
         });
+        const pct=Math.round((filled / requiredSelectors.length)*100);
+        progressBar.style.width=pct+'%';
+        progressBar.setAttribute('aria-valuenow',pct);
+    }
 
-        $('#villageDropdown').change(function () {
-            var villageId = $(this).val();
-
-            $('#municipalityDropdown').empty().append('<option>Loading municipality...</option>');
-            $('#wardDropdown').empty().append('<option>Select Municipality first</option>');
-
-            if (villageId) {
-                $.get('/Municipality/GetMunicipalityByVillage', { villageId: villageId }, function (municipality) {
-                    $('#municipalityDropdown').empty().append('<option value="">Select Municipality</option>');
-                    $('#municipalityDropdown').append($('<option>').val(municipality.id).text(municipality.name));
-                });
+    function updateDuration(){
+        durationHint.textContent='';
+        if(startDate.value && endDate.value){
+            const s=new Date(startDate.value);
+            const e=new Date(endDate.value);
+            if(e>=s){
+                const days=Math.round((e-s)/86400000)+1;
+                durationHint.textContent=`Duration: ${days} day(s)`;
+            } else {
+                durationHint.textContent='End precedes start date.';
             }
+        }
+    }
+
+    function updateCounters(){
+        if(notesField) notesCount.textContent = notesField.value.length + ' / 600';
+        if(descField) descCount.textContent = descField.value.length + ' / 1000';
+    }
+
+    function toggleAlerts(){
+        notifyAlert.classList.toggle('d-none', !notifySwitch.checked);
+        attendanceAlert.classList.toggle('d-none', !attendanceSwitch.checked);
+    }
+
+    function escapeHtml(str){
+        return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+
+    function buildSummary(){
+        const name=form.querySelector('input[name="Name"]')?.value.trim();
+        const ceremony=form.querySelector('select[name="CeremonyType"]');
+        const tribe=form.querySelector('select[name="TribeName"]');
+        const audience=form.querySelector('select[name="Audience"]');
+        const significance=form.querySelector('select[name="Significance"]');
+        const resource=form.querySelector('input[name="ResourceLink"]')?.value.trim();
+        const start=startDate.value;
+        const end=endDate.value;
+        const parts=[];
+        if(name) parts.push(`<div><strong>Name:</strong> ${escapeHtml(name)}</div>`);
+        if(start || end) parts.push(`<div><strong>Range:</strong> ${escapeHtml(start||'—')} → ${escapeHtml(end||'—')}</div>`);
+        if(ceremony?.value) parts.push(`<div><strong>Ceremony:</strong> ${escapeHtml(ceremony.options[ceremony.selectedIndex].text)}</div>`);
+        if(tribe?.value) parts.push(`<div><strong>Tribe:</strong> ${escapeHtml(tribe.options[tribe.selectedIndex].text)}</div>`);
+        if(audience?.value) parts.push(`<div><strong>Audience:</strong> ${escapeHtml(audience.options[audience.selectedIndex].text)}</div>`);
+        if(significance?.value) parts.push(`<div><strong>Significance:</strong> ${escapeHtml(significance.options[significance.selectedIndex].text)}</div>`);
+        if(resource) parts.push(`<div><strong>Resource:</strong> ${escapeHtml(resource)}</div>`);
+        parts.push(`<div><strong>Notify:</strong> ${notifySwitch.checked?'Yes':'No'} | <strong>Attendance:</strong> ${attendanceSwitch.checked?'Yes':'No'}</div>`);
+        liveSummary.innerHTML = parts.length ? parts.join('') : '<em class="text-muted">Summary builds as required fields are completed.</em>';
+    }
+
+    // Draft persistence
+    document.getElementById('saveDraftBtn').addEventListener('click',()=>{
+        const data={};
+        form.querySelectorAll('input[name],select[name],textarea[name]').forEach(el=>{
+            if(el.type==='checkbox') data[el.name]=el.checked?'true':'false';
+            else data[el.name]=el.value;
         });
+        localStorage.setItem(draftKey, JSON.stringify(data));
+        alert('Draft saved locally.');
+    });
+    document.getElementById('clearDraftBtn').addEventListener('click',()=>{
+        localStorage.removeItem(draftKey);
+        alert('Draft cleared.');
+    });
+    (function restoreDraft(){
+        const raw=localStorage.getItem(draftKey);
+        if(!raw) return;
+        try{
+            const data=JSON.parse(raw);
+            Object.keys(data).forEach(k=>{
+                const el=form.querySelector(`[name="${CSS.escape(k)}"]`);
+                if(el){
+                    if(el.type==='checkbox') el.checked=data[k]==='true';
+                    else el.value=data[k];
+                }
+            });
+            toggleAlerts();
+            updateCounters();
+            updateProgress();
+            updateDuration();
+            buildSummary();
+        }catch{}
+    })();
 
-        $('#municipalityDropdown').change(function () {
-            var municipalityId = $(this).val();
-
-            $('#wardDropdown').empty().append('<option>Loading wards...</option>');
-
-            if (municipalityId) {
-                $.get('/Ward/GetWardByMunicipality', { municipalityId: municipalityId }, function (wards) {
-                    $('#wardDropdown').empty().append('<option value="">Select Ward</option>');
-                    $.each(wards, function (i, w) {
-                        $('#wardDropdown').append($('<option>').val(w.id).text(w.description));
-                    });
+    // Dependent dropdowns (jQuery kept for consistency)
+    $('#headsmanDropdown').change(function () {
+        const headsmanId = $(this).val();
+        $('#villageDropdown').empty().append('<option>Loading villages...</option>');
+        $('#municipalityDropdown').empty().append('<option>Select Village first</option>');
+        $('#wardDropdown').empty().append('<option>Select Municipality first</option>');
+        if (headsmanId) {
+            $.get('/Village/GetVillagesByHeadsman', { headsmanId }, function (villages) {
+                $('#villageDropdown').empty().append('<option value="">Select Village</option>');
+                $.each(villages, function (i, v) {
+                    $('#villageDropdown').append($('<option>').val(v.id).text(v.name));
                 });
-            }
-        });
+            });
+        }
     });
 
+    $('#villageDropdown').change(function () {
+        const villageId = $(this).val();
+        $('#municipalityDropdown').empty().append('<option>Loading municipality...</option>');
+        $('#wardDropdown').empty().append('<option>Select Municipality first</option>');
+        if (villageId) {
+            $.get('/Municipality/GetMunicipalityByVillage', { villageId }, function (municipality) {
+                $('#municipalityDropdown').empty().append('<option value="">Select Municipality</option>');
+                $('#municipalityDropdown').append($('<option>').val(municipality.id).text(municipality.name));
+            });
+        }
+    });
+
+    $('#municipalityDropdown').change(function () {
+        const municipalityId = $(this).val();
+        $('#wardDropdown').empty().append('<option>Loading wards...</option>');
+        if (municipalityId) {
+            $.get('/Ward/GetWardByMunicipality', { municipalityId }, function (wards) {
+                $('#wardDropdown').empty().append('<option value="">Select Ward</option>');
+                $.each(wards, function (i, w) {
+                    $('#wardDropdown').append($('<option>').val(w.id).text(w.description));
+                });
+            });
+        }
+    });
+
+    // Events
+    form.addEventListener('input',()=>{
+        updateCounters();
+        updateProgress();
+        updateDuration();
+        toggleAlerts();
+        buildSummary();
+    });
+    form.addEventListener('change',()=>{
+        updateProgress();
+        updateDuration();
+        toggleAlerts();
+        buildSummary();
+    });
+
+    // Validation
+    form.addEventListener('submit',e=>{
+        if(!form.checkValidity()){
+            e.preventDefault(); e.stopPropagation();
+        }
+        form.classList.add('was-validated');
+    });
+
+    // Initial
+    updateProgress();
+})();
 </script>
+
+<style>
+.ce-wrapper { background:linear-gradient(135deg,#f5f7fa 0%,#eef1f5 55%,#e8edf3 100%); min-height:100vh; }
+.ce-hero { background:#12161f; color:#fff; border-radius:1rem; position:relative; overflow:hidden; }
+.ce-hero .hero-overlay { position:absolute; inset:0;
+    background:
+        radial-gradient(circle at 18% 22%, rgba(255,255,255,.08),transparent 60%),
+        radial-gradient(circle at 82% 70%, rgba(255,255,255,.05),transparent 65%);
+    pointer-events:none;
+}
+
+/* Metrics */
+.metric-tile {
+    display:flex; gap:.85rem; background:#fff; border:1px solid #e2e5e9;
+    border-radius:.95rem; padding:.85rem .95rem; position:relative;
+    box-shadow:0 .35rem 1rem rgba(0,0,0,.07); min-height:118px;
+}
+.metric-tile .icon {
+    width:56px; height:56px; border-radius:1.05rem;
+    display:flex; align-items:center; justify-content:center; font-size:1.4rem;
+    color:#fff; box-shadow:0 .35rem .95rem rgba(0,0,0,.25);
+}
+.metric-tile .data { flex:1; display:flex; flex-direction:column; }
+.metric-tile .label { font-size:.6rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#555; }
+.metric-tile .value { font-size:1.55rem; font-weight:600; line-height:1.1; }
+.metric-tile .sub { font-size:.55rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; color:#777; margin-top:auto; display:flex; gap:.35rem; }
+.metric-tile .btn-xs { font-size:.55rem; padding:.2rem .5rem; line-height:1; }
+.metric-tile .accent { position:absolute; left:0; bottom:0; width:100%; height:4px; background:#000; }
+
+.nav-tabs .nav-link { font-size:.62rem; letter-spacing:.1em; font-weight:600; text-transform:uppercase; }
+.nav-tabs .nav-link.active { background:#000; color:#fff; }
+
+.form-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; }
+.form-select, .form-control { border:1px solid #d1d5db; font-size:.75rem; }
+.form-select:focus, .form-control:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+
+.progress-bar { transition:width .4s ease; }
+.summary-panel { background:#fafbfc; border:1px solid #e1e4e8; border-radius:.65rem; min-height:130px; }
+
+.invalid-feedback { font-size:.55rem; }
+.tiny { font-size:.55rem !important; }
+
+.btn-dark { background:#000; border:0; }
+.btn-dark:hover { background:#222; }
+.btn-outline-dark { border-color:#000; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.btn-outline-light { border-color:#fff; color:#fff; }
+.btn-outline-light:hover { background:#fff; color:#000; }
+
+@@media (max-width: 992px){
+    .metric-tile { min-height:110px; }
+}
+@@media (max-width: 576px){
+    .metric-tile { padding:.7rem; }
+    .metric-tile .value { font-size:1.35rem; }
+    .nav-tabs .nav-link { font-size:.55rem; }
+}
+</style>

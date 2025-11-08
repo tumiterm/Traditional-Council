@@ -1,138 +1,450 @@
 ﻿@using ForekBase.Domain.Entities.Enums
 @model ForekBase.Domain.Entities.ViewModels.PaymentViewModel
-@using ForekBase.Application.Common.Utility;
+@using ForekBase.Application.Common.Utility
 
-<div class="container-fluid py-2">
-    <div class="row">
-        <div class="col-12">
-            <div class="card my-4">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">Make Levy Payment</h6>
-                    </div>
-                </div>
-                <div class="card-body px-0 pb-2 m-2">
-                    <form role="form" asp-action="ActionPayment" method="post">
-                        <div class="row">
+@{
+    ViewData["Title"] = "Levy Payment";
+    // Expect ViewBag.CommunityMemberId as SelectList (value = memberId, text = "Full Name (ID)")
+}
 
-                            <!-- Payment Method FIRST -->
-                            <div class="col-md-6">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label"></label>
-                                    <select asp-for="PaymentMethod" required class="form-control Type" id="payment-method" asp-items="Html.GetEnumSelectList<ePaymentType>()">
-                                        <option selected="selected" value="">Select Payment Method</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <!-- Community Member -->
-                            <div class="col-md-6">
-                                <div class="input-group input-group-outline mb-3">
-                                    <select id="CommunityMemberId" name="CommunityMemberId" class="form-control">
-                                        <option value="">-- Select Member --</option>
-                                        @foreach (var item in ViewBag.CommunityMemberId as SelectList)
-                                        {
-                                            <option value="@item.Value">@item.Text</option>
-                                        }
-                                    </select>
-                                </div>
-                            </div>
-
-                            <!-- Levy -->
-                            <div class="col-md-6">
-                                <div class="input-group input-group-outline mb-3">
-                                    <select id="CommunityMemberLevyId" name="CommunityMemberLevyId" class="form-control">
-                                        <option value="">-- Select Levy --</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <!-- Amount -->
-                            <div class="col-md-6">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label">Amount</label>
-                                    <input asp-for="Amount" type="number" required autocomplete="off" class="form-control">
-                                </div>
-                            </div>
-
-                            <!-- Reference -->
-                            <div class="col-md-6">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label">Reference Number</label>
-                                    <input asp-for="ReferenceNumber" type="text" required autocomplete="off" class="form-control">
-                                </div>
-                            </div>
-
-                            <!-- Notes -->
-                            <div class="col-md-12">
-                                <div class="input-group input-group-outline mb-3">
-                                    <textarea asp-for="Notes" class="form-control" placeholder="Add any notes here..." style="text-wrap:normal"></textarea>
-                                </div>
-                            </div>
-
-                            <!-- PayFast Area (Only visible when EFT is selected) -->
-                            <div class="col-md-12 d-none" id="payfast-preview">
-                                <div class="alert alert-warning mt-3">
-                                    <h6><i class="fa fa-info-circle"></i> EFT Payment</h6>
-                                    <p>After submitting, you’ll be redirected to PayFast to complete payment securely.</p>
-                                </div>
-                            </div>
-
-                        </div>
-
-                        <div class="mt-3">
-                            <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-credit-card"></i> Pay</button>
-                            <button type="reset" class="btn bg-gradient-warning"><i class="fa fa-undo"></i> Clear</button>
-                            <button type="button" class="btn bg-gradient-danger float-end"><i class="fa fa-window-close"></i> Exit</button>
-                        </div>
-                    </form>
-                </div>
+<section class="levy-pay-wrapper container-fluid py-4">
+    <!-- HERO -->
+    <div class="card border-0 shadow-sm pay-hero mb-4">
+        <div class="hero-overlay"></div>
+        <div class="card-body p-4 d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h5 fw-semibold text-white mb-2">
+                    <i class="fa-solid fa-credit-card me-2"></i> Make Levy Payment
+                </h1>
+                <p class="small text-white-50 mb-0">
+                    Select member & unpaid levy, confirm amount and payment method. Summary updates live. EFT / Online paths will surface gateway info.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" id="saveDraftBtn" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-save me-1"></i> Save Draft
+                </button>
+                <button type="button" id="clearDraftBtn" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-trash me-1"></i> Clear Draft
+                </button>
             </div>
         </div>
     </div>
-</div>
-<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+
+    <!-- PAYMENT FORM -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <form id="paymentForm" asp-action="ActionPayment" method="post" class="needs-validation" novalidate>
+                @Html.AntiForgeryToken()
+
+                <div id="formProgress" class="progress mb-4" style="height:6px;">
+                    <div class="progress-bar bg-dark" role="progressbar" style="width:0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+
+                <div class="row g-3">
+                    <!-- Payment Method -->
+                    <div class="col-md-4">
+                        <label asp-for="PaymentMethod" class="form-label small fw-semibold text-uppercase">Payment Method</label>
+                        <select asp-for="PaymentMethod"
+                                class="form-select form-select-sm"
+                                required
+                                id="paymentMethod"
+                                asp-items="Html.GetEnumSelectList<ePaymentType>()">
+                            <option value="">Select Method</option>
+                        </select>
+                        <div class="invalid-feedback">Select method</div>
+                        <div id="methodHint" class="form-text tiny text-muted"></div>
+                    </div>
+
+                    <!-- Community Member -->
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-uppercase" for="CommunityMemberId">Community Member</label>
+                        <select id="CommunityMemberId"
+                                name="CommunityMemberId"
+                                class="form-select form-select-sm"
+                                required>
+                            <option value="">Select Member</option>
+                            @if (ViewBag.CommunityMemberId is SelectList memberList)
+                            {
+                                foreach (var opt in memberList)
+                                {
+                                    <option value="@opt.Value">@opt.Text</option>
+                                }
+                            }
+                        </select>
+                        <div class="invalid-feedback">Member required</div>
+                        <div id="memberHint" class="form-text tiny text-muted"></div>
+                    </div>
+
+                    <!-- Levy (unpaid dynamic) -->
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-uppercase" for="CommunityMemberLevyId">Unpaid Levy</label>
+                        <select id="CommunityMemberLevyId"
+                                name="CommunityMemberLevyId"
+                                class="form-select form-select-sm"
+                                required
+                                disabled>
+                            <option value="">Select Member First</option>
+                        </select>
+                        <div class="invalid-feedback">Levy required</div>
+                        <div id="levyHint" class="form-text tiny text-muted"></div>
+                    </div>
+
+                    <!-- Amount -->
+                    <div class="col-md-4">
+                        <label asp-for="Amount" class="form-label small fw-semibold text-uppercase">Amount (ZAR)</label>
+                        <input asp-for="Amount"
+                               class="form-control form-control-sm"
+                               id="Amount"
+                               inputmode="decimal"
+                               min="0"
+                               step="0.01"
+                               required />
+                        <div class="invalid-feedback">Enter amount</div>
+                        <div id="amountPreview" class="form-text tiny text-muted"></div>
+                    </div>
+
+                    <!-- Reference -->
+                    <div class="col-md-4">
+                        <label asp-for="ReferenceNumber" class="form-label small fw-semibold text-uppercase">Reference #</label>
+                        <input asp-for="ReferenceNumber"
+                               class="form-control form-control-sm"
+                               maxlength="60"
+                               autocomplete="off"
+                               required
+                               id="ReferenceNumber"
+                               placeholder="Auto / Custom reference" />
+                        <div class="invalid-feedback">Reference required</div>
+                        <div class="form-text tiny text-muted" id="refHint">Unique receipt / EFT reference.</div>
+                    </div>
+
+                    <!-- Notes -->
+                    <div class="col-md-4">
+                        <label asp-for="Notes" class="form-label small fw-semibold text-uppercase">Notes (Optional)</label>
+                        <textarea asp-for="Notes"
+                                  rows="1"
+                                  maxlength="300"
+                                  class="form-control form-control-sm"
+                                  id="Notes"
+                                  placeholder="Internal notes / payer remark ..."></textarea>
+                        <div class="d-flex justify-content-between">
+                            <small class="text-muted tiny">Max 300 chars</small>
+                            <small id="notesCount" class="text-muted tiny">0 / 300</small>
+                        </div>
+                    </div>
+
+                    <!-- Gateway / EFT Preview (conditional) -->
+                    <div class="col-12 d-none" id="gatewayPanel">
+                        <div class="alert alert-warning small mb-0">
+                            <strong><i class="fa-solid fa-shield-halved me-1"></i> Secure Online Payment:</strong>
+                            On submission you will be redirected to the payment gateway to complete this transaction.
+                        </div>
+                    </div>
+
+                    <!-- Cash helper (conditional) -->
+                    <div class="col-12 d-none" id="cashPanel">
+                        <div class="alert alert-secondary small mb-0">
+                            <strong><i class="fa-solid fa-money-bill-wave me-1"></i> Cash Payment:</strong>
+                            Ensure physical receipt is stored. Reference should match the receipt number.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Summary -->
+                <div class="mt-4">
+                    <div id="liveSummary" class="summary-panel border rounded small p-3">
+                        <em class="text-muted">Live summary appears here.</em>
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="mt-4 d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-dark px-4" id="submitBtn">
+                        <i class="fa-solid fa-credit-card me-1"></i> Pay
+                    </button>
+                    <button type="reset" class="btn btn-outline-dark px-4" id="resetBtn">
+                        <i class="fa-solid fa-rotate-left me-1"></i> Clear
+                    </button>
+                    <a asp-action="AddCommunityMemberLevy" class="btn btn-outline-secondary px-4 ms-auto">
+                        <i class="fa-solid fa-arrow-left me-1"></i> Back
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Recent Payments (Optional placeholder for extension) -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4 small text-muted">
+            <em>Recent payments list / ledger integration can be added here later.</em>
+        </div>
+    </div>
+
+    <footer class="text-center small text-muted py-3">&copy; @DateTime.UtcNow.Year Levy Payment Console</footer>
+</section>
 <script>
-        $(document).ready(function () {
-            $('#CommunityMemberId').change(function () {
-                var memberId = $(this).val();
+(function(){
+    const draftKey='levyPaymentDraft_v1';
 
-                $('#CommunityMemberLevyId').empty().append('<option value="">Loading...</option>');
+    // Elements
+    const form=document.getElementById('paymentForm');
+    const progressBar=document.querySelector('#formProgress .progress-bar');
+    const memberSelect=document.getElementById('CommunityMemberId');
+    const levySelect=document.getElementById('CommunityMemberLevyId');
+    const methodSelect=document.getElementById('paymentMethod');
+    const amountField=document.getElementById('Amount');
+    const refField=document.getElementById('ReferenceNumber');
+    const notesField=document.getElementById('Notes');
+    const notesCount=document.getElementById('notesCount');
+    const memberHint=document.getElementById('memberHint');
+    const levyHint=document.getElementById('levyHint');
+    const methodHint=document.getElementById('methodHint');
+    const amountPreview=document.getElementById('amountPreview');
+    const gatewayPanel=document.getElementById('gatewayPanel');
+    const cashPanel=document.getElementById('cashPanel');
+    const summaryPanel=document.getElementById('liveSummary');
 
-                if (memberId) {
-                    $.get('/Levy/GetUnpaidLeviesByMemberId', { communityMemberId: memberId }, function (data) {
-                        $('#CommunityMemberLevyId').empty().append('<option value="">-- Select Levy --</option>');
+    // Required fields for progress
+    const requiredSelectors=[
+        '#paymentMethod',
+        '#CommunityMemberId',
+        '#CommunityMemberLevyId',
+        '#Amount',
+        '#ReferenceNumber'
+    ];
 
-                        if (data.length === 0) {
-                            $('#CommunityMemberLevyId').append('<option disabled>No unpaid levies</option>');
-                        }
+    // Currency formatting
+    function formatZAR(val){
+        const num=Number(val);
+        if(isNaN(num)) return '';
+        return new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(num);
+    }
 
-                        $.each(data, function (i, levy) {
-                            $('#CommunityMemberLevyId').append(
-                                $('<option>', {
-                                    value: levy.id,
-                                    text: `${levy.name} (R${levy.amount})`
-                                })
-                            );
-                        });
-                    });
-                } else {
-                    $('#CommunityMemberLevyId').empty().append('<option value="">-- Select Levy --</option>');
-                }
-            });
+    function updateAmountPreview(){
+        const v=amountField.value.trim();
+        amountPreview.textContent = v ? '≈ ' + formatZAR(v) : '';
+    }
 
-        const paymentDropdown = document.getElementById("payment-method");
-        const payfastPreview = document.getElementById("payfast-preview");
+    function updateNotesCount(){
+        notesCount.textContent = (notesField.value.length)+' / 300';
+    }
 
-            paymentDropdown.addEventListener("change", function () {
-                const selected = paymentDropdown.value;
-                if (selected === '1' || selected === '2') {
-                    payfastPreview.classList.remove("d-none");
-                } else {
-                    payfastPreview.classList.add("d-none");
-                }
-            });
-
+    function updateProgress(){
+        let filled=0;
+        requiredSelectors.forEach(sel=>{
+            const el=document.querySelector(sel);
+            if(el && el.value.trim()) filled++;
         });
-    </script>
+        const pct=Math.round((filled/requiredSelectors.length)*100);
+        progressBar.style.width=pct+'%';
+        progressBar.setAttribute('aria-valuenow',pct);
+    }
+
+    function escapeHtml(str){
+        return String(str||'')
+            .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+            .replace(/'/g,'&#39;');
+    }
+
+    function buildSummary(){
+        const methodTxt=methodSelect.options[methodSelect.selectedIndex]?.text.trim()||'—';
+        const memberTxt=memberSelect.options[memberSelect.selectedIndex]?.text.trim()||'—';
+        const levyTxt=levySelect.options[levySelect.selectedIndex]?.text.trim()||'—';
+        const amt=amountField.value.trim() ? formatZAR(amountField.value.trim()) : '—';
+        const ref=refField.value.trim()||'—';
+        const notes=notesField.value.trim()||'';
+        const rows=[
+            `<div><strong>Method:</strong> ${escapeHtml(methodTxt)}</div>`,
+            `<div><strong>Member:</strong> ${escapeHtml(memberTxt)}</div>`,
+            `<div><strong>Levy:</strong> ${escapeHtml(levyTxt)}</div>`,
+            `<div><strong>Amount:</strong> ${escapeHtml(amt)}</div>`,
+            `<div><strong>Reference:</strong> ${escapeHtml(ref)}</div>`
+        ];
+        if(notes) rows.push(`<div><strong>Notes:</strong> ${escapeHtml(notes)}</div>`);
+        summaryPanel.innerHTML = rows.join('');
+    }
+
+    // Method-specific messaging
+    function updateMethodPanels(){
+        const val=methodSelect.value;
+        // Assume ePaymentType underlying numeric or string:
+        // Example mapping (adjust if actual enum differs):
+        // Cash=0, EFT=1, OnlineGateway=2, Card=3, Other=4 etc.
+        const eftOrGateway = ['1','2'].includes(val);
+        const cash = val==='0';
+        gatewayPanel.classList.toggle('d-none', !eftOrGateway);
+        cashPanel.classList.toggle('d-none', !cash);
+        if(!val){
+            methodHint.textContent='';
+        } else if(cash){
+            methodHint.textContent='Immediate settlement.';
+        } else if(eftOrGateway){
+            methodHint.textContent='Redirect / external instruction after submit.';
+        } else {
+            methodHint.textContent='Offline / alternative method.';
+        }
+    }
+
+    // Dynamic unpaid levies fetch
+    async function loadUnpaidLevies(){
+        levySelect.innerHTML='<option value="">Loading…</option>';
+        levySelect.disabled=true;
+        levyHint.textContent='';
+        const memberId=memberSelect.value;
+        if(!memberId){
+            levySelect.innerHTML='<option value="">Select Member First</option>';
+            return;
+        }
+        try{
+            const resp=await fetch(`/Levy/GetUnpaidLeviesByMemberId?communityMemberId=${encodeURIComponent(memberId)}`,{
+                headers:{'Accept':'application/json'}
+            });
+            if(!resp.ok) throw new Error();
+            const data=await resp.json();
+            levySelect.innerHTML='';
+            if(!data.length){
+                levySelect.innerHTML='<option value="">No unpaid levies</option>';
+                levyHint.textContent='All levies settled for this member.';
+                levyHint.className='form-text tiny text-success';
+            }else{
+                levySelect.innerHTML='<option value="">Select Levy</option>';
+                data.forEach(l=>{
+                    // expected l.id, l.name, l.amount
+                    const opt=document.createElement('option');
+                    opt.value=l.id;
+                    opt.text = `${l.name} (R${l.amount})`;
+                    opt.dataset.amount=l.amount;
+                    levySelect.appendChild(opt);
+                });
+                levyHint.textContent=`${data.length} unpaid levy(ies) found.`;
+                levyHint.className='form-text tiny text-muted';
+            }
+            levySelect.disabled=false;
+        }catch{
+            levySelect.innerHTML='<option value="">Error loading levies</option>';
+            levyHint.textContent='Failed to load levies.';
+            levyHint.className='form-text tiny text-danger';
+        }
+    }
+
+    function autoFillAmountFromLevy(){
+        const opt=levySelect.options[levySelect.selectedIndex];
+        if(opt && opt.dataset.amount){
+            amountField.value = opt.dataset.amount;
+            updateAmountPreview();
+        }
+    }
+
+    // Reference auto-suggest (if empty and levy chosen)
+    function ensureReference(){
+        if(refField.value.trim()) return;
+        const memberId=memberSelect.value || 'GEN';
+        const levyId=levySelect.value || 'LEV';
+        const t=Date.now().toString().slice(-6);
+        refField.value = `PAY-${memberId}-${levyId}-${t}`;
+    }
+
+    // Draft persistence
+    document.getElementById('saveDraftBtn').addEventListener('click',()=>{
+        const obj={};
+        form.querySelectorAll('input[name],select[name],textarea[name]').forEach(el=>{
+            obj[el.name]=el.value;
+        });
+        localStorage.setItem(draftKey, JSON.stringify(obj));
+        alert('Draft saved locally.');
+    });
+    document.getElementById('clearDraftBtn').addEventListener('click',()=>{
+        localStorage.removeItem(draftKey);
+        alert('Draft cleared.');
+    });
+    (function restoreDraft(){
+        const raw=localStorage.getItem(draftKey);
+        if(!raw) return;
+        try{
+            const obj=JSON.parse(raw);
+            Object.keys(obj).forEach(k=>{
+                const el=form.querySelector(`[name="${CSS.escape(k)}"]`);
+                if(el) el.value=obj[k];
+            });
+        }catch{}
+    })();
+
+    // Events
+    memberSelect.addEventListener('change',()=>{
+        memberHint.textContent = memberSelect.value ? 'Loading unpaid levies…' : '';
+        loadUnpaidLevies().then(()=>{ updateProgress(); buildSummary(); });
+    });
+
+    levySelect.addEventListener('change',()=>{
+        autoFillAmountFromLevy();
+        ensureReference();
+        updateProgress(); buildSummary();
+    });
+
+    methodSelect.addEventListener('change',()=>{
+        updateMethodPanels();
+        updateProgress(); buildSummary();
+    });
+
+    amountField.addEventListener('input', ()=>{
+        updateAmountPreview();
+        updateProgress(); buildSummary();
+    });
+
+    refField.addEventListener('input', ()=>{
+        updateProgress(); buildSummary();
+    });
+
+    notesField.addEventListener('input', ()=>{
+        updateNotesCount();
+        buildSummary();
+    });
+
+    form.addEventListener('input', updateProgress);
+    form.addEventListener('change', updateProgress);
+
+    // Validation
+    form.addEventListener('submit', e=>{
+        if(!form.checkValidity()){
+            e.preventDefault(); e.stopPropagation();
+        }
+        form.classList.add('was-validated');
+    });
+
+    // INIT
+    updateProgress();
+    updateNotesCount();
+    updateMethodPanels();
+    updateAmountPreview();
+    buildSummary();
+})();
+</script>
+
+<style>
+.levy-pay-wrapper { background:linear-gradient(135deg,#f5f7fa 0%,#eef1f5 60%,#e8edf3 100%); min-height:100vh; }
+.pay-hero { background:#12161f; color:#fff; border-radius:1rem; position:relative; overflow:hidden; }
+.pay-hero .hero-overlay { position:absolute; inset:0;
+    background:
+        radial-gradient(circle at 18% 22%,rgba(255,255,255,.08),transparent 60%),
+        radial-gradient(circle at 82% 70%,rgba(255,255,255,.05),transparent 65%);
+    pointer-events:none;
+}
+.form-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; }
+.form-select, .form-control { border:1px solid #d1d5db; font-size:.75rem; }
+.form-select:focus, .form-control:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+.progress-bar { transition:width .4s ease; }
+.summary-panel { background:#fafbfc; border:1px solid #e1e4e8; border-radius:.65rem; min-height:140px; }
+.btn-dark { background:#000; border:0; }
+.btn-dark:hover { background:#222; }
+.btn-outline-dark { border-color:#000; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.btn-outline-light { border-color:#fff; color:#fff; }
+.btn-outline-light:hover { background:#fff; color:#000; }
+.tiny { font-size:.55rem !important; }
+.invalid-feedback { font-size:.55rem; }
+@@media (max-width: 768px){
+    .pay-hero { border-radius:.85rem; }
+}
+</style>
 

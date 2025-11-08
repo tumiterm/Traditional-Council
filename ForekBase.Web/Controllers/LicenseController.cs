@@ -1,11 +1,9 @@
+
+#region Usings
 using ForekBase.Application.Common.Interfaces.Licensing;
 using ForekBase.Domain.Entities.ViewModels.Authentication;
-using ForekBase.Web.Models.Licensing;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Logging;
-using System;
-using System.Linq;
-using System.Threading.Tasks;
+#endregion
 
 namespace ForekBase.Web.Controllers
 {

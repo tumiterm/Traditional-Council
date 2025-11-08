@@ -1,399 +1,665 @@
 ﻿@using ForekBase.Domain.Entities.Enums
 @model ForekBase.Web.ViewModels.ManageSelectViewModel
 
-<style>
-   .irr-card {
-      background: rgba(0, 78, 95, 0.85);
-      backdrop-filter: blur(8px);
-      color: #ffffff;
-      padding: 1.75rem;
-      border-radius: 1rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      height: 100%;
-      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.25);
-      gap: 1rem;
-      flex-wrap: wrap;
-    }
+@{
+    ViewData["Title"] = "Village Plot Management";
+    // Optional metrics (inject via ViewBag in controller)
+    var totalPlots = ViewBag.TotalPlots ?? "--";
+    var occupiedPlots = ViewBag.OccupiedPlots ?? "--";
+    var transfersPending = ViewBag.TransfersPending ?? "--";
+    var reportsGenerated = ViewBag.ReportsGenerated ?? "--";
+}
 
-    .irr-card p {
-      margin: 0;
-      font-size: 1rem;
-      font-family: 'Segoe UI', sans-serif;
-    }
-
-    .irr-btn {
-      background: linear-gradient(135deg, #ff6e40, #ff3c20);
-      color: #fff;
-      border: none;
-      padding: 0.5rem 1.25rem;
-      border-radius: 2rem;
-      font-weight: 600;
-      font-size: 0.95rem;
-      margin-top: 1rem;
-      box-shadow: 0 0 0 rgba(255, 110, 64, 0.7);
-      transition: all 0.3s ease;
-    }
-
-    .irr-btn:hover {
-      box-shadow: 0 0 12px rgba(255, 110, 64, 0.7);
-      transform: translateY(-2px);
-    }
-
-    .irr-icon {
-      font-size: 2.8rem;
-      background: #ffffff;
-      color: #004e5f;
-      padding: 0.9rem;
-      border-radius: 1rem;
-    }
-
-    .carousel-inner {
-      display: flex;
-    }
-
-    .carousel-item > .row {
-      display: flex;
-      justify-content: center;
-      gap: 2rem;
-    }
-
-    .carousel-control-prev-icon,
-    .carousel-control-next-icon {
-      background-color: #004e5f;
-      border-radius: 50%;
-      padding: 10px;
-    }
-
-    .card-wrapper {
-      width: 100%;
-      max-width: 550px;
-    }
-
-    @@media (max-width: 768px) {
-      .carousel-item > .row {
-        flex-direction: column;
-        align-items: center;
-      }
-
-      .card-wrapper {
-        max-width: 90%;
-      }
-    }
-    }
-</style>
-
-<div class="container-fluid py-2">
-    <div class="row">
-        <div class="col-12">
-            <div class="card my-4">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">Manage Village Plots Section</h6>
-                    </div>
-                </div>
-                <div class="card-body px-0 pb-2 m-2">
-                    <div id="irrCarousel" class="carousel slide" data-bs-ride="false">
-                        <div class="carousel-inner">
-                            <div class="carousel-item active">
-                                <div class="row">
-                                    <div class="card-wrapper">
-                                        <div class="irr-card">
-                                            <div style="flex: 1 1 300px;">
-                                                <p><b>Plot Registration:</b> Create/register a new plot, Link it to villages under specific wards</p>
-                                                <button type="button" class="irr-btn mt-3" data-bs-toggle="modal" data-bs-target="#addPlotModal">Register</button>
-                                            </div>
-                                            <div>
-                                                <i class="fas fa-map-marker-alt irr-icon"></i>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="card-wrapper">
-                                        <div class="irr-card">
-                                            <div style="flex: 1 1 300px;">
-                                                <p><b>Plot Occupant Assignment:</b> Assign community member(s) to the plot.</p>
-                                                <button type="button" data-bs-toggle="modal" data-bs-target="#addPlotOccupantModal" class="irr-btn mt-3">Assign</button>
-                                            </div>
-                                            <div>
-                                                <i class="fas fa-plus-circle irr-icon"></i>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="carousel-item">
-                                <div class="row">
-                                    <div class="card-wrapper">
-                                        <div class="irr-card">
-                                            <div style="flex: 1 1 300px;">
-                                                <p><b>Plot Transfer:</b> Transfer a plot to another person, Support for sale, inheritance.</p>
-                                                <button class="irr-btn mt-3">Transfer</button>
-                                            </div>
-                                            <div>
-                                                <i class="fas fa-exclamation-circle irr-icon"></i>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="card-wrapper">
-                                        <div class="irr-card">
-                                            <div style="flex: 1 1 300px;">
-                                                <p><b>Plot Reports:</b> Generate reports per village</p>
-                                                <button class="irr-btn mt-3">Report</button>
-                                            </div>
-                                            <div>
-                                                <i class="fas fa-file irr-icon"></i>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="carousel-item">
-                                <div class="row">
-                                    <div class="card-wrapper">
-                                        <div class="irr-card">
-                                            <div style="flex: 1 1 300px;">
-                                                <p><b>Plot Lookup / Search:</b> Search by Plot Number, Village/Ward or Occupant</p>
-                                                <button class="irr-btn mt-3">Search</button>
-                                            </div>
-                                            <div>
-                                                <i class="fas fa-search irr-icon"></i>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="card-wrapper">
-                                        <div class="irr-card">
-                                            <div style="flex: 1 1 300px;">
-                                                <p><b>Plot History:</b> View chronological history of ownership/occupancy</p>
-                                                <button class="irr-btn mt-3">History</button>
-                                            </div>
-                                            <div>
-                                                <i class="fas fa-history irr-icon"></i>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <button class="carousel-control-prev" type="button" data-bs-target="#irrCarousel" data-bs-slide="prev" style="transform: translateX(-60px); z-index: 2;">
-                            <span class="carousel-control-prev-icon" aria-hidden="true"></span>
-                            <span class="visually-hidden">Previous</span>
-                        </button>
-                        <button class="carousel-control-next" type="button" data-bs-target="#irrCarousel" data-bs-slide="next" style="transform: translateX(60px); z-index: 2;">
-                            <span class="carousel-control-next-icon" aria-hidden="true"></span>
-                            <span class="visually-hidden">Next</span>
-                        </button>
-                    </div>
-                    <div class="container mt-4">
-                        <div class="p-4 mb-3 bg-white border rounded shadow-sm">
-                            <h5 class="mb-2">End-to-End Plot Management</h5>
-                            <p class="mb-0 text-muted">
-                                This module enables the admin to manage the <strong>registration and approval</strong> of <strong>plot registration and tranfer</strong>,
-                                inheritance, <strong>sale,</strong> plot history as well as being able to pull plot-history.
-                            </p>
-                        </div>
-                    </div>
-                </div>
+<section class="plot-wrapper container-fluid py-4">
+    <!-- HERO -->
+    <div class="card border-0 shadow-sm plot-hero mb-4">
+        <div class="hero-overlay"></div>
+        <div class="card-body p-4 p-lg-5 d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h5 fw-semibold text-white mb-2">
+                    <i class="fa-solid fa-map-location-dot me-2"></i> Village Plot Console
+                </h1>
+                <p class="small text-white-50 mb-0">
+                    Register plots, assign occupants, transfer ownership, produce reports & inspect historical activity.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#registerPlotModal">
+                    <i class="fa-solid fa-plus me-1"></i> Register Plot
+                </button>
+                <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#occupantModal">
+                    <i class="fa-solid fa-user-plus me-1"></i> Assign Occupant
+                </button>
+                <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#transferModal">
+                    <i class="fa-solid fa-right-left me-1"></i> Transfer
+                </button>
+                <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#reportModal">
+                    <i class="fa-solid fa-chart-simple me-1"></i> Reports
+                </button>
+                <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#searchModal">
+                    <i class="fa-solid fa-search me-1"></i> Lookup
+                </button>
             </div>
         </div>
     </div>
-</div>
 
-<div class="modal fade" id="addPlotModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="staticBackdropLabel">Register a Village Plot</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    <!-- METRICS -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-lg-3">
+            <div class="metric-tile">
+                <div class="icon bg-primary"><i class="fa-solid fa-layer-group"></i></div>
+                <div class="data">
+                    <div class="label">Plots</div>
+                    <div class="value">@totalPlots</div>
+                    <div class="sub">
+                        <button class="btn btn-xs btn-outline-primary" data-bs-toggle="modal" data-bs-target="#registerPlotModal">Add</button>
+                    </div>
+                </div>
+                <div class="accent"></div>
             </div>
-            <form role="form" method="post" asp-action="AddPlotPerWard" enctype="multipart/form-data">
-                <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select id="villageDropdown" class="form-control" name="VillageId" asp-items="@Model.Village">
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="metric-tile">
+                <div class="icon bg-success"><i class="fa-solid fa-people-roof"></i></div>
+                <div class="data">
+                    <div class="label">Occupied</div>
+                    <div class="value">@occupiedPlots</div>
+                    <div class="sub">
+                        <button class="btn btn-xs btn-outline-success" data-bs-toggle="modal" data-bs-target="#occupantModal">Assign</button>
+                    </div>
+                </div>
+                <div class="accent bg-success"></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="metric-tile">
+                <div class="icon bg-warning"><i class="fa-solid fa-right-left"></i></div>
+                <div class="data">
+                    <div class="label">Transfers</div>
+                    <div class="value">@transfersPending</div>
+                    <div class="sub">
+                        <button class="btn btn-xs btn-outline-warning" data-bs-toggle="modal" data-bs-target="#transferModal">Process</button>
+                    </div>
+                </div>
+                <div class="accent bg-warning"></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="metric-tile">
+                <div class="icon bg-danger"><i class="fa-solid fa-file-lines"></i></div>
+                <div class="data">
+                    <div class="label">Reports</div>
+                    <div class="value">@reportsGenerated</div>
+                    <div class="sub">
+                        <button class="btn btn-xs btn-outline-danger" data-bs-toggle="modal" data-bs-target="#reportModal">Generate</button>
+                    </div>
+                </div>
+                <div class="accent bg-danger"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- OVERVIEW -->
+    <div class="card border-0 shadow-sm mb-5">
+        <div class="card-body p-4">
+            <h2 class="h6 fw-bold text-uppercase mb-3"><i class="fa-solid fa-circle-info me-1"></i> Module Overview</h2>
+            <p class="small text-muted mb-2">
+                The plot management module captures spatial allocation under villages & wards, occupant lifecycle (assignment, vacancy, transfer),
+                and historical chain (ownership / occupancy timeline). Each plot stores its classification, size and a generated plot number key.
+            </p>
+            <ul class="small text-muted mb-0 ps-3">
+                <li>Location chain: Village → Municipality (derived) → Ward.</li>
+                <li>Plot number generator ensures uniqueness (override allowed).</li>
+                <li>Occupant roles (Owner / Tenant / Custodian / Beneficiary) support entitlement logic.</li>
+                <li>Transfer staging includes sale / inheritance reasons (to be implemented).</li>
+                <li>Report hooks for village saturation & occupancy density.</li>
+            </ul>
+        </div>
+    </div>
+
+    <footer class="text-center small text-muted py-3">&copy; @DateTime.UtcNow.Year Plot Management Console</footer>
+</section>
+
+<!-- REGISTER PLOT MODAL -->
+<div class="modal fade" id="registerPlotModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <form id="plotForm" asp-action="AddPlotPerWard" method="post" enctype="multipart/form-data" class="modal-content needs-validation" novalidate>
+            @Html.AntiForgeryToken()
+            <div class="modal-header">
+                <h5 class="modal-title fw-semibold"><i class="fa-solid fa-map-pin me-2 text-primary"></i> Register Plot</h5>
+                <button class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="plotProgress" class="progress mb-3" style="height:6px;">
+                    <div class="progress-bar bg-dark" role="progressbar" style="width:0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+
+                <ul class="nav nav-tabs small" role="tablist">
+                    <li class="nav-item">
+                        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#plot-location" type="button" role="tab">
+                            <i class="fa fa-sitemap me-1"></i> Location
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#plot-details" type="button" role="tab">
+                            <i class="fa fa-draw-polygon me-1"></i> Details
+                        </button>
+                    </li>
+                    <li class="nav-item ms-auto">
+                        <button type="button" id="plotSaveDraftBtn" class="btn btn-outline-dark btn-sm me-1">
+                            <i class="fa-solid fa-save me-1"></i> Draft
+                        </button>
+                        <button type="button" id="plotClearDraftBtn" class="btn btn-outline-secondary btn-sm">
+                            <i class="fa-solid fa-trash me-1"></i> Clear
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content pt-3">
+                    <!-- LOCATION -->
+                    <div class="tab-pane fade show active" id="plot-location">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold text-uppercase">Village</label>
+                                <select id="plotVillage" name="VillageId" class="form-select form-select-sm" asp-items="Model.Village">
                                     <option value="">Select Village</option>
                                 </select>
                             </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select id="municipalityDropdown" class="form-control">
-                                    <option value="">Select Municipality</option>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold text-uppercase">Municipality</label>
+                                <select id="plotMunicipality" class="form-select form-select-sm">
+                                    <option value="">Select Village first</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold text-uppercase">Ward</label>
+                                <select id="plotWard" name="WardId" class="form-select form-select-sm">
+                                    <option value="">Select Municipality first</option>
                                 </select>
                             </div>
                         </div>
-
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select id="wardDropdown" class="form-control" name="WardId">
-                                    <option value="">Select Ward</option>
+                    </div>
+                    <!-- DETAILS -->
+                    <div class="tab-pane fade" id="plot-details">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold text-uppercase">Size (m²)</label>
+                                <input name="Size" type="number" min="0" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold text-uppercase">Type</label>
+                                <select name="Type" required class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<ePlotType>()">
+                                    <option value="">Select Plot Type</option>
                                 </select>
+                                <div class="invalid-feedback">Type required</div>
                             </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Plot Size</label>
-                                <input name="Size" type="number" autocomplete="off" class="form-control">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold text-uppercase">Plot Number</label>
+                                <div class="input-group input-group-sm">
+                                    <input name="PlotNumber" id="plotNumberField" class="form-control form-control-sm fw-semibold" placeholder="Auto / Generate" />
+                                    <button type="button" class="btn btn-outline-dark btn-sm" id="generatePlotNumberBtn">
+                                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                    </button>
+                                </div>
                             </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select name="Type" required class="form-control Type" asp-items="Html.GetEnumSelectList<ePlotType>()">
-                                    <option selected="selected" value="">Select Plot Type</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <input name="Size" type="text" autocomplete="off" class="form-control fw-bold text-white" placeholder="Plot Number" readonly style="background-color:darkmagenta">
-                            </div>
-                        </div>
-
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                               <textarea name="Description" class="form-control" rows="2" placeholder="Add plot description here..."></textarea>
+                            <div class="col-md-12">
+                                <label class="form-label small fw-semibold text-uppercase">Description</label>
+                                <textarea name="Description" id="plotDescription" rows="3" maxlength="600" class="form-control form-control-sm" placeholder="Add plot description, constraints, landmarks..."></textarea>
+                                <div class="d-flex justify-content-between">
+                                    <small class="text-muted tiny">Max 600 chars</small>
+                                    <small id="plotDescCount" class="text-muted tiny">0 / 600</small>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Save</button>
-                    <button type="button" class="btn btn-danger" data-bs-dismiss="modal"><i class="fa fa-window-close"></i> Close</button>
+
+                <!-- SUMMARY -->
+                <div class="mt-4">
+                    <div id="plotSummary" class="summary-panel border rounded small p-3">
+                        <em class="text-muted">Summary appears after entering required plot data.</em>
+                    </div>
                 </div>
-            </form>
-        </div>
+            </div>
+            <div class="modal-footer d-flex justify-content-between">
+                <button class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark me-1"></i> Close
+                </button>
+                <button type="submit" class="btn btn-dark btn-sm">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Save Plot
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 
-<div class="modal fade" id="addPlotOccupantModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
+<!-- OCCUPANT ASSIGNMENT MODAL -->
+<div class="modal fade" id="occupantModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <form id="occupantForm" asp-action="AssignPlotToMember" method="post" class="modal-content needs-validation" novalidate>
+            @Html.AntiForgeryToken()
             <div class="modal-header">
-                <h5 class="modal-title" id="staticBackdropLabel">Add Plot Occupant</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <h5 class="modal-title fw-semibold"><i class="fa-solid fa-user-plus me-2 text-success"></i> Assign Plot Occupant</h5>
+                <button class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form role="form" method="post" asp-action="AssignPlotToMember">
-                <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select required class="form-control" name="PlotOccupantViewModel.CommunityMemberId" asp-items="@Model.CommunityMembers">
-                                    <option value="">Select Community Member</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select required class="form-control" name="PlotOccupantViewModel.PlotId" asp-items="@Model.Plot">
-                                    <option value="">Select Plot</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select required name="PlotOccupantViewModel.Role" class="form-control" asp-items="Html.GetEnumSelectList<ePlotOccupantRole>()">
-                                    <option selected="selected" value="">Select Role</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <div class="input-group input-group-static mb-3">
-                                <label>Start Date</label>
-                                <input required name="PlotOccupantViewModel.StartDate" type="date" class="form-control" />
-                            </div>
-                        </div>
-
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <textarea name="PlotOccupantViewModel.Notes" class="form-control" rows="2" placeholder="Add any notes here..."></textarea>
-                            </div>
+            <div class="modal-body">
+                <div id="occupantProgress" class="progress mb-3" style="height:6px;">
+                    <div class="progress-bar bg-dark" style="width:0%;" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-12">
+                        <label class="form-label small fw-semibold text-uppercase">Community Member</label>
+                        <select name="PlotOccupantViewModel.CommunityMemberId" required class="form-select form-select-sm" asp-items="Model.CommunityMembers">
+                            <option value="">Select Community Member</option>
+                        </select>
+                        <div class="invalid-feedback">Member required</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Plot</label>
+                        <select name="PlotOccupantViewModel.PlotId" required class="form-select form-select-sm" asp-items="Model.Plot">
+                            <option value="">Select Plot</option>
+                        </select>
+                        <div class="invalid-feedback">Plot required</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Role</label>
+                        <select name="PlotOccupantViewModel.Role" required class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<ePlotOccupantRole>()">
+                            <option value="">Select Role</option>
+                        </select>
+                        <div class="invalid-feedback">Role required</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Start Date</label>
+                        <input name="PlotOccupantViewModel.StartDate" type="date" required class="form-control form-control-sm" />
+                        <div class="invalid-feedback">Start date required</div>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label small fw-semibold text-uppercase">Notes (Optional)</label>
+                        <textarea name="PlotOccupantViewModel.Notes" id="occupantNotesField" rows="2" maxlength="400" class="form-control form-control-sm" placeholder="Occupancy notes: tenure, special conditions..."></textarea>
+                        <div class="d-flex justify-content-between">
+                            <small class="text-muted tiny">Max 400 chars</small>
+                            <small id="occupantNotesCount" class="text-muted tiny">0 / 400</small>
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Save</button>
-                    <button type="button" class="btn btn-danger" data-bs-dismiss="modal"><i class="fa fa-window-close"></i> Close</button>
+                <div class="mt-3">
+                    <div id="occupantSummary" class="summary-panel border rounded small p-3">
+                        <em class="text-muted">Summary appears as you fill occupant data.</em>
+                    </div>
                 </div>
-            </form>
+            </div>
+            <div class="modal-footer d-flex justify-content-between">
+                <button class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark me-1"></i> Close
+                </button>
+                <button type="submit" class="btn btn-dark btn-sm">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Save Assignment
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- PLACEHOLDER MODALS (Transfer / Reports / Search) -->
+<div class="modal fade" id="transferModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-semibold"><i class="fa-solid fa-right-left me-2 text-warning"></i> Plot Transfer (Coming Soon)</h5>
+                <button class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body small">
+                Placeholder – implement transfer workflow (select existing occupant → target member → reason).
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="reportModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-semibold"><i class="fa-solid fa-chart-simple me-2 text-danger"></i> Reports (Coming Soon)</h5>
+                <button class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body small">
+                Placeholder – village occupancy density, unassigned plots, tenure durations, transfer stats.
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="searchModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-semibold"><i class="fa-solid fa-search me-2 text-info"></i> Plot Lookup (Coming Soon)</h5>
+                <button class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body small">
+                Placeholder – search by Plot Number, occupant name, village/ward, partial description.
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
         </div>
     </div>
 </div>
 
 <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
 <script>
-    $(document).ready(function () {
-        $('#villageDropdown').change(function () {
-            var villageId = $(this).val();
+(function(){
+    // --- Plot registration form ---
+    const plotForm=document.getElementById('plotForm');
+    const plotProgress=document.querySelector('#plotProgress .progress-bar');
+    const plotVillage=document.getElementById('plotVillage');
+    const plotMunicipality=document.getElementById('plotMunicipality');
+    const plotWard=document.getElementById('plotWard');
+    const plotNumberField=document.getElementById('plotNumberField');
+    const generatePlotNumberBtn=document.getElementById('generatePlotNumberBtn');
+    const plotDescription=document.getElementById('plotDescription');
+    const plotDescCount=document.getElementById('plotDescCount');
+    const plotSummary=document.getElementById('plotSummary');
+    const plotDraftKey='plotRegistrationDraft_v1';
 
-            $('#municipalityDropdown')
-                .empty()
-                .append('<option value="">Select Municipality</option>');
-            $('#wardDropdown')
-                .empty()
-                .append('<option value="">Select Ward</option>');
+    const plotRequired=[
+        'select[name="VillageId"]',
+        'select[name="WardId"]',
+        'select[name="Type"]',
+        'input[name="PlotNumber"]'
+    ];
 
-            if (villageId) {
-                $('#municipalityDropdown')
-                    .empty()
-                    .append('<option value="">Loading municipality...</option>');
-
-                $.get('/Municipality/GetMunicipalityByVillage', { villageId: villageId }, function (municipality) {
-                    $('#municipalityDropdown')
-                        .empty()
-                        .append('<option value="">Select Municipality</option>')
-                        .append($('<option>').val(municipality.id).text(municipality.name));
-                }).fail(function () {
-                    $('#municipalityDropdown')
-                        .empty()
-                        .append('<option value="">Error loading municipality</option>');
-                });
-            }
+    function updatePlotProgress(){
+        let filled=0;
+        plotRequired.forEach(sel=>{
+            const el=plotForm.querySelector(sel);
+            if(el && el.value.trim()) filled++;
         });
-        $('#municipalityDropdown').change(function () {
-            var municipalityId = $(this).val();
+        const pct=Math.round((filled/plotRequired.length)*100);
+        plotProgress.style.width=pct+'%';
+        plotProgress.setAttribute('aria-valuenow',pct);
+    }
+    function updatePlotDescCount(){
+        plotDescCount.textContent = (plotDescription.value.length)+' / 600';
+    }
+    function escapeHtml(str){
+        return String(str||'')
+            .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+            .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+    function buildPlotSummary(){
+        const villageTxt=plotVillage.options[plotVillage.selectedIndex]?.text.trim()||'';
+        const wardTxt=plotWard.options[plotWard.selectedIndex]?.text.trim()||'';
+        const typeSel=plotForm.querySelector('select[name="Type"]');
+        const typeTxt=typeSel?.options[typeSel.selectedIndex]?.text.trim()||'';
+        const num=plotNumberField.value.trim();
+        const size=plotForm.querySelector('input[name="Size"]')?.value.trim();
+        const desc=plotDescription.value.trim();
+        const rows=[];
+        if(villageTxt) rows.push(`<div><strong>Village:</strong> ${escapeHtml(villageTxt)}</div>`);
+        if(wardTxt) rows.push(`<div><strong>Ward:</strong> ${escapeHtml(wardTxt)}</div>`);
+        if(typeTxt) rows.push(`<div><strong>Type:</strong> ${escapeHtml(typeTxt)}</div>`);
+        if(size) rows.push(`<div><strong>Size:</strong> ${escapeHtml(size)} m²</div>`);
+        if(num) rows.push(`<div><strong>Plot #:</strong> ${escapeHtml(num)}</div>`);
+        if(desc) rows.push(`<div><strong>Description:</strong> ${escapeHtml(desc)}</div>`);
+        plotSummary.innerHTML = rows.length ? rows.join('') : '<em class="text-muted">Summary appears after entering required plot data.</em>';
+    }
+    generatePlotNumberBtn.addEventListener('click',()=>{
+        const v=plotVillage.value||'XX';
+        const w=plotWard.value||'00';
+        const rand=Math.floor(1000+Math.random()*9000);
+        plotNumberField.value=`P-${v}-${w}-${rand}`;
+        updatePlotProgress(); buildPlotSummary();
+    });
 
-            $('#wardDropdown')
-                .empty()
-                .append('<option value="">Select Ward</option>');
-
-            if (municipalityId) {
-                $('#wardDropdown')
-                    .empty()
-                    .append('<option value="">Loading wards...</option>');
-
-                $.get('/Ward/GetWardByMunicipality', { municipalityId: municipalityId }, function (wards) {
-                    $('#wardDropdown')
-                        .empty()
-                        .append('<option value="">Select Ward</option>');
-
-                    $.each(wards, function (i, ward) {
-                        $('#wardDropdown')
-                            .append($('<option>').val(ward.id).text(ward.description));
-                    });
-                }).fail(function () {
-                    $('#wardDropdown')
-                        .empty()
-                        .append('<option value="">Error loading wards</option>');
-                });
-            }
+    // Dependent location loading
+    $('#plotVillage').change(function(){
+        const villageId=$(this).val();
+        plotMunicipality.innerHTML='<option value="">Loading...</option>';
+        plotWard.innerHTML='<option value="">Select Municipality first</option>';
+        if(!villageId){
+            plotMunicipality.innerHTML='<option value="">Select Village first</option>';
+            return;
+        }
+        $.get('/Municipality/GetMunicipalityByVillage',{ villageId },function(m){
+            plotMunicipality.innerHTML='<option value="">Select Municipality</option>';
+            plotMunicipality.innerHTML+=`<option value="${m.id}">${m.name}</option>`;
+        }).fail(function(){
+            plotMunicipality.innerHTML='<option value="">Error loading municipality</option>';
         });
     });
+    $('#plotMunicipality').change(function(){
+        const municipalityId=$(this).val();
+        plotWard.innerHTML='<option value="">Loading...</option>';
+        if(!municipalityId){
+            plotWard.innerHTML='<option value="">Select Municipality first</option>';
+            return;
+        }
+        $.get('/Ward/GetWardByMunicipality',{ municipalityId },function(wards){
+            plotWard.innerHTML='<option value="">Select Ward</option>';
+            $.each(wards,function(i,w){
+                plotWard.innerHTML+=`<option value="${w.id}">${w.description}</option>`;
+            });
+        }).fail(function(){
+            plotWard.innerHTML='<option value="">Error loading wards</option>';
+        });
+    });
+
+    // Draft save / restore (plot)
+    document.getElementById('plotSaveDraftBtn').addEventListener('click',()=>{
+        const obj={};
+        plotForm.querySelectorAll('input[name],select[name],textarea[name]').forEach(el=>{
+            obj[el.name]=el.value;
+        });
+        localStorage.setItem(plotDraftKey, JSON.stringify(obj));
+        alert('Plot draft saved locally.');
+    });
+    document.getElementById('plotClearDraftBtn').addEventListener('click',()=>{
+        localStorage.removeItem(plotDraftKey);
+        alert('Plot draft cleared.');
+    });
+    (function restorePlotDraft(){
+        const raw=localStorage.getItem(plotDraftKey);
+        if(!raw) return;
+        try{
+            const obj=JSON.parse(raw);
+            Object.keys(obj).forEach(k=>{
+                const el=plotForm.querySelector(`[name="${CSS.escape(k)}"]`);
+                if(el) el.value=obj[k];
+            });
+            updatePlotDescCount(); updatePlotProgress(); buildPlotSummary();
+        }catch{}
+    })();
+
+    plotForm.addEventListener('input', ()=>{
+        updatePlotProgress();
+        updatePlotDescCount();
+        buildPlotSummary();
+    });
+    plotForm.addEventListener('change', ()=>{
+        updatePlotProgress();
+        buildPlotSummary();
+    });
+    plotForm.addEventListener('submit', e=>{
+        if(!plotForm.checkValidity()){
+            e.preventDefault(); e.stopPropagation();
+        }
+        plotForm.classList.add('was-validated');
+    });
+
+    // --- Occupant form ---
+    const occupantForm=document.getElementById('occupantForm');
+    const occupantProgress=document.querySelector('#occupantProgress .progress-bar');
+    const occupantNotesField=document.getElementById('occupantNotesField');
+    const occupantNotesCount=document.getElementById('occupantNotesCount');
+    const occupantSummary=document.getElementById('occupantSummary');
+    const occupantDraftKey='plotOccupantDraft_v1';
+
+    const occupantRequired=[
+        'select[name="PlotOccupantViewModel.CommunityMemberId"]',
+        'select[name="PlotOccupantViewModel.PlotId"]',
+        'select[name="PlotOccupantViewModel.Role"]',
+        'input[name="PlotOccupantViewModel.StartDate"]'
+    ];
+
+    function updateOccupantProgress(){
+        let filled=0;
+        occupantRequired.forEach(sel=>{
+            const el=occupantForm.querySelector(sel);
+            if(el && el.value.trim()) filled++;
+        });
+        const pct=Math.round((filled/occupantRequired.length)*100);
+        occupantProgress.style.width=pct+'%';
+        occupantProgress.setAttribute('aria-valuenow',pct);
+    }
+    function updateOccupantNotesCount(){
+        occupantNotesCount.textContent=(occupantNotesField.value.length)+' / 400';
+    }
+    function buildOccupantSummary(){
+        const memberSel=occupantForm.querySelector('select[name="PlotOccupantViewModel.CommunityMemberId"]');
+        const plotSel=occupantForm.querySelector('select[name="PlotOccupantViewModel.PlotId"]');
+        const roleSel=occupantForm.querySelector('select[name="PlotOccupantViewModel.Role"]');
+        const startInput=occupantForm.querySelector('input[name="PlotOccupantViewModel.StartDate"]');
+        const notes=occupantNotesField.value.trim();
+        const rows=[];
+        if(memberSel?.value) rows.push(`<div><strong>Member:</strong> ${escapeHtml(memberSel.options[memberSel.selectedIndex].text)}</div>`);
+        if(plotSel?.value) rows.push(`<div><strong>Plot:</strong> ${escapeHtml(plotSel.options[plotSel.selectedIndex].text)}</div>`);
+        if(roleSel?.value) rows.push(`<div><strong>Role:</strong> ${escapeHtml(roleSel.options[roleSel.selectedIndex].text)}</div>`);
+        if(startInput?.value) rows.push(`<div><strong>Start:</strong> ${escapeHtml(startInput.value)}</div>`);
+        if(notes) rows.push(`<div><strong>Notes:</strong> ${escapeHtml(notes)}</div>`);
+        occupantSummary.innerHTML = rows.length ? rows.join('') : '<em class="text-muted">Summary appears as you fill occupant data.</em>';
+    }
+
+    // Draft occupant
+    occupantForm.addEventListener('input', ()=>{
+        updateOccupantProgress(); updateOccupantNotesCount(); buildOccupantSummary();
+    });
+    occupantForm.addEventListener('change', ()=>{
+        updateOccupantProgress(); buildOccupantSummary();
+    });
+    occupantForm.addEventListener('submit', e=>{
+        if(!occupantForm.checkValidity()){
+            e.preventDefault(); e.stopPropagation();
+        }
+        occupantForm.classList.add('was-validated');
+    });
+
+    // Add draft buttons dynamically (reuse same hero actions if needed)
+    document.getElementById('occupantModal')?.addEventListener('shown.bs.modal', ()=>{
+        // Could add buttons if required
+    });
+
+    // Draft persistence occupant
+    // (Reuse plot action buttons not necessary; minimal)
+    const occSaveBtn=document.createElement('button');
+    occSaveBtn.type='button';
+    occSaveBtn.className='btn btn-outline-dark btn-sm me-2';
+    occSaveBtn.innerHTML='<i class="fa-solid fa-save me-1"></i> Draft';
+    const occClearBtn=document.createElement('button');
+    occClearBtn.type='button';
+    occClearBtn.className='btn btn-outline-secondary btn-sm';
+    occClearBtn.innerHTML='<i class="fa-solid fa-trash me-1"></i> Clear';
+
+    const occHeader=occupantForm.querySelector('.modal-header');
+    const occBtnBar=document.createElement('div');
+    occBtnBar.className='ms-auto d-flex gap-2';
+    occBtnBar.appendChild(occSaveBtn);
+    occBtnBar.appendChild(occClearBtn);
+    occHeader.appendChild(occBtnBar);
+
+    occSaveBtn.addEventListener('click',()=>{
+        const obj={};
+        occupantForm.querySelectorAll('input[name],select[name],textarea[name]').forEach(el=>{
+            obj[el.name]=el.value;
+        });
+        localStorage.setItem(occupantDraftKey, JSON.stringify(obj));
+        alert('Occupant draft saved locally.');
+    });
+    occClearBtn.addEventListener('click',()=>{
+        localStorage.removeItem(occupantDraftKey);
+        alert('Occupant draft cleared.');
+    });
+    (function restoreOccupantDraft(){
+        const raw=localStorage.getItem(occupantDraftKey);
+        if(!raw) return;
+        try{
+            const obj=JSON.parse(raw);
+            Object.keys(obj).forEach(k=>{
+                const el=occupantForm.querySelector(`[name="${CSS.escape(k)}"]`);
+                if(el) el.value=obj[k];
+            });
+            updateOccupantNotesCount(); updateOccupantProgress(); buildOccupantSummary();
+        }catch{}
+    })();
+
+    // Init counters
+    updatePlotDescCount();
+    updatePlotProgress();
+    updateOccupantNotesCount();
+    updateOccupantProgress();
+})();
 </script>
+
+<style>
+.plot-wrapper { background:linear-gradient(135deg,#f5f7fa 0%,#eef1f5 55%,#e8edf3 100%); min-height:100vh; }
+.plot-hero { background:#11333b; color:#fff; border-radius:1rem; position:relative; overflow:hidden; }
+.plot-hero .hero-overlay { position:absolute; inset:0;
+    background:
+        radial-gradient(circle at 18% 22%, rgba(255,255,255,.08), transparent 60%),
+        radial-gradient(circle at 82% 70%, rgba(255,255,255,.05), transparent 65%);
+    pointer-events:none;
+}
+
+/* Metrics */
+.metric-tile {
+    display:flex; gap:.85rem; background:#fff; border:1px solid #e2e5e9;
+    border-radius:.95rem; padding:.85rem .95rem; position:relative;
+    box-shadow:0 .35rem 1rem rgba(0,0,0,.07); min-height:115px;
+}
+.metric-tile .icon {
+    width:56px; height:56px; border-radius:1.05rem; display:flex; align-items:center;
+    justify-content:center; font-size:1.4rem; color:#fff; box-shadow:0 .35rem .95rem rgba(0,0,0,.28);
+}
+.metric-tile .data { flex:1; display:flex; flex-direction:column; }
+.metric-tile .label { font-size:.6rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#555; }
+.metric-tile .value { font-size:1.5rem; font-weight:600; line-height:1.1; }
+.metric-tile .sub { font-size:.55rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; margin-top:auto; display:flex; gap:.35rem; }
+.metric-tile .btn-xs { font-size:.55rem; padding:.2rem .5rem; line-height:1; }
+.metric-tile .accent { position:absolute; left:0; bottom:0; width:100%; height:4px; background:#000; }
+
+.nav-tabs .nav-link { font-size:.63rem; font-weight:600; letter-spacing:.1em; text-transform:uppercase; }
+.nav-tabs .nav-link.active { background:#000; color:#fff; }
+
+.form-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; }
+.form-select, .form-control { border:1px solid #d1d5db; font-size:.75rem; }
+.form-select:focus, .form-control:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+
+.summary-panel { background:#fafbfc; border:1px solid #e1e4e8; border-radius:.65rem; min-height:120px; }
+.progress-bar { transition:width .4s ease; }
+
+.invalid-feedback { font-size:.55rem; }
+.tiny { font-size:.55rem !important; }
+
+.btn-dark { background:#000; border:0; }
+.btn-dark:hover { background:#222; }
+.btn-outline-dark { border-color:#000; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.btn-outline-light { border-color:#fff; color:#fff; }
+.btn-outline-light:hover { background:#fff; color:#000; }
+.btn-outline-secondary { color:#555; }
+
+@@media (max-width: 992px){
+    .metric-tile { min-height:110px; }
+}
+@@media (max-width: 576px){
+    .metric-tile { padding:.7rem; }
+    .metric-tile .value { font-size:1.35rem; }
+    .nav-tabs .nav-link { font-size:.55rem; }
+}
+</style>
 
 

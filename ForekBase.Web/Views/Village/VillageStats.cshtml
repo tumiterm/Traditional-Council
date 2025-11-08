@@ -1,270 +1,494 @@
-﻿<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Village Statistics Dashboard</title>
-    <style>
-        body {
-            background-color: #f8f9fa;
-        }
+﻿@* Revamped Village Statistics Dashboard (hardcoded now, ready for dynamic binding later) *@
+@{
+    Layout = "_Layout"; // Remove or adjust if you use a different layout
+    /* Later you could replace hardcoded constants with a strongly-typed VillageStatsViewModel */
+}
 
-        .stat-card {
-            background-color: whitesmoke; /* softer grayish-white */
-            border-radius: 12px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-            padding: 20px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            height: 100%;
-            border-top-width: 2px;
-            border-top-color: black
-        }
-
-        .stat-info {
-            flex-grow: 1;
-        }
-
-        .stat-icon {
-            width: 50px;
-            height: 50px;
-            background-color: white;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.3rem;
-            color: #333;
-        }
-
-        h6 {
-            margin-bottom: 5px;
-            font-size: 0.9rem;
-            color: black;
-        }
-
-        h4 {
-            margin: 0;
-            font-weight: 600;
-/*             color: white;
- */        }
-    </style>
-</head>
-<body>
-    <div class="container-fluid py-2">
-        <div class="row">
-            <div class="col-12">
-                <div class="card my-4">
-                    <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                        <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                            <h6 class="text-white text-capitalize ps-3">Village Statistics for - Boipatong Cultural Village</h6>
-                        </div>
-                    </div>
-                    <div class="card-body px-0 pb-2 m-2">
-                        <div class="row">
-                            <div class="row g-3">
-                                <div class="col-md-3">
-                                    <div class="stat-card">
-                                        <div class="stat-info">
-                                            <h6>Total Population</h6>
-                                            <h4>1,234</h4>
-                                        </div>
-                                        <div class="stat-icon"><i class="fas fa-users"></i></div>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="stat-card">
-                                        <div class="stat-info">
-                                            <h6>Youth (≤35)</h6>
-                                            <h4>456</h4>
-                                        </div>
-                                        <div class="stat-icon"><i class="fas fa-child"></i></div>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="stat-card">
-                                        <div class="stat-info">
-                                            <h6>Children (≤12)</h6>
-                                            <h4>145</h4>
-                                        </div>
-                                        <div class="stat-icon"><i class="fas fa-baby"></i></div>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="stat-card">
-                                        <div class="stat-info">
-                                            <h6>Elderly (>60)</h6>
-                                            <h4>612</h4>
-                                        </div>
-                                        <div class="stat-icon"><i class="fas fa-user"></i></div>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="stat-card">
-                                        <div class="stat-info">
-                                            <h6>Young Adults (>=18 & <=35)</h6>
-                                            <h4>128</h4>
-                                        </div>
-                                        <div class="stat-icon"><i class="fas fa-female"></i></div>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="stat-card">
-                                        <div class="stat-info">
-                                            <h6>Adults (>= 36 and <= 60)</h6>
-                                            <h4>365</h4>
-                                        </div>
-                                        <div class="stat-icon"><i class="fas fa-female"></i></div>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="stat-card">
-                                        <div class="stat-info">
-                                            <h6>Females</h6>
-                                            <h4>622</h4>
-                                        </div>
-                                        <div class="stat-icon"><i class="fas fa-female"></i></div>
-                                    </div>
-                                </div>
-
-                                <div class="col-md-3">
-                                    <div class="stat-card">
-                                        <div class="stat-info">
-                                            <h6>Males</h6>
-                                            <h4>514</h4>
-                                        </div>
-                                        <div class="stat-icon"><i class="fas fa-male"></i></div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="row g-3">
-                                <div class="col-md-3">
-                                    <div class="stat-card">
-                                        <div class="stat-info">
-                                            <h6>Eligible to vote</h6>
-                                            <h4>1002</h4>
-                                        </div>
-                                        <div class="stat-icon"><i class="fas fa-id-card"></i></div>
-                                    </div>
-                                </div>
-
-                                <div class="col-md-3">
-                                    <div class="stat-card">
-                                        <div class="stat-info">
-                                            <h6>Total Foreigners</h6>
-                                            <h4>1002</h4>
-                                        </div>
-                                        <div class="stat-icon"><i class="fas fa-id-card"></i></div>
-                                    </div>
-                                </div>
-
-                                <div class="col-md-3">
-                                    <div class="stat-card">
-                                        <div class="stat-info">
-                                            <h6>People with disabilities</h6>
-                                            <h4>1002</h4>
-                                        </div>
-                                        <div class="stat-icon"><i class="fas fa-wheelchair"></i></div>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="stat-card">
-                                        <div class="stat-info">
-                                            <h6>People with Chronic Illnesses</h6>
-                                            <h4>1002</h4>
-                                        </div>
-                                        <div class="stat-icon"><i class="fas fa-disease"></i></div>
-                                    </div>
-                                </div>
-
-                            </div>
-
-                            <div class="row g-3">
-                                <div class="col-md-3">
-                                    <div class="stat-card">
-                                        <div class="stat-info">
-                                            <h6>Completed High School</h6>
-                                            <h4>320</h4>
-                                        </div>
-                                        <div class="stat-icon"><i class="fas fa-user-graduate"></i></div>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="stat-card">
-                                        <div class="stat-info">
-                                            <h6>Tertiary Qualified</h6>
-                                            <h4>89</h4>
-                                        </div>
-                                        <div class="stat-icon"><i class="fas fa-university"></i></div>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="stat-card">
-                                        <div class="stat-info">
-                                            <h6>Dropped Out</h6>
-                                            <h4>89</h4>
-                                        </div>
-                                        <div class="stat-icon"><i class="fas fa-university"></i></div>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="stat-card">
-                                        <div class="stat-info">
-                                            <h6>No formal education</h6>
-                                            <h4>89</h4>
-                                        </div>
-                                        <div class="stat-icon"><i class="fas fa-university"></i></div>
-                                    </div>
-                                </div>
-                            </div>
-
-                                <div class="row g-3">
-                                    <div class="col-md-3">
-                                        <div class="stat-card">
-                                            <div class="stat-info">
-                                                <h6>Married</h6>
-                                                <h4>150</h4>
-                                            </div>
-                                            <div class="stat-icon"><i class="fas fa-ring"></i></div>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-3">
-                                        <div class="stat-card">
-                                            <div class="stat-info">
-                                                <h6>Single</h6>
-                                                <h4>300</h4>
-                                            </div>
-                                            <div class="stat-icon"><i class="fas fa-user"></i></div>
-                                        </div>
-                                    </div>
-                                <div class="col-md-3">
-                                    <div class="stat-card">
-                                        <div class="stat-info">
-                                            <h6>Divorced</h6>
-                                            <h4>300</h4>
-                                        </div>
-                                        <div class="stat-icon"><i class="fas fa-user"></i></div>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="stat-card">
-                                        <div class="stat-info">
-                                            <h6>Misconduct Reports</h6>
-                                            <h4>12</h4>
-                                        </div>
-                                        <div class="stat-icon"><i class="fas fa-gavel"></i></div>
-                                    </div>
-                                </div>
-                            </div>
-
-                        </div>
-                    </div>
+<section class="village-stats-wrapper container-fluid py-4">
+    <!-- Header + Actions -->
+    <div class="card border-0 shadow-sm stats-hero mb-4">
+        <div class="hero-overlay"></div>
+        <div class="card-body position-relative">
+            <div class="d-flex flex-column flex-md-row align-items-md-center gap-3">
+                <div class="flex-grow-1">
+                    <h1 class="h4 fw-bold mb-1 text-white">Village Statistics</h1>
+                    <p class="text-white-50 small mb-0">
+                        Boipatong Cultural Village • Snapshot overview (demo values – will become dynamic).
+                    </p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button id="exportCsvBtn" type="button" class="btn btn-sm btn-outline-light">
+                        <i class="fa-solid fa-file-csv me-1"></i> CSV
+                    </button>
+                    <button id="exportJsonBtn" type="button" class="btn btn-sm btn-outline-light">
+                        <i class="fa-solid fa-code me-1"></i> JSON
+                    </button>
+                    <button id="toggleDarkBtn" type="button" class="btn btn-sm btn-outline-light">
+                        <i class="fa-solid fa-circle-half-stroke me-1"></i> Theme
+                    </button>
+                    <button id="refreshBtn" type="button" class="btn btn-sm btn-outline-light" disabled>
+                        <i class="fa-solid fa-rotate me-1"></i> Refresh (future)
+                    </button>
                 </div>
             </div>
         </div>
     </div>
-    <!-- Bootstrap JS -->
-</body>
-</html>
+
+    <!-- Metric Cards -->
+    <div class="row g-3 mb-4" id="metricCards"
+         data-stats='{
+            "population":1234,"youth":456,"children":145,"elderly":612,
+            "youngAdults":128,"adults":365,"females":622,"males":514,
+            "eligibleVoters":1002,"foreigners":1002,"disabled":1002,"chronic":1002,
+            "completedHighSchool":320,"tertiaryQualified":89,"droppedOut":89,"noEducation":89,
+            "married":150,"single":300,"divorced":300,"misconductReports":12
+         }'>
+        @* Category: Demographics *@
+        <div class="col-6 col-md-3">
+            <div class="stat-tile">
+                <div class="tile-head">Population</div>
+                <div class="tile-value" data-bind="population">1,234</div>
+                <div class="tile-sub">Total Residents</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-tile">
+                <div class="tile-head">Youth ≤35</div>
+                <div class="tile-value" data-bind="youth">456</div>
+                <div class="progress mini"><div class="bar" data-progress-rel="youth"></div></div>
+                <div class="tile-sub">Of population</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-tile">
+                <div class="tile-head">Children ≤12</div>
+                <div class="tile-value" data-bind="children">145</div>
+                <div class="progress mini"><div class="bar" data-progress-rel="children"></div></div>
+                <div class="tile-sub">Early Age</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-tile">
+                <div class="tile-head">Elderly >60</div>
+                <div class="tile-value" data-bind="elderly">612</div>
+                <div class="progress mini"><div class="bar" data-progress-rel="elderly"></div></div>
+                <div class="tile-sub">Senior Group</div>
+            </div>
+        </div>
+
+        @* Category: Gender & Age *@
+        <div class="col-6 col-md-3">
+            <div class="stat-tile">
+                <div class="tile-head">Young Adults 18–35</div>
+                <div class="tile-value" data-bind="youngAdults">128</div>
+                <div class="tile-sub">Emerging Workforce</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-tile">
+                <div class="tile-head">Adults 36–60</div>
+                <div class="tile-value" data-bind="adults">365</div>
+                <div class="tile-sub">Core Workforce</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-tile gender-f">
+                <div class="tile-head">Females</div>
+                <div class="tile-value" data-bind="females">622</div>
+                <div class="progress mini"><div class="bar" data-progress-rel="females"></div></div>
+                <div class="tile-sub">Gender Ratio</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-tile gender-m">
+                <div class="tile-head">Males</div>
+                <div class="tile-value" data-bind="males">514</div>
+                <div class="progress mini"><div class="bar" data-progress-rel="males"></div></div>
+                <div class="tile-sub">Gender Ratio</div>
+            </div>
+        </div>
+
+        @* Category: Status *@
+        <div class="col-6 col-md-3">
+            <div class="stat-tile">
+                <div class="tile-head">Eligible Voters</div>
+                <div class="tile-value" data-bind="eligibleVoters">1,002</div>
+                <div class="tile-sub">18+ Residents</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-tile">
+                <div class="tile-head">Foreign Nationals</div>
+                <div class="tile-value" data-bind="foreigners">1,002</div>
+                <div class="tile-sub">Registered</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-tile attention">
+                <div class="tile-head">Disabilities</div>
+                <div class="tile-value" data-bind="disabled">1,002</div>
+                <div class="tile-sub">Support Group</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-tile attention">
+                <div class="tile-head">Chronic Conditions</div>
+                <div class="tile-value" data-bind="chronic">1,002</div>
+                <div class="tile-sub">Health Watch</div>
+            </div>
+        </div>
+
+        @* Category: Education *@
+        <div class="col-6 col-md-3">
+            <div class="stat-tile edu">
+                <div class="tile-head">Matric / High School</div>
+                <div class="tile-value" data-bind="completedHighSchool">320</div>
+                <div class="tile-sub">Completed</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-tile edu">
+                <div class="tile-head">Tertiary Qualified</div>
+                <div class="tile-value" data-bind="tertiaryQualified">89</div>
+                <div class="tile-sub">Graduates</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-tile edu warn">
+                <div class="tile-head">Dropped Out</div>
+                <div class="tile-value" data-bind="droppedOut">89</div>
+                <div class="tile-sub">Early Exit</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-tile edu warn">
+                <div class="tile-head">No Formal Schooling</div>
+                <div class="tile-value" data-bind="noEducation">89</div>
+                <div class="tile-sub">Baseline</div>
+            </div>
+        </div>
+
+        @* Category: Social *@
+        <div class="col-6 col-md-3">
+            <div class="stat-tile">
+                <div class="tile-head">Married</div>
+                <div class="tile-value" data-bind="married">150</div>
+                <div class="tile-sub">Households</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-tile">
+                <div class="tile-head">Single</div>
+                <div class="tile-value" data-bind="single">300</div>
+                <div class="tile-sub">Individuals</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-tile">
+                <div class="tile-head">Divorced</div>
+                <div class="tile-value" data-bind="divorced">300</div>
+                <div class="tile-sub">Separated</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-tile warn">
+                <div class="tile-head">Misconduct Reports</div>
+                <div class="tile-value" data-bind="misconductReports">12</div>
+                <div class="tile-sub">Logged Cases</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Visualization Row -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-4">
+            <div class="panel h-100">
+                <div class="panel-header">Gender Distribution</div>
+                <div class="panel-body">
+                    <canvas id="genderChart" height="190"></canvas>
+                    <div class="small text-muted mt-2" id="genderRatioText"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="panel h-100">
+                <div class="panel-header">Age Segments</div>
+                <div class="panel-body">
+                    <canvas id="ageChart" height="190"></canvas>
+                    <div class="small text-muted mt-2">Relative proportions across defined age groups.</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="panel h-100">
+                <div class="panel-header">Education Levels</div>
+                <div class="panel-body">
+                    <canvas id="eduChart" height="190"></canvas>
+                    <div class="small text-muted mt-2">Educational attainment structure.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Data Preview & Future API -->
+    <div class="panel mb-4">
+        <div class="panel-header d-flex justify-content-between align-items-center">
+            <span>Raw Snapshot (Future: Bound via API / SignalR)</span>
+            <button class="btn btn-sm btn-outline-dark" id="toggleRawBtn">
+                <i class="fa-solid fa-eye me-1"></i> Toggle JSON
+            </button>
+        </div>
+        <div class="panel-body">
+            <pre class="raw-json small mb-0 d-none" id="rawJson"></pre>
+            <div class="small text-muted">
+                This section will later consume a stats endpoint (e.g. GET /api/villages/{id}/stats) and refresh live.
+            </div>
+        </div>
+    </div>
+
+    <footer class="text-center small text-muted py-3">&copy; @DateTime.UtcNow.Year Village Analytics Board</footer>
+</section>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+        (function () {
+            const container = document.getElementById('metricCards');
+            const data = JSON.parse(container.getAttribute('data-stats'));
+            const numberFmt = n => new Intl.NumberFormat().format(n);
+
+            // Bind numbers
+            document.querySelectorAll('[data-bind]').forEach(el => {
+                const key = el.getAttribute('data-bind');
+                if (data[key] != null) el.textContent = numberFmt(data[key]);
+            });
+
+            // Progress bars relative to population
+            const population = data.population || 1;
+            document.querySelectorAll('[data-progress-rel]').forEach(bar => {
+                const key = bar.getAttribute('data-progress-rel');
+                const val = data[key] || 0;
+                const pct = Math.min(100, (val / population) * 100);
+                requestAnimationFrame(() => {
+                    bar.style.width = pct + '%';
+                });
+            });
+
+            // Raw JSON preview
+            const rawJsonEl = document.getElementById('rawJson');
+            rawJsonEl.textContent = JSON.stringify(data, null, 2);
+            document.getElementById('toggleRawBtn').addEventListener('click', () => {
+                rawJsonEl.classList.toggle('d-none');
+            });
+
+            // Charts
+            const genderCtx = document.getElementById('genderChart');
+            const ageCtx = document.getElementById('ageChart');
+            const eduCtx = document.getElementById('eduChart');
+
+            const females = data.females || 0;
+            const males = data.males || 0;
+            const genderTotal = females + males || 1;
+            document.getElementById('genderRatioText').textContent =
+                `Females ${(females / genderTotal * 100).toFixed(1)}% • Males ${(males / genderTotal * 100).toFixed(1)}%`;
+
+            new Chart(genderCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Females', 'Males'],
+                    datasets: [{
+                        data: [females, males],
+                        backgroundColor: ['#111', '#666'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 14 } }
+                    },
+                    cutout: '60%'
+                }
+            });
+
+            new Chart(ageCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Children', 'Youth', 'Young Adults', 'Adults', 'Elderly'],
+                    datasets: [{
+                        label: 'Count',
+                        data: [
+                            data.children, data.youth, data.youngAdults,
+                            data.adults, data.elderly
+                        ],
+                        backgroundColor: '#222'
+                    }]
+                },
+                options: {
+                    scales: {
+                        x: { ticks: { font: { size: 10 } } },
+                        y: { beginAtZero: true }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+
+            new Chart(eduCtx, {
+                type: 'polarArea',
+                data: {
+                    labels: ['Matric', 'Tertiary', 'Dropped', 'None'],
+                    datasets: [{
+                        data: [
+                            data.completedHighSchool,
+                            data.tertiaryQualified,
+                            data.droppedOut,
+                            data.noEducation
+                        ],
+                        backgroundColor: ['#111', '#2d2d2d', '#565656', '#8d8d8d'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 14 } } }
+                }
+            });
+
+            // Export helpers
+            function filteredExportObj() {
+                return data;
+            }
+            function download(blob, filename) {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = filename;
+                document.body.appendChild(a); a.click();
+                a.remove(); URL.revokeObjectURL(url);
+            }
+            document.getElementById('exportJsonBtn').addEventListener('click', () => {
+                const blob = new Blob([JSON.stringify(filteredExportObj(), null, 2)], { type: 'application/json' });
+                download(blob, 'village_stats.json');
+            });
+            document.getElementById('exportCsvBtn').addEventListener('click', () => {
+                const obj = filteredExportObj();
+                const header = Object.keys(obj).join(',');
+                const row = Object.values(obj).map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+                const blob = new Blob([header + '\r\n' + row], { type: 'text/csv;charset=utf-8;' });
+                download(blob, 'village_stats.csv');
+            });
+
+            // Theme toggle (simple class flip)
+            const root = document.documentElement;
+            const toggleBtn = document.getElementById('toggleDarkBtn');
+            let dark = false;
+            toggleBtn.addEventListener('click', () => {
+                dark = !dark;
+                document.body.classList.toggle('stats-dark', dark);
+                toggleBtn.blur();
+            });
+
+            // Entrance animation
+            const observers = [...document.querySelectorAll('.stat-tile, .panel')];
+            observers.forEach((el, i) => {
+                el.style.opacity = 0;
+                el.style.transform = 'translateY(16px)';
+                setTimeout(() => {
+                    el.style.transition = 'opacity .5s ease, transform .5s ease';
+                    el.style.opacity = 1;
+                    el.style.transform = 'translateY(0)';
+                }, 60 * i);
+            });
+        })();
+    </script>
+
+
+<style>
+    .village-stats-wrapper { background: linear-gradient(135deg,#f5f7fa 0%,#edf1f5 60%,#e7ecf2 100%); min-height:100vh; }
+    .stats-hero { background:#12161f; border-radius:1rem; color:#fff; position:relative; }
+    .stats-hero .hero-overlay {
+        position:absolute; inset:0;
+        background:
+            radial-gradient(circle at 20% 25%, rgba(255,255,255,.08), transparent 60%),
+            radial-gradient(circle at 82% 70%, rgba(255,255,255,.05), transparent 65%);
+        pointer-events:none;
+    }
+    .stat-tile {
+        background:#fff;
+        border-radius:.85rem;
+        padding:.75rem .85rem .85rem;
+        box-shadow:0 .35rem 1rem rgba(0,0,0,.06);
+        display:flex;
+        flex-direction:column;
+        gap:.25rem;
+        position:relative;
+        min-height:120px;
+        overflow:hidden;
+    }
+    .stat-tile::after {
+        content:''; position:absolute; inset:0;
+        background:linear-gradient(150deg,rgba(0,0,0,.03),transparent 70%);
+        pointer-events:none;
+    }
+    .stat-tile .tile-head {
+        font-size:.6rem;
+        font-weight:700;
+        text-transform:uppercase;
+        letter-spacing:.12em;
+        color:#555;
+    }
+    .stat-tile .tile-value {
+        font-size:1.4rem;
+        font-weight:600;
+        line-height:1.1;
+        letter-spacing:.5px;
+    }
+    .stat-tile .tile-sub {
+        margin-top:auto;
+        font-size:.55rem;
+        text-transform:uppercase;
+        letter-spacing:.08em;
+        color:#888;
+        font-weight:600;
+    }
+    .stat-tile.gender-f { border-left:4px solid #222; }
+    .stat-tile.gender-m { border-left:4px solid #666; }
+    .stat-tile.attention { border-left:4px solid #b91c1c; }
+    .stat-tile.edu { border-left:4px solid #111; }
+    .stat-tile.edu.warn { border-left:4px solid #8a6d1d; }
+    .progress.mini { background:#eceff3; height:6px; border-radius:4px; overflow:hidden; margin-top:.2rem; }
+    .progress.mini .bar { background:#111; height:100%; width:0; transition:width .9s cubic-bezier(.4,.11,.2,.95); }
+    .panel { background:#fff; border-radius:.9rem; box-shadow:0 .35rem 1rem rgba(0,0,0,.06); display:flex; flex-direction:column; }
+    .panel-header {
+        padding:.75rem 1rem .55rem;
+        font-size:.65rem;
+        font-weight:700;
+        text-transform:uppercase;
+        letter-spacing:.12em;
+        border-bottom:1px solid #f0f2f5;
+        background:linear-gradient(95deg,#fafbfc,#f2f4f7);
+    }
+    .panel-body { padding:1rem 1.05rem 1.1rem; font-size:.85rem; flex:1; }
+    pre.raw-json {
+        background:#111; color:#f5f5f5; padding:1rem; border-radius:.75rem;
+        max-height:300px; overflow:auto; box-shadow:inset 0 0 0 1px #222;
+    }
+    /* Dark theme toggle */
+    body.stats-dark { background:#14171b; color:#e4e6eb; }
+    body.stats-dark .village-stats-wrapper { background:linear-gradient(135deg,#15181d,#1f242a); }
+    body.stats-dark .stat-tile { background:#1f2429; box-shadow:0 .35rem 1rem -0.4rem rgba(0,0,0,.6); }
+    body.stats-dark .stat-tile .tile-head { color:#aaa; }
+    body.stats-dark .stat-tile .tile-sub { color:#9aa0a6; }
+    body.stats-dark .panel { background:#1f2429; box-shadow:0 .35rem 1rem -0.4rem rgba(0,0,0,.6); }
+    body.stats-dark .panel-header { background:linear-gradient(95deg,#242a31,#1c2227); border-bottom:1px solid #2c333a; }
+    body.stats-dark pre.raw-json { background:#0d1013; color:#d1d5db; box-shadow:none; }
+    body.stats-dark .progress.mini { background:#2e343a; }
+    body.stats-dark .progress.mini .bar { background:#e5e7eb; }
+    body.stats-dark .stat-tile.gender-f { border-color:#e5e7eb; }
+    body.stats-dark .stat-tile.gender-m { border-color:#9ca3af; }
+    body.stats-dark .stat-tile.attention { border-color:#ef4444; }
+    body.stats-dark .stat-tile.edu { border-color:#ffffff; }
+    body.stats.dark .stat-tile.edu.warn { border-color:#d1b054; }
+    @@media (max-width: 992px) {
+        .stat-tile { min-height:110px; }
+    }
+    @@media (max-width: 576px) {
+        .stat-tile { min-height:100px; }
+        .stat-tile .tile-value { font-size:1.25rem; }
+    }
+</style>

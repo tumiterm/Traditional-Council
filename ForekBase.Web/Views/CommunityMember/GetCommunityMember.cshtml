@@ -2,610 +2,579 @@
 @model ForekBase.Domain.Entities.ViewModels.Community.CommunityMemberDetailsViewModel
 @using static ForekBase.Application.Common.Utility.ValidationHelper
 
-<style>
-    :root {
-        --primary: #000000;
-        --primary-dark: #0056b3;
-        --secondary: #6c757d;
-        --light: #f8f9fa;
-        --dark: #343a40;
-        --shadow: 0 8px 24px rgba(0,0,0,0.15);
-        --shadow-sm: 0 4px 12px rgba(0,0,0,0.1);
-    }
-
-    .bg-gradient-light {
-        background: linear-gradient(to bottom, #f8f9fa, #e9ecef);
-    }
-
-    .bg-gradient-primary {
-        background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-    }
-
-    .bg-gradient-dark {
-        background: linear-gradient(135deg, #343a40, #212529);
-    }
-
-    .card {
-        transition: transform 0.3s ease, box-shadow 0.3s ease;
-    }
-
-        .card:hover {
-            transform: translateY(-5px);
-            box-shadow: var(--shadow);
-        }
-
-    .shadow-sm {
-        box-shadow: var(--shadow-sm) !important;
-    }
-
-    .shadow-xl {
-        box-shadow: var(--shadow) !important;
-    }
-
-    .profile-image-container {
-        width: 150px;
-        height: 150px;
-        border-radius: 50%;
-        background-color: #f0f4f8;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        overflow: hidden;
-        border: 2px solid #dee2e6;
-        transition: border-color 0.3s ease;
-    }
-
-        .profile-image-container:hover {
-            border-color: var(--primary);
-        }
-
-    .profile-image {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-    }
-
-    .btn-primary {
-        background-color: var(--primary);
-        border-color: var(--primary);
-        transition: background-color 0.3s ease, transform 0.3s ease;
-    }
-
-        .btn-primary:hover {
-            background-color: var(--primary-dark);
-            border-color: var(--primary-dark);
-            transform: scale(1.05);
-        }
-
-    .btn-outline-primary {
-        border-color: var(--primary);
-        color: var(--primary);
-        transition: background-color 0.3s ease, color 0.3s ease, transform 0.3s ease;
-    }
-
-        .btn-outline-primary:hover {
-            background-color: var(--primary);
-            color: #fff;
-            transform: scale(1.05);
-        }
-
-    .btn-outline-secondary {
-        border-color: var(--secondary);
-        color: var(--secondary);
-        transition: background-color 0.3s ease, color 0.3s ease, transform 0.3s ease;
-    }
-
-        .btn-outline-secondary:hover {
-            background-color: var(--secondary);
-            color: #fff;
-            transform: scale(1.05);
-        }
-
-    .btn-outline-light {
-        border-color: #fff;
-        color: #fff;
-        transition: background-color 0.3s ease, color 0.3s ease, transform 0.3s ease;
-    }
-
-        .btn-outline-light:hover {
-            background-color: #fff;
-            color: var(--dark);
-            transform: scale(1.05);
-        }
-
-    .hover-scale {
-        transition: transform 0.3s ease;
-    }
-
-        .hover-scale:hover {
-            transform: scale(1.05);
-        }
-
-    .hover-underline {
-        text-decoration: none;
-        position: relative;
-    }
-
-        .hover-underline:hover {
-            text-decoration: none;
-        }
-
-        .hover-underline::after {
-            content: '';
-            position: absolute;
-            width: 0;
-            height: 2px;
-            bottom: -2px;
-            left: 0;
-            background-color: var(--primary);
-            transition: width 0.3s ease;
-        }
-
-        .hover-underline:hover::after {
-            width: 100%;
-        }
-
-    .transition-all {
-        transition: transform 0.3s ease, box-shadow 0.3s ease;
-    }
-
-        .transition-all:hover {
-            transform: translateY(-5px);
-            box-shadow: var(--shadow) !important;
-        }
-
-    .alert-info {
-        background-color: #e7f1ff;
-        color: #31708f;
-        border-color: #bcdff1;
-    }
-
-    @@media (max-width: 767.98px) {
-        .profile-image-container
-
+@{
+    var member = Model.CommunityMember;
+    var isDeceased = member?.IsDeceased ?? false;
+    var dob = member?.DateOfBirth;
+    int? age = null;
+    if (dob.HasValue)
     {
-        width: 120px;
-        height: 120px;
+        var today = DateTime.UtcNow.Date;
+        age = today.Year - dob.Value.Year - (today < dob.Value.AddYears(today.Year - dob.Value.Year) ? 1 : 0);
     }
+    string fullName = Model.FullName;
+    string gender = member?.Gender.ToString() ?? "—";
+    string race = member == null ? "—" : GetEnumDisplayName(member.Race);
+    string qualificationStatus = member == null ? "—" : GetEnumDisplayName(member.Status);
+    var beneficiariesCount = Model.BeneficiaryCount;
+    var opportunities = Model.AssignedOpportunities;
+}
 
-    .profile-image-container i {
-        font-size: 100px;
-    }
-
-    .btn-lg {
-        padding: 0.5rem 1.5rem;
-        font-size: 1rem;
-    }
-
-    .card-body {
-        padding: 2.5rem !important;
-    }
-
-    }
+<style>
+:root {
+    --c-bg: #f4f6f9;
+    --c-panel: #ffffff;
+    --c-border: #e2e5e9;
+    --c-text: #222;
+    --c-muted: #6b7280;
+    --c-accent: #000;
+    --c-accent-alt: #1f2937;
+    --c-danger: #d92d20;
+    --shadow-sm: 0 .25rem .6rem rgba(0,0,0,.08);
+    --shadow: 0 .6rem 1.4rem rgba(0,0,0,.12);
+}
+.cm-wrapper { background:linear-gradient(135deg,var(--c-bg) 0%,#eef1f5 65%,#e9edf2 100%); min-height:100vh; }
+.cm-card { border:1px solid var(--c-border); background:var(--c-panel); border-radius:1rem; box-shadow:var(--shadow-sm); transition:.35s; }
+.cm-card:hover { box-shadow:var(--shadow); transform:translateY(-4px); }
+.cm-header { background:#000; color:#fff; border-radius:1rem 1rem 0 0; padding:1.25rem 1.5rem; position:relative; }
+.cm-header::after { content:''; position:absolute; inset:0;
+    background:radial-gradient(circle at 15% 25%,rgba(255,255,255,.08),transparent 60%),
+               radial-gradient(circle at 85% 70%,rgba(255,255,255,.05),transparent 65%);
+    pointer-events:none;
+}
+.cm-breadcrumb { font-size:.65rem; text-transform:uppercase; letter-spacing:.12em; color:#bbb; margin-bottom:.35rem; }
+.badge-soft { background:#f1f3f5; color:#222; border-radius:.5rem; padding:.35rem .6rem; font-size:.65rem; font-weight:600; letter-spacing:.05em; }
+.badge-outline { border:1px solid #222; color:#222; background:transparent; }
+.profile-frame { width:160px; height:160px; border-radius:50%; background:linear-gradient(135deg,#1e2735,#2a3442); display:flex; align-items:center; justify-content:center; box-shadow:0 .85rem 1.4rem -0.4rem rgba(0,0,0,.45); position:relative; overflow:hidden; }
+.profile-frame i { font-size:4.5rem; color:#fff; opacity:.7; }
+.tab-nav { display:flex; gap:.35rem; flex-wrap:wrap; }
+.tab-nav button { background:#fff; border:1px solid var(--c-border); border-radius:.6rem; padding:.55rem .85rem; font-size:.65rem; letter-spacing:.08em; font-weight:600; text-transform:uppercase; color:var(--c-muted); transition:.25s; }
+.tab-nav button.active { background:#000; color:#fff; border-color:#000; }
+.section-title { font-size:.75rem; font-weight:700; text-transform:uppercase; letter-spacing:.12em; color:#000; margin-bottom:.75rem; display:flex; align-items:center; gap:.5rem; }
+.grid { display:grid; gap:.65rem; }
+.grid.cols-3 { grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); }
+.info-tile { background:#fff; border:1px solid var(--c-border); border-radius:.8rem; padding:.7rem .75rem .75rem; position:relative; display:flex; flex-direction:column; min-height:110px; box-shadow:0 .25rem .45rem rgba(0,0,0,.04); }
+.info-tile .label { font-size:.55rem; font-weight:700; text-transform:uppercase; letter-spacing:.09em; color:#d92d20; margin-bottom:.25rem; }
+.info-tile .value { font-size:.8rem; font-weight:600; color:#222; word-break:break-word; }
+.info-tile .sub { font-size:.6rem; color:#6b7280; margin-top:auto; }
+.action-bar { display:flex; flex-wrap:wrap; gap:.5rem; }
+.action-bar .btn { font-size:.65rem; letter-spacing:.08em; text-transform:uppercase; }
+.btn-dark { background:#000; color:#fff; border:0; }
+.btn-dark:hover { background:#222; }
+.btn-outline-dark { border:1px solid #000; background:transparent; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.btn-outline-light { border:1px solid #fff; background:transparent; color:#fff; }
+.btn-outline-light:hover { background:#fff; color:#000; }
+.deceased-panel { background:linear-gradient(135deg,#111,#222); border-radius:1rem; color:#fff; box-shadow:var(--shadow); padding:2.25rem 1.75rem; position:relative; overflow:hidden; }
+.deceased-panel::after { content:''; position:absolute; inset:0; background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.07),transparent 60%); pointer-events:none; }
+.deceased-panel .mem-title { font-size:1.75rem; font-weight:600; letter-spacing:.5px; }
+.opportunities-grid { display:grid; gap:.75rem; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); }
+.opportunity-card { border:1px solid var(--c-border); background:#fff; border-radius:.85rem; padding:.85rem .9rem 1rem; display:flex; flex-direction:column; gap:.4rem; box-shadow:0 .25rem .55rem rgba(0,0,0,.05); position:relative; }
+.opportunity-card .name { font-weight:600; font-size:.8rem; }
+.opportunity-card .actions { margin-top:auto; }
+.beneficiaries-panel { display:grid; gap:.65rem; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); }
+.beneficiary-card { background:#fff; border:1px solid var(--c-border); border-radius:.75rem; padding:.65rem .7rem .7rem; box-shadow:0 .2rem .4rem rgba(0,0,0,.04); display:flex; gap:.55rem; align-items:center; }
+.beneficiary-card .avatar { width:46px; height:46px; border-radius:50%; background:#f1f3f5; display:flex; align-items:center; justify-content:center; font-size:1.1rem; color:#6b7280; }
+.badge-share { font-size:.55rem; font-weight:700; padding:.25rem .45rem; border-radius:.4rem; background:#000; color:#fff; letter-spacing:.05em; }
+.share-danger { background:#d92d20 !important; }
+.loader { display:flex; gap:.4rem; }
+.loader span { width:8px; height:8px; background:#000; border-radius:50%; animation:dotPulse 1s infinite ease-in-out; }
+.loader span:nth-child(2){ animation-delay:.15s }
+.loader span:nth-child(3){ animation-delay:.3s }
+@@keyframes dotPulse { 0%,80%,100% { transform:scale(.4); opacity:.4;} 40% { transform:scale(1); opacity:1; } }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); border:0; }
+.cm-footer { font-size:.6rem; color:#6b7280; text-align:center; padding:1.25rem .5rem; }
+.modal-content { border-radius:.9rem; }
+.form-label { font-size:.6rem; text-transform:uppercase; letter-spacing:.08em; font-weight:600; }
+.form-control, .form-select { font-size:.75rem; }
+.form-control:focus, .form-select:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+#beneficiariesCountBadge { transition:.3s; }
+@@media (max-width: 992px){
+    .profile-frame { width:130px; height:130px; }
+}
+@@media (max-width: 576px){
+    .profile-frame { width:110px; height:110px; }
+    .tab-nav button { flex:1 1 calc(50% - .5rem); }
+}
 </style>
 
-<div class="container-fluid py-5 bg-gradient-light min-vh-100">
-    <div class="row">
-        <div class="col-12">
-            <div class="card border-0 shadow-xl rounded-4 overflow-hidden position-relative" style="background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);">
-                <div class="card-header bg-gradient-primary text-white p-4 rounded-top-4">
-                    <h5 class="mb-0 fw-semibold text-white d-flex align-items-center"><i class="fa-solid fa-user me-3 fs-4"></i>Member Details</h5>
-                </div>
-                <div class="card-body p-4 p-md-5">
-                    @if (Model.CommunityMember.IsDeceased)
-                    {
-                        <div class="card border-0 bg-gradient-dark text-white mb-5 shadow-lg rounded-4 overflow-hidden position-relative">
-                            <div class="card-header text-center py-4 bg-gradient-dark rounded-top-4">
-                                <h4 class="mb-0 fw-bold d-flex align-items-center justify-content-center"><i class="fa-solid fa-dove me-3 fs-3"></i>In Loving Memory</h4>
-                            </div>
-                            <div class="card-body text-center py-5">
-                                <div class="mx-auto mb-4 profile-image-container">
-                                    <i class="fa-solid fa-user-circle text-white opacity-50" style="font-size: 100px;"></i>
-                                    <!-- Reminder TODO Image: Replace with <img src="@Model.ProfileImageUrl" alt="Profile" class="img-fluid rounded-circle profile-image"> -->
-                                </div>
-                                <p class="display-5 fw-semibold text-white mb-2">@Model.FullName</p>
-                                <p class="text-light opacity-75 mb-0">Passed on: @Model.CommunityMember.DateOfBirth.ToString("dd MMM yyyy")</p>
-                            </div>
-                            <div class="card-footer bg-gradient-dark text-center border-0 py-4 rounded-bottom-4">
-                                <a asp-action="DownloadBurialCertificate" asp-route-Id="@Model.CommunityMemberId" class="btn btn-outline-light btn-lg rounded-pill px-5 shadow-sm hover-scale">
-                                    <i class="fa-solid fa-file-pdf me-2"></i>Burial Certificate
-                                </a>
+<div class="cm-wrapper py-4">
+    <div class="container-fluid">
+        <div class="cm-card mb-4">
+            <div class="cm-header">
+                <div class="cm-breadcrumb">COMMUNITY MEMBER PROFILE</div>
+                <div class="d-flex flex-column flex-lg-row gap-4">
+                    <div class="d-flex flex-column align-items-center justify-content-center">
+                        <div class="profile-frame mb-3">
+                            <i class="fa-solid fa-user-circle"></i>
+                            @* Replace with real image: <img src="@Model.ProfileImageUrl" alt="@fullName" class="w-100 h-100 object-fit-cover" /> *@
+                        </div>
+                        <div class="text-center">
+                            <h2 class="h5 fw-semibold mb-1 text-white">@fullName</h2>
+                            <div class="d-flex flex-wrap justify-content-center gap-1 mt-1">
+                                <span class="badge-soft">@gender</span>
+                                <span class="badge-soft">@race</span>
+                                @if(age.HasValue){ <span class="badge-soft">@age yrs</span> }
+                                @if(isDeceased){ <span class="badge-soft badge-outline">Deceased</span> }
                             </div>
                         </div>
-                    }
-                    else
-                    {
-                        <div class="row g-4">
-                            <div class="col-lg-3 col-md-4 d-flex align-items-stretch">
-                                <div class="card border-0 shadow-sm rounded-4 w-100 d-flex flex-column align-items-center justify-content-center py-5 bg-white">
-                                    <!-- Profile Image Placeholder -->
-                                    <div class="mb-4 profile-image-container">
-                                        <i class="fa-solid fa-user-circle text-muted" style="font-size: 120px;"></i>
-                                        <!-- Future Image: Replace with <img src="@Model.ProfileImageUrl" alt="Profile" class="img-fluid rounded-circle profile-image"> -->
-                                    </div>
-                                    <h5 class="text-center fw-semibold text-dark mb-2">@Model.FullName</h5>
-                                    <p class="text-center text-muted mb-4">[@Model.CommunityMember.Gender]</p>
-                                    <button class="btn btn-primary rounded-pill px-5 shadow-sm hover-scale" data-bs-toggle="modal" data-bs-target="#BeneficiaryBackdrop"><i class="fa-solid fa-plus me-2"></i>Add Beneficiary</button>
-                                </div>
-                            </div>
-                            <div class="col-lg-9 col-md-8">
-                                <div class="row g-4">
-                                    <div class="col-12">
-                                        <h6 class="mb-4 text-primary fw-bold d-flex align-items-center"><i class="fa-solid fa-info-circle me-3 fs-5"></i>Basic Information</h6>
-                                        <div class="row g-3">
-                                            <div class="col-md-6 col-lg-4">
-                                                <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
-                                                    <div class="card-body p-3">
-                                                        <span class="text-danger fw-bold d-block mb-1">Full Name</span>
-                                                        <span class="text-dark">@Model.FullName <small class="text-muted"> @Model.LastName</small></span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6 col-lg-4">
-                                                <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
-                                                    <div class="card-body p-3">
-                                                        <span class="text-danger fw-bold d-block mb-1">Race</span>
-                                                        <span class="text-dark">@GetEnumDisplayName(@Model.CommunityMember.Race)</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6 col-lg-4">
-                                                <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
-                                                    <div class="card-body p-3">
-                                                        <span class="text-danger fw-bold d-block mb-1">ID Number</span>
-                                                        <span class="text-dark">@Model.CommunityMember.IDNumber</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6 col-lg-4">
-                                                <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
-                                                    <div class="card-body p-3">
-                                                        <span class="text-danger fw-bold d-block mb-1">High School</span>
-                                                        <span class="text-dark">@Model.CommunityMember.HighSchoolName | @GetEnumDisplayName(@Model.CommunityMember.HighestGradePassed)</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6 col-lg-4">
-                                                <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
-                                                    <div class="card-body p-3">
-                                                        <span class="text-danger fw-bold d-block mb-1">Post-Matric</span>
-                                                        <span class="text-dark">@Model.CommunityMember.QualificationName</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6 col-lg-4">
-                                                <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100 beneficiary-card"
-                                                     data-member-id="@Model.CommunityMemberId"
-                                                     role="button"
-                                                     tabindex="0"
-                                                     onkeydown="if(event.key === 'Enter') this.click();">
-                                                    <div class="card-body p-3">
-                                                        <span class="text-danger fw-bold d-block mb-1">Beneficiaries</span>
-                                                        <span class="text-dark"><span class="badge bg-danger">@Model.BeneficiaryCount</span></span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="col-12">
-                                        <h6 class="mb-4 text-primary fw-bold d-flex align-items-center"><i class="fa-solid fa-address-book me-3 fs-5"></i>Contact Information</h6>
-                                        <div class="row g-3">
-                                            <div class="col-md-6 col-lg-4">
-                                                <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
-                                                    <div class="card-body p-3">
-                                                        <span class="text-danger fw-bold d-block mb-1">Contact</span>
-                                                        <span class="text-dark">@Model.CommunityMember.ContactDetails.PrimaryCellphoneNumber | @Model.CommunityMember.ContactDetails.Email</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6 col-lg-4">
-                                                <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
-                                                    <div class="card-body p-3">
-                                                        <span class="text-danger fw-bold d-block mb-1">Address</span>
-                                                        <span class="text-dark">@Model.CommunityMember.Address.StreetLine, @Model.CommunityMember.Address.city, @Model.CommunityMember.Address.Province, @Model.CommunityMember.Address.PostalCode</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6 col-lg-4">
-                                                <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
-                                                    <div class="card-body p-3">
-                                                        <span class="text-danger fw-bold d-block mb-1">Ward</span>
-                                                        <span class="text-dark">@Model.CommunityMember.Ward.Description</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6 col-lg-4">
-                                                <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
-                                                    <div class="card-body p-3">
-                                                        <span class="text-danger fw-bold d-block mb-1">Municipality</span>
-                                                        <span class="text-dark">@Model.CommunityMember.Ward.Municipality.Name</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6 col-lg-4">
-                                                <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
-                                                    <div class="card-body p-3">
-                                                        <span class="text-danger fw-bold d-block mb-1">Proof of Residence</span>
-                                                        <span class="text-dark">
-                                                            <a asp-action="PrintMemberResidenceLetter" asp-route-id="@Model.CommunityMemberId" class="text-primary hover-underline">
-                                                                <i class="fa-solid fa-download me-1"></i> Download
-                                                            </a>
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="action-bar mb-3">
+                            <button class="btn btn-dark btn-sm" data-bs-toggle="modal" data-bs-target="#addBeneficiaryModal">
+                                <i class="fa-solid fa-user-plus me-1"></i> Add Beneficiary
+                            </button>
+                            <a asp-action="PrintMemberResidenceLetter" asp-route-id="@Model.CommunityMemberId" class="btn btn-outline-dark btn-sm">
+                                <i class="fa-solid fa-file-download me-1"></i> Residence Letter
+                            </a>
+                            @if(isDeceased){
+                                <a asp-action="DownloadBurialCertificate" asp-route-id="@Model.CommunityMemberId" class="btn btn-outline-light btn-sm">
+                                    <i class="fa-solid fa-file-pdf me-1"></i> Burial Certificate
+                                </a>
+                            }
+                            <a asp-action="SearchCommunityMember" class="btn btn-outline-dark btn-sm">
+                                <i class="fa-solid fa-arrow-left me-1"></i> Back to Search
+                            </a>
                         </div>
 
-                        @if (Model.AssignedOpportunities != null && Model.AssignedOpportunities.Any())
+                        @if(isDeceased)
                         {
-                            <div class="mt-5">
-                                <h5 class="mb-4 text-primary fw-bold d-flex align-items-center"><i class="fa-solid fa-briefcase me-3 fs-4"></i>Confirmed Opportunities</h5>
-                                <div class="row g-4">
-                                    @foreach (var opp in Model.AssignedOpportunities)
-                                    {
-                                        <div class="col-md-6">
-                                            <div class="card border-0 shadow-sm rounded-4 bg-white transition-all h-100">
-                                                <div class="card-body p-4 d-flex flex-column">
-                                                    <span class="fw-semibold text-dark mb-3">@opp.Opportunity.Name</span>
-                                                    <a asp-action="DownloadEmploymentConfirmationPdf" asp-route-id="@opp.CommunityMemberId" class="btn btn-outline-primary btn-sm rounded-pill mt-auto px-4 shadow-sm hover-scale">
-                                                        <i class="fa-solid fa-download me-2"></i>Download Letter
-                                                    </a>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    }
+                            <div class="deceased-panel mt-2">
+                                <div class="mem-title mb-3 d-flex align-items-center gap-2">
+                                    <i class="fa-solid fa-dove"></i> In Loving Memory
                                 </div>
+                                <p class="mb-2 small text-white-50">
+                                    This record is archived. Some actions are limited. Date of Birth:
+                                    <strong>@dob?.ToString("dd MMM yyyy")</strong>
+                                </p>
+                                <a asp-action="DownloadBurialCertificate"
+                                   asp-route-id="@Model.CommunityMemberId"
+                                   class="btn btn-outline-light btn-sm">
+                                    <i class="fa-solid fa-file-pdf me-1"></i> Download Burial Certificate
+                                </a>
                             </div>
                         }
                         else
                         {
-                            <div class="alert alert-info mt-5 rounded-4 shadow-sm" role="alert">
-                                <i class="fa-solid fa-info-circle me-2"></i>No confirmed opportunities assigned to this member.
+                            <div class="grid cols-3 mt-1">
+                                <div class="info-tile">
+                                    <div class="label">ID Number</div>
+                                    <div class="value">@member.IDNumber</div>
+                                    <div class="sub">Unique national identifier</div>
+                                </div>
+                                <div class="info-tile">
+                                    <div class="label">Qualification</div>
+                                    <div class="value">@member.QualificationName</div>
+                                    <div class="sub">@qualificationStatus</div>
+                                </div>
+                                <div class="info-tile" id="beneficiariesCountTile">
+                                    <div class="label">Beneficiaries</div>
+                                    <div class="value">
+                                        <span id="beneficiariesCountBadge" class="badge-share @(beneficiariesCount > 5 ? "share-danger" : "")">
+                                            @beneficiariesCount
+                                        </span>
+                                    </div>
+                                    <div class="sub">Linked dependents</div>
+                                </div>
                             </div>
                         }
+                    </div>
+                </div>
+            </div>
 
-                        <div class="mt-5 text-end">
-                            <a href="#" class="btn btn-outline-secondary rounded-pill px-5 shadow-sm hover-scale">
-                                <i class="fa-solid fa-arrow-left me-2"></i>Exit
-                            </a>
+            <div class="p-3 p-md-4">
+                <!-- Tab Navigation -->
+                <div class="tab-nav mb-3" role="tablist" aria-label="Member sections">
+                    <button class="active" data-tab="overview" type="button">Overview</button>
+                    <button data-tab="contact" type="button">Contact</button>
+                    <button data-tab="education" type="button">Education</button>
+                    <button data-tab="beneficiaries" type="button">Beneficiaries</button>
+                    <button data-tab="opportunities" type="button">Opportunities</button>
+                </div>
+
+                <!-- TAB: OVERVIEW -->
+                <div class="tab-panel" id="tab-overview" role="tabpanel">
+                    <div class="section-title"><i class="fa-solid fa-info-circle"></i> Basic Information</div>
+                    <div class="grid cols-3 mb-3">
+                        <div class="info-tile">
+                            <div class="label">Full Name</div>
+                            <div class="value">@fullName @Model.LastName</div>
+                            <div class="sub">@gender</div>
+                        </div>
+                        <div class="info-tile">
+                            <div class="label">Race</div>
+                            <div class="value">@race</div>
+                            <div class="sub">@member.Race</div>
+                        </div>
+                        <div class="info-tile">
+                            <div class="label">Ward</div>
+                            <div class="value">@member.Ward?.Description</div>
+                            <div class="sub">@member.Ward?.Municipality?.Name</div>
+                        </div>
+                        <div class="info-tile">
+                            <div class="label">Year of Dwellership</div>
+                            <div class="value">@member.YearOfOccupancy</div>
+                            <div class="sub">Occupancy start (approx)</div>
+                        </div>
+                        <div class="info-tile">
+                            <div class="label">Status Flags</div>
+                            <div class="value">
+                                @(member.IsEmployed ? "Employed" : "Unemployed"),
+                                @(member.IsForeigner ? "Foreigner" : "Citizen"),
+                                @(member.IsDisabled ? "Disability" : "Able-bodied")
+                            </div>
+                            <div class="sub">Member status snapshot</div>
+                        </div>
+                        <div class="info-tile">
+                            <div class="label">DOB / Age</div>
+                            <div class="value">@dob?.ToString("dd MMM yyyy") (@(age.HasValue ? age + " yrs" : "—"))</div>
+                            <div class="sub">Derived from record</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB: CONTACT -->
+                <div class="tab-panel d-none" id="tab-contact" role="tabpanel">
+                    <div class="section-title"><i class="fa-solid fa-address-book"></i> Contact & Address</div>
+                    <div class="grid cols-3 mb-3">
+                        <div class="info-tile">
+                            <div class="label">Primary Contact</div>
+                            <div class="value">@member.ContactDetails?.PrimaryCellphoneNumber</div>
+                            <div class="sub">Mobile</div>
+                        </div>
+                        <div class="info-tile">
+                            <div class="label">Email</div>
+                            <div class="value">@member.ContactDetails?.Email</div>
+                            <div class="sub">Preferred inbox</div>
+                        </div>
+                        <div class="info-tile">
+                            <div class="label">Address</div>
+                            <div class="value">
+                                @member.Address?.StreetLine<br />
+                                @member.Address?.city, @member.Address?.Province @member.Address?.PostalCode
+                            </div>
+                            <div class="sub">Physical</div>
+                        </div>
+                        <div class="info-tile">
+                            <div class="label">Proof of Residence</div>
+                            <div class="value">
+                                <a asp-action="PrintMemberResidenceLetter"
+                                   asp-route-id="@Model.CommunityMemberId"
+                                   class="text-decoration-none">
+                                    <i class="fa-solid fa-download me-1"></i> Download
+                                </a>
+                            </div>
+                            <div class="sub">PDF Generation</div>
+                        </div>
+                        <div class="info-tile">
+                            <div class="label">Municipality</div>
+                            <div class="value">@member.Ward?.Municipality?.Name</div>
+                            <div class="sub">Jurisdiction</div>
+                        </div>
+                        <div class="info-tile">
+                            <div class="label">Country</div>
+                            <div class="value">@member.Country</div>
+                            <div class="sub">Nationality context</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB: EDUCATION -->
+                <div class="tab-panel d-none" id="tab-education" role="tabpanel">
+                    <div class="section-title"><i class="fa-solid fa-user-graduate"></i> Education & Qualification</div>
+                    <div class="grid cols-3 mb-3">
+                        <div class="info-tile">
+                            <div class="label">High School</div>
+                            <div class="value">@member.HighSchoolName</div>
+                            <div class="sub">@GetEnumDisplayName(member.HighestGradePassed)</div>
+                        </div>
+                        <div class="info-tile">
+                            <div class="label">Qualification</div>
+                            <div class="value">@member.QualificationName</div>
+                            <div class="sub">@qualificationStatus</div>
+                        </div>
+                        <div class="info-tile">
+                            <div class="label">Post-Matric Flag</div>
+                            <div class="value">@(member.HasPostMatricQualification ? "Yes" : "No")</div>
+                            <div class="sub">Extended studies</div>
+                        </div>
+                        <div class="info-tile">
+                            <div class="label">Occupation</div>
+                            <div class="value">@member.Occupation</div>
+                            <div class="sub">Work / Role</div>
+                        </div>
+                        <div class="info-tile">
+                            <div class="label">Employment</div>
+                            <div class="value">@(member.IsEmployed ? "Employed" : "Unemployed")</div>
+                            <div class="sub">Economic status</div>
+                        </div>
+                        <div class="info-tile">
+                            <div class="label">Foreigner</div>
+                            <div class="value">@(member.IsForeigner ? "Yes" : "No")</div>
+                            <div class="sub">Residency classification</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB: BENEFICIARIES -->
+                <div class="tab-panel d-none" id="tab-beneficiaries" role="tabpanel">
+                    <div class="section-title"><i class="fa-solid fa-people-group"></i> Beneficiaries</div>
+                    <div id="beneficiariesLoader" class="loader mb-2 d-none" aria-hidden="true">
+                        <span></span><span></span><span></span>
+                        <span class="sr-only">Loading beneficiaries…</span>
+                    </div>
+                    <div class="beneficiaries-panel" id="beneficiariesPanel" data-url="@Url.Action("BeneficiaryList","Beneficiary",new{ memberId = Model.CommunityMemberId })">
+                        @* Will be filled dynamically *@
+                        <div class="text-muted small" id="beneficiariesEmpty">No beneficiaries loaded yet. Click “Load Beneficiaries”.</div>
+                    </div>
+                    <div class="mt-3 d-flex gap-2">
+                        <button type="button" class="btn btn-dark btn-sm" id="loadBeneficiariesBtn">
+                            <i class="fa-solid fa-rotate me-1"></i> Load Beneficiaries
+                        </button>
+                        <button type="button" class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#addBeneficiaryModal">
+                            <i class="fa-solid fa-user-plus me-1"></i> Add
+                        </button>
+                    </div>
+                </div>
+
+                <!-- TAB: OPPORTUNITIES -->
+                <div class="tab-panel d-none" id="tab-opportunities" role="tabpanel">
+                    <div class="section-title"><i class="fa-solid fa-briefcase"></i> Confirmed Opportunities</div>
+                    @if(opportunities.Any())
+                    {
+                        <div class="opportunities-grid">
+                            @foreach (var opp in opportunities)
+                            {
+                                <div class="opportunity-card">
+                                    <div class="name">@opp.Opportunity.Name</div>
+                                    <div class="small text-muted">ID: @opp.CommunityMemberId</div>
+                                    <div class="actions">
+                                        <a asp-action="DownloadEmploymentConfirmationPdf"
+                                           asp-route-id="@opp.CommunityMemberId"
+                                           class="btn btn-outline-dark btn-sm">
+                                            <i class="fa-solid fa-download me-1"></i> Letter
+                                        </a>
+                                    </div>
+                                </div>
+                            }
                         </div>
                     }
- 
+                    else
+                    {
+                        <div class="alert alert-info small mb-0">
+                            <i class="fa-solid fa-info-circle me-1"></i> No opportunities assigned.
+                        </div>
+                    }
                 </div>
             </div>
+
+            <div class="cm-footer">&copy; @DateTime.UtcNow.Year Community Registry</div>
         </div>
     </div>
 </div>
 
-<div class="modal fade" id="BeneficiaryBackdrop" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
+<!-- Modal: Add Beneficiary -->
+<div class="modal fade" id="addBeneficiaryModal" tabindex="-1" aria-labelledby="addBeneficiaryLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <form asp-action="AddBeneficiary" asp-controller="Beneficiary" method="post" class="modal-content">
+            @Html.AntiForgeryToken()
             <div class="modal-header">
-                <h5 class="modal-title" id="staticBackdropLabel">Add Beneficiary</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form asp-action="AddBeneficiary" asp-controller="Beneficiary" method="post">
-                <div class="modal-body">
-                    <input name="CommunityMemberId" value="@Model.CommunityMemberId" hidden/>
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Name</label>
-                                <input required name="FirstName" type="text" autocomplete="off" class="form-control">
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Surname</label>
-                                <input required name="LastName" autocomplete="off" class="form-control">
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select name="Gender" required class="form-control Type" asp-items="Html.GetEnumSelectList<eGender>()">
-                                    <option selected="selected" value="">Select Gender</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Id Number</label>
-                                <input required id="IdNumber" name="IdNumber" type="number" autocomplete="off" class="form-control">
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="input-group input-group-static mb-3">
-                                <label>Date of Birth</label>
-                                <input name="DateOfBirth" id="Dob" type="date" readonly class="form-control" />
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select name="Relationship" required class="form-control Type" asp-items="Html.GetEnumSelectList<eRelationshipType>()">
-                                    <option selected="selected" value="">Select Relationship</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Percentage Share</label>
-                                <input required name="PercentageShare" type="number" autocomplete="off" class="form-control">
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Contact Number</label>
-                                <input required name="ContactNumber" type="number" autocomplete="off" class="form-control">
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Email</label>
-                                <input required name="Email" type="email" autocomplete="off" class="form-control">
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="form-check form-switch mb-3">
-                                <input class="form-check-input" type="checkbox" name="IsPrimary" />
-                                <label class="form-check-label">Is Primary Beneficiary?</label>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-12">
-                        <div class="input-group input-group-outline mb-3">
-                            <div class="input-group input-group-outline mb-3">
-                                @*                                     <label class="form-label">About Village</label>
-                                    *@                                    <textarea name="Address" type="text" class="form-control" placeholder="Enter Address here..." style="text-wrap:normal" type="text"></textarea>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-12">
-                        <div class="input-group input-group-outline mb-3">
-                            <div class="input-group input-group-outline mb-3">
-                                @*                                     <label class="form-label">About Village</label>
-                                    *@                                    <textarea name="Notes" type="text" class="form-control" placeholder="Enter Notes here..." style="text-wrap:normal" type="text"></textarea>
-                            </div>
-                        </div>
-                    </div>
-                    <span id="idError" style="color:red; display:none;">Invalid South African ID</span>
-
-                </div>
-                <div class="modal-footer">
-                    <button type="submit" class="btn btn-primary">Save</button>
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="beneficiaryListModal" tabindex="-1" aria-labelledby="beneficiaryListModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="beneficiaryListModalLabel">Beneficiaries</h5>
+                <h5 id="addBeneficiaryLabel" class="modal-title fw-semibold">
+                    <i class="fa-solid fa-user-plus me-2 text-primary"></i> Add Beneficiary
+                </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <div id="beneficiaryListContent" class="row row-cols-1 row-cols-md-2 g-3">
+                <input name="CommunityMemberId" value="@Model.CommunityMemberId" type="hidden" />
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Name</label>
+                        <input required name="FirstName" class="form-control form-control-sm" autocomplete="off" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Surname</label>
+                        <input required name="LastName" class="form-control form-control-sm" autocomplete="off" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Gender</label>
+                        <select name="Gender" required class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<eGender>()">
+                            <option value="">Select Gender</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">ID Number</label>
+                        <input required id="BeneficiaryIdNumber" name="IdNumber" class="form-control form-control-sm" maxlength="13" autocomplete="off" inputmode="numeric" />
+                        <div class="form-text small" id="beneficiaryDobDisplay"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Date of Birth</label>
+                        <input name="DateOfBirth" id="BeneficiaryDob" type="date" class="form-control form-control-sm" readonly />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Relationship</label>
+                        <select name="Relationship" required class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<eRelationshipType>()">
+                            <option value="">Select Relationship</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Percentage Share</label>
+                        <input required name="PercentageShare" type="number" class="form-control form-control-sm" min="0" max="100" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Contact Number</label>
+                        <input required name="ContactNumber" class="form-control form-control-sm" inputmode="numeric" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Email</label>
+                        <input required name="Email" type="email" class="form-control form-control-sm" autocomplete="off" />
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="IsPrimary" />
+                            <label class="form-check-label">Primary?</label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Address</label>
+                        <textarea name="Address" rows="2" class="form-control form-control-sm" placeholder="Enter address..."></textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Notes</label>
+                        <textarea name="Notes" rows="2" class="form-control form-control-sm" placeholder="Enter notes..."></textarea>
+                    </div>
+                    <div class="col-12">
+                        <div id="beneficiaryIdError" class="text-danger small d-none">Invalid South African ID number.</div>
+                    </div>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            <div class="modal-footer d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark me-1"></i> Close
+                </button>
+                <button type="submit" class="btn btn-dark btn-sm">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Save
+                </button>
             </div>
-        </div>
+        </form>
     </div>
 </div>
-
-<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
 <script>
-       document.getElementById("IdNumber").addEventListener("input", function () {
-        const idNumber = this.value.trim();
-        const dobField = document.getElementById("Dob");
-        const errorField = document.getElementById("idError");
+(function(){
+    // Tab switching
+    const tabButtons = document.querySelectorAll('.tab-nav button');
+    const panels = document.querySelectorAll('.tab-panel');
+    tabButtons.forEach(btn=>{
+        btn.addEventListener('click',()=>{
+            tabButtons.forEach(b=>b.classList.remove('active'));
+            btn.classList.add('active');
+            panels.forEach(p=>p.classList.toggle('d-none', p.id !== 'tab-' + btn.dataset.tab));
+        });
+    });
 
-        dobField.value = "";
-        errorField.style.display = "none";
-        errorField.textContent = ""; 
+    // Beneficiaries loader
+    const loadBtn = document.getElementById('loadBeneficiariesBtn');
+    const beneficiaryPanel = document.getElementById('beneficiariesPanel');
+    const loader = document.getElementById('beneficiariesLoader');
+    const emptyMsg = document.getElementById('beneficiariesEmpty');
+    let loaded = false;
 
-        if (idNumber.length === 13 && /^\d+$/.test(idNumber)) {
-            const yy = parseInt(idNumber.substring(0, 2), 10);
-            const mm = parseInt(idNumber.substring(2, 4), 10);
-            const dd = parseInt(idNumber.substring(4, 6), 10);
-
-            if (mm < 1 || mm > 12) {
-                errorField.textContent = "Invalid month in ID number.";
-                errorField.style.display = "inline";
-                return;
-            }
-            if (dd < 1 || dd > 31) {
-                errorField.textContent = "Invalid day in ID number.";
-                errorField.style.display = "inline";
-                return;
-            }
-
-            const currentYear = new Date().getFullYear() % 100; 
-            const century = yy <= currentYear ? 2000 : 1900;
-            const year = century + yy;
-
-            const dob = new Date(year, mm - 1, dd);
-
-            if (
-                dob.getFullYear() === year &&
-                dob.getMonth() === mm - 1 &&
-                dob.getDate() === dd
-            ) {
-                const formattedDate = `${year}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
-                dobField.value = formattedDate;
+    async function loadBeneficiaries(){
+        if(loaded) return;
+        loader.classList.remove('d-none');
+        emptyMsg?.classList.add('d-none');
+        try {
+            const url = beneficiaryPanel.dataset.url;
+            const resp = await fetch(url, { headers: { 'Accept':'application/json' }});
+            if(!resp.ok) throw new Error('Failed');
+            const data = await resp.json();
+            beneficiaryPanel.innerHTML = '';
+            if(!data.length){
+                beneficiaryPanel.innerHTML = '<div class="text-muted small">No beneficiaries found.</div>';
             } else {
-                errorField.textContent = "Invalid date in ID number.";
-                errorField.style.display = "inline";
+                let totalShare = 0;
+                data.forEach(b=>{
+                    totalShare += (b.percentageShare || 0);
+                    const danger = (b.percentageShare || 0) > 50;
+                    beneficiaryPanel.insertAdjacentHTML('beforeend', `
+                        <div class="beneficiary-card">
+                            <div class="avatar"><i class="fa-solid fa-user"></i></div>
+                            <div class="flex-grow-1">
+                                <div class="small fw-semibold">${escapeHtml(b.name)} ${escapeHtml(b.lastName)}</div>
+                                <div class="small text-muted">${escapeHtml(b.relationship || '')}</div>
+                            </div>
+                            <div>
+                                <span class="badge-share ${danger?'share-danger':''}">${b.percentageShare || 0}%</span>
+                            </div>
+                        </div>
+                    `);
+                });
+                // Share summary
+                beneficiaryPanel.insertAdjacentHTML('beforeend',
+                    `<div class="small mt-2 ${totalShare>100?'text-danger':'text-muted'}">
+                        Total percentage allocated: <strong>${totalShare}%</strong>${totalShare>100?' (exceeds 100%)':''}
+                     </div>`);
             }
-        } else if (idNumber.length > 0) {
-            errorField.textContent = "ID number must be 13 digits.";
-            errorField.style.display = "inline";
+            loaded = true;
+        } catch {
+            beneficiaryPanel.innerHTML = '<div class="text-danger small">Error loading beneficiaries.</div>';
+        } finally {
+            loader.classList.add('d-none');
+        }
+    }
+    loadBtn?.addEventListener('click', loadBeneficiaries);
+
+    // Beneficiary ID -> DOB parsing
+    const benIdInput = document.getElementById('BeneficiaryIdNumber');
+    const benDob = document.getElementById('BeneficiaryDob');
+    const benDobDisplay = document.getElementById('beneficiaryDobDisplay');
+    const benIdError = document.getElementById('beneficiaryIdError');
+    benIdInput?.addEventListener('input', ()=>{
+        const val = benIdInput.value.replace(/\D/g,'').slice(0,13);
+        benIdInput.value = val;
+        benDob.value = '';
+        benDobDisplay.textContent = '';
+        benIdError.classList.add('d-none');
+        if(val.length === 13){
+            const yy = parseInt(val.substring(0,2),10);
+            const mm = parseInt(val.substring(2,4),10);
+            const dd = parseInt(val.substring(4,6),10);
+            if(mm<1 || mm>12 || dd<1 || dd>31){
+                benIdError.classList.remove('d-none');
+                benIdError.textContent = 'Invalid date portion.';
+                return;
+            }
+            const currentYY = new Date().getFullYear() % 100;
+            const century = yy <= currentYY ? 2000 : 1900;
+            const dateObj = new Date(century+yy, mm-1, dd);
+            if(isNaN(dateObj)){
+                benIdError.classList.remove('d-none');
+                benIdError.textContent = 'Unparsable date.';
+                return;
+            }
+            const formatted = dateObj.toISOString().split('T')[0];
+            benDob.value = formatted;
+            // Age
+            let age = new Date().getFullYear() - dateObj.getFullYear();
+            const mDiff = new Date().getMonth() - dateObj.getMonth();
+            if(mDiff < 0 || (mDiff === 0 && new Date().getDate() < dateObj.getDate())) age--;
+            benDobDisplay.textContent = `DOB: ${formatted} • Age: ${age}`;
+        }
+        else if(val.length>0){
+            benDobDisplay.textContent = 'Must be 13 digits.';
         }
     });
 
-    $(document).ready(function () {
-            $('.beneficiary-card').click(function () {
-                var memberId = $(this).data('member-id');
-                var $modalContent = $('#beneficiaryListContent');
-
-                $.ajax({
-                    url: '@Url.Action("BeneficiaryList", "Beneficiary")',
-                    type: 'GET',
-                    data: { memberId: memberId },
-                    success: function (data) {
-                        $modalContent.empty(); // Clear previous content
-
-                        if (data.length === 0) {
-                            $modalContent.append('<p class="text-muted">No beneficiaries found for this member.</p>');
-                        } else {
-                            data.forEach(function (beneficiary) {
-                                var percentageClass = beneficiary.percentageShare > 50 ? 'text-danger' : 'text-primary';
-                                var cardHtml = `
-                                    <div class="col">
-                                        <div class="card h-100 border-0 shadow-sm">
-                                            <div class="card-body d-flex align-items-center">
-                                                <div class="me-3">
-                                                    <div class="rounded-circle bg-light d-flex align-items-center justify-content-center shadow-sm" style="width: 60px; height: 60px;">
-                                                        <i class="fas fa-user text-secondary" style="font-size: 24px;"></i>
-                                                    </div>
-                                                </div>
-                                                <div>
-                                                    <h6 class="card-title mb-1 fw-bold">${beneficiary.name} ${beneficiary.lastName}</h6>
-                                                    <p class="card-text mb-0">
-                                                        <span class="${percentageClass} fw-bold">${beneficiary.percentageShare}%</span>
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>`;
-                                $modalContent.append(cardHtml);
-                            });
-                        }
-
-                        $('#beneficiaryListModal').modal('show');
-                    },
-                    error: function (xhr, status, error) {
-                        $modalContent.empty().append('<p class="text-danger">Error loading beneficiaries. Please try again.</p>');
-                        $('#beneficiaryListModal').modal('show');
-                    }
-                });
-            });
-        });
-
+    function escapeHtml(str){
+        return String(str||'')
+            .replace(/&/g,'&amp;')
+            .replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;')
+            .replace(/"/g,'&quot;')
+            .replace(/'/g,'&#39;');
+    }
+})();
 </script>
+
 
 
 

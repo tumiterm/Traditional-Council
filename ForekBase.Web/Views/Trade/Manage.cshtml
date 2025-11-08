@@ -1,438 +1,607 @@
 ﻿@model ForekBase.Web.ViewModels.ManageSelectViewModel
 @using ForekBase.Domain.Entities.Enums
-<style>
-    .module-card {
-        transition: transform 0.3s ease, box-shadow 0.3s ease;
-        cursor: pointer;
-        border-radius: 1rem;
-        border-left: 5px solid #0d6efd;
-    }
 
-        .module-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 0.5rem 1.5rem rgba(0,0,0,0.15);
-        }
+@{
+    ViewData["Title"] = "Village Trade Management";
+}
 
-    .module-icon {
-        font-size: 2.5rem;
-        color: #0d6efd;
-    }
+<section class="trade-wrapper container-fluid py-4">
+    <!-- HERO -->
+    <div class="card border-0 shadow-sm trade-hero mb-4">
+        <div class="hero-overlay"></div>
+        <div class="card-body p-4 p-lg-5 d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h5 fw-semibold text-white mb-2">
+                    <i class="fa-solid fa-store me-2"></i> Informal Trade Console
+                </h1>
+                <p class="small text-white-50 mb-0">
+                    Register, approve, renew permits & manage suspended hawker / spaza traders. Streamlined multi-step workflow, attachments & hours profile.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button id="openRegistrationBtn" type="button" data-bs-toggle="modal" data-bs-target="#registrationModal" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-user-plus me-1"></i> New Registration
+                </button>
+                <a asp-action="SpazaHawkerList" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-list-check me-1"></i> Approvals
+                </a>
+                <button type="button" class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#renewalModal">
+                    <i class="fa-solid fa-id-badge me-1"></i> Renewal
+                </button>
+                <button type="button" class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#suspendedModal">
+                    <i class="fa-solid fa-ban me-1"></i> Suspended
+                </button>
+            </div>
+        </div>
+    </div>
 
-    .description-card {
-        background-color: #f8f9fa;
-        border-radius: 1rem;
-        box-shadow: 0 0.25rem 0.75rem rgba(0,0,0,0.05);
-        padding: 2rem;
-        margin-top: 2rem;
-    }
-</style>
-
-<div class="container-fluid py-2">
-    <div class="row">
-        <div class="col-12">
-            <div class="card my-4">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">Informal Business and Spaza Shop Registration</h6>
-                    </div>
+    <!-- MODULE GRID -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-lg-3">
+            <div class="module-tile bg-white h-100">
+                <div class="icon bg-primary"><i class="fa-solid fa-user-plus"></i></div>
+                <div class="title">Registration</div>
+                <div class="desc small text-muted">Onboard new hawker / spaza trader</div>
+                <div class="actions mt-auto">
+                    <button class="btn btn-sm btn-dark" data-bs-toggle="modal" data-bs-target="#registrationModal"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Launch</button>
                 </div>
-                <div class="card-body px-0 pb-2 m-2">
-                    <div class="container mt-4">
-                        <div class="row g-3">
-                            <body class="bg-light">
-                                <div class="container py-5">
-                                    <div class="row g-4">
-                                        <!-- Card 1: Registration -->
-                                        <div class="col-md-6 col-lg-3">
-                                            <div class="card module-card text-center p-4 h-100">
-                                                <div class="card-body">
-                                                    <div class="module-icon mb-3"><i class="fas fa-user-plus text-dark"></i></div>
-                                                    <h5 class="card-title">Registration</h5>
-                                                    <p class="card-text">Register new Spaza or Hawker traders.</p>
-                                                    <button class="btn btn-dark" data-bs-toggle="modal" data-bs-target="#registrationModal">Launch</button>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <!-- Card 2: Approvals -->
-                                        <div class="col-md-6 col-lg-3">
-                                            <div class="card module-card text-center p-4 h-100">
-                                                <div class="card-body">
-                                                    <div class="module-icon mb-3"><i class="fas fa-check-circle text-success"></i></div>
-                                                    <h5 class="card-title">Approvals</h5>
-                                                    <p class="card-text">Approve pending registration applications.</p>
-                                                    <a class="btn btn-success mt-2" asp-action="SpazaHawkerList"> Launch</a>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <!-- Card 3: Permit Renewal -->
-                                        <div class="col-md-6 col-lg-3">
-                                            <div class="card module-card text-center p-4 h-100">
-                                                <div class="card-body">
-                                                    <div class="module-icon mb-3"><i class="fas fa-id-badge text-warning"></i></div>
-                                                    <h5 class="card-title">Permit Renewal</h5>
-                                                    <p class="card-text">Renew expired or expiring hawker permits.</p>
-                                                    <button class="btn btn-warning mt-2" data-bs-toggle="modal" data-bs-target="#renewalModal">Launch</button>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div class="col-md-6 col-lg-3">
-                                            <div class="card module-card text-center p-4 h-100">
-                                                <div class="card-body">
-                                                    <div class="module-icon mb-3"><i class="fas fa-ban text-danger"></i></div>
-                                                    <h5 class="card-title">Suspended</h5>
-                                                    <p class="card-text">View and manage suspended traders.</p>
-                                                    <button class="btn btn-danger mt-2" data-bs-toggle="modal" data-bs-target="#suspendedModal">Launch</button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="description-card mt-5">
-                                        <h5 class="text-dark">About These Modules</h5>
-                                        <p>
-                                            This system provides a streamlined approach for municipalities and local authorities to manage Spaza and Hawker operations. The <strong>Registration</strong> module allows onboarding of new traders, while the <strong>Approvals</strong> module handles verification and validation. Traders can renew their licenses via the <strong>Permit Renewal</strong> section, and those found in violation of bylaws can be managed through the <strong>Suspended</strong> section. Efficient, clean and user-friendly!
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div class="modal fade" id="registrationModal" tabindex="-1" role="dialog" aria-labelledby="modal-default" aria-hidden="true">
-                                    <div class="modal-dialog modal-lg">
-                                        <div class="modal-content">
-                                            <form asp-action="AddSpazaHawker" asp-controller="Trade" enctype="multipart/form-data" method="post">
-                                                <div class="modal-header">
-                                                <h5>Spaza Shop / Hawker Application</h5>
-                                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                            </div>
-                                                <div class="modal-body">
-                                                    <ul class="nav nav-tabs" id="myTab" role="tablist">
-                                                        <li class="nav-item" role="presentation">
-                                                           <button class="nav-link active" id="home-tab" data-bs-toggle="tab" data-bs-target="#home" type="button" role="tab" aria-controls="home" aria-selected="true">
-                                                                <i class="fa fa-home text-dark"></i> Home
-                                                            </button>
-                                                        </li>
-                                                        <li class="nav-item" role="presentation">
-                                                            <button class="nav-link" id="attachments-tab" data-bs-toggle="tab" data-bs-target="#attachments" type="button" role="tab" aria-controls="attachments" aria-selected="false">
-                                                                <i class="fa fa-file-pdf text-danger"></i> Attachments
-                                                            </button>
-                                                        </li>
-
-                                                        <li class="nav-item" role="presentation">
-                                                            <button class="nav-link" id="contact-tab" data-bs-toggle="tab" data-bs-target="#contact" type="button" role="tab" aria-controls="contact" aria-selected="false">
-                                                                <i class="fa fa-address-book text-danger"></i> Contact
-                                                            </button>
-                                                        </li>
-                                                        <li class="nav-item" role="presentation">
-                                                            <button class="nav-link" id="businessHours-tab" data-bs-toggle="tab" data-bs-target="#businessHours" type="button" role="tab" aria-controls="businessHours" aria-selected="false">
-                                                                <i class="fa fa-clock text-warning"></i> Business Hours
-                                                            </button>
-                                                        </li>
-                                                    </ul>
-                                                    <div class="tab-content" id="myTabContent">
-                                                        <div class="tab-pane fade show active" id="home" role="tabpanel" aria-labelledby="home-tab">
-                                                            <div class="row mt-3 mb-3">
-
-                                                                <div class="col-md-12">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label"></label>
-                                                                        <select id="ServiceProvidersId" name="ServiceProvidersId" class="form-control" asp-items="Model.ServiceProviders">
-                                                                            <option value="">-- Select Service Provider --</option>
-                                                                        </select>
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-4">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label"></label>
-                                                                        <select id="municipality" class="form-control" asp-items="Model.Municipalities">
-                                                                            <option value="">-- Select Municipality --</option>
-                                                                        </select>
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-4">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label"></label>
-                                                                        <select id="ward" name="WardId" required class="form-control Type" asp-items="Model.Wards">
-                                                                            <option value="">-- Select Ward --</option>
-                                                                        </select>
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-4">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label"></label>
-                                                                        <select name="CommunityMemberId" required class="form-control Type" asp-items="Model.CommunityMembers">
-                                                                            <option selected="selected" value="">Select Community Member</option>
-                                                                        </select>
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-4">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label">Number Of Years Trading</label>
-                                                                        <input name="NumberOfYearsTrading" type="number" autocomplete="off" class="form-control">
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-4">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label">Shop Size</label>
-                                                                        <input name="ShopSize" type="text" autocomplete="off" class="form-control">
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-4">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label">Trading Area/Street</label>
-                                                                        <input name="TradingAreaStreet" type="text" autocomplete="off" class="form-control">
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-4">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label">Stand OR ERF Number</label>
-                                                                        <input name="StandErfNumber" type="text" autocomplete="off" class="form-control">
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-4">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label">Permit Number</label>
-                                                                        <input name="PermitNumber" type="text" autocomplete="off" class="form-control">
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-4">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label">Block Or Dermacation Number</label>
-                                                                        <input name="BlockDermacationNumber" type="text" autocomplete="off" class="form-control">
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-4">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label">Type Of Goods/Services</label>
-                                                                        <input name="TypeOfGoodsServicesTraded" type="text" autocomplete="off" class="form-control">
-                                                                    </div>
-                                                                </div>
-                                                                
-                                                                <div class="col-md-4">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label">Number Of Days Per Week</label>
-                                                                        <input name="NumberOfDaysPerWeek" type="number" autocomplete="off" class="form-control">
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-4">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label"></label>
-                                                                        <select name="Facility" required class="form-control" asp-items="Html.GetEnumSelectList<eFacility>()">
-                                                                            <option selected="selected" value="">Select Facility</option>
-                                                                        </select>
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-4">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label">Street Line 1</label>
-                                                                        <input name="StreetLine" type="text" autocomplete="off" class="form-control">
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-4">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label">Street Line 2</label>
-                                                                        <input name="city" type="text" autocomplete="off" class="form-control">
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-4">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label">Postal Code</label>
-                                                                        <input name="PostalCode" type="number" autocomplete="off" class="form-control">
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-6">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label"></label>
-                                                                        <select name="AddressType" required class="form-control" asp-items="Html.GetEnumSelectList<eAddressType>()">
-                                                                            <option selected="selected" value="">Select Address</option>
-                                                                        </select>
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-6">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label"></label>
-                                                                        <select name="Province" required class="form-control Type" asp-items="Html.GetEnumSelectList<eProvince>()">
-                                                                            <option selected="selected" value="">Select Province</option>
-                                                                        </select>
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-3">
-                                                                    <div class="form-check form-switch mb-3">
-                                                                        <input class="form-check-input" type="checkbox" name="IsRequireParkingAndDropOff" style="background-color:red" />
-                                                                        <label class="form-check-label">Requires Parking?</label>
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-3">
-                                                                    <div class="form-check form-switch mb-3">
-                                                                        <input class="form-check-input" type="checkbox" name="IsNewBusiness" style="background-color:red" />
-                                                                        <label class="form-check-label">Is New Business?</label>
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-12">
-                                                                    <div class="input-group input-group-outline">
-                                                                        <div class="input-group input-group-outline">
-                                                                            @*                                     <label class="form-label">About Village</label>
-                                                                            *@                                    <textarea name="WrittenMotivation" type="text" class="form-control" placeholder="Write Motivation here" style="text-wrap:normal" type="text"></textarea>
-                                                                        </div>
-                                                                    </div>
-                                                                </div>
-
-
-                                                            </div>
-                                                        </div>
-                                                        <div class="tab-pane fade" id="attachments" role="tabpanel" aria-labelledby="attachments-tab">
-                                                            <div class="mt-3 mb-3">
-                                                                <div class="col-md-6">
-                                                                    <div class="form-group form-file-upload form-file-simple mb-3">
-                                                                        <input readonly type="text" class="form-control inputFileVisible" placeholder="Site Development Plan File">
-                                                                        <input name="SiteDevelopmentPlanFile" type="file" class="inputFileHidden">
-                                                                    </div>
-                                                                </div>
-                                                                <hr style="background-color:black"/>
-                                                                <div class="col-md-6">
-                                                                    <div class="form-group form-file-upload form-file-simple mb-3">
-                                                                        <input readonly type="text" class="form-control inputFileVisible" placeholder="CIPC Document File">
-                                                                        <input name="CIPCDocumentFile" type="file" class="inputFileHidden">
-                                                                    </div>
-                                                                </div>
-                                                                <hr style="background-color:black" />
-                                                                <div class="col-md-6">
-                                                                    <div class="form-group form-file-upload form-file-simple mb-3">
-                                                                        <input readonly type="text" class="form-control inputFileVisible" placeholder="Lease Agreement Or Deed File">
-                                                                        <input name="LeaseAgreementOrDeedFile" type="file" class="inputFileHidden">
-                                                                    </div>
-                                                                </div>
-                                                                <hr style="background-color:black" />
-                                                                <div class="col-md-6">
-                                                                    <div class="form-group form-file-upload form-file-simple mb-3">
-                                                                        <input readonly type="text" class="form-control inputFileVisible" placeholder="Tax Clearance Certificate">
-                                                                        <input name="TaxClearanceFile" type="file" class="inputFileHidden">
-                                                                    </div>
-                                                                </div>
-                                                                <hr style="background-color:black" />
-                                                                <div class="col-md-6">
-                                                                    <div class="form-group form-file-upload form-file-simple mb-3">
-                                                                        <input readonly type="text" class="form-control inputFileVisible" placeholder="Banking Confirmation Letter">
-                                                                        <input name="BankingConfirmationLetterFile" type="file" class="inputFileHidden">
-                                                                    </div>
-                                                                </div>
-
-                                                            </div>
-                                                        </div>
-                                                        <div class="tab-pane fade" id="contact" role="tabpanel" aria-labelledby="contact-tab">
-                                                            <div class="row mt-3 mb-3">
-                                                                <div class="col-md-6">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label">Phone Number</label>
-                                                                        <input name="PhoneNumber" type="number" autocomplete="off" class="form-control">
-                                                                    </div>
-                                                                </div>
-                                                                <div class="col-md-6">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label">Email</label>
-                                                                        <input name="Email" type="email" autocomplete="off" class="form-control">
-                                                                    </div>
-                                                                </div>
-                                                                <div class="col-md-6">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label">Main Social Media Handle</label>
-                                                                        <input name="SocialMediaHandle" required type="text" autocomplete="off" class="form-control">
-                                                                    </div>
-                                                                </div>
-                                                                <div class="col-md-6">
-                                                                    <div class="input-group input-group-outline mb-3">
-                                                                        <label class="form-label">Website</label>
-                                                                        <input name="Website" type="text" autocomplete="off" class="form-control">
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                        <div class="tab-pane fade" id="businessHours" role="tabpanel" aria-labelledby="businessHours-tab">
-                                                            @await Html.PartialAsync("_BusinessHoursPartial", Model.SpazaHawkerViewModel)
-                                                            <div class="modal-footer">
-                                                                <button type="submit" class="btn btn-primary">Save</button>
-                                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                               
-                                            </form>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="modal fade" id="approvalModal" tabindex="-1">
-                                    <div class="modal-dialog">
-                                        <div class="modal-content">
-                                            <div class="modal-header">
-                                                <h5>Approvals</h5>
-                                            </div>
-                                        <div class="modal-body">Approval modal content here.</div>
-                                    </div></div>
-                                </div>
-                                <div class="modal fade" id="renewalModal" tabindex="-1">
-                                    <div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5>Permit Renewal</h5></div><div class="modal-body">Renewal modal content here.</div></div></div>
-                                </div>
-                                <div class="modal fade" id="suspendedModal" tabindex="-1">
-                                    <div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5>Suspended</h5></div><div class="modal-body">Suspended modal content here.</div></div></div>
-                                </div>
-                            </body>
-
-                        </div>
-                    </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="module-tile bg-white h-100">
+                <div class="icon bg-success"><i class="fa-solid fa-check-circle"></i></div>
+                <div class="title">Approvals</div>
+                <div class="desc small text-muted">Verify pending applications</div>
+                <div class="actions mt-auto">
+                    <a asp-action="SpazaHawkerList" class="btn btn-sm btn-success"><i class="fa-solid fa-arrow-right me-1"></i> Open</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="module-tile bg-white h-100">
+                <div class="icon bg-warning"><i class="fa-solid fa-id-badge"></i></div>
+                <div class="title">Permit Renewal</div>
+                <div class="desc small text-muted">Extend expiring permits</div>
+                <div class="actions mt-auto">
+                    <button class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#renewalModal"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Launch</button>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="module-tile bg-white h-100">
+                <div class="icon bg-danger"><i class="fa-solid fa-ban"></i></div>
+                <div class="title">Suspended</div>
+                <div class="desc small text-muted">Review compliance issues</div>
+                <div class="actions mt-auto">
+                    <button class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#suspendedModal"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Launch</button>
                 </div>
             </div>
         </div>
     </div>
-</div>
+
+    <!-- ABOUT / HELP -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <h2 class="h6 fw-bold text-uppercase mb-3"><i class="fa-solid fa-circle-info me-1"></i> Module Overview</h2>
+            <p class="small text-muted mb-2">
+                The informal trade workspace enables structured intake, vetting and life-cycle management of hawker / spaza operations.
+                Each registration captures location, trading footprint, goods/services, operating hours and statutory attachments.
+            </p>
+            <ul class="small text-muted mb-0 ps-3">
+                <li>Geospatial context via municipality / ward linking.</li>
+                <li>Compliance artifacts uploaded in attachments tab (CIPC, lease, tax, banking, site plan).</li>
+                <li>Business hour profiling for operational oversight & saturation analysis.</li>
+                <li>Parking flag & new business indicator for zoning / growth metrics.</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- REGISTRATION MODAL -->
+    <div class="modal fade" id="registrationModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <form id="registrationForm" asp-action="AddSpazaHawker" asp-controller="Trade" method="post" enctype="multipart/form-data" class="modal-content needs-validation" novalidate>
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-store me-2 text-primary"></i> Spaza / Hawker Registration</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- Progress -->
+                    <div id="formProgress" class="progress mb-3" style="height:6px;">
+                        <div class="progress-bar bg-dark" role="progressbar" style="width:0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                    </div>
+
+                    <!-- Tabs -->
+                    <ul class="nav nav-tabs small" id="regTabs" role="tablist">
+                        <li class="nav-item">
+                            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-core" type="button" role="tab">
+                                <i class="fa fa-home me-1"></i> Core
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-attachments" type="button" role="tab">
+                                <i class="fa fa-file-pdf me-1 text-danger"></i> Attachments
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-contact" type="button" role="tab">
+                                <i class="fa fa-address-book me-1"></i> Contact
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-hours" type="button" role="tab">
+                                <i class="fa fa-clock me-1 text-warning"></i> Hours
+                            </button>
+                        </li>
+                        <li class="nav-item ms-auto">
+                            <button type="button" class="btn btn-outline-dark btn-sm" id="saveDraftBtn">
+                                <i class="fa-solid fa-save me-1"></i> Draft
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="clearDraftBtn">
+                                <i class="fa-solid fa-trash me-1"></i> Clear
+                            </button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content pt-3">
+                        <!-- CORE -->
+                        <div class="tab-pane fade show active" id="tab-core">
+                            <div class="row g-3">
+                                <div class="col-md-12">
+                                    <label class="form-label small fw-semibold text-uppercase">Service Provider</label>
+                                    <select id="ServiceProvidersId" name="ServiceProvidersId" class="form-select form-select-sm" asp-items="Model.ServiceProviders">
+                                        <option value="">-- Select Service Provider --</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Municipality</label>
+                                    <select id="municipality" class="form-select form-select-sm" asp-items="Model.Municipalities">
+                                        <option value="">-- Select Municipality --</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Ward</label>
+                                    <select id="ward" name="WardId" required class="form-select form-select-sm" asp-items="Model.Wards">
+                                        <option value="">-- Select Ward --</option>
+                                    </select>
+                                    <div class="invalid-feedback">Ward required</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Community Member</label>
+                                    <select name="CommunityMemberId" required class="form-select form-select-sm" asp-items="Model.CommunityMembers">
+                                        <option value="">Select Community Member</option>
+                                    </select>
+                                    <div class="invalid-feedback">Member required</div>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Years Trading</label>
+                                    <input name="NumberOfYearsTrading" type="number" min="0" class="form-control form-control-sm" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Shop Size</label>
+                                    <input name="ShopSize" class="form-control form-control-sm" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Trading Street / Area</label>
+                                    <input name="TradingAreaStreet" class="form-control form-control-sm" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Stand / ERF No.</label>
+                                    <input name="StandErfNumber" class="form-control form-control-sm" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Permit Number</label>
+                                    <input name="PermitNumber" class="form-control form-control-sm" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Block / Demarcation</label>
+                                    <input name="BlockDermacationNumber" class="form-control form-control-sm" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Goods / Services</label>
+                                    <input name="TypeOfGoodsServicesTraded" class="form-control form-control-sm" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Days / Week</label>
+                                    <input name="NumberOfDaysPerWeek" type="number" min="0" class="form-control form-control-sm" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Facility</label>
+                                    <select name="Facility" required class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<eFacility>()">
+                                        <option value="">Select Facility</option>
+                                    </select>
+                                    <div class="invalid-feedback">Facility required</div>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Street Line 1</label>
+                                    <input name="StreetLine" class="form-control form-control-sm" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Street Line 2</label>
+                                    <input name="city" class="form-control form-control-sm" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-uppercase">Postal Code</label>
+                                    <input name="PostalCode" type="number" class="form-control form-control-sm" />
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold text-uppercase">Address Type</label>
+                                    <select name="AddressType" required class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<eAddressType>()">
+                                        <option value="">Select Address Type</option>
+                                    </select>
+                                    <div class="invalid-feedback">Address type required</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold text-uppercase">Province</label>
+                                    <select name="Province" required class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<eProvince>()">
+                                        <option value="">Select Province</option>
+                                    </select>
+                                    <div class="invalid-feedback">Province required</div>
+                                </div>
+
+                                <div class="col-md-3">
+                                    <div class="form-check form-switch mt-4">
+                                        <input class="form-check-input" type="checkbox" name="IsRequireParkingAndDropOff" />
+                                        <label class="form-check-label small">Requires Parking</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="form-check form-switch mt-4">
+                                        <input class="form-check-input" type="checkbox" name="IsNewBusiness" />
+                                        <label class="form-check-label small">New Business</label>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-12">
+                                    <label class="form-label small fw-semibold text-uppercase">Written Motivation</label>
+                                    <textarea name="WrittenMotivation" rows="3" class="form-control form-control-sm" placeholder="Explain purpose, compliance context, expansion strategy..." maxlength="1000"></textarea>
+                                    <div class="d-flex justify-content-between">
+                                        <small class="text-muted tiny">Max 1000 chars</small>
+                                        <small id="motivationCount" class="text-muted tiny">0 / 1000</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ATTACHMENTS -->
+                        <div class="tab-pane fade" id="tab-attachments">
+                            <div class="row g-3 mt-1">
+                                @* Reusable attachment block *@
+                                @{
+                                    var files = new (string name,string placeholder)[]
+                                    {
+                                        ("SiteDevelopmentPlanFile", "Site Development Plan"),
+                                        ("CIPCDocumentFile", "CIPC Document"),
+                                        ("LeaseAgreementOrDeedFile", "Lease Agreement / Deed"),
+                                        ("TaxClearanceFile", "Tax Clearance Certificate"),
+                                        ("BankingConfirmationLetterFile", "Banking Confirmation Letter")
+                                    };
+                                }
+                                @foreach (var f in files)
+                                {
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-semibold text-uppercase">@f.placeholder</label>
+                                        <div class="input-group input-group-sm">
+                                            <input type="text" class="form-control form-control-sm" id="fake_@f.name" placeholder="Select file..." readonly />
+                                            <button type="button" class="btn btn-outline-dark btn-sm browse-btn" data-target="@f.name">
+                                                <i class="fa-solid fa-file-arrow-up"></i>
+                                            </button>
+                                        </div>
+                                        <input name="@f.name" id="@f.name" type="file" class="d-none" />
+                                    </div>
+                                }
+                            </div>
+                            <div class="alert alert-secondary small mt-3 mb-0">
+                                <i class="fa-solid fa-circle-info me-1"></i> Attach only applicable documents. Non-required fields may be left blank.
+                            </div>
+                        </div>
+
+                        <!-- CONTACT -->
+                        <div class="tab-pane fade" id="tab-contact">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold text-uppercase">Phone</label>
+                                    <input name="PhoneNumber" class="form-control form-control-sm" inputmode="numeric" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold text-uppercase">Email</label>
+                                    <input name="Email" type="email" class="form-control form-control-sm" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold text-uppercase">Main Social Handle</label>
+                                    <input name="SocialMediaHandle" required class="form-control form-control-sm" />
+                                    <div class="invalid-feedback">Social handle required</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold text-uppercase">Website</label>
+                                    <input name="Website" class="form-control form-control-sm" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- HOURS -->
+                        <div class="tab-pane fade" id="tab-hours">
+                            @await Html.PartialAsync("_BusinessHoursPartial", Model.SpazaHawkerViewModel)
+                            <div class="alert alert-light border small mt-3">
+                                <i class="fa-solid fa-clock me-1"></i> Ensure hours reflect realistic daily operation; these may inform compliance audits.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- LIVE SUMMARY -->
+                    <div class="mt-4">
+                        <div id="liveSummary" class="summary-panel border rounded small p-3">
+                            <em class="text-muted">Summary updates as you fill core data.</em>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                        <i class="fa-solid fa-xmark me-1"></i> Close
+                    </button>
+                    <button type="submit" class="btn btn-dark btn-sm">
+                        <i class="fa-solid fa-floppy-disk me-1"></i> Save
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- SIMPLE PLACEHOLDER MODALS -->
+    <div class="modal fade" id="renewalModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-id-badge me-1 text-warning"></i> Permit Renewal</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body small">
+                    Placeholder – implement renewal workflow (list expiring permits, inline update).
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade" id="suspendedModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-ban me-1 text-danger"></i> Suspended Traders</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body small">
+                    Placeholder – implement suspended list, reinstatement & reason logs.
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="text-center small text-muted py-3">&copy; @DateTime.UtcNow.Year Trade Management Console</footer>
+</section>
 
 <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
 <script>
-    $(document).ready(function () {
-        $('#municipality').change(function () {
-            var selectedMunicipalityId = $(this).val();
+(function(){
+    const form = document.getElementById('registrationForm');
+    const progressBar = document.querySelector('#formProgress .progress-bar');
+    const motivation = document.querySelector('textarea[name="WrittenMotivation"]');
+    const motivationCount = document.getElementById('motivationCount');
+    const wardSelect = document.getElementById('ward');
+    const municipalitySelect = document.getElementById('municipality');
+    const liveSummary = document.getElementById('liveSummary');
+    const draftKey = 'tradeRegistrationDraft_v1';
 
-            if (selectedMunicipalityId) {
-                $.ajax({
-                    url: '/Trade/GetWardsByMunicipality',
-                    type: 'GET',
-                    data: { municipalityId: selectedMunicipalityId },
-                    success: function (data) {
-                        var $ward = $('#ward');
-                        $ward.empty();
-                        $ward.append('<option value="">-- Select Ward --</option>');
-                        $.each(data, function (i, item) {
-                            $ward.append($('<option>', {
-                                value: item.id,
-                                text: item.displayText
-                            }));
-                        });
-                    }
-                });
-            } else {
-                $('#ward').empty().append('<option value="">-- Select Ward --</option>');
+    // Required selectors (minimal core fields)
+    const requiredSelectors = [
+        'select[name="CommunityMemberId"]',
+        'select[name="WardId"]',
+        'select[name="Facility"]',
+        'select[name="Province"]',
+        'select[name="AddressType"]'
+    ];
+
+    function updateProgress(){
+        let filled=0;
+        requiredSelectors.forEach(sel=>{
+            const el=form.querySelector(sel);
+            if(el && el.value) filled++;
+        });
+        const pct=Math.round((filled/requiredSelectors.length)*100);
+        progressBar.style.width=pct+'%';
+        progressBar.setAttribute('aria-valuenow',pct);
+    }
+
+    function updateMotivationCount(){
+        motivationCount.textContent = motivation.value.length + ' / 1000';
+    }
+
+    function buildSummary(){
+        const member = form.querySelector('select[name="CommunityMemberId"]');
+        const facility = form.querySelector('select[name="Facility"]');
+        const province = form.querySelector('select[name="Province"]');
+        const goods = form.querySelector('input[name="TypeOfGoodsServicesTraded"]');
+        const years = form.querySelector('input[name="NumberOfYearsTrading"]');
+        const parking = form.querySelector('input[name="IsRequireParkingAndDropOff"]');
+        const newBiz = form.querySelector('input[name="IsNewBusiness"]');
+
+        const rows=[];
+        if(member?.value) rows.push(`<div><strong>Member:</strong> ${escapeHtml(member.options[member.selectedIndex].text)}</div>`);
+        if(facility?.value) rows.push(`<div><strong>Facility:</strong> ${escapeHtml(facility.options[facility.selectedIndex].text)}</div>`);
+        if(province?.value) rows.push(`<div><strong>Province:</strong> ${escapeHtml(province.options[province.selectedIndex].text)}</div>`);
+        if(goods?.value) rows.push(`<div><strong>Goods/Services:</strong> ${escapeHtml(goods.value)}</div>`);
+        if(years?.value) rows.push(`<div><strong>Years Trading:</strong> ${escapeHtml(years.value)}</div>`);
+        rows.push(`<div><strong>Parking:</strong> ${parking?.checked?'Yes':'No'} | <strong>New:</strong> ${newBiz?.checked?'Yes':'No'}</div>`);
+        liveSummary.innerHTML = rows.length ? rows.join('') : '<em class="text-muted">Summary updates as you fill core data.</em>';
+    }
+
+    function escapeHtml(str){
+        return String(str||'')
+            .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+            .replace(/'/g,'&#39;');
+    }
+
+    // Attachment file pickers
+    document.querySelectorAll('.browse-btn').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+            const target = btn.dataset.target;
+            const input = document.getElementById(target);
+            input?.click();
+        });
+    });
+    document.querySelectorAll('input[type="file"]').forEach(f=>{
+        f.addEventListener('change',()=>{
+            const fake = document.getElementById('fake_'+f.id);
+            if(fake){
+                fake.value = f.files?.length ? f.files[0].name : '';
             }
         });
     });
+
+    // Ward loading (existing jQuery replaced with fetch fallback)
+    municipalitySelect?.addEventListener('change', async ()=>{
+        const val = municipalitySelect.value;
+        wardSelect.innerHTML='<option value="">-- Loading Wards --</option>';
+        if(!val){
+            wardSelect.innerHTML='<option value="">-- Select Ward --</option>';
+            return;
+        }
+        try{
+            const resp = await fetch(`/Trade/GetWardsByMunicipality?municipalityId=${encodeURIComponent(val)}`,{
+                headers:{'Accept':'application/json'}
+            });
+            if(!resp.ok) throw new Error();
+            const data = await resp.json();
+            wardSelect.innerHTML='<option value="">-- Select Ward --</option>';
+            data.forEach(w=>{
+                const opt=document.createElement('option');
+                opt.value=w.id; opt.text=w.displayText;
+                wardSelect.appendChild(opt);
+            });
+        }catch{
+            wardSelect.innerHTML='<option value="">(Error loading)</option>';
+        }
+        updateProgress();
+        buildSummary();
+    });
+
+    // Draft persistence
+    document.getElementById('saveDraftBtn').addEventListener('click',()=>{
+        const obj={};
+        form.querySelectorAll('input[name],select[name],textarea[name]').forEach(el=>{
+            if(el.type==='checkbox') obj[el.name]=el.checked?'true':'false';
+            else obj[el.name]=el.value;
+        });
+        localStorage.setItem(draftKey, JSON.stringify(obj));
+        alert('Draft saved locally.');
+    });
+    document.getElementById('clearDraftBtn').addEventListener('click',()=>{
+        localStorage.removeItem(draftKey);
+        alert('Draft cleared.');
+    });
+    (function restoreDraft(){
+        const raw=localStorage.getItem(draftKey);
+        if(!raw) return;
+        try{
+            const obj=JSON.parse(raw);
+            Object.keys(obj).forEach(k=>{
+                const el=form.querySelector(`[name="${CSS.escape(k)}"]`);
+                if(el){
+                    if(el.type==='checkbox') el.checked = obj[k]==='true';
+                    else el.value = obj[k];
+                }
+            });
+            updateMotivationCount();
+            updateProgress();
+            buildSummary();
+        }catch{}
+    })();
+
+    // Validation
+    form.addEventListener('submit',e=>{
+        if(!form.checkValidity()){
+            e.preventDefault(); e.stopPropagation();
+        }
+        form.classList.add('was-validated');
+    });
+
+    form.addEventListener('input',()=>{
+        updateMotivationCount();
+        updateProgress();
+        buildSummary();
+    });
+    form.addEventListener('change',()=>{
+        updateProgress();
+        buildSummary();
+    });
+
+    updateMotivationCount();
+    updateProgress();
+    buildSummary();
+})();
 </script>
+
+<style>
+.trade-wrapper { background:linear-gradient(135deg,#f5f7fa 0%,#eef1f5 55%,#e8edf3 100%); min-height:100vh; }
+.trade-hero { background:#12161f; color:#fff; border-radius:1rem; position:relative; overflow:hidden; }
+.trade-hero .hero-overlay { position:absolute; inset:0;
+    background:
+        radial-gradient(circle at 18% 22%, rgba(255,255,255,.08), transparent 60%),
+        radial-gradient(circle at 82% 70%, rgba(255,255,255,.05), transparent 65%);
+    pointer-events:none;
+}
+
+/* Module Tiles */
+.module-tile {
+    border:1px solid #e2e5e9;
+    border-radius:1rem;
+    display:flex;
+    flex-direction:column;
+    padding:.9rem .95rem 1rem;
+    box-shadow:0 .35rem 1rem rgba(0,0,0,.07);
+    position:relative;
+    transition:.25s;
+}
+.module-tile:hover { transform:translateY(-4px); box-shadow:0 .55rem 1.25rem rgba(0,0,0,.12); }
+.module-tile .icon {
+    width:52px; height:52px; border-radius:1rem; display:flex; align-items:center; justify-content:center;
+    color:#fff; font-size:1.4rem; box-shadow:0 .35rem .95rem rgba(0,0,0,.25); margin-bottom:.55rem;
+}
+.module-tile .title { font-size:.8rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; margin-bottom:.25rem; }
+.module-tile .desc { font-size:.65rem; }
+.module-tile .actions .btn { font-size:.6rem; letter-spacing:.08em; }
+
+/* Form / Tabs / Modal */
+.nav-tabs .nav-link { font-size:.65rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; }
+.nav-tabs .nav-link.active { background:#000; color:#fff; }
+.form-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; }
+.form-select, .form-control { border:1px solid #d1d5db; font-size:.75rem; }
+.form-select:focus, .form-control:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+.progress-bar { transition:width .35s ease; }
+.summary-panel { background:#fafbfc; border:1px solid #e1e4e8; border-radius:.65rem; min-height:120px; }
+.invalid-feedback { font-size:.55rem; }
+.tiny { font-size:.55rem !important; }
+
+.btn-dark { background:#000; border:0; }
+.btn-dark:hover { background:#222; }
+.btn-outline-dark { border-color:#000; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.btn-outline-light { border-color:#fff; color:#fff; }
+.btn-outline-light:hover { background:#fff; color:#000; }
+
+@@media (max-width: 992px){
+    .module-tile { min-height:190px; }
+}
+@@media (max-width: 576px){
+    .module-tile { min-height:auto; }
+}
+</style>
 

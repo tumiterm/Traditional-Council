@@ -1,192 +1,346 @@
 @model ForekBase.Domain.Entities.ViewModels.Authentication.ActivateLicenseViewModel
 @{
-    ViewBag.Title = "Activate License";
-    var tenants = ViewBag.Tenants as System.Collections.Generic.IEnumerable<dynamic> ?? System.Linq.Enumerable.Empty<dynamic>();
-    //var tenants = ViewBag.Tenants;
-    var activeKey = ViewBag.ActiveKey;
-    Layout = null;
+    Layout = null; // Keep standalone – remove if you want to use shared layout.
+    var activeKey = Model.ActiveKey;
+    var expiry = activeKey?.ExpirationDate;
+    var isActive = activeKey != null && expiry.HasValue && expiry.Value > DateTime.UtcNow;
+    var remainingDays = expiry.HasValue ? (int)Math.Ceiling((expiry.Value - DateTime.UtcNow).TotalDays) : 0;
+    var percentElapsed = 0;
 }
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Key Management</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <meta charset="utf-8" />
+    <title>License & Key Management</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" />
     <style>
-        body {
-            background-color: #f5f7fa;
-            font-family: 'Inter', sans-serif;
-        }
-        .card {
-            border: none;
-            border-radius: 12px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
-        }
-        .card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
-        }
-        .alert {
-            border-radius: 8px;
-            padding: 1rem 1.5rem;
-            font-size: 0.95rem;
-        }
-        .alert-success {
-            background-color: #e6f4ea;
-            color: #2e7d32;
-        }
-        .alert-info {
-            background-color: #e3f2fd;
-            color: #1565c0;
-        }
-        .form-label {
-            font-weight: 500;
-            color: #344767;
-        }
-        .form-control, .form-select {
-            border-radius: 8px;
-            border: 1px solid #ced4da;
-            padding: 0.75rem;
-            transition: border-color 0.3s ease;
-        }
-        .form-control:focus, .form-select:focus {
-            border-color: #3b82f6;
-            box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.25);
-        }
-        .btn-primary {
-            background-color: #3b82f6;
-            border: none;
-            padding: 0.75rem 1.5rem;
-            border-radius: 8px;
-            font-weight: 500;
-            transition: background-color 0.3s ease;
-        }
-        .btn-primary:hover {
-            background-color: #2563eb;
-        }
-        .btn-secondary {
-            background-color: #6b7280;
-            border: none;
-            padding: 0.75rem 1.5rem;
-            border-radius: 8px;
-            font-weight: 500;
-            transition: background-color 0.3s ease;
-        }
-        .btn-secondary:hover {
-            background-color: #4b5563;
-        }
-        .section-title {
-            color: #1e293b;
-            font-weight: 600;
-            margin-bottom: 1.5rem;
-        }
-        hr {
-            border-top: 1px solid #e2e8f0;
-            margin: 2rem 0;
-        }
-        .text-danger {
-            font-size: 0.85rem;
-            margin-top: 0.25rem;
+        body{background:#f5f7fa;font-family:"Inter","Segoe UI",sans-serif;}
+        .hero{background:#16232c;color:#fff;border-radius:1.2rem;padding:2.25rem 2rem;position:relative;overflow:hidden;}
+        .hero:before,.hero:after{content:"";position:absolute;inset:0;pointer-events:none;}
+        .hero:before{background:radial-gradient(circle at 18% 22%,rgba(255,255,255,.08),transparent 60%),radial-gradient(circle at 82% 70%,rgba(255,255,255,.05),transparent 65%);}
+        .metric-tile{background:#fff;border:1px solid #e2e5e9;border-radius:1rem;padding:.95rem 1rem;display:flex;gap:.85rem;align-items:center;box-shadow:0 .4rem 1.25rem rgba(0,0,0,.06);transition:.25s;}
+        .metric-tile:hover{transform:translateY(-3px);}
+        .metric-icon{width:52px;height:52px;border-radius:1rem;display:flex;align-items:center;justify-content:center;font-size:1.35rem;color:#fff;box-shadow:0 .35rem .95rem rgba(0,0,0,.25);}
+        .metric-body{flex:1;display:flex;flex-direction:column;}
+        .metric-label{font-size:.6rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#555;}
+        .metric-value{font-size:1.35rem;font-weight:600;line-height:1.1;}
+        .metric-sub{font-size:.55rem;letter-spacing:.05em;margin-top:.15rem;color:#6b7280;}
+        .card-surface{border:none;border-radius:1.1rem;box-shadow:0 .6rem 1.4rem rgba(0,0,0,.08);}
+        .form-label{font-size:.65rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#334155;}
+        .form-control,.form-select{border:1px solid #d1d5db;font-size:.85rem;border-radius:.7rem;padding:.65rem .85rem;}
+        .form-control:focus,.form-select:focus{border-color:#2563eb;box-shadow:0 0 0 .18rem rgba(37,99,235,.25);}
+        .progress{height:7px;border-radius:4px;overflow:hidden;background:#e2e8f0;}
+        .progress-bar{background:linear-gradient(90deg,#2563eb,#1d4ed8);}
+        .key-box{background:#0f172a;color:#f1f5f9;border-radius:.6rem;padding:.75rem 1rem;font-size:.75rem;display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;}
+        .key-frag{font-family:monospace;letter-spacing:.05em;user-select:all;}
+        .badge-live{font-size:.55rem;font-weight:600;letter-spacing:.05em;padding:.35rem .55rem;border-radius:.55rem;}
+        .badge-live.active{background:#dcfce7;color:#065f46;}
+        .badge-live.expired{background:#fee2e2;color:#991b1b;}
+        .action-btn{border-radius:.7rem;font-size:.7rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;}
+        .divider-text{display:flex;align-items:center;text-transform:uppercase;font-size:.55rem;font-weight:700;letter-spacing:.12em;color:#64748b;margin:2.2rem 0 1.2rem;}
+        .divider-text:before,.divider-text:after{content:"";flex:1;height:1px;background:#e2e8f0;margin:0 .75rem;}
+        .mini-note{font-size:.6rem;color:#64748b;}
+        .copy-feedback{font-size:.55rem;font-weight:600;letter-spacing:.05em;margin-left:.35rem;}
+        .fade-in{animation:fadeIn .35s ease;}
+        @@keyframes fadeIn{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:translateY(0);}}
+        @@media (max-width: 768px){
+            .metric-tile{padding:.8rem .85rem;min-height:unset;}
+            .metric-value{font-size:1.15rem;}
+            .hero{padding:1.6rem 1.25rem;}
         }
     </style>
 </head>
-<body class="bg-light">
-    <div class="container py-5">
-
-        @if (Model.ActiveKey != null)
-        {
-            <div class="alert alert-success shadow-sm rounded-3 d-flex align-items-center mb-4">
-                <i class="fas fa-key me-2 fs-5"></i>
-                <div>
-                    <strong>Active Key:</strong>
-                    <code>@(Model.ActiveKey?.Key)</code>
-                    <span class="text-muted ms-2">
-                        Expires: @(activeKey?.ExpirationDate?.ToString("u") ?? "N/A")
-                    </span>
+<body>
+    <div class="container py-4">
+        <!-- HERO + ACTIVE KEY -->
+        <div class="hero mb-4">
+            <div class="d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+                <div class="flex-grow-1">
+                    <h1 class="h5 fw-semibold mb-2">
+                        <i class="fa-solid fa-key me-2 text-warning"></i> License & Key Management
+                    </h1>
+                    <p class="small text-white-50 mb-0">
+                        Activate tenant licenses, monitor validity, generate new keys and export data.
+                    </p>
                 </div>
-            </div>
-        }
-
-        @if (TempData["GenKey"] != null)
-        {
-            <div class="alert alert-info shadow-sm rounded-3 d-flex align-items-center mb-4">
-                <i class="fas fa-info-circle me-2 fs-5"></i>
-                <div>
-                    Generated Key: <code>@TempData["GenKey"]</code>
-                </div>
-            </div>
-        }
-
-        <div class="card shadow-sm border-0 rounded-4 mb-5">
-            <div class="card-body p-4">
-                <h5 class="fw-semibold text-muted mb-4">
-                    <i class="fas fa-unlock-alt me-2 text-primary"></i> Activate Key
-                </h5>
-                <form asp-action="Activate" method="post">
-                    @Html.AntiForgeryToken()
-                    <div class="mb-3">
-                        <label asp-for="TenantId" class="form-label fw-medium">Select Tenant</label>
-                        <select asp-for="TenantId" class="form-select shadow-sm" required>
-                            <option value="">-- Select Tenant --</option>
-                            @foreach (var t in Model.Tenants)
-                            {
-                                <option value="@t.Id">@t.Name</option>
-                            }
-                        </select>
-                        <span asp-validation-for="TenantId" class="text-danger small"></span>
-                    </div>
-                    <div class="mb-3">
-                        <label asp-for="Key" class="form-label fw-medium">Key</label>
-                        <input asp-for="Key" class="form-control shadow-sm" placeholder="Enter your key" required />
-                        <span asp-validation-for="Key" class="text-danger small"></span>
-                    </div>
-                    <button class="btn btn-primary rounded-pill px-4 shadow-sm" type="submit">
-                        <i class="fas fa-key me-2"></i> Activate
+                <div class="d-flex flex-wrap gap-2">
+                    <button id="copyActiveBtn" class="btn btn-sm btn-outline-light action-btn" disabled>
+                        <i class="fa-regular fa-copy me-1"></i> Copy Active Key
                     </button>
+                    <button id="revealBtn" class="btn btn-sm btn-outline-light action-btn" disabled>
+                        <i class="fa-solid fa-eye me-1"></i> Reveal
+                    </button>
+                </div>
+            </div>
+            @if (activeKey != null)
+            {
+                <div class="mt-4 fade-in">
+                    <div class="key-box">
+                        <span class="badge-live @(isActive ? "active" : "expired")">
+                            @(isActive ? "ACTIVE" : "EXPIRED")
+                        </span>
+                        <span id="activeKeyValue" class="key-frag" data-full="@activeKey.Key">
+                            @(activeKey.Key?.Length > 34 ? activeKey.Key.Substring(0,34) + "…" : activeKey.Key)
+                        </span>
+                        <span class="mini-note">
+                            Exp: @(expiry?.ToString("u") ?? "N/A") |
+                            Remaining: @(isActive ? remainingDays + " day(s)" : "0")
+                        </span>
+                    </div>
+                    <div class="progress mt-3" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@percentElapsed">
+                        <div class="progress-bar" style="width:@percentElapsed%"></div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="mt-4 mini-note">
+                    <i class="fa-regular fa-circle-question me-1"></i>No active key is currently bound.
+                </div>
+            }
+        </div>
+
+        <!-- METRICS -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-lg-3">
+                <div class="metric-tile">
+                    <div class="metric-icon bg-primary"><i class="fa-solid fa-shield-halved"></i></div>
+                    <div class="metric-body">
+                        <div class="metric-label">State</div>
+                        <div class="metric-value">@((isActive ? "Valid" : "None"))</div>
+                        <div class="metric-sub">@((isActive ? remainingDays + " day(s) left" : "No key loaded"))</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="metric-tile">
+                    <div class="metric-icon bg-success"><i class="fa-solid fa-calendar-check"></i></div>
+                    <div class="metric-body">
+                        <div class="metric-label">Issued</div>
+@*                         <div class="metric-value">@activeKey.IssuedDate?.ToString("yyyy-MM-dd") ?? "—"</div>
+ *@                        <div class="metric-sub">UTC timestamp</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="metric-tile">
+                    <div class="metric-icon bg-warning"><i class="fa-solid fa-hourglass-half"></i></div>
+                    <div class="metric-body">
+                        <div class="metric-label">Expires</div>
+                        <div class="metric-value">@expiry?.ToString("yyyy-MM-dd") ?? "—"</div>
+                        <div class="metric-sub">@(isActive ? "Monitor usage" : "Regenerate required")</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="metric-tile">
+                    <div class="metric-icon bg-indigo" style="background:#6366f1;"><i class="fa-solid fa-percent"></i></div>
+                    <div class="metric-body">
+                        <div class="metric-label">Elapsed</div>
+                        <div class="metric-value">@percentElapsed%</div>
+                        <div class="metric-sub">Lifecycle progress</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ACTIVATE KEY -->
+        <div class="card card-surface mb-5">
+            <div class="card-body p-4">
+                <h6 class="fw-semibold text-secondary mb-3">
+                    <i class="fa-solid fa-unlock-keyhole me-2 text-primary"></i> Activate Existing License Key
+                </h6>
+                <form id="activateForm" asp-action="Activate" method="post" class="needs-validation" novalidate>
+                    @Html.AntiForgeryToken()
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="TenantId" class="form-label">Tenant</label>
+                            <select asp-for="TenantId" class="form-select" required>
+                                <option value="">-- Select Tenant --</option>
+                                @foreach (var t in Model.Tenants)
+                                {
+                                    <option value="@t.Id">@t.Name</option>
+                                }
+                            </select>
+                            <div class="invalid-feedback">Tenant required.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Key" class="form-label">License Key</label>
+                            <div class="input-group">
+                                <input asp-for="Key" class="form-control" placeholder="Paste or enter key" required autocomplete="off" />
+                                <button type="button" id="pasteBtn" class="btn btn-outline-secondary">
+                                    <i class="fa-solid fa-paste"></i>
+                                </button>
+                                <button type="button" id="clearKeyBtn" class="btn btn-outline-secondary">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                            <div class="invalid-feedback">Key required.</div>
+                        </div>
+                        <div class="col-12 d-flex justify-content-between align-items-center mt-2">
+                            <button type="submit" class="btn btn-primary px-4 rounded-pill">
+                                <i class="fa-solid fa-key me-1"></i> Activate
+                            </button>
+                            <small class="mini-note">
+                                Activation replaces current active key for selected tenant.
+                            </small>
+                        </div>
+                    </div>
                 </form>
             </div>
         </div>
 
-        <div class="card shadow-sm border-0 rounded-4">
+        <div class="divider-text">Administration</div>
+
+        <!-- GENERATE NEW KEY -->
+        <div class="card card-surface mb-5">
             <div class="card-body p-4">
-                <h5 class="fw-semibold text-muted mb-4">
-                    <i class="fas fa-cogs me-2 text-secondary"></i> Generate New Key (Admin)
-                </h5>
-                <form asp-action="Generate" method="post">
+                <h6 class="fw-semibold text-secondary mb-3">
+                    <i class="fa-solid fa-gears me-2 text-secondary"></i> Generate New License Key
+                </h6>
+                <form id="generateForm" asp-action="Generate" method="post" class="needs-validation" novalidate>
                     @Html.AntiForgeryToken()
                     <div class="row g-3">
                         <div class="col-md-4">
-                            <label class="form-label fw-medium">Tenant</label>
-                            <select name="tenantId" class="form-select shadow-sm" required>
+                            <label class="form-label">Tenant</label>
+                            <select name="tenantId" class="form-select" required>
                                 <option value="">-- Tenant --</option>
                                 @foreach (var t in Model.Tenants)
                                 {
                                     <option value="@t.Id">@t.Name</option>
                                 }
                             </select>
+                            <div class="invalid-feedback">Tenant required.</div>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label fw-medium">Duration (Days)</label>
-                            <input type="number" name="durationDays" class="form-control shadow-sm" value="30" min="1" max="1825" required />
+                            <label class="form-label">Duration (Days)</label>
+                            <input type="number" name="durationDays" class="form-control" value="30" min="1" max="1825" required />
+                            <div class="invalid-feedback">Enter valid duration.</div>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label fw-medium">Price</label>
-                            <input type="number" name="price" class="form-control shadow-sm" value="0" step="0.01" required />
+                            <label class="form-label">Price</label>
+                            <input type="number" name="price" class="form-control" value="0" step="0.01" required />
+                            <div class="invalid-feedback">Valid amount required.</div>
                         </div>
                         <div class="col-md-2 d-flex align-items-end">
-                            <button class="btn btn-outline-secondary w-100 rounded-pill shadow-sm" type="submit">
-                                <i class="fas fa-plus-circle me-2"></i> Generate
+                            <button class="btn btn-outline-secondary w-100 rounded-pill" type="submit">
+                                <i class="fa-solid fa-plus-circle me-1"></i> Generate
                             </button>
+                        </div>
+                        <div class="col-12">
+                            <div class="progress mt-2" aria-hidden="true">
+                                <div id="genProgressBar" class="progress-bar" style="width:0%"></div>
+                            </div>
                         </div>
                     </div>
                 </form>
+                @if (TempData["GenKey"] != null)
+                {
+                    <div class="alert alert-info mt-3 fade-in">
+                        <i class="fa-solid fa-circle-info me-2"></i>
+                        New Key: <code>@TempData["GenKey"]</code>
+                        <button type="button" class="btn btn-sm btn-outline-primary ms-2" id="copyGeneratedBtn">
+                            <i class="fa-regular fa-copy"></i> Copy
+                        </button>
+                        <span id="genCopyFeedback" class="copy-feedback text-primary"></span>
+                    </div>
+                }
             </div>
         </div>
 
+        <!-- OPTIONAL FUTURE SECTION -->
+        <div class="mini-note text-center">
+            Extend module: audit trail, revocation, key hash integrity, tenant usage metrics.
+        </div>
     </div>
-</body>
 
+    <script>
+        (function(){
+            const activeKeySpan=document.getElementById('activeKeyValue');
+            const copyActiveBtn=document.getElementById('copyActiveBtn');
+            const revealBtn=document.getElementById('revealBtn');
+            if(activeKeySpan){
+                copyActiveBtn.disabled=false;
+                revealBtn.disabled=false;
+            }
+
+            copyActiveBtn?.addEventListener('click',()=>{
+                const full=activeKeySpan.dataset.full;
+                if(!full) return;
+                navigator.clipboard.writeText(full).then(()=>{
+                    copyActiveBtn.innerHTML='<i class="fa-solid fa-check me-1"></i>Copied';
+                    setTimeout(()=>copyActiveBtn.innerHTML='<i class="fa-regular fa-copy me-1"></i> Copy Active Key',1400);
+                });
+            });
+
+            revealBtn?.addEventListener('click',()=>{
+                const full=activeKeySpan.dataset.full;
+                if(!full) return;
+                if(activeKeySpan.textContent.endsWith('…')){
+                    activeKeySpan.textContent=full;
+                    revealBtn.innerHTML='<i class="fa-solid fa-eye-slash me-1"></i> Hide';
+                } else {
+                    activeKeySpan.textContent=full.length>34? full.substring(0,34)+'…': full;
+                    revealBtn.innerHTML='<i class="fa-solid fa-eye me-1"></i> Reveal';
+                }
+            });
+
+            // Generate form progress hint
+            const genForm=document.getElementById('generateForm');
+            const genProgress=document.getElementById('genProgressBar');
+            if(genForm){
+                genForm.addEventListener('input',()=>{
+                    const required=['tenantId','durationDays','price'];
+                    let filled=0;
+                    required.forEach(n=>{
+                        const el=genForm.querySelector(`[name="${n}"]`);
+                        if(el && el.value.trim()) filled++;
+                    });
+                    const pct=Math.round(filled/required.length*100);
+                    genProgress.style.width=pct+'%';
+                });
+            }
+
+            // Validation
+            document.querySelectorAll('.needs-validation').forEach(f=>{
+                f.addEventListener('submit',e=>{
+                    if(!f.checkValidity()){
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+                    f.classList.add('was-validated');
+                });
+            });
+
+            // Paste and clear
+            const pasteBtn=document.getElementById('pasteBtn');
+            const clearKeyBtn=document.getElementById('clearKeyBtn');
+            pasteBtn?.addEventListener('click',async ()=>{
+                try{
+                    const text=await navigator.clipboard.readText();
+                    const keyInput=document.querySelector('input[name="Key"]');
+                    if(keyInput){ keyInput.value=text; keyInput.focus(); }
+                }catch{}
+            });
+            clearKeyBtn?.addEventListener('click',()=>{
+                const keyInput=document.querySelector('input[name="Key"]');
+                if(keyInput){ keyInput.value=''; keyInput.focus(); }
+            });
+
+            // Copy generated key
+            const copyGeneratedBtn=document.getElementById('copyGeneratedBtn');
+            const genCopyFeedback=document.getElementById('genCopyFeedback');
+            copyGeneratedBtn?.addEventListener('click',()=>{
+                const codeEl=copyGeneratedBtn.closest('.alert')?.querySelector('code');
+                if(!codeEl) return;
+                navigator.clipboard.writeText(codeEl.textContent.trim()).then(()=>{
+                    genCopyFeedback.textContent='Copied!';
+                    setTimeout(()=>genCopyFeedback.textContent='',1500);
+                });
+            });
+        })();
+    </script>
+</body>
 </html>

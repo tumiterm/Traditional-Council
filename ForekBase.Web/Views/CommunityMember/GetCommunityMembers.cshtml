@@ -1,63 +1,460 @@
 ﻿@model IEnumerable<ForekBase.Domain.Entities.ViewModels.Community.CommunityMemberViewModel>
 
+@{
+    var members = Model?.ToList() ?? new List<ForekBase.Domain.Entities.ViewModels.Community.CommunityMemberViewModel>();
+    // Distinct filters
+    var occupations = members.Select(m => m.Occupation).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
+    var genders = members.Select(m => m.Gender.ToString()).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
+    var foreignValues = new[] { "True", "False" };
+}
 
-<div class="container-fluid py-2">
-    <div class="row">
-        <div class="col-12">
-            <div class="card my-4">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">List of Families</h6>
-                    </div>
-                </div>
-                <div class="card-body px-0 pb-2">
-                    <div class="table-responsive p-0">
-                        <table class="table align-items-center mb-0" id="forekBaseDT">
-                            <thead>
-                                <tr>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Full Name</th>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">ID Number</th>
-                                    <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">IsActive</th>
-@*                                     <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Gender</th>
- *@                                    <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var item in Model)
-                                {
-                                    <tr>
-                                        <td>
-                                            <div class="d-flex px-2 py-1">
-                                                <div class="d-flex flex-column justify-content-center">
-                                                    <h6 class="mb-0 text-sm">@item.FullName</h6>
-                                                    <p class="text-xs text-secondary mb-0">@item.Occupation</p>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <p class="text-xs font-weight-bold mb-0">@item.IDNumber</p>
-                                            <p class="text-xs text-secondary mb-0">Foreigner - @item.IsForeigner</p>
-                                        </td>
-                                        <td class="align-middle text-center text-sm">
-                                            <span class="badge badge-sm bg-gradient-success">Active</span>
-                                        </td>
-                                        <td>
-                                            <p class="text-xs font-weight-bold mb-0">@item.Gender</p>
-                                            <p class="text-xs text-secondary mb-0">@item.Email</p>
-                                        </td>
-
-                                        <td class="align-middle">
-                                            <a asp-action="GetCommunityMember" asp-controller="CommunityMember" asp-route-villageId="@item.Id" asp-route-id="@item.Id" class="text-warning fw-bold text-xs" data-toggle="tooltip" data-original-title="Edit user">
-                                                Open
-                                            </a>
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+<section class="cm-wrapper container-fluid py-4">
+    <!-- HERO -->
+    <div class="card border-0 shadow-sm cm-hero mb-4">
+        <div class="hero-overlay"></div>
+        <div class="card-body p-4 p-lg-5 d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h5 fw-semibold text-white mb-2">
+                    <i class="fa-solid fa-users me-2"></i> Community Members
+                </h1>
+                <p class="small text-white-50 mb-0">
+                    Search, filter, export and inspect village members. Switch between table and card view. Open a profile for detailed management.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button id="toggleViewBtn" type="button" class="btn btn-outline-light btn-sm" aria-pressed="false">
+                    <i class="fa-solid fa-table-cells-large me-1"></i> Cards
+                </button>
+                <button id="exportCsvBtn" type="button" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-file-csv me-1"></i> CSV
+                </button>
+                <button id="exportJsonBtn" type="button" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-code me-1"></i> JSON
+                </button>
             </div>
         </div>
     </div>
-</div>
+
+    <!-- FILTER BAR -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body py-3 px-3">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold text-uppercase">Search</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-dark text-white border-0">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </span>
+                        <input id="searchInput" class="form-control form-control-sm" placeholder="Name / ID / Email / Occupation" autocomplete="off" />
+                    </div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Occupation</label>
+                    <select id="occupationFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var occ in occupations)
+                        {
+                            <option value="@occ.ToLowerInvariant()">@occ</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Gender</label>
+                    <select id="genderFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var g in genders)
+                        {
+                            <option value="@g.ToLowerInvariant()">@g</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Foreigner</label>
+                    <select id="foreignerFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var f in foreignValues)
+                        {
+                            <option value="@f.ToLowerInvariant()">@f</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Page Size</label>
+                    <select id="pageSizeSelect" class="form-select form-select-sm">
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                        <option value="0">All</option>
+                    </select>
+                </div>
+            </div>
+            <div id="filterMeta" class="small text-muted mt-2" aria-live="polite"></div>
+        </div>
+    </div>
+
+    <!-- TABLE VIEW -->
+    <div id="tableView" class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 members-table">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Full Name</th>
+                            <th>ID / Origin</th>
+                            <th>Status</th>
+                            <th>Contact</th>
+                            <th>Occupation</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="membersBody">
+                        @if(!members.Any())
+                        {
+                            <tr>
+                                <td colspan="6" class="text-center py-5">
+                                    <div class="empty-state">
+                                        <p class="fw-semibold mb-1">No community members found.</p>
+                                        <p class="small text-muted mb-0">Once added they will appear here.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach(var m in members)
+                            {
+                                var fullName = $"{m.FullName}".Trim();
+                                var occupation = m.Occupation ?? "";
+                                var gender = m.Gender.ToString() ?? "";
+                                var email = m.Email ?? "";
+                                var idNum = m.IDNumber ?? "";
+                                var isActive = true;
+                                var foreigner = m.IsForeigner ? "Foreigner" : "Local";
+                                var statusClass = isActive ? "status-active" : "status-inactive";
+                                <tr class="member-row"
+                                    data-name="@fullName.ToLowerInvariant()"
+                                    data-id="@idNum.ToLowerInvariant()"
+                                    data-email="@email.ToLowerInvariant()"
+                                    data-occupation="@occupation.ToLowerInvariant()"
+                                    data-gender="@gender.ToLowerInvariant()"
+                                    data-foreigner="@m.IsForeigner.ToString().ToLowerInvariant()"
+                                    data-search="@($"{fullName} {idNum} {email} {occupation} {gender} {foreigner}".ToLowerInvariant())">
+                                    <td>
+                                        <div class="d-flex flex-column">
+                                            <span class="fw-semibold">@fullName</span>
+                                            <span class="tiny text-muted">@gender</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-column">
+                                            <span class="small">@idNum</span>
+                                            <span class="tiny text-muted">@foreigner</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="status-chip @statusClass">@((isActive ? "Active" : "Inactive"))</span>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-column">
+                                            <span class="small text-truncate" style="max-width:160px;">@email</span>
+                                            <span class="tiny text-muted">@m.PhoneNumber</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="small">@occupation</span>
+                                    </td>
+                                    <td class="text-end">
+                                        <a asp-action="GetCommunityMember"
+                                           asp-controller="CommunityMember"
+                                           asp-route-id="@m.Id"
+                                           class="btn btn-outline-dark btn-sm">
+                                            <i class="fa-solid fa-circle-info me-1"></i> Open
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <nav class="pagination-bar d-flex justify-content-between align-items-center px-3 py-2 border-top">
+                <div id="pageSummary" class="small text-muted"></div>
+                <ul id="pagination" class="pagination pagination-sm mb-0"></ul>
+            </nav>
+        </div>
+    </div>
+
+    <!-- CARD VIEW -->
+    <div id="cardView" class="d-none mb-4">
+        <div class="row g-3" id="cardDeck">
+            @foreach(var m in members)
+            {
+                var fullName = $"{m.FullName}".Trim();
+                var occupation = m.Occupation ?? "";
+                var gender = m.Gender.ToString() ?? "";
+                var email = m.Email ?? "";
+                var idNum = m.IDNumber ?? "";
+                var foreigner = m.IsForeigner ? "Foreigner" : "Local";
+                var isActive = true;
+                var statusClass = isActive ? "status-active" : "status-inactive";
+                <div class="col-xl-3 col-lg-4 col-md-6 member-card"
+                     data-name="@fullName.ToLowerInvariant()"
+                     data-id="@idNum.ToLowerInvariant()"
+                     data-email="@email.ToLowerInvariant()"
+                     data-occupation="@occupation.ToLowerInvariant()"
+                     data-gender="@gender.ToLowerInvariant()"
+                     data-foreigner="@m.IsForeigner.ToString().ToLowerInvariant()"
+                     data-search="@($"{fullName} {idNum} {email} {occupation} {gender} {foreigner}".ToLowerInvariant())">
+                    <div class="card border-0 shadow-sm h-100 card-item">
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex justify-content-between mb-2">
+                                <h6 class="fw-semibold mb-0 text-truncate" title="@fullName">@fullName</h6>
+                                <span class="status-chip @statusClass">@((isActive ? "Active" : "Inactive"))</span>
+                            </div>
+                            <div class="tiny text-muted mb-1">@gender • @occupation</div>
+                            <div class="tiny text-muted mb-1">@foreigner</div>
+                            <div class="tiny text-muted mb-2 text-truncate" title="@email">@email</div>
+                            <div class="mt-auto">
+                                <a asp-action="GetCommunityMember"
+                                   asp-controller="CommunityMember"
+                                   asp-route-id="@m.Id"
+                                   class="btn btn-sm btn-dark w-100">
+                                    <i class="fa-solid fa-circle-info me-1"></i> Open
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+            @if(!members.Any())
+            {
+                <div class="col-12">
+                    <div class="empty-state text-center py-5">
+                        <p class="fw-semibold mb-1">No community members.</p>
+                        <p class="small text-muted mb-0">Switch to table view or add new records.</p>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <footer class="text-center small text-muted py-3">&copy; @DateTime.UtcNow.Year Community Member Registry</footer>
+</section>
+
+<script>
+(function(){
+    const searchInput=document.getElementById('searchInput');
+    const occupationFilter=document.getElementById('occupationFilter');
+    const genderFilter=document.getElementById('genderFilter');
+    const foreignerFilter=document.getElementById('foreignerFilter');
+    const pageSizeSelect=document.getElementById('pageSizeSelect');
+    const filterMeta=document.getElementById('filterMeta');
+    const toggleViewBtn=document.getElementById('toggleViewBtn');
+
+    const tableView=document.getElementById('tableView');
+    const cardView=document.getElementById('cardView');
+    const rows=[...document.querySelectorAll('.member-row')];
+    const cards=[...document.querySelectorAll('.member-card')];
+
+    const paginationEl=document.getElementById('pagination');
+    const pageSummaryEl=document.getElementById('pageSummary');
+
+    let inCardView=false;
+    let currentPage=1;
+
+    function matches(el){
+        const q=(searchInput.value||'').toLowerCase().trim();
+        const occ=(occupationFilter.value||'').toLowerCase();
+        const gen=(genderFilter.value||'').toLowerCase();
+        const foreign=(foreignerFilter.value||'').toLowerCase();
+
+        const searchData=el.dataset.search;
+        const elOcc=el.dataset.occupation;
+        const elGen=el.dataset.gender;
+        const elForeign=el.dataset.foreigner;
+
+        const searchHit=!q || searchData.includes(q);
+        const occHit=!occ || elOcc===occ;
+        const genHit=!gen || elGen===gen;
+        const foreignHit=!foreign || elForeign===foreign;
+
+        return searchHit && occHit && genHit && foreignHit;
+    }
+
+    function applyFilters(){
+        const items=inCardView ? cards : rows;
+        const visible=[];
+        items.forEach(el=>{
+            const ok=matches(el);
+            el.classList.toggle('d-none', !ok);
+            if(ok) visible.push(el);
+        });
+        filterMeta.textContent = visible.length===0
+            ? 'No matching members.'
+            : `Filtered: ${visible.length} member${visible.length===1?'':'s'}`;
+        currentPage=1;
+        buildPagination(visible);
+    }
+
+    function buildPagination(visibleItems){
+        const pageSize=parseInt(pageSizeSelect.value,10);
+        if(inCardView){
+            // Card view - no pagination (or could implement)
+            paginationEl.innerHTML='';
+            pageSummaryEl.textContent=`${visibleItems.length} member${visibleItems.length===1?'':'s'} (cards)`;
+            return;
+        }
+        if(pageSize===0){
+            visibleItems.forEach(el=>el.classList.remove('paged-hidden'));
+            paginationEl.innerHTML='';
+            pageSummaryEl.textContent=`${visibleItems.length} total (no pagination)`;
+            return;
+        }
+        const totalPages=Math.ceil(visibleItems.length / pageSize) || 1;
+        if(currentPage>totalPages) currentPage=totalPages;
+        visibleItems.forEach((el,i)=>{
+            const show=i>=(currentPage-1)*pageSize && i<currentPage*pageSize;
+            el.classList.toggle('paged-hidden', !show);
+        });
+        paginationEl.innerHTML='';
+        function add(label,page,disabled=false,active=false){
+            const li=document.createElement('li');
+            li.className='page-item'+(disabled?' disabled':'')+(active?' active':'')
+            const btn=document.createElement('button');
+            btn.type='button'; btn.className='page-link'; btn.textContent=label;
+            btn.addEventListener('click',()=>{
+                if(!disabled && currentPage!==page){
+                    currentPage=page; buildPagination(visibleItems);
+                }
+            });
+            li.appendChild(btn); paginationEl.appendChild(li);
+        }
+        add('«',1,currentPage===1);
+        add('‹',currentPage-1,currentPage===1);
+        for(let p=1;p<=totalPages;p++){
+            if(totalPages>7){
+                if(p===1||p===totalPages||Math.abs(p-currentPage)<=2){
+                    add(String(p),p,false,p===currentPage);
+                } else if(p===2 && currentPage>4){
+                    const ell=document.createElement('li');
+                    ell.className='page-item disabled';
+                    ell.innerHTML='<span class="page-link">…</span>';
+                    paginationEl.appendChild(ell);
+                } else if(p===totalPages-1 && currentPage<totalPages-3){
+                    const ell=document.createElement('li');
+                    ell.className='page-item disabled';
+                    ell.innerHTML='<span class="page-link">…</span>';
+                    paginationEl.appendChild(ell);
+                }
+            } else {
+                add(String(p),p,false,p===currentPage);
+            }
+        }
+        add('›',currentPage+1,currentPage===totalPages);
+        add('»',totalPages,currentPage===totalPages);
+        const showing=Math.min(pageSize, visibleItems.length - (currentPage-1)*pageSize);
+        pageSummaryEl.textContent=`Page ${currentPage}/${totalPages} • Showing ${showing} of ${visibleItems.length}`;
+    }
+
+    [searchInput,occupationFilter,genderFilter,foreignerFilter,pageSizeSelect].forEach(el=>{
+        el.addEventListener('input',applyFilters);
+        el.addEventListener('change',applyFilters);
+    });
+
+    toggleViewBtn.addEventListener('click',()=>{
+        inCardView=!inCardView;
+        if(inCardView){
+            tableView.classList.add('d-none');
+            cardView.classList.remove('d-none');
+            toggleViewBtn.innerHTML='<i class="fa-solid fa-table me-1"></i> Table';
+            toggleViewBtn.setAttribute('aria-pressed','true');
+        } else {
+            cardView.classList.add('d-none');
+            tableView.classList.remove('d-none');
+            toggleViewBtn.innerHTML='<i class="fa-solid fa-table-cells-large me-1"></i> Cards';
+            toggleViewBtn.setAttribute('aria-pressed','false');
+        }
+        applyFilters();
+    });
+
+    // Export helpers
+    function getFiltered(){
+        const source=inCardView?cards:rows;
+        return source.filter(s=>!s.classList.contains('d-none')).map(el=>({
+            fullName:el.dataset.name,
+            idNumber:el.dataset.id,
+            email:el.dataset.email,
+            occupation:el.dataset.occupation,
+            gender:el.dataset.gender,
+            foreigner:el.dataset.foreigner
+        }));
+    }
+    function download(blob,filename){
+        const url=URL.createObjectURL(blob);
+        const a=document.createElement('a');
+        a.href=url; a.download=filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+    }
+    document.getElementById('exportJsonBtn').addEventListener('click',()=>{
+        const data=getFiltered();
+        const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+        download(blob,'community_members.json');
+    });
+    document.getElementById('exportCsvBtn').addEventListener('click',()=>{
+        const data=getFiltered();
+        if(!data.length) return;
+        const header=Object.keys(data[0]).join(',');
+        const lines=data.map(d=>Object.values(d).map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(','));
+        const blob=new Blob([header+'\r\n'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+        download(blob,'community_members.csv');
+    });
+
+    applyFilters();
+})();
+</script>
+
+
+<style>
+.cm-hero { background:#142229; color:#fff; border-radius:1rem; position:relative; overflow:hidden; }
+.cm-hero .hero-overlay { position:absolute; inset:0;
+    background:
+        radial-gradient(circle at 18% 22%,rgba(255,255,255,.08),transparent 60%),
+        radial-gradient(circle at 82% 70%,rgba(255,255,255,.05),transparent 65%);
+    pointer-events:none;
+}
+.form-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; }
+.form-select, .form-control { border:1px solid #d1d5db; font-size:.75rem; }
+.form-select:focus, .form-control:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+
+.members-table thead th { font-size:.65rem; letter-spacing:.12em; text-transform:uppercase; font-weight:600; }
+.member-row:hover { background:#fafafa; }
+.paged-hidden { display:none !important; }
+
+.status-chip {
+    display:inline-block; padding:.3rem .55rem; font-size:.55rem;
+    border-radius:.5rem; font-weight:600; letter-spacing:.05em;
+    background:#eceff3; color:#222; text-transform:uppercase;
+}
+.status-chip.status-active { background:#dcfce7; color:#065f46; }
+.status-chip.status-inactive { background:#fee2e2; color:#991b1b; }
+
+.card-item { transition:transform .25s ease, box-shadow .25s ease; }
+.card-item:hover { transform:translateY(-4px); box-shadow:0 .55rem 1.25rem rgba(0,0,0,.12); }
+.empty-state { max-width:420px; margin:0 auto; }
+
+.btn-dark { background:#000; border:0; }
+.btn-dark:hover { background:#222; }
+.btn-outline-dark { border-color:#000; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.btn-outline-light { border-color:#fff; color:#fff; }
+.btn-outline-light:hover { background:#fff; color:#000; }
+.tiny { font-size:.55rem !important; }
+.invalid-feedback { font-size:.55rem; }
+
+@@media (max-width: 768px){
+    .members-table thead { display:none; }
+    .members-table tbody tr.member-row { display:block; }
+    .member-row td { display:block; padding:.55rem .75rem; }
+}
+</style>

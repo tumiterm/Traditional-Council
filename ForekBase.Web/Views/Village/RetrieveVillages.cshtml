@@ -1,61 +1,702 @@
 ﻿@model IEnumerable<ForekBase.Domain.Entities.ViewModels.Village.VillageViewModel>
-<div class="container-fluid py-2">
-    <div class="row">
-        <div class="col-12">
-            <div class="card my-4">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">List of Active Registered Villages</h6>
+
+@{
+    var villages = Model?.ToList() ?? new List<ForekBase.Domain.Entities.ViewModels.Village.VillageViewModel>();
+    var total = villages.Count;
+
+    long totalPopulation = villages.Sum(v => (long)(v.Population));
+    var avgPopulation = total == 0 ? 0 : Math.Round(totalPopulation / (double)total, 1);
+
+    var byProvince = villages
+        .GroupBy(v => v.Province)
+        .Select(g => new { Province = g.Key, Count = g.Count(), Pop = g.Sum(v => (long)(v.Population)) })
+        .OrderByDescending(x => x.Count)
+        .ToList();
+
+    var earliest = villages
+        .OrderBy(v => v.FoundedDate)
+        .FirstOrDefault();
+
+    var latest = villages
+        .OrderByDescending(v => v.FoundedDate)
+        .FirstOrDefault();
+
+    var foundingSpanYears = (earliest?.FoundedDate, latest?.FoundedDate);
+    var spanYears = (foundingSpanYears.Item1.HasValue && foundingSpanYears.Item2.HasValue)
+        ? Math.Max(1, foundingSpanYears.Item2.Value.Year - foundingSpanYears.Item1.Value.Year + 1)
+        : 0;
+
+    var avgPerYear = spanYears == 0 ? 0 : Math.Round(total / (double)spanYears, 2);
+
+    int maxPopulation = villages.Any() ? villages.Max(v => v.Population) : 0;
+}
+
+<section class="village-wrapper container-fluid py-4">
+    <!-- Metrics / Infographics -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 d-flex flex-wrap gap-3">
+            <div class="metric-card">
+                <div class="metric-icon bg-primary"><i class="fa-solid fa-earth-africa"></i></div>
+                <div class="metric-body">
+                    <div class="metric-label">Total Villages</div>
+                    <div class="metric-value">@total</div>
+                    <div class="metric-sub">Registered</div>
+                    <div class="metric-progress">
+                        <div class="metric-fill" style="width:@Math.Min(100, total * 3)%"></div>
                     </div>
                 </div>
-                <div class="card-body px-0 pb-2">
-                    <div class="table-responsive p-0">
-                        <table class="table align-items-center mb-0" id="datatablesSimple">
-                            <thead>
-                                <tr>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Author</th>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Function</th>
-                                    <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Status</th>
-                                    <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Leader</th>
-                                    <th class="text-secondary opacity-7"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach(var item in Model)
-                                {
-                                    <tr>
-                                        <td>
-                                            <div class="d-flex px-2 py-1">
-                                                <div>
-                                                    <img src="~/Logos/@item.LogoUrl" class="avatar avatar-sm me-3 border-radius-lg" alt="user1">
-                                                </div>
-                                                <div class="d-flex flex-column justify-content-center">
-                                                    <h6 class="mb-0 text-sm">@item.Name</h6>
-                                                    <p class="text-xs text-secondary mb-0">Population (@item.Population)</p>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <p class="text-xs font-weight-bold mb-0">@item.FoundedDate</p>
-                                            <p class="text-xs text-secondary mb-0">@item.Province</p>
-                                        </td>
-                                        <td class="align-middle text-center text-sm">
-                                            <span class="badge badge-sm bg-gradient-success">Online</span>
-                                        </td>
-                                        <td class="align-middle text-center">
-                                            <span class="text-secondary text-xs font-weight-bold">@item.ChiefNames</span>
-                                        </td>
-                                        <td class="align-middle">
-                                            <a asp-action="VillageInformation" asp-route-id="@item.Id" class="text-secondary font-weight-bold text-xs" data-toggle="tooltip" data-original-title="Edit user">
-                                                Information
-                                            </a>
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon bg-dark"><i class="fa-solid fa-users"></i></div>
+                <div class="metric-body">
+                    <div class="metric-label">Avg Population</div>
+                    <div class="metric-value">@avgPopulation</div>
+                    <div class="metric-sub">Per Village</div>
+                    <div class="metric-progress">
+                        <div class="metric-fill bg-dark" style="width:@(avgPopulation == 0 ? 0 : Math.Min(100, (avgPopulation / (maxPopulation == 0 ? 1 : maxPopulation)) * 100))%"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="metric-card flex-grow-1">
+                <div class="metric-icon bg-success"><i class="fa-solid fa-map-location"></i></div>
+                <div class="metric-body">
+                    <div class="metric-label">Province Spread</div>
+                    <div class="metric-bar-stack">
+                        @foreach (var p in byProvince)
+                        {
+                            var pct = total == 0 ? 0 : Math.Round(p.Count / (double)total * 100, 0);
+                            <div class="bar-chunk" style="flex:@p.Count" title="@p.Province (@p.Count villages)">
+                                <span>@pct%</span>
+                            </div>
+                        }
+                        @if (!byProvince.Any())
+                        {
+                            <div class="bar-empty small text-muted px-2">No data</div>
+                        }
+                    </div>
+                    <div class="metric-sub small">Top: @string.Join(", ", byProvince.Take(3).Select(x => x.Province))</div>
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon bg-warning"><i class="fa-solid fa-hourglass-half"></i></div>
+                <div class="metric-body">
+                    <div class="metric-label">Founding Range</div>
+                    <div class="metric-value">
+                        @(earliest?.FoundedDate.ToString("yyyy") ?? "—") - @(latest?.FoundedDate.ToString("yyyy") ?? "—")
+                    </div>
+                    <div class="metric-sub">Span (@spanYears yr)</div>
+                    <div class="metric-progress">
+                        <div class="metric-fill bg-warning" style="width:@Math.Min(100, spanYears * 4)%"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon bg-info"><i class="fa-solid fa-chart-line"></i></div>
+                <div class="metric-body">
+                    <div class="metric-label">Avg / Year</div>
+                    <div class="metric-value">@avgPerYear</div>
+                    <div class="metric-sub">Village Growth</div>
+                    <div class="metric-progress">
+                        <div class="metric-fill bg-info" style="width:@Math.Min(100, avgPerYear * 8)%"></div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
+
+    <!-- Controls + Listing -->
+    <div class="card shadow-sm border-0">
+        <div class="card-header village-header py-3">
+            <div class="d-flex flex-column flex-lg-row gap-3 align-items-lg-center">
+                <div>
+                    <h2 class="h5 fw-semibold text-white mb-1">
+                        <i class="fa-solid fa-location-dot me-2"></i> Active Registered Villages
+                    </h2>
+                    <p class="small mb-0 text-white-50">Search, filter, expand, export, toggle view.</p>
+                </div>
+                <div class="ms-lg-auto d-flex flex-wrap gap-2">
+                    <div class="input-group input-group-sm search-group">
+                        <span class="input-group-text bg-dark text-white border-0"><i class="fa-solid fa-magnifying-glass"></i></span>
+                        <input id="villageSearch" type="search" class="form-control form-control-sm border-0" placeholder="Search name / chief / province / year / population" aria-label="Search villages">
+                    </div>
+                    <select id="provinceFilter" class="form-select form-select-sm">
+                        <option value="">All Provinces</option>
+                        @foreach (var p in byProvince.OrderBy(x => x.Province.ToString()))
+                        {
+                            <option value="@p.Province.ToString().ToLowerInvariant()">@p.Province (@p.Count)</option>
+                        }
+                    </select>
+                    <div class="population-filter input-group input-group-sm">
+                        <span class="input-group-text bg-dark text-white border-0"><i class="fa-solid fa-people-group"></i></span>
+                        <input id="minPopulation" type="range" min="0" max="@Math.Max(maxPopulation,1)" value="0" class="form-range flex-grow-1" />
+                        <span class="input-group-text bg-dark text-white border-0" id="minPopulationValue">0+</span>
+                    </div>
+                    <select id="pageSizeSelect" class="form-select form-select-sm">
+                        <option value="10">10 / page</option>
+                        <option value="25">25 / page</option>
+                        <option value="50">50 / page</option>
+                        <option value="100">100 / page</option>
+                        <option value="0">All</option>
+                    </select>
+                    <button id="toggleViewBtn" type="button" class="btn btn-sm btn-outline-light" aria-pressed="false">
+                        <i class="fa-solid fa-grip me-1"></i> Cards
+                    </button>
+                    <button id="exportCsvBtn" type="button" class="btn btn-sm btn-outline-light" title="Export filtered CSV">
+                        <i class="fa-solid fa-file-csv me-1"></i> CSV
+                    </button>
+                    <button id="exportJsonBtn" type="button" class="btn btn-sm btn-outline-light" title="Export filtered JSON">
+                        <i class="fa-solid fa-code me-1"></i> JSON
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-body p-0">
+            <div id="filterMeta" class="small px-3 pt-3 pb-2 text-muted" aria-live="polite"></div>
+
+            <!-- TABLE VIEW -->
+            <div id="tableView">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 village-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width:42px;" aria-label="Expand"></th>
+                                <th>Village</th>
+                                <th>Founded</th>
+                                <th>Province</th>
+                                <th>Chief / Population</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="villageTableBody">
+                        @if (!villages.Any())
+                        {
+                            <tr>
+                                <td colspan="6" class="text-center py-5">
+                                    <div class="empty-state">
+                                        <p class="fw-semibold mb-1">No Villages Found</p>
+                                        <p class="small text-muted mb-0">Once villages are registered they will appear here.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach (var v in villages)
+                            {
+                                var foundedText = v.FoundedDate.ToString("yyyy-MM-dd") ?? "—";
+                                var foundedYear = v.FoundedDate.Year.ToString() ?? "";
+                                var logo = string.IsNullOrWhiteSpace(v.LogoUrl) ? Url.Content("~/images/noimage.png") : Url.Content("~/Logos/" + v.LogoUrl);
+                                <tr class="village-row"
+                                    data-name="@((v.Name ?? "").ToLowerInvariant())"
+                                    data-chief="@((v.ChiefNames ?? "").ToLowerInvariant())"
+                                    data-province="@v.Province.ToString().ToLowerInvariant()"
+                                    data-year="@foundedYear.ToLowerInvariant()"
+                                    data-pop="@((v.Population))"
+                                    data-id="@v.Id">
+                                    <td class="expand-cell">
+                                        <button type="button" class="btn btn-sm btn-expand" aria-expanded="false" aria-label="Expand row">
+                                            <span class="chevron"></span>
+                                        </button>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="logo-thumb">
+                                                <img src="@logo" alt="@v.Name Logo" />
+                                            </div>
+                                            <div class="d-flex flex-column">
+                                                <span class="fw-semibold">@v.Name</span>
+                                                <span class="text-muted small">Pop: @(v.Population)</span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td><span class="small">@foundedText</span></td>
+                                    <td><span class="badge province-badge">@v.Province</span></td>
+                                    <td>
+                                        <div class="small fw-medium">@v.ChiefNames</div>
+                                        <div class="population-bar mt-1">
+                                            @{
+                                                var pop = v.Population;
+                                                var pct = maxPopulation == 0 ? 0 : Math.Min(100, Math.Round(pop / (double)maxPopulation * 100, 0));
+                                            }
+                                            <div class="population-fill" style="width:@pct%"></div>
+                                        </div>
+                                    </td>
+                                    <td class="text-end">
+                                        <a asp-action="VillageInformation" asp-route-id="@v.Id" class="btn btn-sm btn-outline-dark">
+                                            <i class="fa-solid fa-circle-info me-1"></i> Info
+                                        </a>
+                                    </td>
+                                </tr>
+                                <tr class="village-detail-row d-none" data-detail="@v.Id">
+                                    <td></td>
+                                    <td colspan="5">
+                                        <div class="detail-panel">
+                                            <div class="row g-3">
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Name</div>
+                                                        <div class="detail-value">@v.Name</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Founded</div>
+                                                        <div class="detail-value">@foundedText</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Province</div>
+                                                        <div class="detail-value">@v.Province</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Population</div>
+                                                        <div class="detail-value">@((v.Population).ToString("N0"))</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-4">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Chief(s)</div>
+                                                        <div class="detail-value">@v.ChiefNames</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-4">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Growth Index</div>
+                                                        @{
+                                                            var growthIndex = maxPopulation == 0 ? 0 : Math.Min(100, ((v.Population) / (double)maxPopulation) * 100);
+                                                        }
+                                                        <div class="detail-value">@Math.Round(growthIndex)%</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-4">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">ID</div>
+                                                        <div class="detail-value">@v.Id</div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="mt-3">
+                                                <a asp-action="VillageInformation" asp-route-id="@v.Id" class="btn btn-sm btn-dark">
+                                                    <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Open Full Profile
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- CARD VIEW -->
+            <div id="cardView" class="d-none px-3 pb-4">
+                <div class="row g-3" id="villageCardDeck">
+                    @foreach (var v in villages)
+                    {
+                        var foundedText = v.FoundedDate.ToString("dd MMM yyyy") ?? "—";
+                        var logo = string.IsNullOrWhiteSpace(v.LogoUrl) ? Url.Content("~/images/noimage.png") : Url.Content("~/Logos/" + v.LogoUrl);
+                        var pop = v.Population;
+                        var pct = maxPopulation == 0 ? 0 : Math.Min(100, Math.Round(pop / (double)maxPopulation * 100, 0));
+                        <div class="col-12 col-sm-6 col-lg-4 village-card"
+                             data-name="@((v.Name ?? "").ToLowerInvariant())"
+                             data-chief="@((v.ChiefNames ?? "").ToLowerInvariant())"
+                             data-province="@v.Province.ToString().ToLowerInvariant()"
+                             data-year="@v.FoundedDate.Year.ToString().ToLowerInvariant()"
+                             data-pop="@pop">
+                            <div class="card h-100 border-0 shadow-xs hover-card">
+                                <div class="card-body d-flex flex-column">
+                                    <div class="d-flex justify-content-between align-items-start mb-2">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="logo-thumb-sm">
+                                                <img src="@logo" alt="@v.Name Logo" />
+                                            </div>
+                                            <h6 class="fw-semibold mb-0 text-truncate">@v.Name</h6>
+                                        </div>
+                                        <span class="badge province-badge">@v.Province</span>
+                                    </div>
+                                    <div class="small text-muted mb-2">
+                                        Founded: @foundedText
+                                    </div>
+                                    <div class="small mb-2">
+                                        <strong>Chief(s):</strong> @v.ChiefNames
+                                    </div>
+                                    <div class="population-bar mb-2">
+                                        <div class="population-fill" style="width:@pct%"></div>
+                                    </div>
+                                    <div class="small text-muted mb-3">
+                                        Population: @pop
+                                    </div>
+                                    <div class="mt-auto">
+                                        <a asp-action="VillageInformation" asp-route-id="@v.Id" class="btn btn-sm btn-outline-dark w-100">
+                                            <i class="fa-solid fa-circle-info me-1"></i> View
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    @if (!villages.Any())
+                    {
+                        <div class="col-12">
+                            <div class="empty-state text-center py-5">
+                                <p class="fw-semibold mb-1">No Villages Found</p>
+                                <p class="small text-muted mb-0">Switch back to table view or register a new record.</p>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Pagination -->
+            <nav class="pagination-bar d-flex justify-content-between align-items-center px-3 py-2 border-top">
+                <div id="pageSummary" class="small text-muted"></div>
+                <ul id="pagination" class="pagination pagination-sm mb-0"></ul>
+            </nav>
+        </div>
+
+        <div class="card-footer text-center small text-muted py-3">
+            &copy; @DateTime.UtcNow.Year Village Registry
+        </div>
+    </div>
+</section>
+<script>
+        (function () {
+            const tableRows = Array.from(document.querySelectorAll('.village-row'));
+            const detailRows = Array.from(document.querySelectorAll('.village-detail-row'));
+            const cardItems = Array.from(document.querySelectorAll('#villageCardDeck .village-card'));
+            const searchInput = document.getElementById('villageSearch');
+            const provinceFilter = document.getElementById('provinceFilter');
+            const pageSizeSelect = document.getElementById('pageSizeSelect');
+            const paginationEl = document.getElementById('pagination');
+            const pageSummaryEl = document.getElementById('pageSummary');
+            const metaEl = document.getElementById('filterMeta');
+            const toggleViewBtn = document.getElementById('toggleViewBtn');
+            const minPopulationRange = document.getElementById('minPopulation');
+            const minPopulationValue = document.getElementById('minPopulationValue');
+            const csvBtn = document.getElementById('exportCsvBtn');
+            const jsonBtn = document.getElementById('exportJsonBtn');
+            const tableView = document.getElementById('tableView');
+            const cardView = document.getElementById('cardView');
+
+            let currentPage = 1;
+            let pageSize = parseInt(pageSizeSelect.value, 10);
+            let inCardView = false;
+            let searchTimeout;
+
+            function collapseOthers(id) {
+                detailRows.forEach(dr => {
+                    const btn = dr.previousElementSibling?.querySelector('.btn-expand');
+                    if (dr.dataset.detail !== id) {
+                        dr.classList.add('d-none');
+                        if (btn) {
+                            btn.classList.remove('expanded');
+                            btn.setAttribute('aria-expanded', 'false');
+                        }
+                    }
+                });
+            }
+
+            function toggleExpand(btn) {
+                const row = btn.closest('.village-row');
+                const id = row.dataset.id;
+                const detail = document.querySelector('.village-detail-row[data-detail="' + id + '"]');
+                const expanded = btn.getAttribute('aria-expanded') === 'true';
+                collapseOthers(expanded ? '' : id);
+                if (!expanded) {
+                    detail.classList.remove('d-none');
+                    btn.setAttribute('aria-expanded', 'true');
+                    btn.classList.add('expanded');
+                } else {
+                    detail.classList.add('d-none');
+                    btn.setAttribute('aria-expanded', 'false');
+                    btn.classList.remove('expanded');
+                }
+            }
+
+            document.querySelectorAll('.btn-expand').forEach(btn => {
+                btn.addEventListener('click', e => {
+                    e.stopPropagation();
+                    toggleExpand(btn);
+                });
+            });
+
+            function matchesFilters(el, q, prov, minPop) {
+                const name = el.dataset.name;
+                const chief = el.dataset.chief;
+                const province = el.dataset.province;
+                const year = el.dataset.year;
+                const pop = parseInt(el.dataset.pop || '0', 10);
+
+                const searchHit = !q ||
+                    name.includes(q) ||
+                    chief.includes(q) ||
+                    province.includes(q) ||
+                    year.includes(q) ||
+                    pop.toString().includes(q);
+
+                const provinceHit = !prov || province === prov;
+                const popHit = pop >= minPop;
+
+                return searchHit && provinceHit && popHit;
+            }
+
+            function applyFilters() {
+                const q = (searchInput.value || '').toLowerCase().trim();
+                const prov = (provinceFilter.value || '').toLowerCase().trim();
+                const minPop = parseInt(minPopulationRange.value, 10);
+
+                const rows = inCardView ? cardItems : tableRows;
+                const visible = [];
+
+                rows.forEach(el => {
+                    const show = matchesFilters(el, q, prov, minPop);
+                    el.classList.toggle('d-none', !show);
+                    if (show) visible.push(el);
+                });
+
+                if (!inCardView) {
+                    // Reset expansions
+                    detailRows.forEach(dr => dr.classList.add('d-none'));
+                    document.querySelectorAll('.btn-expand').forEach(b => {
+                        b.setAttribute('aria-expanded', 'false');
+                        b.classList.remove('expanded');
+                    });
+                }
+
+                currentPage = 1;
+                buildPagination(visible);
+                updateMeta(visible);
+            }
+
+            function updateMeta(visible) {
+                metaEl.textContent = visible.length === 0
+                    ? 'No matching villages.'
+                    : `Filtered: ${visible.length} village${visible.length !== 1 ? 's' : ''}`;
+            }
+
+            function buildPagination(visibleEls) {
+                pageSize = parseInt(pageSizeSelect.value, 10);
+                if (pageSize === 0) {
+                    visibleEls.forEach(el => el.classList.remove('paged-hidden'));
+                    paginationEl.innerHTML = '';
+                    pageSummaryEl.textContent = `${visibleEls.length} total (no pagination)`;
+                    return;
+                }
+
+                const totalPages = Math.ceil(visibleEls.length / pageSize) || 1;
+                if (currentPage > totalPages) currentPage = totalPages;
+
+                visibleEls.forEach((el, i) => {
+                    const inPage = i >= (currentPage - 1) * pageSize && i < currentPage * pageSize;
+                    el.classList.toggle('paged-hidden', !inPage);
+                });
+
+                paginationEl.innerHTML = '';
+                function addPage(label, page, disabled = false, active = false) {
+                    const li = document.createElement('li');
+                    li.className = 'page-item ' + (disabled ? 'disabled' : '') + (active ? ' active' : '');
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'page-link';
+                    btn.textContent = label;
+                    btn.addEventListener('click', () => {
+                        if (!disabled && currentPage !== page) {
+                            currentPage = page;
+                            buildPagination(visibleEls);
+                        }
+                    });
+                    li.appendChild(btn);
+                    paginationEl.appendChild(li);
+                }
+                addPage('«', 1, currentPage === 1);
+                addPage('‹', currentPage - 1, currentPage === 1);
+                for (let p = 1; p <= totalPages; p++) {
+                    if (totalPages > 7) {
+                        if (p === 1 || p === totalPages || Math.abs(p - currentPage) <= 2) {
+                            addPage(p.toString(), p, false, p === currentPage);
+                        } else if (p === 2 && currentPage > 4) {
+                            const ell = document.createElement('li');
+                            ell.className = 'page-item disabled';
+                            ell.innerHTML = '<span class="page-link">…</span>';
+                            paginationEl.appendChild(ell);
+                        } else if (p === totalPages - 1 && currentPage < totalPages - 3) {
+                            const ell = document.createElement('li');
+                            ell.className = 'page-item disabled';
+                            ell.innerHTML = '<span class="page-link">…</span>';
+                            paginationEl.appendChild(ell);
+                        }
+                        continue;
+                    } else {
+                        addPage(p.toString(), p, false, p === currentPage);
+                    }
+                }
+                addPage('›', currentPage + 1, currentPage === totalPages);
+                addPage('»', totalPages, currentPage === totalPages);
+
+                pageSummaryEl.textContent = `Page ${currentPage}/${totalPages} • Showing ${Math.min(pageSize, visibleEls.LengthExceptStart(currentPage, pageSize))} of ${visibleEls.length}`;
+            }
+
+            // Helper for page summary (avoid extension methods in JS, inline calc instead)
+            Object.defineProperty(Array.prototype, 'LengthExceptStart', {
+                value: function (currentPage, pageSize) {
+                    return Math.min(pageSize, this.length - (currentPage - 1) * pageSize);
+                },
+                enumerable: false
+            });
+
+            function getFilteredData() {
+                const list = inCardView ? cardItems : tableRows;
+                return list
+                    .filter(el => !el.classList.contains('d-none'))
+                    .map(el => ({
+                        id: el.dataset.id,
+                        name: el.dataset.name,
+                        chief: el.dataset.chief,
+                        province: el.dataset.province,
+                        foundedYear: el.dataset.year,
+                        population: el.dataset.pop
+                    }));
+            }
+
+            function exportCsv() {
+                const data = getFilteredData();
+                if (!data.length) return;
+                const header = ['Id', 'Name', 'Chief', 'Province', 'FoundedYear', 'Population'];
+                const lines = [
+                    header.join(','),
+                    ...data.map(d => [d.id, d.name, d.chief, d.province, d.foundedYear, d.population]
+                        .map(v => `"${(v || '').replace(/"/g, '""')}"`).join(','))
+                ];
+                const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+                triggerDownload(blob, 'villages.csv');
+            }
+
+            function exportJson() {
+                const data = getFilteredData();
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                triggerDownload(blob, 'villages.json');
+            }
+
+            function triggerDownload(blob, filename) {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
+
+            function toggleView() {
+                inCardView = !inCardView;
+                if (inCardView) {
+                    tableView.classList.add('d-none');
+                    cardView.classList.remove('d-none');
+                    toggleViewBtn.innerHTML = '<i class="fa-solid fa-table me-1"></i> Table';
+                    toggleViewBtn.setAttribute('aria-pressed', 'true');
+                } else {
+                    cardView.classList.add('d-none');
+                    tableView.classList.remove('d-none');
+                    toggleViewBtn.innerHTML = '<i class="fa-solid fa-grip me-1"></i> Cards';
+                    toggleViewBtn.setAttribute('aria-pressed', 'false');
+                }
+                applyFilters();
+            }
+
+            // Events
+            searchInput.addEventListener('input', () => {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(applyFilters, 160);
+            });
+            provinceFilter.addEventListener('change', applyFilters);
+            pageSizeSelect.addEventListener('change', applyFilters);
+            minPopulationRange.addEventListener('input', () => {
+                minPopulationValue.textContent = minPopulationRange.value + '+';
+                applyFilters();
+            });
+            toggleViewBtn.addEventListener('click', toggleView);
+            csvBtn.addEventListener('click', exportCsv);
+            jsonBtn.addEventListener('click', exportJson);
+
+            // Init
+            applyFilters();
+        })();
+    </script>
+
+
+<style>
+    .village-wrapper { background: linear-gradient(135deg,#f5f7fa 0%,#eef1f5 55%,#e8edf3 100%); min-height:100vh; }
+    .metric-card {
+        background:#fff; border-radius:.85rem; padding:.85rem .95rem 1rem;
+        display:flex; gap:.85rem; position:relative; box-shadow:0 .35rem 1rem rgba(0,0,0,.07); min-width:190px;
+    }
+    .metric-card::after { content:''; position:absolute; inset:0; background:linear-gradient(145deg,rgba(0,0,0,.04),transparent 70%); pointer-events:none; }
+    .metric-icon { width:54px; height:54px; border-radius:1rem; display:flex; align-items:center; justify-content:center; font-size:1.3rem; color:#fff; box-shadow:0 .35rem .9rem rgba(0,0,0,.25); }
+    .metric-body { flex:1; min-width:0; }
+    .metric-label { font-size:.63rem; font-weight:700; text-transform:uppercase; letter-spacing:.14em; color:#555; }
+    .metric-value { font-size:1.55rem; font-weight:600; line-height:1.1; }
+    .metric-sub { font-size:.55rem; font-weight:600; letter-spacing:.1em; text-transform:uppercase; color:#888; }
+    .metric-progress { height:6px; background:#eceff3; border-radius:4px; overflow:hidden; margin:.42rem 0 .25rem; }
+    .metric-fill { height:100%; background:#222; border-radius:4px; transition:width .7s ease; }
+    .metric-bar-stack { display:flex; border-radius:.55rem; overflow:hidden; height:30px; font-size:.55rem; font-weight:600; background:#e5e7eb; }
+    .metric-bar-stack .bar-chunk { flex:1; display:flex; align-items:center; justify-content:center; color:#fff; background:#111; }
+    .metric-bar-stack .bar-chunk:nth-child(odd) { background:#222; }
+    .village-header { background:linear-gradient(95deg,#1e1e2f,#2e3160); }
+    .search-group .form-control { background:#1f2030; color:#fff; }
+    .search-group .form-control::placeholder { color:#8a8d9d; }
+    .population-filter { max-width:220px; }
+    .population-filter .form-range { width:100%; }
+    .village-table thead th { font-size:.7rem; letter-spacing:.1em; text-transform:uppercase; font-weight:600; }
+    .village-row { cursor:pointer; }
+    .village-row:hover { background:#fafafa; }
+    .expand-cell { text-align:center; }
+    .btn-expand { background:#fff; border:1px solid #ddd; width:28px; height:28px; display:flex; align-items:center; justify-content:center; border-radius:50%; transition:.25s; position:relative; }
+    .btn-expand .chevron { width:12px; height:12px; position:relative; }
+    .btn-expand .chevron::before,
+    .btn-expand .chevron::after {
+        content:''; position:absolute; width:9px; height:2px; background:#333; top:50%; left:50%; transform-origin:center;
+    }
+    .btn-expand .chevron::before { transform:translate(-50%,-50%) rotate(45deg); }
+    .btn-expand .chevron::after { transform:translate(-50%,-50%) rotate(-45deg); }
+    .btn-expand.expanded { background:#111; }
+    .btn-expand.expanded .chevron::before,
+    .btn-expand.expanded .chevron::after { background:#fff; }
+    .btn-expand.expanded .chevron::before { transform:translate(-50%,-50%) rotate(-45deg); }
+    .btn-expand.expanded .chevron::after { transform:translate(-50%,-50%) rotate(45deg); }
+    .logo-thumb { width:40px; height:40px; border-radius:.55rem; overflow:hidden; background:#f0f2f5; display:flex; align-items:center; justify-content:center; }
+    .logo-thumb img { width:100%; height:100%; object-fit:cover; }
+    .logo-thumb-sm { width:34px; height:34px; border-radius:.5rem; overflow:hidden; background:#f0f2f5; display:flex; align-items:center; justify-content:center; }
+    .logo-thumb-sm img { width:100%; height:100%; object-fit:cover; }
+    .province-badge { background:#222; color:#fff; font-size:.6rem; letter-spacing:.05em; }
+    .population-bar { height:6px; background:#eceff3; border-radius:4px; overflow:hidden; position:relative; }
+    .population-fill { height:100%; background:linear-gradient(90deg,#4b5563,#111); transition:width .6s ease; }
+    .village-detail-row { background:#f9fafc; }
+    .detail-panel { background:#fff; border:1px solid #e1e4e8; border-radius:.65rem; padding:1rem 1.1rem; box-shadow:inset 0 0 0 .5rem rgba(0,0,0,.015); }
+    .detail-block { font-size:.72rem; }
+    .detail-label { font-size:.55rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:#555; }
+    .detail-value { font-size:.75rem; font-weight:500; }
+    .paged-hidden { display:none !important; }
+    .pagination .page-link { font-size:.65rem; padding:.35rem .55rem; }
+    .empty-state { max-width:400px; margin:0 auto; }
+    .hover-card { transition:transform .25s ease, box-shadow .25s ease; }
+    .hover-card:hover { transform:translateY(-3px); box-shadow:0 .5rem 1rem rgba(0,0,0,.15); }
+    .shadow-xs { box-shadow:0 .15rem .4rem rgba(0,0,0,.1); }
+    .card-footer { background:#fff; }
+    @@media (max-width: 992px) {
+        .metric-card { flex:1 1 calc(50% - .75rem); }
+        .population-filter { flex:1 1 100%; max-width:none; }
+    }
+    @@media (max-width: 576px) {
+        .metric-card { flex:1 1 100%; }
+        .detail-panel { padding:.85rem; }
+        .logo-thumb { width:34px; height:34px; }
+        .logo-thumb-sm { width:30px; height:30px; }
+    }
+</style>

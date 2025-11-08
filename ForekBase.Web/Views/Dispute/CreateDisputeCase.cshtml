@@ -1,110 +1,324 @@
 ﻿@using ForekBase.Domain.Entities.Enums
 @model ForekBase.Domain.Entities.ViewModels.DisputeViewModel
 
-<div class="col-md-12 mb-lg-0 mb-4">
-    <div class="card mt-4">
-        <div class="card-header pb-0 p-3">
-            <div class="row">
-                <div class="col-6 d-flex align-items-center">
-                    <h6 class="mb-0">Tribal <span class="text-primary">Court Proceedings</span></h6>
-                </div>
-                <div class="col-6 text-end">
-                    <div class="d-flex justify-content-end">
-                        <a class="btn bg-gradient-dark mb-0 me-2" data-bs-toggle="modal" data-bs-target="#exampleModal">
-                            <i class="material-symbols-rounded text-sm">add</i>&nbsp;&nbsp;Dispute List
-                        </a>
-                        <a class="btn bg-gradient-success mb-0 me-2" href="javascript:;">
-                            <i class="material-symbols-rounded text-sm">add</i>&nbsp;&nbsp;Add Hearing
-                        </a>
+@{
+    ViewData["Title"] = "Tribal Court | Dispute Case";
+    // Required field list (match existing model properties only)
+    var requiredFields = new[] { "CommunityMemberId", "DateSummoned", "HearingDate", "Verdict", "OffenseDescription" };
+}
 
-                        <a class="btn bg-gradient-danger mb-0 me-2" href="javascript:;">
-                            <i class="material-symbols-rounded text-sm">add</i>&nbsp;&nbsp;Disciplinary Action
-                        </a>
-                    </div>
-                </div>
+<section class="dispute-wrapper container-fluid py-4">
+    <!-- HERO -->
+    <div class="card border-0 shadow-sm dispute-hero mb-4">
+        <div class="hero-overlay"></div>
+        <div class="card-body p-4 p-lg-5 d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h5 fw-semibold text-white mb-2">
+                    <i class="fa-solid fa-scale-balanced me-2"></i> Dispute / Disciplinary Case
+                </h1>
+                <p class="small text-white-50 mb-0">
+                    Capture summons, hearing date, offense narrative, disciplinary action and final verdict. Draft can be saved locally before submission.
+                </p>
             </div>
-
-        </div>
-        <div class="card-body p-3">
-        </div>
-    </div>
-</div>
-
-
-<div class="container-fluid py-2">
-    <div class="row">
-        <div class="col-12">
-            <div class="card my-4">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">Dispute and Disciplinary Management Section</h6>
-                    </div>
-                </div>
-                <div class="card-body px-0 pb-2 m-2">
-                    <form role="form" asp-action="CreateDisputeCase">
-                        <div class="row">
-                            <div class="col-md-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label"></label>
-                                    <select asp-for="CommunityMemberId" required class="form-control Type" asp-items="@ViewBag.MemberId">
-                                        <option selected="selected" value="">Select Member</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="input-group input-group-static mb-3">
-                                    <label>Date Summoned</label>
-                                    <input asp-for="DateSummoned" type="date" class="form-control">
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="input-group input-group-static mb-3">
-                                    <label>Hearing Date</label>
-                                    <input asp-for="HearingDate" type="date" class="form-control">
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label"></label>
-                                    <select asp-for="Verdict" required class="form-control Type" asp-items="Html.GetEnumSelectList<eVerdict>()">
-                                        <option selected="selected" value="">Select Status</option>
-                                    </select>
-                                </div>
-                            </div>
-
-
-                            <div class="col-md-12">
-                                <div class="input-group input-group-outline mb-3">
-                                    <div class="input-group input-group-outline mb-3">
-                                        <textarea asp-for="OffenseDescription" type="text" class="form-control" placeholder="Offense Description" style="text-wrap:normal" type="text"></textarea>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-12">
-                                <div class="input-group input-group-outline mb-3">
-                                    <div class="input-group input-group-outline mb-3">
-                                        <textarea asp-for="DisciplinaryAction" type="text" class="form-control" placeholder="Disciplinary Action" style="text-wrap:normal" type="text"></textarea>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-12">
-                                <div class="input-group input-group-outline mb-3">
-                                    <div class="input-group input-group-outline mb-3">
-                                        <textarea asp-for="Notes" type="text" class="form-control" placeholder="Notes" style="text-wrap:normal" type="text"></textarea>
-                                    </div>
-                                </div>
-                            </div>
-               
-                        </div>
-                        <div>
-                            <button type="submit" class="btn bg-gradient-dark"> Save</button>
-                        </div>
-                    </form>
-                </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" id="saveDraftBtn" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-save me-1"></i> Save Draft
+                </button>
+                <button type="button" id="clearDraftBtn" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-trash me-1"></i> Clear Draft
+                </button>
+                <a asp-action="ListDisputes" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-list me-1"></i> Dispute List
+                </a>
             </div>
         </div>
     </div>
-</div>
+
+    <!-- DISPUTE FORM -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <form id="disputeForm" asp-action="CreateDisputeCase" method="post" class="needs-validation" novalidate>
+                @Html.AntiForgeryToken()
+
+                <div id="formProgress" class="progress mb-4" style="height:6px;">
+                    <div class="progress-bar bg-dark" role="progressbar" style="width:0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+
+                <!-- Tabs -->
+                <ul class="nav nav-tabs small" role="tablist">
+                    <li class="nav-item">
+                        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-core" type="button" role="tab">
+                            <i class="fa fa-id-card me-1"></i> Case
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-narrative" type="button" role="tab">
+                            <i class="fa fa-book-open me-1"></i> Narrative
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-notes" type="button" role="tab">
+                            <i class="fa fa-note-sticky me-1"></i> Notes
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content pt-3">
+                    <!-- Core -->
+                    <div class="tab-pane fade show active" id="tab-core">
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="CommunityMemberId">Member (Accused)</label>
+                                <select asp-for="CommunityMemberId" class="form-select form-select-sm" required asp-items="ViewBag.MemberId">
+                                    <option value="">Select Member</option>
+                                </select>
+                                <div class="invalid-feedback">Member required</div>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="DateSummoned">Date Summoned</label>
+                                <input asp-for="DateSummoned" type="date" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="HearingDate">Hearing Date</label>
+                                <input asp-for="HearingDate" type="date" class="form-control form-control-sm" />
+                                <div id="hearingHint" class="form-text tiny text-muted"></div>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="Verdict">Verdict / Status</label>
+                                <select asp-for="Verdict" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eVerdict>()">
+                                    <option value="">Select Verdict</option>
+                                </select>
+                                <div class="invalid-feedback">Verdict required</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Narrative -->
+                    <div class="tab-pane fade" id="tab-narrative">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="OffenseDescription">Offense Description</label>
+                                <textarea asp-for="OffenseDescription" rows="5" maxlength="1500" class="form-control form-control-sm"
+                                          placeholder="Describe alleged offense, context, witnesses..."></textarea>
+                                <div class="d-flex justify-content-between">
+                                    <small class="text-muted tiny">Max 1500 chars</small>
+                                    <small id="offenseCount" class="text-muted tiny">0 / 1500</small>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="DisciplinaryAction">Disciplinary Action / Sanction</label>
+                                <textarea asp-for="DisciplinaryAction" rows="5" maxlength="1000" class="form-control form-control-sm"
+                                          placeholder="Capture imposed or recommended disciplinary action (e.g., fine, restitution, suspension)..."></textarea>
+                                <div class="d-flex justify-content-between">
+                                    <small class="text-muted tiny">Max 1000 chars</small>
+                                    <small id="actionCount" class="text-muted tiny">0 / 1000</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Notes -->
+                    <div class="tab-pane fade" id="tab-notes">
+                        <div class="row g-3">
+                            <div class="col-md-12">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="Notes">Internal Notes (Optional)</label>
+                                <textarea asp-for="Notes" rows="4" maxlength="1200" class="form-control form-control-sm"
+                                          placeholder="Additional administrative notes, follow-up instructions, evidence references..."></textarea>
+                                <div class="d-flex justify-content-between">
+                                    <small class="text-muted tiny">Max 1200 chars</small>
+                                    <small id="notesCount" class="text-muted tiny">0 / 1200</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LIVE SUMMARY -->
+                <div class="mt-4">
+                    <div id="liveSummary" class="summary-panel border rounded small p-3">
+                        <em class="text-muted">Summary appears as required fields are completed.</em>
+                    </div>
+                </div>
+
+                <!-- ACTIONS -->
+                <div class="mt-4 d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-dark px-4">
+                        <i class="fa-solid fa-gavel me-1"></i> Save Case
+                    </button>
+                    <button type="reset" class="btn btn-outline-dark px-4" id="resetBtn">
+                        <i class="fa-solid fa-rotate-left me-1"></i> Reset
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer class="text-center small text-muted py-3">&copy; @DateTime.UtcNow.Year Dispute Registry</footer>
+</section>
+
+<script>
+(function(){
+    const form=document.getElementById('disputeForm');
+    const progressBar=document.querySelector('#formProgress .progress-bar');
+    const summaryPanel=document.getElementById('liveSummary');
+
+    const memberSelect=form.querySelector('[name="CommunityMemberId"]');
+    const dateSummonedInput=form.querySelector('[name="DateSummoned"]');
+    const hearingDateInput=form.querySelector('[name="HearingDate"]');
+    const verdictSelect=form.querySelector('[name="Verdict"]');
+    const offenseField=form.querySelector('[name="OffenseDescription"]');
+    const actionField=form.querySelector('[name="DisciplinaryAction"]');
+    const notesField=form.querySelector('[name="Notes"]');
+
+    const offenseCount=document.getElementById('offenseCount');
+    const actionCount=document.getElementById('actionCount');
+    const notesCount=document.getElementById('notesCount');
+    const hearingHint=document.getElementById('hearingHint');
+
+    const draftKey='disputeCaseDraft_v1';
+    const requiredSelectors=[
+        '[name="CommunityMemberId"]',
+        '[name="DateSummoned"]',
+        '[name="HearingDate"]',
+        '[name="Verdict"]',
+        '[name="OffenseDescription"]'
+    ];
+
+    function updateProgress(){
+        let filled=0;
+        requiredSelectors.forEach(sel=>{
+            const el=form.querySelector(sel);
+            if(el && el.value.trim()) filled++;
+        });
+        const pct=Math.round((filled/requiredSelectors.length)*100);
+        progressBar.style.width=pct+'%';
+        progressBar.setAttribute('aria-valuenow',pct);
+    }
+
+    function updateCounts(){
+        if(offenseField) offenseCount.textContent=offenseField.value.length+' / 1500';
+        if(actionField) actionCount.textContent=actionField.value.length+' / 1000';
+        if(notesField) notesCount.textContent=notesField.value.length+' / 1200';
+    }
+
+    function updateHearingHint(){
+        hearingHint.textContent='';
+        if(!dateSummonedInput.value || !hearingDateInput.value) return;
+        const summon=new Date(dateSummonedInput.value);
+        const hearing=new Date(hearingDateInput.value);
+        if(hearing < summon){
+            hearingHint.textContent='Hearing precedes summons date.';
+            hearingHint.className='form-text tiny text-danger';
+        } else {
+            const diff=Math.round((hearing - summon)/86400000);
+            hearingHint.textContent= diff===0 ? 'Same day hearing.' : diff+' day(s) after summons.';
+            hearingHint.className='form-text tiny text-muted';
+        }
+    }
+
+    function escapeHtml(str){
+        return String(str||'')
+            .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+            .replace(/'/g,'&#39;');
+    }
+
+    function buildSummary(){
+        const memberTxt=memberSelect?.options[memberSelect.selectedIndex]?.text.trim()||'';
+        const summon=dateSummonedInput.value;
+        const hearing=hearingDateInput.value;
+        const verdictTxt=verdictSelect?.options[verdictSelect.selectedIndex]?.text.trim()||'';
+        const offenseShort=(offenseField.value.trim().length>120? offenseField.value.trim().slice(0,120)+'…' : offenseField.value.trim());
+        const actionShort=(actionField.value.trim().length>120? actionField.value.trim().slice(0,120)+'…' : actionField.value.trim());
+        const rows=[];
+        if(memberTxt) rows.push(`<div><strong>Member:</strong> ${escapeHtml(memberTxt)}</div>`);
+        if(summon || hearing) rows.push(`<div><strong>Timeline:</strong> ${escapeHtml(summon||'—')} → ${escapeHtml(hearing||'—')}</div>`);
+        if(verdictTxt) rows.push(`<div><strong>Verdict/Status:</strong> ${escapeHtml(verdictTxt)}</div>`);
+        if(offenseField.value.trim()) rows.push(`<div><strong>Offense:</strong> ${escapeHtml(offenseShort)}</div>`);
+        if(actionField.value.trim()) rows.push(`<div><strong>Action:</strong> ${escapeHtml(actionShort)}</div>`);
+        summaryPanel.innerHTML = rows.length ? rows.join('') : '<em class="text-muted">Summary appears as required fields are completed.</em>';
+    }
+
+    // Draft persistence
+    document.getElementById('saveDraftBtn').addEventListener('click',()=>{
+        const obj={};
+        form.querySelectorAll('input[name],select[name],textarea[name]').forEach(el=>{
+            obj[el.name]=el.value;
+        });
+        localStorage.setItem(draftKey, JSON.stringify(obj));
+        alert('Draft saved locally.');
+    });
+    document.getElementById('clearDraftBtn').addEventListener('click',()=>{
+        localStorage.removeItem(draftKey);
+        alert('Draft cleared.');
+    });
+    (function restoreDraft(){
+        const raw=localStorage.getItem(draftKey);
+        if(!raw) return;
+        try{
+            const obj=JSON.parse(raw);
+            Object.keys(obj).forEach(k=>{
+                const el=form.querySelector(`[name="${CSS.escape(k)}"]`);
+                if(el) el.value=obj[k];
+            });
+            updateProgress(); updateCounts(); updateHearingHint(); buildSummary();
+        }catch{}
+    })();
+
+    // Validation
+    form.addEventListener('submit',e=>{
+        if(!form.checkValidity()){
+            e.preventDefault(); e.stopPropagation();
+        }
+        form.classList.add('was-validated');
+    });
+
+    form.addEventListener('input',()=>{
+        updateProgress();
+        updateCounts();
+        updateHearingHint();
+        buildSummary();
+    });
+    form.addEventListener('change',()=>{
+        updateProgress();
+        updateHearingHint();
+        buildSummary();
+    });
+
+    // Init
+    updateProgress();
+})();
+</script>
+
+
+<style>
+.dispute-hero { background:#142229; color:#fff; border-radius:1rem; position:relative; overflow:hidden; }
+.dispute-hero .hero-overlay { position:absolute; inset:0;
+    background:
+        radial-gradient(circle at 18% 22%, rgba(255,255,255,.08), transparent 60%),
+        radial-gradient(circle at 82% 70%, rgba(255,255,255,.05), transparent 65%);
+    pointer-events:none;
+}
+.form-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; }
+.form-select, .form-control { border:1px solid #d1d5db; font-size:.75rem; }
+.form-select:focus, .form-control:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+.nav-tabs .nav-link { font-size:.62rem; letter-spacing:.08em; font-weight:600; text-transform:uppercase; }
+.nav-tabs .nav-link.active { background:#000; color:#fff; }
+.progress-bar { transition:width .4s ease; }
+.summary-panel { background:#fafbfc; border:1px solid #e1e4e8; border-radius:.65rem; min-height:120px; }
+.invalid-feedback { font-size:.55rem; }
+.tiny { font-size:.55rem !important; }
+.btn-dark { background:#000; border:0; }
+.btn-dark:hover { background:#222; }
+.btn-outline-dark { border-color:#000; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.btn-outline-light { border-color:#fff; color:#fff; }
+.btn-outline-light:hover { background:#fff; color:#000; }
+
+@@media (max-width: 768px){
+    .nav-tabs .nav-link { font-size:.55rem; }
+}
+</style>
 
 
 

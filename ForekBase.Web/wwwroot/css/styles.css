@@ -12357,4 +12357,34 @@ body {
     width: 20px !important;
     font-size: 0.75rem;
     border-radius: 0.25rem !important;
+    /* === Force visible borders for all bootstrap-like inputs === */
+    .form-control, .form-select
+
+{
+    border: 1px solid #d1d5db !important;
+    background-color: #fff;
+    box-shadow: none;
+}
+
+/* Material Dashboard style override: remove bottom-only underline behavior */
+.input-group.input-group-outline .form-control {
+    border: 1px solid #d1d5db !important;
+    border-radius: .5rem !important;
+    background-image: none !important;
+    padding: .55rem .75rem;
+}
+
+    /* Focus state */
+    .form-control:focus,
+    .form-select:focus,
+    .input-group.input-group-outline .form-control:focus {
+        border-color: #000 !important;
+        box-shadow: 0 0 0 .15rem rgba(0,0,0,.12);
+    }
+
+/* Remove any pseudo-element underline the template may add */
+.input-group.input-group-outline:before,
+.input-group.input-group-outline:after {
+    display: none !important;
+}
 }

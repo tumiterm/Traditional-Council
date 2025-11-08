@@ -1,270 +1,636 @@
 ﻿@using ForekBase.Domain.Entities.Enums
+@using ForekBase.Application.Common.Utility
 @model ForekBase.Domain.Entities.ViewModels.AddListMemberLevy
-@using ForekBase.Application.Common.Utility;
 
-<style>
+@{
+    ViewData["Title"] = "Assign Levy To Community Member";
+    var assignments = Model?.CommunityMembersLevies;
+    var nowDate = DateTime.UtcNow.Date;
+}
 
-    .toggle-details {
-        cursor: pointer;
-        color: #dc3545; /* Matches red theme */
-        transition: color 0.2s ease;
-    }
-
-        .toggle-details:hover {
-            color: #a71d2a; /* Darker red on hover */
-            text-decoration: underline; /* Subtle underline on hover */
-        }
-
-    .collapsible-icon {
-        transition: transform 0.3s ease;
-        font-size: 12px;
-    }
-
-        .collapsible-icon.active {
-            transform: rotate(90deg); /* Rotate chevron when expanded */
-        }
-
-    .search-container {
-        position: relative;
-        margin-bottom: 20px;
-        max-width: 300px;
-    }
-
-        .search-container input {
-            width: 100%;
-            padding: 8px 12px 8px 35px;
-            border-radius: 25px;
-            border: 1px solid #ccc;
-            font-size: 14px;
-            transition: border-color 0.3s ease;
-        }
-
-            .search-container input:focus {
-                outline: none;
-                border-color: #dc3545; /* Matches red theme */
-                box-shadow: 0 0 5px rgba(220, 53, 69, 0.3);
-            }
-
-        .search-container::before {
-            content: "\f002"; /* Font Awesome search icon */
-            font-family: 'Font Awesome 5 Free';
-            font-weight: 900;
-            position: absolute;
-            left: 12px;
-            top: 50%;
-            transform: translateY(-50%);
-            color: #aaa;
-        }
-
-    /* Table Styling */
-    .table {
-        width: 100%;
-        border-collapse: collapse;
-    }
-
-        .table th, .table td {
-            padding: 10px;
-            text-align: left;
-        }
-
-        .table th {
-            background-color: #f8f9fa;
-        }
-
-        .table tbody tr {
-            transition: background-color 0.2s ease;
-        }
-
-            .table tbody tr:hover {
-                background-color: #f1f1f1;
-            }
-
-    /* Collapsible Row Styling */
-    .collapsible-row {
-        display: none;
-        background-color: #f9f9f9;
-        border-left: 4px solid #dc3545; /* Red accent */
-        padding: 15px;
-    }
-
-        .collapsible-row.active {
-            display: table-row;
-        }
-
-    .toggle-details {
-        cursor: pointer;
-        color: #dc3545;
-        font-weight: bold;
-    }
-
-        .toggle-details:hover {
-            color: #a71d2a;
-        }
-
-    /* Hide rows when no match */
-    .table tbody tr.hidden {
-        display: none;
-    }
-</style>
-
-<div class="container-fluid py-2">
-    <div class="row">
-        <div class="col-12">
-            <div class="card my-4">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">Manage Community Members Levies</h6>
-                    </div>
-                </div>
-                <div class="card-body px-0 pb-2 m-2">
-                    <form role="form" asp-action="AddCommunityMemberLevy">
-                        <div class="row">
-                            <div class="col-md-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label"></label>
-                                    <select asp-for="CommunityMemberLevy.CommunityMemberId" required class="form-control Type" asp-items="@ViewBag.CommunityMemberId">
-                                        <option selected="selected" value="">Select Community Member</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label"></label>
-                                    <select asp-for="CommunityMemberLevy.LevyId" required class="form-control Type" asp-items="@ViewBag.LevyId">
-                                        <option selected="selected" value="">Select Levy Owed</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div class="col-md-3">
-                                <div class="input-group input-group-static mb-3">
-                                    <label>Due Date</label>
-                                    <input asp-for="CommunityMemberLevy.DueDate" type="date" class="form-control">
-                                </div>
-                            </div>
-
-                            <div class="col-md-3">
-                                <div class="form-check form-switch mb-3">
-                                    <input class="form-check-input" type="checkbox" asp-for="CommunityMemberLevy.IsPaid" />
-                                    <label class="form-check-label">Is Paid?</label>
-                                </div>
-                            </div>
-                        </div>
-                        <div>
-                            <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Save</button>
-                            <button type="button" class="btn bg-gradient-danger"><i class="fa fa-window-close"></i> Exit</button>
-
-                        </div>
-                    </form>
-                </div>
-                <hr class="fw-bold" style="background-color:darkred" />
-
-                <div class="card-body px-0 pb-2">
-                    <div class="search-container m-2">
-                        <input type="text" id="searchInput" placeholder="Search...">
-                    </div>
-                    <div class="table-responsive p-0">
-                        <table class="table align-items-center mb-0">
-                            <thead>
-                                <tr>
-                                    <th class="text-uppercase text-danger text-xxs font-weight-bolder opacity-7">Full Name</th>
-                                    <th class="text-uppercase text-danger text-xxs font-weight-bolder opacity-7 ps-2">Levy</th>
-                                    <th class="text-uppercase text-danger text-xxs font-weight-bolder opacity-7 ps-2">Due Date</th>
-                                    <th class="text-center text-uppercase text-danger text-xxs font-weight-bolder opacity-7">Is Paid?</th>
-                                    <th class="text-secondary opacity-7"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var item in Model.CommunityMembersLevies)
-                                {
-                                    <tr data-search="@item.CommunityMember.FullName @item.CommunityMember.LastName @item.Levy.Amount @ValidationHelper.GetEnumDisplayName(item.Levy.Name) @item.DueDate.ToShortDateString() @(item.IsPaid ? "Paid" : "Not Paid")">
-                                        <td>
-                                            <div class="d-flex px-2 py-1">
-                                                <div class="d-flex flex-column justify-content-center">
-                                                    <h6 class="mb-0 text-sm toggle-details" onclick="toggleDetails(this)">
-                                                        @item.CommunityMember.FullName @item.CommunityMember.LastName
-                                                        <i class="fas fa-chevron-right collapsible-icon ms-2"></i>
-                                                    </h6>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <p class="text-xs font-weight-bold mb-0">R @item.Levy.Amount - @ValidationHelper.GetEnumDisplayName(item.Levy.Name).TruncateWithEllipsisSmart(20)</p>
-                                        </td>
-                                        <td>
-                                            <p class="text-xs font-weight-bold mb-0">@item.DueDate.ToShortDateString()</p>
-                                        </td>
-                                        <td class="align-middle text-center">
-                                            @if (item.IsPaid)
-                                            {
-                                                <i class="fas fa-check-circle text-success"></i>
-                                                <span style="display:none;">Paid</span>
-                                            }
-                                            else
-                                            {
-                                                <i class="fas fa-times-circle text-danger"></i>
-                                                <span style="display:none;">Not Paid</span>
-                                            }
-                                        </td>
-                                        <td class="align-middle">
-                                            <a asp-action="VillageInformation" asp-route-id="@item.Id" class="text-dark font-weight-bold text-xs" data-toggle="tooltip" data-original-title="Edit user">
-                                                <i class="fa fa-ellipsis-h fw-bold"></i>
-                                            </a>
-                                        </td>
-                                    </tr>
-                                    <tr class="collapsible-row">
-                                        <td colspan="5">
-                                            <div class="details-content">
-                                                <p class="text-xs"><strong>Email:</strong> @item.CommunityMember.ContactDetails.Email</p>
-                                                <p class="text-xs"><strong>Phone:</strong> @item.CommunityMember.ContactDetails.PrimaryCellphoneNumber</p>
-                                                <p class="text-xs"><strong>Levy Description:</strong> @ValidationHelper.GetEnumDisplayName(item.Levy.Name)</p>
-                                                <p class="text-xs"><strong>Date Paid:</strong> @item.PaidDate</p>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
+<section class="member-levy-wrapper container-fluid py-4">
+    <!-- Hero -->
+    <div class="card border-0 shadow-sm ml-hero mb-4">
+        <div class="hero-overlay"></div>
+        <div class="card-body p-4 d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h5 fw-semibold text-white mb-2">
+                    <i class="fa-solid fa-file-invoice-dollar me-2"></i> Community Member Levy Assignment
+                </h1>
+                <p class="small text-white-50 mb-0">
+                    Link an existing levy to a community member, set its due date and track payment status. Use search & filters below to analyze all assignments.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" id="saveDraftBtn" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-save me-1"></i> Save Draft
+                </button>
+                <button type="button" id="clearDraftBtn" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-trash me-1"></i> Clear Draft
+                </button>
             </div>
         </div>
     </div>
-</div>
-<script>
-        document.getElementById('searchInput').addEventListener('input', function () {
-            const searchTerm = this.value.toLowerCase();
-            const rows = document.querySelectorAll('tbody tr:not(.collapsible-row)');
 
-            rows.forEach(row => {
-                const searchData = row.getAttribute('data-search').toLowerCase();
-                if (searchData.includes(searchTerm)) {
-                    row.classList.remove('hidden');
-                    const nextRow = row.nextElementSibling;
-                    if (nextRow.classList.contains('collapsible-row') && nextRow.classList.contains('active')) {
-                        nextRow.classList.remove('hidden');
-                    }
-                } else {
-                    row.classList.add('hidden');
-                    const nextRow = row.nextElementSibling;
-                    if (nextRow.classList.contains('collapsible-row')) {
-                        nextRow.classList.add('hidden');
-                    }
+    <!-- Form -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <form id="memberLevyForm" asp-action="AddCommunityMemberLevy" method="post" class="needs-validation" novalidate>
+                @Html.AntiForgeryToken()
+                <div id="formProgress" class="progress mb-4" style="height:6px;">
+                    <div class="progress-bar bg-dark" role="progressbar" style="width:0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-uppercase" asp-for="CommunityMemberLevy.CommunityMemberId">Community Member</label>
+                        <select asp-for="CommunityMemberLevy.CommunityMemberId"
+                                class="form-select form-select-sm"
+                                required
+                                asp-items="ViewBag.CommunityMemberId">
+                            <option value="">Select Member</option>
+                        </select>
+                        <div class="invalid-feedback">Member required</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-uppercase" asp-for="CommunityMemberLevy.LevyId">Levy</label>
+                        <select asp-for="CommunityMemberLevy.LevyId"
+                                class="form-select form-select-sm"
+                                required
+                                asp-items="ViewBag.LevyId">
+                            <option value="">Select Levy</option>
+                        </select>
+                        <div class="invalid-feedback">Levy required</div>
+                        <div id="levyInfoHint" class="form-text tiny text-muted"></div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-uppercase" asp-for="CommunityMemberLevy.DueDate">Due Date</label>
+                        <input asp-for="CommunityMemberLevy.DueDate" type="date" class="form-control form-control-sm" />
+                        <div class="form-text tiny text-muted" id="dueMeta"></div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-check form-switch mt-4">
+                            <input class="form-check-input" asp-for="CommunityMemberLevy.IsPaid" type="checkbox" id="paidSwitch" />
+                            <label class="form-check-label small" asp-for="CommunityMemberLevy.IsPaid">Paid?</label>
+                        </div>
+                    </div>
+                    <div class="col-md-4 paid-extra d-none">
+                        <label class="form-label small fw-semibold text-uppercase">Date Paid</label>
+                        <input name="CommunityMemberLevy.PaidDate" type="date" class="form-control form-control-sm" id="paidDateField" />
+                        <div class="form-text tiny text-muted">Optional if payment date known.</div>
+                    </div>
+                    <div class="col-md-4 paid-extra d-none">
+                        <label class="form-label small fw-semibold text-uppercase">Payment Ref / Notes</label>
+                        <input name="CommunityMemberLevy.PaymentReference" class="form-control form-control-sm" maxlength="60" placeholder="Receipt # / EFT Ref" />
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <div id="liveSummary" class="summary-panel border rounded small p-3">
+                        <em class="text-muted">Live summary appears here.</em>
+                    </div>
+                </div>
+
+                <div class="mt-4 d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-dark px-4">
+                        <i class="fa-solid fa-link me-1"></i> Save Assignment
+                    </button>
+                    <button type="reset" class="btn btn-outline-dark px-4" id="resetBtn">
+                        <i class="fa-solid fa-rotate-left me-1"></i> Reset
+                    </button>
+                    <a asp-action="AddLevy" class="btn btn-outline-secondary px-4 ms-auto">
+                        <i class="fa-solid fa-arrow-left me-1"></i> Back
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Existing Assignments -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-0 pb-0 pt-3 px-3">
+            <h2 class="h6 fw-bold text-uppercase mb-0">
+                <i class="fa-solid fa-table me-1"></i> Member Levy Assignments
+            </h2>
+        </div>
+        <div class="card-body pt-2 pb-3 px-3">
+            <!-- Filters -->
+            <div class="row g-3 mb-3">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold text-uppercase">Search</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-dark text-white border-0">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </span>
+                        <input id="searchInput" class="form-control form-control-sm" placeholder="Member / Levy / Status / Due Date" autocomplete="off" />
+                    </div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Paid Status</label>
+                    <select id="paidFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        <option value="paid">Paid</option>
+                        <option value="unpaid">Unpaid</option>
+                        <option value="overdue">Overdue</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Levy Type</label>
+                    <select id="typeFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var t in assignments.Select(x => x.Levy.Name).Distinct())
+                        {
+                            <option value="@t.ToString().ToLowerInvariant()">@ValidationHelper.GetEnumDisplayName(t)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Frequency</label>
+                    <select id="freqFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var f in assignments.Select(x => x.Levy.Frequency).Distinct())
+                        {
+                            <option value="@f.ToString().ToLowerInvariant()">@ValidationHelper.GetEnumDisplayName(f)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2 d-flex align-items-end">
+                    <div class="d-flex w-100 gap-2">
+                        <button id="exportCsvBtn" type="button" class="btn btn-outline-dark btn-sm flex-grow-1">
+                            <i class="fa-solid fa-file-csv me-1"></i> CSV
+                        </button>
+                        <button id="exportJsonBtn" type="button" class="btn btn-outline-dark btn-sm flex-grow-1">
+                            <i class="fa-solid fa-code me-1"></i> JSON
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div id="filterMeta" class="small text-muted mb-2" aria-live="polite"></div>
+
+            <div class="table-responsive shadow-sm rounded">
+                <table class="table table-hover align-middle mb-0 ml-table">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:42px;" aria-label="Expand"></th>
+                            <th>Member</th>
+                            <th>Levy</th>
+                            <th>Due</th>
+                            <th>Status</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="assignmentBody">
+                        @if(!assignments.Any())
+                        {
+                            <tr>
+                                <td colspan="6" class="text-center py-4">
+                                    <div class="empty-state">
+                                        <p class="fw-semibold mb-1">No assignments recorded.</p>
+                                        <p class="small text-muted mb-0">Create a new levy assignment above.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach(var a in assignments)
+                            {
+                                var memberName = $"{a.CommunityMember?.FullName} {a.CommunityMember?.LastName}".Trim();
+                                var levyNameDisplay = ValidationHelper.GetEnumDisplayName(a.Levy.Name);
+                                var freqDisplay = ValidationHelper.GetEnumDisplayName(a.Levy.Frequency);
+                                var amount = a.Levy.Amount;
+                                var due = a.DueDate;
+                                var isPaid = a.IsPaid;
+                                var paidDate = a.PaidDate;
+                                var overdue = !isPaid && due.Date < nowDate;
+                                var status = isPaid ? "Paid" : (overdue ? "Overdue" : "Unpaid");
+                                var statusClass = isPaid ? "status-paid" : (overdue ? "status-overdue" : "status-unpaid");
+                                var daysLeft = (due.Date - nowDate).TotalDays;
+                                <tr class="ml-row"
+                                    data-member="@memberName.ToLowerInvariant()"
+                                    data-levy="@a.Levy.Name.ToString().ToLowerInvariant()"
+                                    data-freq="@a.Levy.Frequency.ToString().ToLowerInvariant()"
+                                    data-status="@status.ToLowerInvariant()"
+                                    data-search="@($"{memberName} {levyNameDisplay} {freqDisplay} {amount} {status} {due:yyyy-MM-dd}".ToLowerInvariant())"
+                                    data-id="@a.Id">
+                                    <td class="expand-cell">
+                                        <button type="button" class="btn btn-sm btn-expand" aria-expanded="false" aria-label="Expand row">
+                                            <span class="chevron"></span>
+                                        </button>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-column">
+                                            <span class="fw-semibold">@memberName</span>
+                                            <span class="tiny text-muted">@a.CommunityMember?.ContactDetails?.PrimaryCellphoneNumber</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-column">
+                                            <span class="small fw-medium">@levyNameDisplay</span>
+                                            <span class="tiny text-muted">R @amount.ToString("N2") • @freqDisplay</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="small">@due:dd MMM yyyy</span>
+                                        <div class="tiny text-muted">
+                                            @(isPaid ? (paidDate.HasValue ? $"Paid: {paidDate:dd MMM}" : "Paid") :
+                                                (overdue ? "Overdue" :
+                                                    (daysLeft >=0 ? $"{(int)Math.Ceiling(daysLeft)} day(s) left" : "Due")))
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="status-chip @statusClass">@status</span>
+                                    </td>
+                                    <td class="text-end">
+                                        <a asp-action="VillageInformation" asp-route-id="@a.Id" class="btn btn-outline-dark btn-sm">
+                                            <i class="fa-solid fa-pen-to-square me-1"></i> Edit
+                                        </a>
+                                    </td>
+                                </tr>
+                                <tr class="detail-row d-none" data-detail="@a.Id">
+                                    <td></td>
+                                    <td colspan="5">
+                                        <div class="detail-panel">
+                                            <div class="row g-3">
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Member</div>
+                                                        <div class="detail-value">@memberName</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Levy</div>
+                                                        <div class="detail-value">@levyNameDisplay</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Amount</div>
+                                                        <div class="detail-value">R @amount.ToString("N2")</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Frequency</div>
+                                                        <div class="detail-value">@freqDisplay</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Due Date</div>
+                                                        <div class="detail-value">@due:dd MMM yyyy</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Status</div>
+                                                        <div class="detail-value">@status</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Paid Date</div>
+                                                        <div class="detail-value">@(paidDate.HasValue ? paidDate.Value.ToString("dd MMM yyyy") : "—")</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Recurring</div>
+                                                        <div class="detail-value">@(a.Levy.IsRecurring ? "Yes" : "No")</div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="mt-3 d-flex gap-2">
+                                                <a asp-action="VillageInformation" asp-route-id="@a.Id" class="btn btn-sm btn-dark">
+                                                    <i class="fa-solid fa-circle-info me-1"></i> Full Record
+                                                </a>
+                                                <button type="button" class="btn btn-sm btn-outline-dark collapse-btn">
+                                                    <i class="fa-solid fa-chevron-up me-1"></i> Collapse
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <footer class="text-center small text-muted py-3">&copy; @DateTime.UtcNow.Year Community Levy Assignment</footer>
+</section>
+
+<script>
+(function(){
+    // Form elements
+    const form = document.getElementById('memberLevyForm');
+    const progressBar = document.querySelector('#formProgress .progress-bar');
+    const summaryPanel = document.getElementById('liveSummary');
+    const memberSelect = form.querySelector('[name="CommunityMemberLevy.CommunityMemberId"]');
+    const levySelect = form.querySelector('[name="CommunityMemberLevy.LevyId"]');
+    const dueInput = form.querySelector('[name="CommunityMemberLevy.DueDate"]');
+    const paidSwitch = document.getElementById('paidSwitch');
+    const paidExtras = document.querySelectorAll('.paid-extra');
+    const levyInfoHint = document.getElementById('levyInfoHint');
+    const dueMeta = document.getElementById('dueMeta');
+    const draftKey = 'memberLevyAssignDraft_v1';
+
+    const requiredSelectors = [
+        '[name="CommunityMemberLevy.CommunityMemberId"]',
+        '[name="CommunityMemberLevy.LevyId"]',
+        '[name="CommunityMemberLevy.DueDate"]'
+    ];
+
+    // Progress
+    function updateProgress(){
+        let filled=0;
+        requiredSelectors.forEach(sel=>{
+            const el=form.querySelector(sel);
+            if(el && el.value) filled++;
+        });
+        const pct=Math.round((filled/requiredSelectors.length)*100);
+        progressBar.style.width=pct+'%';
+        progressBar.setAttribute('aria-valuenow',pct);
+    }
+
+    // Levy hint (simple display if enum text found)
+    function updateLevyHint(){
+        if(!levySelect.value){
+            levyInfoHint.textContent='';
+            return;
+        }
+        const txt = levySelect.options[levySelect.selectedIndex].text;
+        levyInfoHint.textContent = txt ? 'Selected: ' + txt : '';
+    }
+
+    // Due meta (days remaining)
+    function updateDueMeta(){
+        dueMeta.textContent='';
+        if(!dueInput.value) return;
+        const dueDate = new Date(dueInput.value);
+        const today = new Date();
+        const diff = Math.round((dueDate - today)/86400000);
+        if(diff < 0){
+            dueMeta.textContent='Already past due';
+            dueMeta.className='form-text tiny text-danger';
+        } else if(diff === 0){
+            dueMeta.textContent='Due today';
+            dueMeta.className='form-text tiny text-warning';
+        } else {
+            dueMeta.textContent= diff + ' day(s) remaining';
+            dueMeta.className='form-text tiny text-muted';
+        }
+    }
+
+    // Paid extras toggle
+    function togglePaidExtras(){
+        const show = paidSwitch.checked;
+        paidExtras.forEach(e=>e.classList.toggle('d-none', !show));
+    }
+
+    // Summary
+    function escapeHtml(str){
+        return String(str||'')
+            .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+            .replace(/'/g,'&#39;');
+    }
+    function buildSummary(){
+        const parts=[];
+        const memTxt=memberSelect.options[memberSelect.selectedIndex]?.text.trim()||'';
+        const levyTxt=levySelect.options[levySelect.selectedIndex]?.text.trim()||'';
+        const dueTxt=dueInput.value? new Date(dueInput.value).toISOString().split('T')[0]: '';
+        parts.push(`<div><strong>Member:</strong> ${escapeHtml(memTxt||'—')}</div>`);
+        parts.push(`<div><strong>Levy:</strong> ${escapeHtml(levyTxt||'—')}</div>`);
+        parts.push(`<div><strong>Due:</strong> ${escapeHtml(dueTxt||'—')}</div>`);
+        parts.push(`<div><strong>Paid:</strong> ${paidSwitch.checked?'Yes':'No'}</div>`);
+        summaryPanel.innerHTML = parts.join('');
+    }
+
+    // Draft persistence
+    document.getElementById('saveDraftBtn').addEventListener('click',()=>{
+        const obj={};
+        form.querySelectorAll('input[name],select[name]').forEach(el=>{
+            obj[el.name] = el.type==='checkbox' ? (el.checked?'true':'false') : el.value;
+        });
+        localStorage.setItem(draftKey, JSON.stringify(obj));
+        alert('Draft saved locally.');
+    });
+    document.getElementById('clearDraftBtn').addEventListener('click',()=>{
+        localStorage.removeItem(draftKey);
+        alert('Draft cleared.');
+    });
+    (function restoreDraft(){
+        const raw=localStorage.getItem(draftKey);
+        if(!raw) return;
+        try{
+            const obj=JSON.parse(raw);
+            Object.keys(obj).forEach(k=>{
+                const el=form.querySelector(`[name="${CSS.escape(k)}"]`);
+                if(el){
+                    if(el.type==='checkbox') el.checked = obj[k]==='true';
+                    else el.value = obj[k];
                 }
             });
-        });
+            togglePaidExtras();
+            updateProgress(); updateLevyHint(); updateDueMeta(); buildSummary();
+        }catch{}
+    })();
 
-        function toggleDetails(element) {
-            const row = element.closest('tr');
-            const collapsibleRow = row.nextElementSibling;
-            const icon = element.querySelector('.collapsible-icon');
-            if (collapsibleRow.classList.contains('collapsible-row')) {
-                collapsibleRow.classList.toggle('active');
-                icon.classList.toggle('active'); 
-                if (row.classList.contains('hidden')) {
-                    collapsibleRow.classList.add('hidden');
-                } else if (collapsibleRow.classList.contains('active')) {
-                    collapsibleRow.classList.remove('hidden');
+    // Validation
+    form.addEventListener('submit',e=>{
+        if(!form.checkValidity()){
+            e.preventDefault(); e.stopPropagation();
+        }
+        form.classList.add('was-validated');
+    });
+
+    form.addEventListener('input',()=>{
+        updateProgress();
+        updateLevyHint();
+        updateDueMeta();
+        buildSummary();
+        togglePaidExtras();
+    });
+    form.addEventListener('change',()=>{
+        updateProgress();
+        updateLevyHint();
+        updateDueMeta();
+        buildSummary();
+        togglePaidExtras();
+    });
+
+    // Table logic
+    const expandBtns = document.querySelectorAll('.btn-expand');
+    const rows = Array.from(document.querySelectorAll('.ml-row'));
+    const detailRows = document.querySelectorAll('.detail-row');
+    const searchInput = document.getElementById('searchInput');
+    const paidFilter = document.getElementById('paidFilter');
+    const typeFilter = document.getElementById('typeFilter');
+    const freqFilter = document.getElementById('freqFilter');
+    const filterMeta = document.getElementById('filterMeta');
+    const exportCsvBtn = document.getElementById('exportCsvBtn');
+    const exportJsonBtn = document.getElementById('exportJsonBtn');
+
+    expandBtns.forEach(btn=>{
+        btn.addEventListener('click', e=>{
+            e.stopPropagation();
+            const row=btn.closest('.ml-row');
+            const id=row.dataset.id;
+            const detail=document.querySelector(`.detail-row[data-detail="${id}"]`);
+            const expanded=btn.getAttribute('aria-expanded')==='true';
+            collapseOthers(expanded ? '' : id);
+            if(!expanded){
+                detail.classList.remove('d-none');
+                btn.classList.add('expanded');
+                btn.setAttribute('aria-expanded','true');
+            } else {
+                detail.classList.add('d-none');
+                btn.classList.remove('expanded');
+                btn.setAttribute('aria-expanded','false');
+            }
+        });
+    });
+    function collapseOthers(id){
+        detailRows.forEach(dr=>{
+            if(dr.dataset.detail!==id){
+                dr.classList.add('d-none');
+                const b=dr.previousElementSibling?.querySelector('.btn-expand');
+                if(b){
+                    b.classList.remove('expanded');
+                    b.setAttribute('aria-expanded','false');
                 }
             }
-        }
+        });
+    }
+
+    function matches(r){
+        const q=(searchInput.value||'').toLowerCase().trim();
+        const paid=(paidFilter.value||'').toLowerCase();
+        const type=(typeFilter.value||'').toLowerCase();
+        const freq=(freqFilter.value||'').toLowerCase();
+        const searchData=r.dataset.search;
+        const rowStatus=r.dataset.status;
+        const rowType=r.dataset.levy;
+        const rowFreq=r.dataset.freq;
+        const searchHit = !q || searchData.includes(q);
+        const paidHit = !paid || rowStatus === paid;
+        const typeHit = !type || rowType === type;
+        const freqHit = !freq || rowFreq === freq;
+        return searchHit && paidHit && typeHit && freqHit;
+    }
+
+    function applyFilters(){
+        let visible=0;
+        rows.forEach(r=>{
+            const show=matches(r);
+            r.classList.toggle('d-none', !show);
+            if(show) visible++;
+            const detail=r.nextElementSibling;
+            if(detail && detail.classList.contains('detail-row')) detail.classList.add('d-none');
+        });
+        filterMeta.textContent = visible===0 ? 'No matching assignments.' : `Filtered: ${visible} assignment${visible===1?'':'s'}`;
+    }
+
+    [searchInput,paidFilter,typeFilter,freqFilter].forEach(el=>{
+        el.addEventListener('input',applyFilters);
+        el.addEventListener('change',applyFilters);
+    });
+
+    function getFilteredData(){
+        return rows.filter(r=>!r.classList.contains('d-none')).map(r=>({
+            member:r.dataset.member,
+            levy:r.dataset.levy,
+            frequency:r.dataset.freq,
+            status:r.dataset.status
+        }));
+    }
+    function download(blob,filename){
+        const url=URL.createObjectURL(blob);
+        const a=document.createElement('a'); a.href=url; a.download=filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+    }
+    exportJsonBtn.addEventListener('click',()=>{
+        const data=getFilteredData();
+        const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+        download(blob,'member_levies.json');
+    });
+    exportCsvBtn.addEventListener('click',()=>{
+        const data=getFilteredData();
+        if(!data.length) return;
+        const header=Object.keys(data[0]).join(',');
+        const lines=data.map(d=>Object.values(d).map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(','));
+        const blob=new Blob([header+'\r\n'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+        download(blob,'member_levies.csv');
+    });
+
+    // Init
+    updateProgress(); buildSummary(); applyFilters();
+})();
 </script>
+
+<style>
+.member-levy-wrapper { background:linear-gradient(135deg,#f5f7fa 0%,#eef1f5 55%,#e8edf3 100%); min-height:100vh; }
+.ml-hero { background:#12161f; color:#fff; border-radius:1rem; position:relative; overflow:hidden; }
+.ml-hero .hero-overlay { position:absolute; inset:0;
+    background:
+        radial-gradient(circle at 18% 22%, rgba(255,255,255,.08), transparent 60%),
+        radial-gradient(circle at 82% 70%, rgba(255,255,255,.05), transparent 65%);
+    pointer-events:none;
+}
+.form-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; }
+.form-select, .form-control { border:1px solid #d1d5db; font-size:.75rem; }
+.form-select:focus, .form-control:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+.progress-bar { transition:width .4s ease; }
+.summary-panel { background:#fafbfc; border:1px solid #e1e4e8; border-radius:.65rem; min-height:110px; }
+.ml-table thead th { font-size:.65rem; letter-spacing:.12em; text-transform:uppercase; font-weight:600; }
+.ml-row { cursor:pointer; }
+.ml-row:hover { background:#fafafa; }
+.expand-cell { text-align:center; }
+.btn-expand { background:#fff; border:1px solid #ddd; width:28px; height:28px; display:flex; align-items:center; justify-content:center; border-radius:50%; transition:.25s; position:relative; }
+.btn-expand .chevron { width:12px; height:12px; position:relative; }
+.btn-expand .chevron::before, .btn-expand .chevron::after {
+    content:''; position:absolute; width:9px; height:2px; background:#333; top:50%; left:50%; transform-origin:center;
+}
+.btn-expand .chevron::before { transform:translate(-50%,-50%) rotate(45deg); }
+.btn-expand .chevron::after { transform:translate(-50%,-50%) rotate(-45deg); }
+.btn-expand.expanded { background:#000; }
+.btn-expand.expanded .chevron::before,
+.btn-expand.expanded .chevron::after { background:#fff; }
+.btn-expand.expanded .chevron::before { transform:translate(-50%,-50%) rotate(-45deg); }
+.btn-expand.expanded .chevron::after { transform:translate(-50%,-50%) rotate(45deg); }
+.detail-row { background:#f9fafc; }
+.detail-panel { background:#fff; border:1px solid #e1e4e8; border-radius:.65rem; padding:.85rem .95rem; box-shadow:inset 0 0 0 .5rem rgba(0,0,0,.015); }
+.detail-block { font-size:.7rem; }
+.detail-label { font-size:.55rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#555; }
+.detail-value { font-size:.75rem; font-weight:500; }
+.status-chip {
+    display:inline-block; padding:.3rem .55rem; font-size:.55rem;
+    border-radius:.5rem; font-weight:600; letter-spacing:.05em;
+    background:#eceff3; color:#222; line-height:1;
+}
+.status-chip.status-paid { background:#dcfce7; color:#065f46; }
+.status-chip.status-unpaid { background:#fef9c3; color:#854d0e; }
+.status-chip.status-overdue { background:#fee2e2; color:#991b1b; }
+.badge.bg-dark-subtle { background:#eceff3; }
+.tiny { font-size:.55rem !important; }
+.empty-state { max-width:420px; margin:0 auto; }
+.btn-dark { background:#000; border:0; }
+.btn-dark:hover { background:#222; }
+.btn-outline-dark { border-color:#000; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.btn-outline-light { border-color:#fff; color:#fff; }
+.btn-outline-light:hover { background:#fff; color:#000; }
+.needs-validation .invalid-feedback { font-size:.55rem; }
+@@media (max-width: 768px){
+    .ml-table thead { display:none; }
+    .ml-table tbody tr.ml-row,
+    .ml-table tbody tr.detail-row { display:block; }
+    .ml-row td, .detail-row td { display:block; padding:.55rem .75rem; }
+    .expand-cell { text-align:right; }
+}
+</style>

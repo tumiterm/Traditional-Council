@@ -32,6 +32,11 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
         private readonly IProductKeyService _productKeyService;
         #endregion
 
+        /// <summary>
+        /// Provides constant values used for authentication purposes within the application.
+        /// </summary>
+        /// <remarks>This class contains constants that are used as keys and values for session management
+        /// and custom cookie claims.</remarks>
         private static class AuthConstants
         {
             internal const string SessionUserKey = "SessionUser";
@@ -39,6 +44,16 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
             internal const string CustomCookieClaimValue = "Code";
         }
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="AuthController"/> class with the specified configuration,
+        /// logger, user account service, and product key service.
+        /// </summary>
+        /// <param name="configuration">The configuration settings used by the controller.</param>
+        /// <param name="logger">The logger instance used for logging operations within the controller.</param>
+        /// <param name="userAccountService">The service responsible for managing user accounts. Cannot be null.</param>
+        /// <param name="productKeyService">The service responsible for handling product keys. Cannot be null.</param>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="userAccountService"/> is null.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="productKeyService"/> is null.</exception>
         public AuthController(IConfiguration configuration, ILogger<AuthController> logger, IUserAccountService userAccountService, IProductKeyService productKeyService)
         {
             _configuration = configuration;
@@ -47,10 +62,27 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
             _productKeyService = productKeyService ?? throw new ArgumentNullException(nameof(productKeyService));
         }
 
+        /// <summary>
+        /// Returns the view for the user registration page.
+        /// </summary>
+        /// <remarks>This method handles HTTP GET requests and is not cached, ensuring that the latest
+        /// version of the registration page is always served.</remarks>
+        /// <returns>An <see cref="IActionResult"/> that renders the registration view.</returns>
         [HttpGet]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public IActionResult Register() => View();
 
+        /// <summary>
+        /// Handles the user registration process by creating a new user account.
+        /// </summary>
+        /// <remarks>This method logs warnings for invalid model states and registration failures, and
+        /// logs information upon successful registration. It also handles exceptions by logging the error and returning
+        /// a server error status.</remarks>
+        /// <param name="userAccountViewModel">The user account details including name, last name, username, and password.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>An <see cref="IActionResult"/> that represents the result of the registration process. Returns a view with
+        /// the user account details if the model state is invalid or if registration fails. Redirects to the sign-in
+        /// action upon successful registration. Returns a 500 status code if an unhandled exception occurs.</returns>
         [HttpPost]
         public async Task<IActionResult> Register([Bind("Name,LastName,Username,Password")] UserAccountViewModel userAccountViewModel, CancellationToken cancellationToken)
         {
@@ -82,6 +114,11 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
             }
         }
 
+        /// <summary>
+        /// Initiates the sign-in process by displaying the sign-in view.
+        /// </summary>
+        /// <param name="returnUrl">The URL to redirect to after a successful sign-in. Can be <see langword="null"/>.</param>
+        /// <returns>An <see cref="IActionResult"/> that renders the sign-in view.</returns>
         [HttpGet]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public IActionResult SignIn(string? returnUrl = null)
@@ -90,6 +127,19 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
             return View();
         }
 
+        /// <summary>
+        /// Attempts to sign in a user with the specified username and password.
+        /// </summary>
+        /// <remarks>This method logs warnings for missing credentials and invalid sign-in attempts. It
+        /// also checks the user's license validity, blocking access if the license is invalid and the user is not a
+        /// SuperAdmin.</remarks>
+        /// <param name="username">The username of the user attempting to sign in. Cannot be null or whitespace.</param>
+        /// <param name="password">The password of the user attempting to sign in. Cannot be null or whitespace.</param>
+        /// <param name="returnUrl">An optional URL to redirect the user to after successful sign-in. If null, a default redirection is applied
+        /// based on the user's role.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests. Defaults to <see cref="CancellationToken.None"/>.</param>
+        /// <returns>An <see cref="IActionResult"/> that represents the result of the sign-in operation. This could be a view
+        /// with error messages if sign-in fails, or a redirection if successful.</returns>
         [HttpPost]
         public async Task<IActionResult> SignIn(string username, string password, string? returnUrl = null, CancellationToken cancellationToken = default)
         {
@@ -234,6 +284,13 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
         }
 
         #region Private Methods
+
+        /// <summary>
+        /// Sets the current user session with minimal user information.
+        /// </summary>
+        /// <remarks>This method serializes a subset of the user's account information into a session
+        /// object, excluding personally identifiable information (PII) beyond what is necessary.</remarks>
+        /// <param name="userAccountViewModel">The user account information used to populate the session. Must not be null.</param>
         private void SetUserSession(UserAccountViewModel userAccountViewModel)
         {
             // Keep payload minimal (avoid PII beyond what you need)
@@ -248,6 +305,15 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
             HttpContext.Session.SetString(AuthConstants.SessionUserKey, JsonConvert.SerializeObject(sessionUser));
         }
 
+        /// <summary>
+        /// Signs in a user asynchronously using the provided user account details and authentication properties.
+        /// </summary>
+        /// <remarks>This method creates a claims identity for the user and signs them in using cookie
+        /// authentication. The session duration is determined by the <paramref name="rememberMe"/> parameter.</remarks>
+        /// <param name="userAccountViewModel">The user account details used to create claims for the user.</param>
+        /// <param name="rememberMe">A boolean value indicating whether the authentication session should persist across browser sessions.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns></returns>
         private async Task SignInUserAsync(UserAccountViewModel userAccountViewModel, bool rememberMe, CancellationToken cancellationToken)
         {
             var claims = new List<Claim>
@@ -276,6 +342,19 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
                 authProps);
         }
 
+        /// <summary>
+        /// Redirects the user to an appropriate page based on their role or a specified return URL.
+        /// </summary>
+        /// <remarks>The method first checks if a valid local <paramref name="returnUrl"/> is provided and
+        /// redirects to it if possible. If not, it redirects the user based on their role as defined in the <see
+        /// cref="eRole"/> enumeration. If the role is unknown, the user is redirected to an access denied
+        /// page.</remarks>
+        /// <param name="userInfo">The user account information, including the role. Cannot be null.</param>
+        /// <param name="returnUrl">An optional URL to redirect to if it is a local URL. If null or not local, the redirection is based on the
+        /// user's role.</param>
+        /// <returns>An <see cref="IActionResult"/> that redirects the user to the specified return URL if valid, or to a
+        /// role-based page.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="userInfo"/> is null.</exception>
         private IActionResult RedirectUserBasedOnRole(UserAccountViewModel userInfo, string? returnUrl)
         {
             if (userInfo == null)

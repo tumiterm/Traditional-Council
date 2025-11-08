@@ -1,91 +1,273 @@
-﻿
-<style>
-    body {
-        background-color: #f8f9fa;
-        height: 100vh;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-direction: column;
-        padding: 20px;
-    }
+﻿@* Revamped Payment Search View *@
+@{
+    ViewData["Title"] = "Search Levy Payments";
+    // ViewBag.CommunityMemberId expected as SelectList
+    // Any additional query parameters (FromDate, ToDate, PaymentMethod, Status) are optional.
+}
 
-    .search-container {
-        max-width: 700px;
-        width: 100%;
-    }
-
-    .search-box {
-        position: relative;
-        border-radius: 50px;
-        box-shadow: 0 0 10px rgba(0, 0, 0, 0.08);
-        overflow: hidden;
-    }
-
-        .search-box .fa-search {
-            position: absolute;
-            left: 18px;
-            top: 50%;
-            transform: translateY(-50%);
-            color: #999;
-            z-index: 2;
-        }
-
-        .search-box input {
-            padding-left: 2.5rem;
-            height: 50px;
-            border-radius: 50px;
-            border: none;
-        }
-
-    .search-button {
-        margin-top: 15px;
-        width: 100%;
-        height: 50px;
-        border-radius: 50px;
-        white-space: nowrap;
-    }
-
-    .guideline {
-        margin-top: 40px;
-        font-size: 0.95rem;
-        color: #6c757d;
-        text-align: center;
-    }
-</style>
-
-<body>
-    <div class="search-container text-center">
-        <div class="container-fluid py-2">
-            <div class="row">
-                <div class="col-12">
-                    <div class="card my-4">
-                        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                            <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                                <h6 class="text-white text-capitalize ps-3">Search Community Member by RSA ID Number</h6>
-                            </div>
-                        </div>
-                        <div class="card-body px-0 pb-2 m-2">
-
-                            <form asp-action="SearchPaymentByCommunityMemberId" method="get">
-                                <div class="col-md-12">
-                                    <div class="input-group input-group-outline mb-3">
-                                        <label class="form-label"></label>
-                                        <select name="CommunityMemberId" required class="form-control Type" asp-items="@ViewBag.CommunityMemberId">
-                                            <option selected="selected" value="">Select Community Member</option>
-                                        </select>
-                                    </div>
-                                </div>                                <button type="submit" class="btn btn-primary search-button">Search</button>
-                            </form>
-                            <div class="guideline">
-                                <i class="fa fa-search"></i> Please ensure that you select <strong class="text-danger">the right person</strong> otherwise, you might not get the right results!
-                            </div>
-                        </div>
-                    </div>
-                </div>
+<section class="payment-search-wrapper container-fluid py-4">
+    <!-- Hero -->
+    <div class="card border-0 shadow-sm ps-hero mb-4">
+        <div class="hero-overlay"></div>
+        <div class="card-body p-4 d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h5 fw-semibold text-white mb-2">
+                    <i class="fa-solid fa-file-invoice-dollar me-2"></i> Search Levy Payments
+                </h1>
+                <p class="small text-white-50 mb-0">
+                    Select a community member (required). Optionally refine by date range, payment method or status. Live summary updates as filters change.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" id="saveDraftBtn" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-save me-1"></i> Save Draft
+                </button>
+                <button type="button" id="clearDraftBtn" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-trash me-1"></i> Clear Draft
+                </button>
             </div>
         </div>
     </div>
-</body>
+
+    <!-- Search Form -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <form id="paymentSearchForm" asp-action="SearchPaymentByCommunityMemberId" method="get" class="needs-validation" novalidate>
+                <div id="formProgress" class="progress mb-4" style="height:6px;">
+                    <div class="progress-bar bg-dark" role="progressbar" style="width:0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+
+                <div class="row g-3">
+                    <!-- Member -->
+                    <div class="col-md-4">
+                        <label for="CommunityMemberId" class="form-label small fw-semibold text-uppercase">Community Member</label>
+                        <select id="CommunityMemberId" name="CommunityMemberId" class="form-select form-select-sm" required asp-items="@ViewBag.CommunityMemberId">
+                            <option value="">Select Member</option>
+                        </select>
+                        <div class="invalid-feedback">Member is required</div>
+                    </div>
+
+                    <!-- Date From -->
+                    <div class="col-md-3">
+                        <label for="FromDate" class="form-label small fw-semibold text-uppercase">From Date (Optional)</label>
+                        <input type="date" id="FromDate" name="FromDate" class="form-control form-control-sm" />
+                    </div>
+
+                    <!-- Date To -->
+                    <div class="col-md-3">
+                        <label for="ToDate" class="form-label small fw-semibold text-uppercase">To Date (Optional)</label>
+                        <input type="date" id="ToDate" name="ToDate" class="form-control form-control-sm" />
+                        <div id="rangeHint" class="form-text tiny text-muted"></div>
+                    </div>
+
+                    <!-- Payment Method -->
+                    <div class="col-md-3">
+                        <label for="PaymentMethod" class="form-label small fw-semibold text-uppercase">Method (Optional)</label>
+                        <select id="PaymentMethod" name="PaymentMethod" class="form-select form-select-sm">
+                            <option value="">All</option>
+                            <option value="Cash">Cash</option>
+                            <option value="EFT">EFT</option>
+                            <option value="Online">Online</option>
+                            <option value="Card">Card</option>
+                        </select>
+                    </div>
+
+                    <!-- Status -->
+                    <div class="col-md-3">
+                        <label for="Status" class="form-label small fw-semibold text-uppercase">Status (Optional)</label>
+                        <select id="Status" name="Status" class="form-select form-select-sm">
+                            <option value="">All</option>
+                            <option value="Pending">Pending</option>
+                            <option value="Paid">Paid</option>
+                            <option value="Failed">Failed</option>
+                            <option value="Reversed">Reversed</option>
+                        </select>
+                    </div>
+
+                    <!-- Reference (optional substring) -->
+                    <div class="col-md-3">
+                        <label for="ReferenceContains" class="form-label small fw-semibold text-uppercase">Reference Contains</label>
+                        <input id="ReferenceContains" name="ReferenceContains" class="form-control form-control-sm" maxlength="60" placeholder="Partial reference..." />
+                    </div>
+
+                    <!-- Notes Contains -->
+                    <div class="col-md-6">
+                        <label for="NotesContains" class="form-label small fw-semibold text-uppercase">Notes Contains</label>
+                        <input id="NotesContains" name="NotesContains" class="form-control form-control-sm" maxlength="120" placeholder="Search notes text..." />
+                    </div>
+                </div>
+
+                <!-- Live Summary -->
+                <div class="mt-4">
+                    <div id="liveSummary" class="summary-panel border rounded small p-3">
+                        <em class="text-muted">Summary will appear once filters are set.</em>
+                    </div>
+                </div>
+
+                <div class="mt-4 d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-dark px-4">
+                        <i class="fa-solid fa-magnifying-glass me-1"></i> Search
+                    </button>
+                    <button type="reset" class="btn btn-outline-dark px-4" id="resetBtn">
+                        <i class="fa-solid fa-rotate-left me-1"></i> Reset
+                    </button>
+                    <a asp-action="ActionPayment" class="btn btn-outline-secondary px-4 ms-auto">
+                        <i class="fa-solid fa-money-check-dollar me-1"></i> Make Payment
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Placeholder for Results -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body small text-muted p-4">
+            <em>Results table / ledger rendering is handled by the target action. This view only collects search parameters.</em>
+        </div>
+    </div>
+
+    <footer class="text-center small text-muted py-3">&copy; @DateTime.UtcNow.Year Levy Payment Search</footer>
+</section>
+
+<script>
+(function(){
+    const requiredSelectors=['#CommunityMemberId']; // only member required
+    const progressBar=document.querySelector('#formProgress .progress-bar');
+    const form=document.getElementById('paymentSearchForm');
+    const memberSelect=document.getElementById('CommunityMemberId');
+    const fromDate=document.getElementById('FromDate');
+    const toDate=document.getElementById('ToDate');
+    const rangeHint=document.getElementById('rangeHint');
+    const summaryPanel=document.getElementById('liveSummary');
+    const draftKey='searchPaymentsDraft_v1';
+
+    function updateProgress(){
+        let filled=0;
+        requiredSelectors.forEach(sel=>{
+            const el=document.querySelector(sel);
+            if(el && el.value.trim()) filled++;
+        });
+        const pct=Math.round((filled/requiredSelectors.length)*100);
+        progressBar.style.width=pct+'%';
+        progressBar.setAttribute('aria-valuenow',pct);
+    }
+
+    function updateRangeHint(){
+        rangeHint.textContent='';
+        if(fromDate.value && toDate.value){
+            const f=new Date(fromDate.value);
+            const t=new Date(toDate.value);
+            if(t>=f){
+                const days=Math.round((t-f)/86400000)+1;
+                rangeHint.textContent=`Range: ${days} day(s)`;
+                rangeHint.className='form-text tiny text-muted';
+            } else {
+                rangeHint.textContent='End before start';
+                rangeHint.className='form-text tiny text-danger';
+            }
+        }
+    }
+
+    function escapeHtml(str){
+        return String(str||'')
+            .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+            .replace(/'/g,'&#39;');
+    }
+
+    function buildSummary(){
+        const parts=[];
+        const mem=memberSelect.options[memberSelect.selectedIndex]?.text.trim()||'—';
+        const fd=fromDate.value?fromDate.value:'';
+        const td=toDate.value?toDate.value:'';
+        const method=document.getElementById('PaymentMethod').value||'';
+        const status=document.getElementById('Status').value||'';
+        const ref=document.getElementById('ReferenceContains').value.trim();
+        const notes=document.getElementById('NotesContains').value.trim();
+
+        parts.push(`<div><strong>Member:</strong> ${escapeHtml(mem)}</div>`);
+        if(fd||td) parts.push(`<div><strong>Date Range:</strong> ${escapeHtml(fd||'…')} → ${escapeHtml(td||'…')}</div>`);
+        if(method) parts.push(`<div><strong>Method:</strong> ${escapeHtml(method)}</div>`);
+        if(status) parts.push(`<div><strong>Status:</strong> ${escapeHtml(status)}</div>`);
+        if(ref) parts.push(`<div><strong>Reference Contains:</strong> ${escapeHtml(ref)}</div>`);
+        if(notes) parts.push(`<div><strong>Notes Contains:</strong> ${escapeHtml(notes)}</div>`);
+
+        summaryPanel.innerHTML = parts.length? parts.join('') : '<em class="text-muted">Summary will appear once filters are set.</em>';
+    }
+
+    // Draft persistence
+    document.getElementById('saveDraftBtn').addEventListener('click',()=>{
+        const obj={};
+        form.querySelectorAll('input[name],select[name]').forEach(el=>{ obj[el.name]=el.value; });
+        localStorage.setItem(draftKey, JSON.stringify(obj));
+        alert('Draft saved locally.');
+    });
+    document.getElementById('clearDraftBtn').addEventListener('click',()=>{
+        localStorage.removeItem(draftKey);
+        alert('Draft cleared.');
+    });
+    (function restoreDraft(){
+        const raw=localStorage.getItem(draftKey);
+        if(!raw) return;
+        try{
+            const obj=JSON.parse(raw);
+            Object.keys(obj).forEach(k=>{
+                const el=form.querySelector(`[name="${CSS.escape(k)}"]`);
+                if(el) el.value=obj[k];
+            });
+            updateProgress(); updateRangeHint(); buildSummary();
+        }catch{}
+    })();
+
+    // Validation
+    form.addEventListener('submit',e=>{
+        if(!form.checkValidity()){ e.preventDefault(); e.stopPropagation(); }
+        form.classList.add('was-validated');
+    });
+
+    // Events
+    form.addEventListener('input',()=>{
+        updateProgress();
+        updateRangeHint();
+        buildSummary();
+    });
+    form.addEventListener('change',()=>{
+        updateProgress();
+        updateRangeHint();
+        buildSummary();
+    });
+
+    // Init
+    updateProgress();
+})();
+</script>
+
+<style>
+.payment-search-wrapper { background:linear-gradient(135deg,#f5f7fa 0%,#eef1f5 55%,#e8edf3 100%); min-height:100vh; }
+.ps-hero { background:#12161f; color:#fff; border-radius:1rem; position:relative; overflow:hidden; }
+.ps-hero .hero-overlay { position:absolute; inset:0;
+    background:
+        radial-gradient(circle at 18% 22%, rgba(255,255,255,.08), transparent 60%),
+        radial-gradient(circle at 82% 70%, rgba(255,255,255,.05), transparent 65%);
+    pointer-events:none;
+}
+.form-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; }
+.form-select, .form-control { border:1px solid #d1d5db; font-size:.75rem; }
+.form-select:focus, .form-control:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+.progress-bar { transition:width .4s ease; }
+.summary-panel { background:#fafbfc; border:1px solid #e1e4e8; border-radius:.65rem; min-height:130px; }
+.btn-dark { background:#000; border:0; }
+.btn-dark:hover { background:#222; }
+.btn-outline-dark { border-color:#000; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.btn-outline-light { border-color:#fff; color:#fff; }
+.btn-outline-light:hover { background:#fff; color:#000; }
+.small, .tiny { font-size:.7rem; }
+.tiny { font-size:.55rem !important; }
+.invalid-feedback { font-size:.55rem; }
+@@media (max-width: 768px){
+    .ps-hero { border-radius:.85rem; }
+}
+</style>
 
 

@@ -1,196 +1,356 @@
 ﻿@using ForekBase.Domain.Entities.Enums
-<style>
-    .card-with-top-border {
-        position: relative;
-        overflow: hidden;
-    }
+@{
+    // Prefer strongly typed Model if available (e.g. ProjectDashboardViewModel).
+    // For now fall back to ViewBag values.
+    var projectsCount         = ViewBag.ProjectsCount          ?? "--";
+    var providersCount        = ViewBag.ProvidersCount         ?? "--";
+    var opportunitiesCount    = ViewBag.OpportunitiesCount     ?? "--";
+    var subcontractorsCount   = ViewBag.SubcontractorsCount    ?? "--";
+    var pendingApprovalsCount = ViewBag.PendingApprovalsCount  ?? "--";
+    var activeSeasonLabel     = ViewBag.ActiveSeasonLabel      ?? "Current Season";
+}
 
-        .card-with-top-border::before {
-            content: "";
-            position: absolute;
-            top: 0;
-            left: 0;
-            height: 5px;
-            width: 100%;
-        }
+<section class="proj-wrapper container-fluid py-4">
+    <!-- Hero / Summary -->
+    <div class="card border-0 shadow-sm proj-hero mb-4">
+        <div class="hero-overlay"></div>
+        <div class="card-body p-4 p-md-5">
+            <div class="d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+                <div class="flex-grow-1">
+                    <h1 class="h5 fw-semibold text-white mb-2">
+                        <i class="fa-solid fa-diagram-project me-2"></i> Village Project Ecosystem
+                    </h1>
+                    <p class="small text-white-50 mb-0">
+                        Orchestrate projects, service providers, subcontractors & opportunity pipelines with unified controls.
+                    </p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a asp-action="AddProject" class="btn btn-outline-light btn-sm">
+                        <i class="fa-solid fa-plus me-1"></i> New Project
+                    </a>
+                    <a asp-action="AddServiceProvider" asp-controller="ServiceProvider" class="btn btn-outline-light btn-sm">
+                        <i class="fa-solid fa-briefcase me-1"></i> Provider
+                    </a>
+                    <a asp-action="AddProjectSubcontractor" class="btn btn-outline-light btn-sm">
+                        <i class="fa-solid fa-people-group me-1"></i> Subcontractor
+                    </a>
+                    <a asp-action="GetOpportunities" class="btn btn-outline-light btn-sm">
+                        <i class="fa-solid fa-bullseye me-1"></i> Opportunities
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
 
-    .border-primary::before {
-        background-color: #0d6efd;
-    }
-
-    .border-success::before {
-        background-color: #198754;
-    }
-
-    .border-warning::before {
-        background-color: #ffc107;
-    }
-
-    .border-danger::before {
-        background-color: #dc3545;
-    }
-</style>
-
-<div class="container-fluid py-2">
-    <div class="row">
-        <div class="col-12">
-            <div class="card my-4">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">Project Management Section</h6>
+    <!-- Metrics Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="metric-tile">
+                <div class="icon bg-primary"><i class="fa-solid fa-layer-group"></i></div>
+                <div class="data">
+                    <div class="label">Projects</div>
+                    <div class="value">@projectsCount</div>
+                    <div class="sub">
+                        <a asp-action="AddProject" class="btn btn-xs btn-outline-primary">Add</a>
+                        <a asp-action="GetProjects" class="btn btn-xs btn-outline-secondary">View</a>
                     </div>
                 </div>
-                <div class="card-body px-0 pb-2 m-2">
-                    <div class="container py-4">
-                        <div class="row g-4">
+                <div class="accent"></div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="metric-tile">
+                <div class="icon bg-success"><i class="fa-solid fa-handshake"></i></div>
+                <div class="data">
+                    <div class="label">Providers</div>
+                    <div class="value">@providersCount</div>
+                    <div class="sub">
+                        <a asp-action="AddServiceProvider" asp-controller="ServiceProvider" class="btn btn-xs btn-outline-success">Add</a>
+                        <button type="button" class="btn btn-xs btn-outline-secondary" data-load="providers" data-bs-toggle="modal" data-bs-target="#providersModal">View</button>
+                    </div>
+                </div>
+                <div class="accent bg-success"></div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="metric-tile">
+                <div class="icon bg-warning"><i class="fa-solid fa-bullseye"></i></div>
+                <div class="data">
+                    <div class="label">Opportunities</div>
+                    <div class="value">@opportunitiesCount</div>
+                    <div class="sub">
+                        <a asp-action="AddOpportunity" class="btn btn-xs btn-outline-warning">Add</a>
+                        <a asp-action="GetOpportunities" class="btn btn-xs btn-outline-secondary">View</a>
+                    </div>
+                </div>
+                <div class="accent bg-warning"></div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="metric-tile">
+                <div class="icon bg-danger"><i class="fa-solid fa-people-carry-box"></i></div>
+                <div class="data">
+                    <div class="label">Subcontractors</div>
+                    <div class="value">@subcontractorsCount</div>
+                    <div class="sub">
+                        <a asp-action="AddProjectSubcontractor" class="btn btn-xs btn-outline-danger">Add</a>
+                        <a asp-action="GetProjectSubcontractors" class="btn btn-xs btn-outline-secondary">View</a>
+                    </div>
+                </div>
+                <div class="accent bg-danger"></div>
+            </div>
+        </div>
+    </div>
 
-                            <!-- Project Card -->
-                            <div class="col-md-6 col-lg-3">
-                                <div class="card card-with-top-border border-primary shadow-sm">
-                                    <div class="card position-relative shadow-sm border-0">
-                                        <div class="position-absolute top-0 end-0 p-2">
-                                            <i class="fas fa-diagram-project fa-lg text-primary"></i>
-                                        </div>
-                                        <div class="card-body">
-                                            <h5 class="card-title">Projects</h5>
-                                            <div class="d-flex gap-2 mb-3">
-                                                <a asp-action="AddProject" class="btn btn-outline-primary btn-sm">
-                                                    <i class="fas fa-plus me-1"></i> Add
-                                                </a>
-                                                <button class="btn btn-outline-secondary btn-sm">
-                                                    <i class="fas fa-eye me-1"></i> View
-                                                </button>
-                                            </div>
-                                            <p class="text-muted small">Total: <span class="fw-bold">--</span></p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Service Provider Card -->
-                            <div class="col-md-6 col-lg-3">
-                                <div class="card card-with-top-border border-success shadow-sm">
-                                    <div class="card position-relative shadow-sm border-0">
-                                        <div class="position-absolute top-0 end-0 p-2">
-                                            <i class="fas fa-handshake fa-lg text-success"></i>
-                                        </div>
-                                        <div class="card-body">
-                                            <h5 class="card-title">Service Providers</h5>
-                                            <div class="d-flex gap-2 mb-3">
-                                                <a asp-action="AddServiceProvider" asp-controller="ServiceProvider" class="btn btn-outline-primary btn-sm">
-                                                    <i class="fas fa-plus me-1"></i> Add
-                                                </a>
-                                                <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#listProvidersBackdrop">
-                                                    <i class="fas fa-eye me-1"></i> View
-                                                </button>
-                                            </div>
-                                            <p class="text-muted small">Total: <span class="fw-bold">--</span></p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Opportunities Card -->
-                            <div class="col-md-6 col-lg-3">
-                                <div class="card card-with-top-border border-warning shadow-sm">
-                                    <div class="card position-relative shadow-sm border-0">
-                                        <div class="position-absolute top-0 end-0 p-2">
-                                            <i class="fas fa-bullseye fa-lg text-warning"></i>
-                                        </div>
-                                        <div class="card-body">
-                                            <h5 class="card-title">Opportunities</h5>
-                                            <div class="d-flex gap-2 mb-3">
-                                                <button class="btn btn-outline-primary btn-sm">
-                                                    <i class="fas fa-plus me-1"></i> Add
-                                                </button>
-                                                <a asp-action="GetOpportunities" class="btn btn-outline-secondary btn-sm">
-                                                    <i class="fas fa-eye me-1"></i> View
-                                                </a>
-                                            </div>
-                                            <p class="text-muted small">Total: <span class="fw-bold">--</span></p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Project Subcontractors Card -->
-                            <div class="col-md-6 col-lg-3">
-                                <div class="card card-with-top-border border-danger shadow-sm">
-                                    <div class="card position-relative shadow-sm border-0">
-                                        <div class="position-absolute top-0 end-0 p-2">
-                                            <i class="fas fa-people-carry-box fa-lg text-danger"></i>
-                                        </div>
-                                        <div class="card-body">
-                                            <h5 class="card-title">Project Subcontractors</h5>
-                                            <div class="d-flex gap-2 mb-3">
-                                                <a asp-action="AddProjectSubcontractor" class="btn btn-outline-primary btn-sm">
-                                                    <i class="fas fa-plus me-1"></i> Add
-                                                </a>
-                                                <a asp-action="GetProjectSubcontractors" class="btn btn-outline-secondary btn-sm">
-                                                    <i class="fas fa-eye me-1"></i> View
-                                                </a>
-                                            </div>
-                                            <p class="text-muted small">Total: <span class="fw-bold">--</span></p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
+    <!-- Secondary Insights -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+            <div class="panel-card h-100">
+                <div class="panel-header">
+                    <i class="fa-solid fa-circle-info me-2 text-primary"></i> Overview
+                </div>
+                <div class="panel-body small">
+                    <p class="mb-2">
+                        Centralize <strong>project lifecycle management</strong>, including initiation, provider allocation,
+                        subcontracting distribution and opportunity funnel tracking. This workspace promotes visibility,
+                        compliance and accountability across every operational layer.
+                    </p>
+                    <ul class="mb-0 ps-3">
+                        <li>Monitor pending approvals (current: <strong>@pendingApprovalsCount</strong>).</li>
+                        <li>Review provider operational statuses and licensing validity.</li>
+                        <li>Track subcontractor saturation vs. project load.</li>
+                        <li>Consolidate seasonal reporting: <strong>@activeSeasonLabel</strong>.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="panel-card h-100">
+                <div class="panel-header">
+                    <i class="fa-solid fa-gauge-high me-2 text-danger"></i> Quick Signals
+                </div>
+                <div class="panel-body">
+                    <div class="signal-list">
+                        <div class="signal-item">
+                            <span class="sig-label">Pending Approvals</span>
+                            <span class="sig-value text-danger fw-semibold">@pendingApprovalsCount</span>
                         </div>
-                        <div class="card-body pt-4 p-3">
-                            <ul class="list-group">
-                                <li class="list-group-item border-0 d-flex p-4 mb-2 bg-gray-100 border-radius-lg">
-                                    <div class="d-flex flex-column">
-                                        <p class="text-muted">
-                                            This is the project section where you are able to get and set all the project-related information. From adding new projects and managing service providers to viewing subcontractors and tracking opportunities — this section provides all the core tools you need to successfully handle every aspect of your project ecosystem.
-                                        </p>
-                                    </div>
-                                </li>
-                            </ul>
+                        <div class="signal-item">
+                            <span class="sig-label">Season</span>
+                            <span class="sig-value">@activeSeasonLabel</span>
                         </div>
+                        <div class="signal-item">
+                            <span class="sig-label">Provider Ratio</span>
+                            <span class="sig-value">@providersCount : @projectsCount</span>
                         </div>
+                        <div class="signal-item">
+                            <span class="sig-label">Opportunity Spread</span>
+                            <span class="sig-value">@(opportunitiesCount.ToString()) total</span>
+                        </div>
+                        <div class="signal-item">
+                            <span class="sig-label">Subcontractor Load</span>
+                            <span class="sig-value">@subcontractorsCount linked</span>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <button type="button" class="btn btn-outline-dark btn-sm w-100" data-load="providers" data-bs-toggle="modal" data-bs-target="#providersModal">
+                            <i class="fa-solid fa-eye me-1"></i> Quick View Providers
+                        </button>
                     </div>
                 </div>
             </div>
         </div>
-
     </div>
 
-<div class="modal fade" id="listProvidersBackdrop" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
+    <!-- Action Grid -->
+    <div class="row g-4 mb-5">
+        <div class="col-md-6 col-lg-3">
+            <div class="action-card">
+                <div class="ac-icon text-primary"><i class="fa-solid fa-layer-group"></i></div>
+                <h6 class="ac-title">Projects</h6>
+                <p class="ac-text small">Create, categorize & monitor execution health.</p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a asp-action="AddProject" class="btn btn-sm btn-dark"><i class="fa-solid fa-plus me-1"></i>Add</a>
+                    <a asp-action="GetProjects" class="btn btn-sm btn-outline-dark"><i class="fa-solid fa-eye me-1"></i>View</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+            <div class="action-card">
+                <div class="ac-icon text-success"><i class="fa-solid fa-handshake"></i></div>
+                <h6 class="ac-title">Providers</h6>
+                <p class="ac-text small">Manage licensing, capability & active status.</p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a asp-action="AddServiceProvider" asp-controller="ServiceProvider" class="btn btn-sm btn-dark"><i class="fa-solid fa-plus me-1"></i>Add</a>
+                    <button class="btn btn-sm btn-outline-dark" data-load="providers" data-bs-toggle="modal" data-bs-target="#providersModal"><i class="fa-solid fa-eye me-1"></i>View</button>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+            <div class="action-card">
+                <div class="ac-icon text-warning"><i class="fa-solid fa-bullseye"></i></div>
+                <h6 class="ac-title">Opportunities</h6>
+                <p class="ac-text small">Surface and track economic growth drivers.</p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a asp-action="AddOpportunity" class="btn btn-sm btn-dark"><i class="fa-solid fa-plus me-1"></i>Add</a>
+                    <a asp-action="GetOpportunities" class="btn btn-sm btn-outline-dark"><i class="fa-solid fa-eye me-1"></i>View</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+            <div class="action-card">
+                <div class="ac-icon text-danger"><i class="fa-solid fa-people-carry-box"></i></div>
+                <h6 class="ac-title">Subcontractors</h6>
+                <p class="ac-text small">Attach specialist capacity to projects.</p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a asp-action="AddProjectSubcontractor" class="btn btn-sm btn-dark"><i class="fa-solid fa-plus me-1"></i>Add</a>
+                    <a asp-action="GetProjectSubcontractors" class="btn btn-sm btn-outline-dark"><i class="fa-solid fa-eye me-1"></i>View</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="text-center small text-muted pb-2">
+        &copy; @DateTime.UtcNow.Year Project Operations Console
+    </footer>
+</section>
+
+<!-- Modal: Providers -->
+<div class="modal fade" id="providersModal" tabindex="-1" aria-labelledby="providersModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Service Providers</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 id="providersModalLabel" class="modal-title fw-semibold">
+                    <i class="fa-solid fa-briefcase me-2 text-dark"></i> Service Providers
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body" id="serviceProviderModalBody">
+            <div class="modal-body p-0">
+                <div id="providersLoader" class="loader d-flex justify-content-center align-items-center py-5">
+                    <div class="dots">
+                        <span></span><span></span><span></span>
+                    </div>
+                </div>
+                <div id="providersContent" class="d-none"></div>
             </div>
         </div>
     </div>
 </div>
 
-<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
 <script>
-    $(document).ready(function () {
-            $.ajax({
-                url: '/ServiceProvider/GetAllServiceProviders',
-                type: 'GET',
-                success: function (response) {
-                    // Step 2: Inject the response
-                    $('#serviceProviderModalBody').html(response);
+(function(){
+    const providersModal = document.getElementById('providersModal');
+    let providersLoaded = false;
 
-                    // Step 3: Show modal ONLY after content is ready
-                    var modal = new bootstrap.Modal(document.getElementById('serviceProviderModal'));
-                    modal.show();
-                },
-                error: function (xhr, status, error) {
-                    console.error("AJAX Error:", error);
-                    $('#serviceProviderModalBody').html('<div class="alert alert-danger">Failed to load data.</div>');
-
-                    var modal = new bootstrap.Modal(document.getElementById('serviceProviderModal'));
-                    modal.show();
-                }
+    providersModal.addEventListener('show.bs.modal', () => {
+        if (providersLoaded) return;
+        fetch('/ServiceProvider/GetAllServiceProviders', { headers: { 'X-Requested-With':'XMLHttpRequest' }})
+            .then(r => {
+                if(!r.ok) throw new Error();
+                return r.text();
+            })
+            .then(html => {
+                document.getElementById('providersLoader').classList.add('d-none');
+                const content = document.getElementById('providersContent');
+                content.innerHTML = html;
+                content.classList.remove('d-none');
+                providersLoaded = true;
+            })
+            .catch(()=>{
+                const loader = document.getElementById('providersLoader');
+                loader.innerHTML = '<div class="text-danger small text-center py-5">Failed to load providers.</div>';
             });
-        });
+    });
+
+})();
 </script>
+
+<style>
+/* Layout & Hero */
+.proj-wrapper { background:linear-gradient(135deg,#f5f7fa 0%,#eef1f5 55%,#e8edf3 100%); min-height:100vh; }
+.proj-hero { background:#12161f; color:#fff; border-radius:1rem; position:relative; overflow:hidden; }
+.proj-hero .hero-overlay { position:absolute; inset:0;
+    background:
+        radial-gradient(circle at 18% 22%, rgba(255,255,255,.08), transparent 60%),
+        radial-gradient(circle at 82% 70%, rgba(255,255,255,.05), transparent 65%);
+    pointer-events:none;
+}
+
+/* Metric Tiles */
+.metric-tile {
+    display:flex; gap:.85rem; background:#fff; border:1px solid #e2e5e9;
+    border-radius:.95rem; padding:.85rem .95rem; position:relative;
+    box-shadow:0 .35rem 1rem rgba(0,0,0,.07); min-height:120px; overflow:hidden;
+}
+.metric-tile .icon {
+    width:56px; height:56px; border-radius:1.05rem; display:flex; align-items:center; justify-content:center;
+    font-size:1.4rem; color:#fff; box-shadow:0 .35rem .95rem rgba(0,0,0,.28);
+}
+.metric-tile .data { flex:1; display:flex; flex-direction:column; }
+.metric-tile .label { font-size:.6rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#555; }
+.metric-tile .value { font-size:1.55rem; font-weight:600; line-height:1.1; }
+.metric-tile .sub { font-size:.55rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; color:#777; margin-top:auto; display:flex; gap:.35rem; flex-wrap:wrap; }
+.metric-tile .btn-xs { font-size:.55rem; padding:.2rem .5rem; line-height:1; }
+.metric-tile .accent { position:absolute; left:0; bottom:0; width:100%; height:4px; background:#000; }
+
+/* Panels */
+.panel-card { background:#fff; border:1px solid #e2e5e9; border-radius:1rem; box-shadow:0 .35rem 1rem rgba(0,0,0,.07); display:flex; flex-direction:column; }
+.panel-header {
+    padding:.75rem 1rem .55rem; font-size:.65rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+    border-bottom:1px solid #f0f2f5; background:linear-gradient(95deg,#fafbfc,#f3f5f8);
+}
+.panel-body { padding:1rem 1.15rem 1.15rem; font-size:.8rem; flex:1; }
+
+/* Signals */
+.signal-list { display:flex; flex-direction:column; gap:.55rem; }
+.signal-item { display:flex; justify-content:space-between; align-items:center; background:#fafbfc; border:1px solid #e1e4e8; border-radius:.6rem; padding:.5rem .65rem; font-size:.65rem; }
+.sig-label { font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:#555; }
+.sig-value { font-weight:600; }
+
+/* Action Cards */
+.action-card {
+    background:#fff; border:1px solid #e1e4e8; border-radius:.9rem; padding:1rem .95rem 1.1rem;
+    box-shadow:0 .35rem 1rem rgba(0,0,0,.06); position:relative; display:flex; flex-direction:column; gap:.35rem;
+    min-height:190px; transition:.25s;
+}
+.action-card:hover { transform:translateY(-4px); box-shadow:0 .55rem 1.25rem rgba(0,0,0,.12); }
+.ac-icon { font-size:1.6rem; }
+.ac-title { font-size:.8rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; margin:0; }
+.ac-text { flex:1; }
+
+/* Loader */
+.loader .dots { display:flex; gap:.4rem; }
+.loader .dots span {
+    width:10px; height:10px; background:#111; border-radius:50%; animation:dotPulse 1s infinite ease-in-out;
+}
+.loader .dots span:nth-child(2){ animation-delay:.15s; }
+.loader .dots span:nth-child(3){ animation-delay:.3s; }
+@@keyframes dotPulse { 0%,80%,100%{ transform:scale(.4); opacity:.4;} 40%{ transform:scale(1); opacity:1;} }
+
+/* Form / Buttons / Utilities */
+.btn-outline-light { border-color:#fff; color:#fff; }
+.btn-outline-light:hover { background:#fff; color:#000; }
+.btn-dark { background:#000; border:0; }
+.btn-dark:hover { background:#222; }
+.btn-outline-dark { border-color:#000; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.form-label { font-size:.6rem; letter-spacing:.07em; text-transform:uppercase; font-weight:600; }
+.form-control, .form-select { border:1px solid #d1d5db; font-size:.75rem; }
+.form-control:focus, .form-select:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+.modal-content { border-radius:.95rem; }
+.small { font-size:.7rem; }
+.empty-state { max-width:420px; margin:0 auto; }
+
+/* Responsive */
+@@media (max-width: 992px){
+    .metric-tile { min-height:110px; }
+    .action-card { min-height:175px; }
+}
+@@media (max-width: 576px){
+    .metric-tile { padding:.7rem; }
+    .metric-tile .value { font-size:1.35rem; }
+    .action-card { min-height:auto; }
+}
+</style>
 
 

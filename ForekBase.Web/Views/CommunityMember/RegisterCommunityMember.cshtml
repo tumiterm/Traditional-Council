@@ -1,30 +1,31 @@
 ﻿@using ForekBase.Domain.Entities.Enums
 @model ForekBase.Domain.Entities.ViewModels.Community.CommunityMemberViewModel
 
-@* Modern Community Member & Beneficiaries Registration *@
+@* Crucial Registration View – Enhanced UX, Accessibility, Validation, Draft Save *@
 <div class="registration-wrapper container-fluid py-5">
     <div class="row justify-content-center">
         <div class="col-12 col-xl-10">
             <div class="wizard card border-0 shadow-sm">
-                <div class="card-header bg-black text-white py-4">
-                    <h1 class="h5 mb-0 fw-semibold">Community Member & Beneficiaries Registration</h1>
-                    <p class="small text-white-50 mb-0">Please complete each step carefully before confirming.</p>
+                <div class="card-header bg-black text-white py-4 d-flex flex-column flex-lg-row align-items-lg-center gap-3">
+                    <div class="flex-grow-1">
+                        <h1 class="h5 mb-1 fw-semibold">Register Community Member & Beneficiaries</h1>
+                        <p class="small text-white-50 mb-0">Complete all steps. You can save a draft at any time.</p>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" id="saveDraftBtn" class="btn btn-outline-primary btn-sm">
+                            <i class="fa-solid fa-save me-1"></i> Save Draft
+                        </button>
+                        <button type="button" id="clearDraftBtn" class="btn btn-outline-danger btn-sm">
+                            <i class="fa-solid fa-trash me-1"></i> Clear Draft
+                        </button>
+                    </div>
                 </div>
 
                 <div class="progress-container px-4 pt-4">
                     <ol class="wizard-steps list-unstyled d-flex justify-content-between mb-4" role="list">
-                        <li class="wizard-step active" data-step="1">
-                            <span class="step-index">1</span>
-                            <span class="step-label">Dweller</span>
-                        </li>
-                        <li class="wizard-step" data-step="2">
-                            <span class="step-index">2</span>
-                            <span class="step-label">Beneficiaries</span>
-                        </li>
-                        <li class="wizard-step" data-step="3">
-                            <span class="step-index">3</span>
-                            <span class="step-label">Confirmation</span>
-                        </li>
+                        <li class="wizard-step active" data-step="1"><span class="step-index">1</span><span class="step-label">Dweller</span></li>
+                        <li class="wizard-step" data-step="2"><span class="step-index">2</span><span class="step-label">Beneficiaries</span></li>
+                        <li class="wizard-step" data-step="3"><span class="step-index">3</span><span class="step-label">Confirm</span></li>
                     </ol>
                     <div class="progress" style="height:4px;">
                         <div id="wizardProgressBar" class="progress-bar bg-dark" role="progressbar" style="width:33%;" aria-valuenow="33" aria-valuemin="0" aria-valuemax="100"></div>
@@ -33,219 +34,255 @@
 
                 <div class="card-body p-4">
                     <div id="formSteps">
-                        <!-- STEP 1: DWELLER -->
+                        <!-- STEP 1 -->
                         <section class="wizard-panel" data-step="1" aria-labelledby="dwellerLegend">
                             <form id="dwellerForm" asp-action="RegisterCommunityMember" method="post" novalidate>
+                                @Html.AntiForgeryToken()
                                 <fieldset>
-                                    <legend id="dwellerLegend" class="h6 fw-semibold mb-3 text-uppercase">Dweller Details</legend>
-                                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+                                    <legend id="dwellerLegend" class="h6 fw-semibold mb-3 text-uppercase">Dweller Core Details</legend>
+                                    <div id="globalValidation" class="text-danger small mb-3" aria-live="polite"></div>
 
-                                    <div class="row g-3">
-                                        <div class="col-md-6">
-                                            <label asp-for="VillageId" class="form-label">Village</label>
-                                            <select asp-for="VillageId" class="form-select" asp-items="@ViewBag.VillageId">
-                                                <option value="">Select Village</option>
-                                            </select>
-                                            <span asp-validation-for="VillageId" class="text-danger small"></span>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <label asp-for="WardId" class="form-label">Ward</label>
-                                            <select asp-for="WardId" class="form-select" asp-items="@ViewBag.WardId">
-                                                <option value="">Select Ward</option>
-                                            </select>
-                                            <span asp-validation-for="WardId" class="text-danger small"></span>
-                                        </div>
-
-                                        <div class="col-md-3">
-                                            <label asp-for="Title" class="form-label">Title</label>
-                                            <select asp-for="Title" class="form-select" asp-items="Html.GetEnumSelectList<eTitle>()">
-                                                <option value="">Title</option>
-                                            </select>
-                                            <span asp-validation-for="Title" class="text-danger small"></span>
-                                        </div>
-                                        <div class="col-md-3">
-                                            <label asp-for="FullName" class="form-label">Name</label>
-                                            <input asp-for="FullName" class="form-control" autocomplete="off" />
-                                            <span asp-validation-for="FullName" class="text-danger small"></span>
-                                        </div>
-                                        <div class="col-md-3">
-                                            <label asp-for="LastName" class="form-label">Surname</label>
-                                            <input asp-for="LastName" class="form-control" autocomplete="off" />
-                                            <span asp-validation-for="LastName" class="text-danger small"></span>
-                                        </div>
-                                        <div class="col-md-3">
-                                            <label asp-for="IDNumber" class="form-label">ID Number</label>
-                                            <input asp-for="IDNumber" id="IdNumber" type="text" class="form-control" inputmode="numeric" autocomplete="off" />
-                                            <span asp-validation-for="IDNumber" class="text-danger small"></span>
-                                        </div>
-
-                                        <div class="col-md-3">
-                                            <label asp-for="Gender" class="form-label">Gender</label>
-                                            <select asp-for="Gender" class="form-select" asp-items="Html.GetEnumSelectList<eGender>()">
-                                                <option value="">Gender</option>
-                                            </select>
-                                            <span asp-validation-for="Gender" class="text-danger small"></span>
-                                        </div>
-                                        <div class="col-md-3">
-                                            <label asp-for="DateOfBirth" class="form-label">Date of Birth</label>
-                                            <input asp-for="DateOfBirth" id="DateOfBirth" type="date" class="form-control" />
-                                            <span asp-validation-for="DateOfBirth" class="text-danger small"></span>
-                                        </div>
-                                        <div class="col-md-3">
-                                            <label asp-for="Race" class="form-label">Race</label>
-                                            <select asp-for="Race" class="form-select" asp-items="Html.GetEnumSelectList<eSouthAfricanRace>()">
-                                                <option value="">Race</option>
-                                            </select>
-                                            <span asp-validation-for="Race" class="text-danger small"></span>
-                                        </div>
-                                        <div class="col-md-3">
-                                            <label asp-for="YearOfOccupancy" class="form-label">Year of Dwellership</label>
-                                            <input asp-for="YearOfOccupancy" type="number" class="form-control" />
-                                            <span asp-validation-for="YearOfOccupancy" class="text-danger small"></span>
-                                        </div>
-
-                                        <div class="col-md-4">
-                                            <label asp-for="Email" class="form-label">Email</label>
-                                            <input asp-for="Email" type="email" class="form-control" autocomplete="off" />
-                                            <span asp-validation-for="Email" class="text-danger small"></span>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <label asp-for="PhoneNumber" class="form-label">Primary Cell</label>
-                                            <input asp-for="PhoneNumber" class="form-control" inputmode="numeric" autocomplete="off" />
-                                            <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <label class="form-label">Secondary Cell</label>
-                                            <input name="SecondaryCellphoneNumber" class="form-control" inputmode="numeric" autocomplete="off" />
+                                    <!-- Collapsible Groups -->
+                                    <div class="accordion mb-3" id="dwellerAccordion">
+                                        <!-- Identity -->
+                                        <div class="accordion-item">
+                                            <h2 class="accordion-header" id="headingIdentity">
+                                                <button class="accordion-button py-2 small" type="button" data-bs-toggle="collapse" data-bs-target="#collapseIdentity" aria-expanded="true">Identity & Demographics</button>
+                                            </h2>
+                                            <div id="collapseIdentity" class="accordion-collapse collapse show" data-bs-parent="#dwellerAccordion">
+                                                <div class="accordion-body">
+                                                    <div class="row g-3">
+                                                        <div class="col-md-6">
+                                                            <label asp-for="VillageId" class="form-label">Village</label>
+                                                            <select asp-for="VillageId" class="form-select" asp-items="@ViewBag.VillageId">
+                                                                <option value="">Select Village</option>
+                                                            </select>
+                                                            <span asp-validation-for="VillageId" class="text-danger small"></span>
+                                                        </div>
+                                                        <div class="col-md-6">
+                                                            <label asp-for="WardId" class="form-label">Ward</label>
+                                                            <select asp-for="WardId" class="form-select" asp-items="@ViewBag.WardId">
+                                                                <option value="">Select Ward</option>
+                                                            </select>
+                                                            <span asp-validation-for="WardId" class="text-danger small"></span>
+                                                        </div>
+                                                        <div class="col-md-3">
+                                                            <label asp-for="Title" class="form-label">Title</label>
+                                                            <select asp-for="Title" class="form-select" asp-items="Html.GetEnumSelectList<eTitle>()">
+                                                                <option value="">Title</option>
+                                                            </select>
+                                                            <span asp-validation-for="Title" class="text-danger small"></span>
+                                                        </div>
+                                                        <div class="col-md-3">
+                                                            <label asp-for="FullName" class="form-label">Name</label>
+                                                            <input asp-for="FullName" class="form-control" autocomplete="off" />
+                                                            <span asp-validation-for="FullName" class="text-danger small"></span>
+                                                        </div>
+                                                        <div class="col-md-3">
+                                                            <label asp-for="LastName" class="form-label">Surname</label>
+                                                            <input asp-for="LastName" class="form-control" autocomplete="off" />
+                                                            <span asp-validation-for="LastName" class="text-danger small"></span>
+                                                        </div>
+                                                        <div class="col-md-3">
+                                                            <label asp-for="IDNumber" class="form-label">ID Number</label>
+                                                            <input asp-for="IDNumber" id="IdNumber" type="text" class="form-control" inputmode="numeric" maxlength="13" autocomplete="off" />
+                                                            <span asp-validation-for="IDNumber" class="text-danger small"></span>
+                                                        </div>
+                                                        <div class="col-md-3">
+                                                            <label asp-for="Gender" class="form-label">Gender</label>
+                                                            <select asp-for="Gender" class="form-select" asp-items="Html.GetEnumSelectList<eGender>()">
+                                                                <option value="">Gender</option>
+                                                            </select>
+                                                            <span asp-validation-for="Gender" class="text-danger small"></span>
+                                                        </div>
+                                                        <div class="col-md-3">
+                                                            <label asp-for="DateOfBirth" class="form-label">Date of Birth</label>
+                                                            <input asp-for="DateOfBirth" id="DateOfBirth" type="date" class="form-control" />
+                                                            <span asp-validation-for="DateOfBirth" class="text-danger small"></span>
+                                                            <div class="form-text small" id="ageDisplay"></div>
+                                                        </div>
+                                                        <div class="col-md-3">
+                                                            <label asp-for="Race" class="form-label">Race</label>
+                                                            <select asp-for="Race" class="form-select" asp-items="Html.GetEnumSelectList<eSouthAfricanRace>()">
+                                                                <option value="">Race</option>
+                                                            </select>
+                                                            <span asp-validation-for="Race" class="text-danger small"></span>
+                                                        </div>
+                                                        <div class="col-md-3">
+                                                            <label asp-for="YearOfOccupancy" class="form-label">Year of Dwellership</label>
+                                                            <input asp-for="YearOfOccupancy" type="number" class="form-control" />
+                                                            <span asp-validation-for="YearOfOccupancy" class="text-danger small"></span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
 
-                                        <div class="col-md-4">
-                                            <label asp-for="Country" class="form-label">Country</label>
-                                            <input asp-for="Country" class="form-control" autocomplete="off" />
-                                            <span asp-validation-for="Country" class="text-danger small"></span>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <label asp-for="Province" class="form-label">Province</label>
-                                            <select asp-for="Province" class="form-select" asp-items="Html.GetEnumSelectList<eProvince>()">
-                                                <option value="">Province</option>
-                                            </select>
-                                            <span asp-validation-for="Province" class="text-danger small"></span>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <label asp-for="Occupation" class="form-label">Occupation</label>
-                                            <input asp-for="Occupation" class="form-control" autocomplete="off" />
-                                            <span asp-validation-for="Occupation" class="text-danger small"></span>
-                                        </div>
-
-                                        <div class="col-md-3">
-                                            <label asp-for="StreetLine" class="form-label">Street Line</label>
-                                            <input asp-for="StreetLine" class="form-control" autocomplete="off" />
-                                        </div>
-                                        <div class="col-md-3">
-                                            <label asp-for="Suburb" class="form-label">Suburb</label>
-                                            <input asp-for="Suburb" class="form-control" autocomplete="off" />
-                                        </div>
-                                        <div class="col-md-3">
-                                            <label asp-for="City" class="form-label">City</label>
-                                            <input asp-for="City" class="form-control" autocomplete="off" />
-                                        </div>
-                                        <div class="col-md-3">
-                                            <label asp-for="PostalCode" class="form-label">Postal Code</label>
-                                            <input asp-for="PostalCode" class="form-control" autocomplete="off" />
-                                        </div>
-
-                                        <div class="col-md-4">
-                                            <label asp-for="HighSchoolName" class="form-label">High School</label>
-                                            <input asp-for="HighSchoolName" class="form-control" autocomplete="off" />
-                                        </div>
-                                        <div class="col-md-4">
-                                            <label asp-for="HighestGradePassed" class="form-label">Highest Grade</label>
-                                            <select asp-for="HighestGradePassed" class="form-select" asp-items="Html.GetEnumSelectList<eGrade>()">
-                                                <option value="">Grade</option>
-                                            </select>
-                                            <span asp-validation-for="HighestGradePassed" class="text-danger small"></span>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <label asp-for="QualificationName" class="form-label">Highest Qualification</label>
-                                            <input asp-for="QualificationName" class="form-control" autocomplete="off" />
-                                        </div>
-
-                                        <div class="col-md-12">
-                                            <label asp-for="Status" class="form-label">Qualification Status</label>
-                                            <select asp-for="Status" class="form-select" asp-items="Html.GetEnumSelectList<eStatus>()">
-                                                <option value="">Status</option>
-                                            </select>
-                                            <span asp-validation-for="Status" class="text-danger small"></span>
+                                        <!-- Contact -->
+                                        <div class="accordion-item">
+                                            <h2 class="accordion-header" id="headingContact">
+                                                <button class="accordion-button collapsed py-2 small" type="button" data-bs-toggle="collapse" data-bs-target="#collapseContact">Contact & Location</button>
+                                            </h2>
+                                            <div id="collapseContact" class="accordion-collapse collapse" data-bs-parent="#dwellerAccordion">
+                                                <div class="accordion-body">
+                                                    <div class="row g-3">
+                                                        <div class="col-md-4">
+                                                            <label asp-for="Email" class="form-label">Email</label>
+                                                            <input asp-for="Email" type="email" class="form-control" autocomplete="off" />
+                                                            <span asp-validation-for="Email" class="text-danger small"></span>
+                                                        </div>
+                                                        <div class="col-md-4">
+                                                            <label asp-for="PhoneNumber" class="form-label">Primary Cell</label>
+                                                            <input asp-for="PhoneNumber" class="form-control" inputmode="numeric" autocomplete="off" />
+                                                            <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                                                        </div>
+                                                        <div class="col-md-4">
+                                                            <label class="form-label">Secondary Cell</label>
+                                                            <input name="SecondaryCellphoneNumber" class="form-control" inputmode="numeric" autocomplete="off" />
+                                                        </div>
+                                                        <div class="col-md-4">
+                                                            <label asp-for="Country" class="form-label">Country</label>
+                                                            <input asp-for="Country" class="form-control" />
+                                                        </div>
+                                                        <div class="col-md-4">
+                                                            <label asp-for="Province" class="form-label">Province</label>
+                                                            <select asp-for="Province" class="form-select" asp-items="Html.GetEnumSelectList<eProvince>()">
+                                                                <option value="">Province</option>
+                                                            </select>
+                                                        </div>
+                                                        <div class="col-md-4">
+                                                            <label asp-for="Occupation" class="form-label">Occupation</label>
+                                                            <input asp-for="Occupation" class="form-control" autocomplete="off" />
+                                                        </div>
+                                                        <div class="col-md-3">
+                                                            <label asp-for="StreetLine" class="form-label">Street Line</label>
+                                                            <input asp-for="StreetLine" class="form-control" />
+                                                        </div>
+                                                        <div class="col-md-3">
+                                                            <label asp-for="Suburb" class="form-label">Suburb</label>
+                                                            <input asp-for="Suburb" class="form-control" />
+                                                        </div>
+                                                        <div class="col-md-3">
+                                                            <label asp-for="City" class="form-label">City</label>
+                                                            <input asp-for="City" class="form-control" />
+                                                        </div>
+                                                        <div class="col-md-3">
+                                                            <label asp-for="PostalCode" class="form-label">Postal Code</label>
+                                                            <input asp-for="PostalCode" class="form-control" />
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
 
-                                        <div class="col-md-3 form-check form-switch">
-                                            <input asp-for="IsEmployed" class="form-check-input" type="checkbox" />
-                                            <label class="form-check-label" asp-for="IsEmployed">Employed</label>
+                                        <!-- Education -->
+                                        <div class="accordion-item">
+                                            <h2 class="accordion-header" id="headingEducation">
+                                                <button class="accordion-button collapsed py-2 small" type="button" data-bs-toggle="collapse" data-bs-target="#collapseEducation">Education & Qualification</button>
+                                            </h2>
+                                            <div id="collapseEducation" class="accordion-collapse collapse" data-bs-parent="#dwellerAccordion">
+                                                <div class="accordion-body">
+                                                    <div class="row g-3">
+                                                        <div class="col-md-4">
+                                                            <label asp-for="HighSchoolName" class="form-label">High School</label>
+                                                            <input asp-for="HighSchoolName" class="form-control" />
+                                                        </div>
+                                                        <div class="col-md-4">
+                                                            <label asp-for="HighestGradePassed" class="form-label">Highest Grade</label>
+                                                            <select asp-for="HighestGradePassed" class="form-select" asp-items="Html.GetEnumSelectList<eGrade>()">
+                                                                <option value="">Grade</option>
+                                                            </select>
+                                                        </div>
+                                                        <div class="col-md-4">
+                                                            <label asp-for="QualificationName" class="form-label">Qualification</label>
+                                                            <input asp-for="QualificationName" class="form-control" />
+                                                        </div>
+                                                        <div class="col-md-12">
+                                                            <label asp-for="Status" class="form-label">Qualification Status</label>
+                                                            <select asp-for="Status" class="form-select" asp-items="Html.GetEnumSelectList<eStatus>()">
+                                                                <option value="">Status</option>
+                                                            </select>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
-                                        <div class="col-md-3 form-check form-switch">
-                                            <input asp-for="IsDisabled" class="form-check-input" type="checkbox" />
-                                            <label class="form-check-label" asp-for="IsDisabled">Disabled</label>
-                                        </div>
-                                        <div class="col-md-3 form-check form-switch">
-                                            <input asp-for="IsForeigner" class="form-check-input" type="checkbox" />
-                                            <label class="form-check-label" asp-for="IsForeigner">Foreigner</label>
-                                        </div>
-                                        <div class="col-md-3 form-check form-switch">
-                                            <input asp-for="HasPostMatricQualification" class="form-check-input" type="checkbox" />
-                                            <label class="form-check-label" asp-for="HasPostMatricQualification">Post-Matric Qual.</label>
+
+                                        <!-- Flags -->
+                                        <div class="accordion-item">
+                                            <h2 class="accordion-header" id="headingFlags">
+                                                <button class="accordion-button collapsed py-2 small" type="button" data-bs-toggle="collapse" data-bs-target="#collapseFlags">Status Flags</button>
+                                            </h2>
+                                            <div id="collapseFlags" class="accordion-collapse collapse" data-bs-parent="#dwellerAccordion">
+                                                <div class="accordion-body">
+                                                    <div class="row g-3">
+                                                        <div class="col-md-3 form-check form-switch">
+                                                            <input asp-for="IsEmployed" class="form-check-input" type="checkbox" />
+                                                            <label class="form-check-label" asp-for="IsEmployed">Employed</label>
+                                                        </div>
+                                                        <div class="col-md-3 form-check form-switch">
+                                                            <input asp-for="IsDisabled" class="form-check-input" type="checkbox" />
+                                                            <label class="form-check-label" asp-for="IsDisabled">Disabled</label>
+                                                        </div>
+                                                        <div class="col-md-3 form-check form-switch">
+                                                            <input asp-for="IsForeigner" class="form-check-input" type="checkbox" />
+                                                            <label class="form-check-label" asp-for="IsForeigner">Foreigner</label>
+                                                        </div>
+                                                        <div class="col-md-3 form-check form-switch">
+                                                            <input asp-for="HasPostMatricQualification" class="form-check-input" type="checkbox" />
+                                                            <label class="form-check-label" asp-for="HasPostMatricQualification">Post-Matric Qual.</label>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
 
-                                    <div class="d-flex justify-content-end mt-4">
+                                    <div class="d-flex justify-content-end mt-3">
                                         <button type="button" class="btn btn-dark px-5" data-next>Next: Beneficiaries</button>
                                     </div>
                                 </fieldset>
                             </form>
                         </section>
 
-                        <!-- STEP 2: BENEFICIARIES -->
+                        <!-- STEP 2 -->
                         <section class="wizard-panel d-none" data-step="2" aria-labelledby="beneficiariesLegend">
                             <fieldset>
                                 <legend id="beneficiariesLegend" class="h6 fw-semibold mb-3 text-uppercase">Beneficiaries</legend>
-                                <p class="small text-muted">Add beneficiaries related to the dweller. You can remove or add more as needed.</p>
-
+                                <p class="small text-muted mb-2">Add each beneficiary. Remove if added mistakenly. (Max 10)</p>
                                 <div id="beneficiariesContainer" class="beneficiaries-stack"></div>
-
                                 <div class="mt-3 d-flex flex-wrap gap-2">
-                                    <button type="button" class="btn btn-outline-dark" id="addBeneficiaryBtn">
-                                        + Add Beneficiary
-                                    </button>
+                                    <button type="button" class="btn btn-outline-dark" id="addBeneficiaryBtn"><i class="fa-solid fa-user-plus me-1"></i>Add Beneficiary</button>
                                     <button type="button" class="btn btn-secondary" data-prev>Back</button>
                                     <button type="button" class="btn btn-dark ms-auto" data-next>Next: Confirmation</button>
                                 </div>
                             </fieldset>
                         </section>
 
-                        <!-- STEP 3: CONFIRMATION -->
+                        <!-- STEP 3 -->
                         <section class="wizard-panel d-none" data-step="3" aria-labelledby="confirmationLegend">
                             <fieldset>
                                 <legend id="confirmationLegend" class="h6 fw-semibold mb-3 text-uppercase">Confirmation</legend>
-                                <p class="small text-muted mb-3">Review all captured details before submission.</p>
+                                <p class="small text-muted mb-3">Review and submit. You can still go back to edit.</p>
 
                                 <div class="summary-block bg-light p-3 rounded-2 mb-4">
                                     <h6 class="fw-semibold border-bottom pb-2">Dweller Summary</h6>
                                     <div id="dwellerSummary" class="small"></div>
                                 </div>
-
                                 <div class="summary-block bg-light p-3 rounded-2">
                                     <h6 class="fw-semibold border-bottom pb-2">Beneficiaries Summary</h6>
                                     <div id="beneficiariesSummary" class="small"></div>
                                 </div>
-
                                 <div class="mt-4 d-flex flex-wrap gap-2">
                                     <button type="button" class="btn btn-secondary" data-prev>Back</button>
-                                    <button type="button" class="btn btn-dark ms-auto" id="confirmSubmitBtn">Confirm & Register</button>
+                                    <button type="button" class="btn btn-dark ms-auto" id="confirmSubmitBtn">
+                                        <i class="fa-solid fa-check me-1"></i> Confirm & Register
+                                    </button>
                                 </div>
                             </fieldset>
                         </section>
                     </div>
                 </div>
-
                 <div class="card-footer text-center small text-muted py-3">
                     &copy; @DateTime.UtcNow.Year Registration Portal
                 </div>
@@ -254,7 +291,7 @@
     </div>
 </div>
 
-@* Hidden Beneficiary Template processed by Razor then cloned *@
+<!-- Beneficiary Template -->
 <div id="beneficiaryTemplate" class="d-none">
     <div class="beneficiary-item card border-0 shadow-sm mb-3">
         <div class="card-body">
@@ -276,7 +313,7 @@
                 </div>
                 <div class="col-md-3">
                     <label class="form-label">ID Number</label>
-                    <input name="Beneficiaries[__index__].IDNumber" type="text" class="form-control" inputmode="numeric" autocomplete="off" />
+                    <input name="Beneficiaries[__index__].IDNumber" type="text" class="form-control" inputmode="numeric" maxlength="13" />
                 </div>
                 <div class="col-md-3">
                     <label class="form-label">Gender</label>
@@ -302,280 +339,305 @@
                 </div>
             </div>
             <div class="mt-3 d-flex justify-content-end">
-                <button type="button" class="btn btn-outline-danger btn-sm" data-remove>Remove</button>
+                <button type="button" class="btn btn-outline-danger btn-sm" data-remove>
+                    <i class="fa-solid fa-times me-1"></i> Remove
+                </button>
             </div>
         </div>
     </div>
 </div>
-    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-    <script>
-        (function () {
-            const panels = document.querySelectorAll('.wizard-panel');
-            const steps = document.querySelectorAll('.wizard-step');
-            let currentStep = 1;
-            let beneficiaryIndex = 0;
 
-            const updateStepUI = () => {
-                panels.forEach(p => p.classList.toggle('d-none', parseInt(p.dataset.step) !== currentStep));
-                steps.forEach(s => {
-                    const stepNum = parseInt(s.dataset.step);
-                    s.classList.toggle('active', stepNum === currentStep);
-                    s.classList.toggle('completed', stepNum < currentStep);
-                });
-                const progress = document.getElementById('wizardProgressBar');
-                progress.style.width = (currentStep / panels.length * 100) + '%';
-                progress.setAttribute('aria-valuenow', (currentStep / panels.length * 100));
-                if (currentStep === 3) buildConfirmation();
-            };
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+(function () {
+    const panels = document.querySelectorAll('.wizard-panel');
+    const steps = document.querySelectorAll('.wizard-step');
+    let currentStep = 1;
+    let beneficiaryIndex = 0;
+    const MAX_BENEFICIARIES = 10;
+    const draftKey = 'communityMemberDraft_v1';
 
-            document.querySelectorAll('[data-next]').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    if (currentStep < panels.length) {
-                        currentStep++;
-                        updateStepUI();
-                    }
-                });
-            });
+    const updateStepUI = () => {
+        panels.forEach(p => p.classList.toggle('d-none', parseInt(p.dataset.step) !== currentStep));
+        steps.forEach(s => {
+            const stepNum = parseInt(s.dataset.step);
+            s.classList.toggle('active', stepNum === currentStep);
+            s.classList.toggle('completed', stepNum < currentStep);
+        });
+        const progress = document.getElementById('wizardProgressBar');
+        progress.style.width = (currentStep / panels.length * 100) + '%';
+        progress.setAttribute('aria-valuenow', (currentStep / panels.length * 100));
+        if (currentStep === 3) buildConfirmation();
+    };
 
-            document.querySelectorAll('[data-prev]').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    if (currentStep > 1) {
-                        currentStep--;
-                        updateStepUI();
-                    }
-                });
-            });
-
-            // Beneficiaries
-            const container = document.getElementById('beneficiariesContainer');
-            const template = document.getElementById('beneficiaryTemplate').innerHTML.trim();
-
-            function addBeneficiary() {
-                const html = template.replace(/__index__/g, beneficiaryIndex);
-                const tempDiv = document.createElement('div');
-                tempDiv.innerHTML = html;
-                const item = tempDiv.firstElementChild;
-                item.querySelector('.beneficiary-number').textContent = beneficiaryIndex + 1;
-                item.querySelector('[data-remove]').addEventListener('click', () => {
-                    item.remove();
-                    renumberBeneficiaries();
-                });
-                container.appendChild(item);
-                beneficiaryIndex++;
+    document.querySelectorAll('[data-next]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (currentStep === 1 && !validateStep1()) return;
+            if (currentStep < panels.length) {
+                currentStep++;
+                updateStepUI();
             }
+        });
+    });
 
-            function renumberBeneficiaries() {
-                const items = container.querySelectorAll('.beneficiary-item');
+    document.querySelectorAll('[data-prev]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (currentStep > 1) {
+                currentStep--;
+                updateStepUI();
+            }
+        });
+    });
+
+    // Beneficiaries
+    const container = document.getElementById('beneficiariesContainer');
+    const template = document.getElementById('beneficiaryTemplate').innerHTML.trim();
+    function addBeneficiary() {
+        if (beneficiaryIndex >= MAX_BENEFICIARIES) return;
+        const html = template.replace(/__index__/g, beneficiaryIndex);
+        const tempDiv = document.createElement('div');
+        tempDiv.innerHTML = html;
+        const item = tempDiv.firstElementChild;
+        item.querySelector('.beneficiary-number').textContent = beneficiaryIndex + 1;
+        item.querySelector('[data-remove]').addEventListener('click', () => {
+            item.remove();
+            renumberBeneficiaries();
+        });
+        container.appendChild(item);
+        beneficiaryIndex++;
+    }
+    function renumberBeneficiaries() {
+        const items = container.querySelectorAll('.beneficiary-item');
+        beneficiaryIndex = 0;
+        items.forEach((item, i) => {
+            beneficiaryIndex = i + 1;
+            item.querySelector('.beneficiary-number').textContent = i + 1;
+            item.querySelectorAll('input, select').forEach(field => {
+                field.name = field.name.replace(/Beneficiaries\[\d+\]/, 'Beneficiaries[' + i + ']');
+            });
+        });
+    }
+    document.getElementById('addBeneficiaryBtn').addEventListener('click', addBeneficiary);
+    addBeneficiary(); // Initial
+
+    // Age display
+    function updateAge() {
+        const dob = document.getElementById('DateOfBirth').value;
+        const ageEl = document.getElementById('ageDisplay');
+        if (!dob) { ageEl.textContent = ''; return; }
+        const birth = new Date(dob);
+        if (isNaN(birth)) { ageEl.textContent = ''; return; }
+        const today = new Date();
+        let age = today.getFullYear() - birth.getFullYear();
+        const m = today.getMonth() - birth.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+        ageEl.textContent = `Age: ${age} year(s)`;
+    }
+    document.getElementById('DateOfBirth').addEventListener('change', updateAge);
+
+    // ID -> DOB
+    document.getElementById('IdNumber').addEventListener('input', function () {
+        const id = this.value.replace(/\D/g, '');
+        if (id.length >= 6) {
+            const yy = parseInt(id.substring(0, 2), 10);
+            const mm = parseInt(id.substring(2, 4), 10) - 1;
+            const dd = parseInt(id.substring(4, 6), 10);
+            const currentYear = new Date().getFullYear() % 100;
+            const century = yy <= currentYear ? 2000 : 1900;
+            const dateObj = new Date(century + yy, mm, dd);
+            if (!isNaN(dateObj)) {
+                const formatted = dateObj.toISOString().split('T')[0];
+                document.getElementById('DateOfBirth').value = formatted;
+                updateAge();
+            }
+        }
+    });
+
+    // Confirmation
+    function buildConfirmation() {
+        const dwellerForm = $('#dwellerForm').serializeArray();
+        const dwellerSummary = dwellerForm
+            .filter(f => f.value)
+            .map(f => `<div><strong>${escapeHtml(f.name)}:</strong> ${escapeHtml(f.value)}</div>`)
+            .join('');
+        $('#dwellerSummary').html(dwellerSummary || '<em>No data</em>');
+
+        let beneficiariesSummary = '';
+        $('#beneficiariesContainer .beneficiary-item').each(function (i) {
+            const fields = $(this).find('input, select').serializeArray();
+            beneficiariesSummary += `<div class="pb-2 mt-2 border-bottom"><strong>Beneficiary ${i + 1}</strong></div>`;
+            beneficiariesSummary += fields
+                .filter(f => f.value)
+                .map(f => {
+                    const label = f.name.split('.').slice(-1)[0];
+                    return `<div><strong>${escapeHtml(label)}:</strong> ${escapeHtml(f.value)}</div>`;
+                }).join('');
+        });
+        $('#beneficiariesSummary').html(beneficiariesSummary || '<em>No beneficiaries added.</em>');
+    }
+
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    // Validation (basic client-side)
+    function validateStep1() {
+        const requiredSelectors = [
+            '[name="VillageId"]',
+            '[name="WardId"]',
+            '[name="Title"]',
+            '[name="FullName"]',
+            '[name="LastName"]',
+            '[name="IDNumber"]',
+            '[name="Gender"]',
+            '[name="DateOfBirth"]',
+            '[name="Race"]'
+        ];
+        const invalid = [];
+        requiredSelectors.forEach(sel => {
+            const el = document.querySelector(sel);
+            if (el && !el.value) invalid.push(el);
+        });
+        const summary = document.getElementById('globalValidation');
+        if (invalid.length) {
+            summary.textContent = 'Please complete required fields before proceeding.';
+            invalid[0].focus();
+            invalid.forEach(el => el.classList.add('is-invalid'));
+            return false;
+        }
+        summary.textContent = '';
+        document.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+        return true;
+    }
+
+    // Draft Save / Restore
+    function collectData() {
+        const form = $('#dwellerForm').serializeArray();
+        const beneficiaries = [];
+        $('#beneficiariesContainer .beneficiary-item').each(function () {
+            const entry = {};
+            $(this).find('input, select').each(function () {
+                entry[$(this).attr('name')] = $(this).val();
+            });
+            beneficiaries.push(entry);
+        });
+        return { dweller: form, beneficiaries };
+    }
+    function saveDraft() {
+        try {
+            localStorage.setItem(draftKey, JSON.stringify(collectData()));
+        } catch { }
+    }
+    function restoreDraft() {
+        const raw = localStorage.getItem(draftKey);
+        if (!raw) return;
+        try {
+            const obj = JSON.parse(raw);
+            if (obj.dweller) {
+                obj.dweller.forEach(f => {
+                    const el = document.querySelector(`[name="${CSS.escape(f.name)}"]`);
+                    if (el) el.value = f.value;
+                });
+            }
+            if (obj.beneficiaries && obj.beneficiaries.length) {
+                container.innerHTML = '';
                 beneficiaryIndex = 0;
-                items.forEach((item, i) => {
-                    beneficiaryIndex = i + 1;
-                    item.querySelector('.beneficiary-number').textContent = i + 1;
-                    // Rename fields
-                    item.querySelectorAll('input, select').forEach(field => {
-                        field.name = field.name.replace(/Beneficiaries\[\d+\]/, 'Beneficiaries[' + i + ']');
+                obj.beneficiaries.forEach(b => {
+                    addBeneficiary();
+                    const added = container.lastElementChild;
+                    Object.keys(b).forEach(k => {
+                        const field = added.querySelector(`[name="${CSS.escape(k)}"]`);
+                        if (field) field.value = b[k];
                     });
                 });
+                renumberBeneficiaries();
             }
+            updateAge();
+        } catch { }
+    }
+    document.getElementById('saveDraftBtn').addEventListener('click', () => {
+        saveDraft();
+        alert('Draft saved locally.');
+    });
+    document.getElementById('clearDraftBtn').addEventListener('click', () => {
+        localStorage.removeItem(draftKey);
+        alert('Draft cleared.');
+    });
+    restoreDraft();
 
-            document.getElementById('addBeneficiaryBtn').addEventListener('click', addBeneficiary);
-
-            // Initial beneficiary
-            addBeneficiary();
-
-            // Confirmation builder
-            function buildConfirmation() {
-                const dwellerForm = $('#dwellerForm').serializeArray();
-                const dwellerSummary = dwellerForm
-                    .filter(f => f.value)
-                    .map(f => `<div><strong>${escapeHtml(f.name)}:</strong> ${escapeHtml(f.value)}</div>`)
-                    .join('');
-                $('#dwellerSummary').html(dwellerSummary || '<em>No data</em>');
-
-                let beneficiariesSummary = '';
-                $('#beneficiariesContainer .beneficiary-item').each(function (i) {
-                    const fields = $(this).find('input, select').serializeArray();
-                    beneficiariesSummary += `<div class="pb-2 mt-2 border-bottom"><strong>Beneficiary ${i + 1}</strong></div>`;
-                    beneficiariesSummary += fields
-                        .filter(f => f.value)
-                        .map(f => {
-                            const label = f.name.split('.').slice(-1)[0];
-                            return `<div><strong>${escapeHtml(label)}:</strong> ${escapeHtml(f.value)}</div>`;
-                        }).join('');
-                });
-                $('#beneficiariesSummary').html(beneficiariesSummary || '<em>No beneficiaries added.</em>');
-            }
-
-            // Safe escape
-            function escapeHtml(str) {
-                return str
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;')
-                    .replace(/'/g, '&#39;');
-            }
-
-            // Auto DOB from ID Number (South African pattern assumption YYMMDD...)
-            document.getElementById('IdNumber').addEventListener('input', function () {
-                const id = this.value;
-                if (id.length >= 6) {
-                    const yy = parseInt(id.substring(0, 2));
-                    const mm = parseInt(id.substring(2, 4)) - 1;
-                    const dd = parseInt(id.substring(4, 6));
-                    const currentYear = new Date().getFullYear() % 100;
-                    const century = yy <= currentYear ? 2000 : 1900;
-                    const dateObj = new Date(century + yy, mm, dd);
-                    if (!isNaN(dateObj)) {
-                        const formatted = dateObj.toISOString().split('T')[0];
-                        document.getElementById('DateOfBirth').value = formatted;
-                    }
-                }
+    // Submit combined
+    document.getElementById('confirmSubmitBtn').addEventListener('click', function () {
+        const dwellerForm = $('#dwellerForm');
+        const form = $('<form>', {
+            method: 'post',
+            action: dwellerForm.attr('action')
+        });
+        form.append(dwellerForm.find('input[name="__RequestVerificationToken"]').clone());
+        dwellerForm.find(':input[name]').each(function () {
+            form.append($(this).clone());
+        });
+        $('#beneficiariesContainer .beneficiary-item').each(function () {
+            $(this).find(':input[name]').each(function () {
+                form.append($(this).clone());
             });
+        });
+        $('body').append(form);
+        form.submit();
+    });
 
-            // Submit combined form
-            document.getElementById('confirmSubmitBtn').addEventListener('click', function () {
-                const dwellerForm = $('#dwellerForm');
-                const form = $('<form>', {
-                    method: 'post',
-                    action: dwellerForm.attr('action')
-                });
-                // Dweller fields
-                dwellerForm.find(':input[name]').each(function () {
-                    form.append($(this).clone());
-                });
-                // Beneficiary fields
-                $('#beneficiariesContainer .beneficiary-item').each(function () {
-                    $(this).find(':input[name]').each(function () {
-                        form.append($(this).clone());
-                    });
-                });
-                $('body').append(form);
-                form.submit();
-            });
-
-            updateStepUI();
-        })();
-    </script>
-
+    updateStepUI();
+})();
+</script>
 
 <style>
-    .registration-wrapper {
-        background: #f8f8f8;
-        min-height: 100vh;
+.registration-wrapper { background:#f8f8f8; min-height:100vh; }
+.wizard-steps .wizard-step { display:flex; flex-direction:column; align-items:center; font-size:.7rem; position:relative; color:#999; transition:.3s; }
+.wizard-step .step-index { width:34px; height:34px; border-radius:50%; background:#e7e7e7; display:flex; align-items:center; justify-content:center; font-weight:600; margin-bottom:.35rem; transition:.3s; font-size:.8rem; }
+.wizard-step.active .step-index { background:#000; color:#fff; transform:scale(1.05); }
+.wizard-step.completed .step-index { background:#222; color:#fff; opacity:.85; }
+.wizard-step.active, .wizard-step.completed { color:#000; }
+.wizard-step:not(:last-child)::after { content:''; position:absolute; top:17px; right:-50%; width:100%; height:2px; background:#e0e0e0; z-index:-1; }
+.wizard-step.completed:not(:last-child)::after { background:#000; }
+.accordion-button { font-size:.65rem; letter-spacing:.12em; font-weight:600; text-transform:uppercase; }
+.form-label { font-size:.7rem; text-transform:uppercase; letter-spacing:.08em; font-weight:600; color:#222; }
+.form-control, .form-select { font-size:.8rem; }
+.form-control:focus, .form-select:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+.is-invalid { border-color:#c53030 !important; }
+.beneficiary-item { background:#fff; border:1px solid #eee; border-radius:.5rem; }
+.summary-block { border:1px solid #e0e0e0; }
+.btn-dark { background:#000; border:0; }
+.btn-dark:hover { background:#222; }
+.btn-outline-dark { border-color:#000; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.form-check-input:checked { background-color:#000; border-color:#000; }
+@@media (max-width: 768px) {
+    .wizard-steps { flex-direction:column; gap:.75rem; }
+    .wizard-step:not(:last-child)::after { display:none; }
+    .progress { display:none; }
+}
+
+    .registration-wrapper .form-control,
+    .registration-wrapper .form-select,
+    .registration-wrapper .input-group.input-group-outline .form-control {
+        border: 1px solid #d1d5db !important;
+        background-color: #fff;
+        box-shadow: none;
     }
-    .wizard-steps .wizard-step {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        font-size: .75rem;
-        position: relative;
-        color: #999;
-        transition: color .3s;
-    }
-    .wizard-step .step-index {
-        width: 34px;
-        height: 34px;
-        border-radius: 50%;
-        background: #e7e7e7;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 600;
-        margin-bottom: .35rem;
-        transition: all .3s;
-        font-size: .85rem;
-    }
-    .wizard-step.active .step-index {
-        background: #000;
-        color: #fff;
-        transform: scale(1.05);
-    }
-    .wizard-step.completed .step-index {
-        background: #222;
-        color: #fff;
-        opacity: .85;
-    }
-    .wizard-step.active,
-    .wizard-step.completed {
-        color: #000;
-    }
-    .wizard-panel fieldset {
-        border: 0;
-        padding: 0;
-        margin: 0;
-    }
-    .beneficiary-item {
-        background: #fff;
-        border: 1px solid #eee;
-        border-radius: .5rem;
-    }
-    .beneficiary-item h6 {
-        font-size: .9rem;
-        letter-spacing: .5px;
-        text-transform: uppercase;
-    }
-    .summary-block {
-        border: 1px solid #e0e0e0;
-    }
-    .form-label {
-        font-size: .75rem;
-        text-transform: uppercase;
-        letter-spacing: .5px;
-        font-weight: 600;
-        color: #222;
-    }
-    .form-control,
-    .form-select {
-        background: #fff;
-        border: 1px solid #dcdcdc;
-        font-size: .85rem;
-    }
-    .form-control:focus,
-    .form-select:focus {
-        border-color: #000;
-        box-shadow: 0 0 0 .15rem rgba(0,0,0,.15);
-    }
-    .btn-dark {
-        background: #000;
-        border: 0;
-    }
-    .btn-dark:hover {
-        background: #222;
-    }
-    .btn-outline-dark {
-        border-color: #000;
-        color: #000;
-    }
-    .btn-outline-dark:hover {
-        background: #000;
-        color: #fff;
-    }
-    .form-check-input:checked {
-        background-color: #000;
-        border-color: #000;
-    }
-    .wizard-step:not(:last-child)::after {
-        content: '';
-        position: absolute;
-        top: 17px;
-        right: -50%;
-        width: 100%;
-        height: 2px;
-        background: #e0e0e0;
-        z-index: -1;
-    }
-    .wizard-step.completed:not(:last-child)::after {
-        background: #000;
-    }
-    @@media (max-width: 768px) {
-        .wizard-steps {
-            flex-direction: column;
-            gap: .75rem;
+
+        .registration-wrapper .form-control:focus,
+        .registration-wrapper .form-select:focus {
+            border-color: #000 !important;
+            box-shadow: 0 0 0 .15rem rgba(0,0,0,.12);
         }
-        .wizard-step:not(:last-child)::after {
-            display: none;
-        }
-        .progress { display: none; }
-    }
+
+    .registration-wrapper .input-group.input-group-outline:before,
+    .registration-wrapper .input-group.input-group-outline:after {
+        display: none !important;
 </style>
 

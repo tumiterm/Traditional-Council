@@ -46,6 +46,15 @@ namespace ForekBase.Application.Service.Authentication
         private const string PendingLicenseMessage = "Account created under unlicensed tenant. Inactive until a valid license is assigned.";
         #endregion
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="UserAccountService"/> class.
+        /// </summary>
+        /// <param name="context">The unit of work context used for database operations. Cannot be null.</param>
+        /// <param name="logger">The logger instance for logging operations. Cannot be null.</param>
+        /// <param name="mapper">The mapper used for object-to-object mapping. Cannot be null.</param>
+        /// <param name="productKeyService">The service for handling product key operations. Cannot be null.</param>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="context"/>, <paramref name="logger"/>, <paramref name="mapper"/>, or <paramref
+        /// name="productKeyService"/> is null.</exception>
         public UserAccountService(IUnitOfWork context, ILogger<UserAccountService> logger, IMapper mapper, IProductKeyService productKeyService)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));

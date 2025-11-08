@@ -1,112 +1,511 @@
 ﻿@using ForekBase.Domain.Entities.Enums
+@using ForekBase.Application.Common.Utility
 @model ForekBase.Domain.Entities.ViewModels.AddListLevyViewModel
-@using ForekBase.Application.Common.Utility;
 
-<div class="container-fluid py-2">
-    <div class="row">
-        <div class="col-12">
-            <div class="card my-4">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">Manage Village Levies</h6>
-                    </div>
-                </div>
-                <div class="card-body px-0 pb-2 m-2">
-                    <form role="form" asp-action="AddLevy">
-                        <div class="row">
-                            <div class="col-md-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label"></label>
-                                    <select asp-for="Levy.Name" required class="form-control Type" asp-items="Html.GetEnumSelectList<eLevy>()">
-                                        <option selected="selected" value="">Select Levy Type</option>
-                                    </select>
-                                </div>
-                            </div>
+@{
+    ViewData["Title"] = "Manage Village Levies";
+    var levies = Model?.Levies ?? Enumerable.Empty<ForekBase.Domain.Entities.ViewModels.LevyViewModel>();
+}
 
-                            <div class="col-md-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label">Amount</label>
-                                    <input asp-for="Levy.Amount" type="number" required autocomplete="off" class="form-control">
-                                </div>
-                            </div>
-
-                            <div class="col-md-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label"></label>
-                                    <select asp-for="Levy.Frequency" required class="form-control Type" asp-items="Html.GetEnumSelectList<eFrequency>()">
-                                        <option selected="selected" value="">Select Frequency</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div class="col-md-3">
-                                <div class="form-check form-switch mb-3">
-                                    <input class="form-check-input" type="checkbox" asp-for="Levy.IsRecurring" />
-                                    <label class="form-check-label">Is Recurring?</label>
-                                </div>
-                            </div>
-                        </div>
-                        <div>
-                            <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Save</button>
-                            <button type="button" class="btn bg-gradient-danger"><i class="fa fa-window-close"></i> Exit</button>
-
-                        </div>
-                    </form>
-                </div>
-                <hr class="fw-bold" style="background-color:darkred"/>
-
-                <div class="card-body px-0 pb-2">
-                    <div class="table-responsive p-0">
-                        <table class="table align-items-center mb-0" id="datatablesSimple">
-                            <thead>
-                                <tr>
-                                    <th class="text-uppercase text-danger text-xxs font-weight-bolder opacity-7">Levy Type</th>
-                                    <th class="text-uppercase text-danger text-xxs font-weight-bolder opacity-7 ps-2">Amount</th>
-                                    <th class="text-center text-uppercase text-danger text-xxs font-weight-bolder opacity-7">Frequency</th>
-                                    <th class="text-center text-uppercase text-danger text-xxs font-weight-bolder opacity-7">Is Recurring?</th>
-                                    <th class="text-secondary opacity-7"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var item in Model.Levies)
-                                {
-                                    <tr>
-                                        <td>
-                                            <div class="d-flex px-2 py-1">
-                                                <div class="d-flex flex-column justify-content-center">
-                                                    <h6 class="mb-0 text-sm">@ValidationHelper.GetEnumDisplayName(item.Name)</h6>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <p class="text-xs font-weight-bold mb-0">R @item.Amount</p>
-                                        </td>
-                                        <td class="align-middle text-center text-sm">
-                                            <span class="badge badge-sm bg-gradient-success">@ValidationHelper.GetEnumDisplayName(@item.Frequency)</span>
-                                        </td>
-                                        <td class="align-middle text-center">
-                                            @if (item.IsRecurring)
-                                            {
-                                                <i class="fas fa-check-circle text-success"></i>
-                                            }
-                                            else
-                                            {
-                                                <i class="fas fa-times-circle text-danger"></i>
-                                            }
-                                        </td>
-                                        <td class="align-middle">
-                                            <a asp-action="VillageInformation" asp-route-id="@item.Id" class="text-dark font-weight-bold text-xs" data-toggle="tooltip" data-original-title="Edit user">
-                                                <i class="fa fa-ellipsis-h fw-bold"></i>
-                                            </a>
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
+<section class="levy-wrapper container-fluid py-4">
+    <!-- Hero -->
+    <div class="card border-0 shadow-sm levy-hero mb-4">
+        <div class="hero-overlay"></div>
+        <div class="card-body p-4 d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h5 fw-semibold text-white mb-2">
+                    <i class="fa-solid fa-coins me-2"></i> Village Levy Management
+                </h1>
+                <p class="small text-white-50 mb-0">
+                    Register a levy, link optional community payer, define frequency & recurrence. Filter and export existing records below.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" id="saveDraftBtn" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-save me-1"></i> Save Draft
+                </button>
+                <button type="button" id="clearDraftBtn" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-trash me-1"></i> Clear Draft
+                </button>
             </div>
         </div>
     </div>
-</div>
+
+    <!-- Levy Form -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <form id="levyForm" asp-action="AddLevy" method="post" class="needs-validation" novalidate>
+                @Html.AntiForgeryToken()
+
+                <div id="formProgress" class="progress mb-4" style="height:6px;">
+                    <div class="progress-bar bg-dark" role="progressbar" style="width:0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label asp-for="Levy.Name" class="form-label small fw-semibold text-uppercase">Levy Type</label>
+                        <select asp-for="Levy.Name"
+                                class="form-select form-select-sm"
+                                required
+                                asp-items="Html.GetEnumSelectList<eLevy>()">
+                            <option value="">Select Levy Type</option>
+                        </select>
+                        <div class="invalid-feedback">Levy type required</div>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label asp-for="Levy.Amount" class="form-label small fw-semibold text-uppercase">Amount (ZAR)</label>
+                        <input asp-for="Levy.Amount"
+                               class="form-control form-control-sm"
+                               inputmode="decimal"
+                               autocomplete="off"
+                               required />
+                        <div class="invalid-feedback">Amount required</div>
+                        <div id="amountPreview" class="form-text tiny text-muted"></div>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label asp-for="Levy.Frequency" class="form-label small fw-semibold text-uppercase">Frequency</label>
+                        <select asp-for="Levy.Frequency"
+                                class="form-select form-select-sm"
+                                required
+                                asp-items="Html.GetEnumSelectList<eFrequency>()">
+                            <option value="">Select Frequency</option>
+                        </select>
+                        <div class="invalid-feedback">Frequency required</div>
+                    </div>
+
+                    <div class="col-md-3">
+                        <div class="form-check form-switch mt-4">
+                            <input asp-for="Levy.IsRecurring" class="form-check-input" type="checkbox" />
+                            <label class="form-check-label small" asp-for="Levy.IsRecurring">Recurring</label>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-uppercase">Community Member (Optional)</label>
+                        <select name="Levy.CommunityMemberId"
+                                class="form-select form-select-sm"
+                                asp-items="ViewBag.CommunityMemberId">
+                            <option value="">Unlinked / General</option>
+                        </select>
+                        <div class="form-text tiny text-muted">If provided, ties levy to a specific member.</div>
+                    </div>
+
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold text-uppercase">Notes / Description (Optional)</label>
+                        <textarea name="Levy.Description"
+                                  rows="2"
+                                  maxlength="500"
+                                  class="form-control form-control-sm"
+                                  placeholder="Add levy context, conditions, exemptions..."></textarea>
+                        <div class="d-flex justify-content-between">
+                            <small class="text-muted tiny">Max 500 chars</small>
+                            <small id="descCount" class="text-muted tiny">0 / 500</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <div id="liveSummary" class="summary-panel border rounded small p-3">
+                        <em class="text-muted">Live summary appears here.</em>
+                    </div>
+                </div>
+
+                <div class="mt-4 d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-dark px-4">
+                        <i class="fa-solid fa-floppy-disk me-1"></i> Save Levy
+                    </button>
+                    <button type="reset" class="btn btn-outline-dark px-4" id="resetBtn">
+                        <i class="fa-solid fa-rotate-left me-1"></i> Reset
+                    </button>
+                    <a asp-action="ProjectInitiation" class="btn btn-outline-secondary px-4 ms-auto">
+                        <i class="fa-solid fa-arrow-left me-1"></i> Back
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Existing Levies -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-0 pb-0 pt-3 px-3">
+            <h2 class="h6 fw-bold text-uppercase mb-0">
+                <i class="fa-solid fa-table me-1"></i> Registered Levies
+            </h2>
+        </div>
+        <div class="card-body pt-2 pb-3 px-3">
+            <!-- Filters -->
+            <div class="row g-3 mb-3">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold text-uppercase">Search</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-dark text-white border-0">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </span>
+                        <input id="searchInput" class="form-control form-control-sm" placeholder="Type / Frequency / Member / Notes" autocomplete="off" />
+                    </div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Type</label>
+                    <select id="typeFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var t in levies.Select(x => x.Name).Distinct())
+                        {
+                            <option value="@t.ToString().ToLowerInvariant()">@ValidationHelper.GetEnumDisplayName(t)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Frequency</label>
+                    <select id="freqFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var f in levies.Select(x => x.Frequency).Distinct())
+                        {
+                            <option value="@f.ToString().ToLowerInvariant()">@ValidationHelper.GetEnumDisplayName(f)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Recurring</label>
+                    <select id="recFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        <option value="true">Recurring</option>
+                        <option value="false">Once-Off</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-2 d-flex align-items-end">
+                    <div class="d-flex flex-wrap w-100 gap-2">
+                        <button id="exportCsvBtn" type="button" class="btn btn-outline-dark btn-sm flex-grow-1">
+                            <i class="fa-solid fa-file-csv me-1"></i> CSV
+                        </button>
+                        <button id="exportJsonBtn" type="button" class="btn btn-outline-dark btn-sm flex-grow-1">
+                            <i class="fa-solid fa-code me-1"></i> JSON
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div id="filterMeta" class="small text-muted mb-2" aria-live="polite"></div>
+
+            <div class="table-responsive shadow-sm rounded">
+                <table class="table table-hover align-middle mb-0 levy-table">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Levy</th>
+                            <th>Amount</th>
+                            <th>Frequency</th>
+                            <th>Recurring</th>
+                            <th>Member</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="levyBody">
+                        @if(!levies.Any())
+                        {
+                            <tr>
+                                <td colspan="6" class="text-center py-4">
+                                    <div class="empty-state">
+                                        <p class="fw-semibold mb-1">No levies recorded.</p>
+                                        <p class="small text-muted mb-0">Add a levy above to populate this list.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach(var l in levies)
+                            {
+                                var typeStr = ValidationHelper.GetEnumDisplayName(l.Name);
+                                var freqStr = ValidationHelper.GetEnumDisplayName(l.Frequency);
+                                var amount = l.Amount;
+                                var memberName = "Person";
+                                <tr class="levy-row"
+                                    data-type="@l.Name.ToString().ToLowerInvariant()"
+                                    data-freq="@l.Frequency.ToString().ToLowerInvariant()"
+                                    data-rec="@l.IsRecurring.ToString().ToLowerInvariant()"
+                                    data-member="@memberName.ToLowerInvariant()"
+                                    data-amount="@amount">
+                                    <td>
+                                        <div class="d-flex flex-column">
+                                            <span class="fw-semibold">@typeStr</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-dark-subtle text-dark fw-semibold px-2 py-1 small">
+                                            R @amount.ToString("N2")
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-primary-subtle text-primary fw-semibold px-2 py-1 small">@freqStr</span>
+                                    </td>
+                                    <td>
+                                        <span class="status-chip @(l.IsRecurring ? "status-rec" : "status-once")">
+                                            @(l.IsRecurring ? "Recurring" : "Once-Off")
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="small">@memberName</span>
+                                    </td>
+                                    <td class="text-end">
+                                        <a asp-action="VillageInformation" asp-route-id="@l.Id" class="btn btn-outline-dark btn-sm">
+                                            <i class="fa-solid fa-pen-to-square me-1"></i> Edit
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <footer class="text-center small text-muted py-3">&copy; @DateTime.UtcNow.Year Village Levy Registry</footer>
+</section>
+
+<script>
+(function(){
+    // --- Elements ---
+    const form = document.getElementById('levyForm');
+    const progressBar = document.querySelector('#formProgress .progress-bar');
+    const amountField = document.getElementById('@Html.IdFor(m=>m.Levy.Amount)');
+    const amountPreview = document.getElementById('amountPreview');
+    const descField = document.querySelector('textarea[name="Levy.Description"]');
+    const descCount = document.getElementById('descCount');
+    const summaryPanel = document.getElementById('liveSummary');
+    const draftKey = 'levyDraft_v1';
+
+    const searchInput = document.getElementById('searchInput');
+    const typeFilter = document.getElementById('typeFilter');
+    const freqFilter = document.getElementById('freqFilter');
+    const recFilter = document.getElementById('recFilter');
+    const exportCsvBtn = document.getElementById('exportCsvBtn');
+    const exportJsonBtn = document.getElementById('exportJsonBtn');
+    const filterMeta = document.getElementById('filterMeta');
+    const rows = Array.from(document.querySelectorAll('.levy-row'));
+
+    const requiredSelectors = [
+        '[name="Levy.Name"]',
+        '[name="Levy.Amount"]',
+        '[name="Levy.Frequency"]'
+    ];
+
+    // --- Progress ---
+    function updateProgress(){
+        let filled=0;
+        requiredSelectors.forEach(sel=>{
+            const el=form.querySelector(sel);
+            if(el && el.value.trim()) filled++;
+        });
+        const pct=Math.round((filled/requiredSelectors.length)*100);
+        progressBar.style.width=pct+'%';
+        progressBar.setAttribute('aria-valuenow',pct);
+    }
+
+    // --- Currency Preview ---
+    function formatZAR(val){
+        const num=Number(val.replace(/[^0-9.]/g,''));
+        if(isNaN(num)) return '';
+        return new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(num);
+    }
+    function updateAmountPreview(){
+        if(!amountField) return;
+        const v=amountField.value.trim();
+        amountPreview.textContent=v ? '≈ ' + formatZAR(v) : '';
+    }
+
+    // --- Description count ---
+    function updateDescCount(){
+        if(!descField) return;
+        descCount.textContent = descField.value.length + ' / 500';
+    }
+
+    // --- Summary ---
+    function escapeHtml(str){
+        return String(str||'')
+            .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+            .replace(/'/g,'&#39;');
+    }
+    function buildSummary(){
+        const typeSel=form.querySelector('[name="Levy.Name"]');
+        const freqSel=form.querySelector('[name="Levy.Frequency"]');
+        const amount=amountField?.value.trim()||'';
+        const memberSel=form.querySelector('[name="Levy.CommunityMemberId"]');
+        const notes=descField?.value.trim()||'';
+        const typeTxt=typeSel?.options[typeSel.selectedIndex]?.text.trim()||'';
+        const freqTxt=freqSel?.options[freqSel.selectedIndex]?.text.trim()||'';
+        const memberTxt=memberSel?.options[memberSel.selectedIndex]?.text.trim()||'';
+        const recChk=form.querySelector('[name="Levy.IsRecurring"]')?.checked;
+        const rows=[];
+        if(typeTxt) rows.push(`<div><strong>Type:</strong> ${escapeHtml(typeTxt)}</div>`);
+        if(amount) rows.push(`<div><strong>Amount:</strong> ${escapeHtml(formatZAR(amount))}</div>`);
+        if(freqTxt) rows.push(`<div><strong>Frequency:</strong> ${escapeHtml(freqTxt)}</div>`);
+        rows.push(`<div><strong>Recurring:</strong> ${recChk?'Yes':'No'}</div>`);
+        if(memberTxt && memberSel.value) rows.push(`<div><strong>Member:</strong> ${escapeHtml(memberTxt)}</div>`);
+        if(notes) rows.push(`<div><strong>Notes:</strong> ${escapeHtml(notes)}</div>`);
+        summaryPanel.innerHTML = rows.length ? rows.join('') : '<em class="text-muted">Live summary appears here.</em>';
+    }
+
+    // --- Draft Save ---
+    document.getElementById('saveDraftBtn').addEventListener('click',()=>{
+        const obj={};
+        form.querySelectorAll('input[name],select[name],textarea[name]').forEach(el=>{
+            obj[el.name]=el.type==='checkbox' ? (el.checked?'true':'false') : el.value;
+        });
+        localStorage.setItem(draftKey,JSON.stringify(obj));
+        alert('Draft saved locally.');
+    });
+    document.getElementById('clearDraftBtn').addEventListener('click',()=>{
+        localStorage.removeItem(draftKey);
+        alert('Draft cleared.');
+    });
+    (function restoreDraft(){
+        const raw=localStorage.getItem(draftKey);
+        if(!raw) return;
+        try{
+            const obj=JSON.parse(raw);
+            Object.keys(obj).forEach(k=>{
+                const el=form.querySelector(`[name="${CSS.escape(k)}"]`);
+                if(el){
+                    if(el.type==='checkbox') el.checked = obj[k]==='true';
+                    else el.value=obj[k];
+                }
+            });
+            updateProgress(); updateAmountPreview(); updateDescCount(); buildSummary();
+        }catch{}
+    })();
+
+    // --- Validation ---
+    form.addEventListener('submit',e=>{
+        if(!form.checkValidity()){
+            e.preventDefault(); e.stopPropagation();
+        }
+        form.classList.add('was-validated');
+    });
+
+    // --- Events ---
+    form.addEventListener('input',()=>{
+        updateProgress();
+        updateAmountPreview();
+        updateDescCount();
+        buildSummary();
+    });
+    form.addEventListener('change',()=>{
+        updateProgress();
+        updateAmountPreview();
+        buildSummary();
+    });
+
+    // --- Filtering ---
+    function matches(r){
+        const q=(searchInput.value||'').toLowerCase().trim();
+        const type=(typeFilter.value||'').toLowerCase();
+        const freq=(freqFilter.value||'').toLowerCase();
+        const rec=(recFilter.value||'').toLowerCase();
+        const rowType=r.dataset.type;
+        const rowFreq=r.dataset.freq;
+        const rowRec=r.dataset.rec;
+        const member=r.dataset.member;
+        const notes=r.dataset.notes;
+        const searchHit=!q || rowType.includes(q) || rowFreq.includes(q) || member.includes(q) || notes.includes(q);
+        const typeHit=!type || rowType===type;
+        const freqHit=!freq || rowFreq===freq;
+        const recHit=!rec || rowRec===rec;
+        return searchHit && typeHit && freqHit && recHit;
+    }
+    function applyFilters(){
+        let visible=0;
+        rows.forEach(r=>{
+            const show=matches(r);
+            r.classList.toggle('d-none', !show);
+            if(show) visible++;
+        });
+        filterMeta.textContent = visible===0 ? 'No matching levies.' : `Filtered: ${visible} levy${visible===1?'':'(ies)'}`;
+    }
+    [searchInput,typeFilter,freqFilter,recFilter].forEach(el=>{
+        el.addEventListener('input',applyFilters);
+        el.addEventListener('change',applyFilters);
+    });
+
+    // --- Export ---
+    function getFiltered(){
+        return rows.filter(r=>!r.classList.contains('d-none')).map(r=>({
+            type:r.dataset.type,
+            frequency:r.dataset.freq,
+            recurring:r.dataset.rec,
+            amount:r.dataset.amount,
+            member:r.dataset.member
+        }));
+    }
+    function download(blob,filename){
+        const url=URL.createObjectURL(blob);
+        const a=document.createElement('a');
+        a.href=url; a.download=filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+    }
+    exportJsonBtn.addEventListener('click',()=>{
+        const data=getFiltered();
+        const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+        download(blob,'levies.json');
+    });
+    exportCsvBtn.addEventListener('click',()=>{
+        const data=getFiltered();
+        if(!data.length) return;
+        const header=Object.keys(data[0]).join(',');
+        const lines=data.map(d=>Object.values(d).map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(','));
+        const blob=new Blob([header+'\r\n'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+        download(blob,'levies.csv');
+    });
+
+    // Init
+    updateProgress();
+    updateDescCount();
+    applyFilters();
+})();
+</script>
+
+
+<style>
+.levy-wrapper { background:linear-gradient(135deg,#f5f7fa 0%,#eef1f5 55%,#e8edf3 100%); min-height:100vh; }
+.levy-hero { background:#12161f; color:#fff; border-radius:1rem; position:relative; overflow:hidden; }
+.levy-hero .hero-overlay { position:absolute; inset:0;
+    background:
+        radial-gradient(circle at 18% 22%, rgba(255,255,255,.08), transparent 60%),
+        radial-gradient(circle at 82% 70%, rgba(255,255,255,.05), transparent 65%);
+    pointer-events:none;
+}
+.form-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; }
+.form-select, .form-control { border:1px solid #d1d5db; font-size:.75rem; }
+.form-select:focus, .form-control:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+.progress-bar { transition:width .4s ease; }
+.summary-panel { background:#fafbfc; border:1px solid #e1e4e8; border-radius:.65rem; min-height:120px; }
+.levy-table thead th { font-size:.65rem; letter-spacing:.12em; text-transform:uppercase; font-weight:600; }
+.levy-row:hover { background:#fafafa; }
+.status-chip {
+    display:inline-block; padding:.3rem .55rem; font-size:.55rem;
+    border-radius:.5rem; font-weight:600; letter-spacing:.05em;
+    background:#eceff3; color:#222;
+}
+.status-chip.status-rec { background:#dcfce7; color:#065f46; }
+.status-chip.status-once { background:#fee2e2; color:#991b1b; }
+.badge.bg-dark-subtle { background:#eceff3; }
+.badge.bg-primary-subtle { background:#e0f0ff; }
+.tiny { font-size:.55rem !important; }
+.empty-state { max-width:420px; margin:0 auto; }
+.btn-dark { background:#000; border:0; }
+.btn-dark:hover { background:#222; }
+.btn-outline-dark { border-color:#000; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.btn-outline-light { border-color:#fff; color:#fff; }
+.btn-outline-light:hover { background:#fff; color:#000; }
+.invalid-feedback { font-size:.55rem; }
+
+@@media (max-width: 768px){
+    .levy-table thead { display:none; }
+    .levy-table tbody tr.levy-row { display:block; }
+    .levy-row td { display:block; padding:.55rem .75rem; }
+    .levy-row td:first-child { padding-top:.65rem; }
+}
+</style>

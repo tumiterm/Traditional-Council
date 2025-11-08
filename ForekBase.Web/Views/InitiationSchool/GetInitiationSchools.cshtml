@@ -1,330 +1,710 @@
 ﻿@model IEnumerable<ForekBase.Domain.Entities.ViewModels.InitiationSchoolViewModel>
 
-<style>
-        /* Base styles */
-* {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
+@{
+    var schools = Model?.ToList() ?? new List<ForekBase.Domain.Entities.ViewModels.InitiationSchoolViewModel>();
+    var statusValues = schools.Select(s => s.Status.ToString()).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
+    var municipalities = schools.Select(s => s.Municipality?.Name).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
+    var villageValues = schools.Select(s => s.Village?.Name).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
+
+    int totalInitiates = schools.Sum(s => s.Initiates?.Count ?? 0);
+    int fatalityCount = schools.Sum(s => s.Initiates?.Count(i => !string.IsNullOrEmpty(i.FatalityDetail)) ?? 0);
+    int activeCount = schools.Count(s => s.Status.ToString().Equals("Active", StringComparison.OrdinalIgnoreCase));
+    int pendingCount = schools.Count(s => s.Status.ToString().Equals("Pending", StringComparison.OrdinalIgnoreCase));
+    int inactiveCount = schools.Count(s => s.Status.ToString().Equals("Inactive", StringComparison.OrdinalIgnoreCase));
+
+    string StatusClass(string status) => status?.ToLowerInvariant() switch {
+        "active" => "status-active",
+        "inactive" => "status-inactive",
+        "pending" => "status-pending",
+        _ => "status-other"
+    };
 }
 
-    .elegant-table th.sorted {
-        position: relative;
-    }
+<section class="is-wrapper container-fluid py-4">
+    <!-- HERO -->
+    <div class="card border-0 shadow-sm is-hero mb-4">
+        <div class="hero-overlay"></div>
+        <div class="card-body p-4 p-lg-5 d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h5 fw-semibold text-white mb-2">
+                    <i class="fa-solid fa-school-flag me-2"></i> Initiation Schools Registry
+                </h1>
+                <p class="small text-white-50 mb-0">
+                    Filter, inspect and export initiation school data. Expand rows for initiates, permit docs & status context.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button id="toggleViewBtn" class="btn btn-outline-light btn-sm" type="button" aria-pressed="false">
+                    <i class="fa-solid fa-table-cells-large me-1"></i> Cards
+                </button>
+                <button id="exportCsvBtn" class="btn btn-outline-light btn-sm" type="button">
+                    <i class="fa-solid fa-file-csv me-1"></i> CSV
+                </button>
+                <button id="exportJsonBtn" class="btn btn-outline-light btn-sm" type="button">
+                    <i class="fa-solid fa-code me-1"></i> JSON
+                </button>
+            </div>
+        </div>
+    </div>
 
-        .elegant-table th.sorted:after {
-            content: '↑';
-            position: absolute;
-            right: 0.5rem;
-            color: #007bff;
-        }
+    <!-- METRICS -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-lg-3">
+            <div class="metric-tile">
+                <div class="icon bg-primary"><i class="fa-solid fa-layer-group"></i></div>
+                <div class="data">
+                    <div class="label">Schools</div>
+                    <div class="value" id="metricSchools">@schools.Count</div>
+                    <div class="sub tiny text-muted">In registry</div>
+                </div>
+                <div class="accent"></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="metric-tile">
+                <div class="icon bg-success"><i class="fa-solid fa-people-group"></i></div>
+                <div class="data">
+                    <div class="label">Initiates</div>
+                    <div class="value" id="metricInitiates">@totalInitiates</div>
+                    <div class="sub tiny text-muted">Fatalities @fatalityCount</div>
+                </div>
+                <div class="accent bg-success"></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="metric-tile">
+                <div class="icon bg-info"><i class="fa-solid fa-circle-check"></i></div>
+                <div class="data">
+                    <div class="label">Active / Pending</div>
+                    <div class="value" id="metricActive">@activeCount / @pendingCount</div>
+                    <div class="sub tiny text-muted" id="inactiveMetric">Inactive @inactiveCount</div>
+                </div>
+                <div class="accent bg-info"></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="metric-tile">
+                <div class="icon bg-warning"><i class="fa-solid fa-file-shield"></i></div>
+                <div class="data">
+                    <div class="label">Has Permit Doc</div>
+                    <div class="value" id="metricDocs">@schools.Count(s => s.PermitDocuments?.Any() == true)</div>
+                    <div class="sub tiny text-muted">Documented</div>
+                </div>
+                <div class="accent bg-warning"></div>
+            </div>
+        </div>
+    </div>
 
-        .elegant-table th.sorted[data-sort-order="desc"]:after {
-            content: '↓';
-        }
-
-body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    line-height: 1.6;
-    color: #1a1a1a;
-}
-
-/* Container */
-.container-fluid {
-    padding: 1.5rem;
-}
-
-/* Card */
-.card {
-    border: none;
-    border-radius: 12px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
-}
-
-/* Card header */
-.card-header .bg-gradient-primary {
-    background: linear-gradient(90deg, #007bff 0%, #0052cc 100%);
-    border-radius: 8px;
-}
-
-/* Table container */
-.table-responsive {
-    overflow-x: auto;
-}
-
-/* Elegant table */
-.elegant-table {
-    width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-    background: #ffffff;
-    border-radius: 8px;
-    overflow: hidden;
-}
-
-.elegant-table thead {
-    background: #f8f9fa;
-}
-
-.elegant-table th {
-    padding: 1rem;
-    font-weight: 600;
-    font-size: 0.85rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #495057;
-    border-bottom: 1px solid #e0e0e0;
-}
-
-.elegant-table tbody tr {
-    transition: background 0.2s ease, transform 0.2s ease;
-}
-
-.elegant-table tbody tr:hover {
-    background: #f1f3f5;
-    transform: translateY(-1px);
-}
-
-.elegant-table td {
-    padding: 1rem;
-    font-size: 0.9rem;
-    border-bottom: 1px solid #e9ecef;
-}
-
-.elegant-table tbody tr:last-child td {
-    border-bottom: none;
-}
-
-/* Status badges */
-.status-badge {
-    display: inline-block;
-    padding: 0.25rem 0.75rem;
-    border-radius: 12px;
-    font-size: 0.8rem;
-    font-weight: 500;
-}
-
-.status-badge.active {
-    background: #d4edda;
-    color: #155724;
-}
-
-.status-badge.inactive {
-    background: #f8d7da;
-    color: #721c24;
-}
-
-.status-badge.pending {
-    background: #fff3cd;
-    color: #856404;
-}
-
-/* Initiates toggle button */
-.initiates-toggle {
-    color: #007bff;
-    padding: 0;
-    font-weight: 600;
-}
-
-.initiates-toggle:hover {
-    color: #0052cc;
-    text-decoration: none;
-}
-
-/* Collapsible initiates details */
-.initiates-details {
-    background: #f8f9fa;
-}
-
-.initiates-details .list-unstyled li {
-    margin-bottom: 0.5rem;
-}
-
-/* Focus states */
-.elegant-table tr:focus {
-    outline: 2px solid #007bff;
-    outline-offset: -2px;
-}
-
-/* Responsive design */
-@@media (max-width: 768px) {
-    .elegant-table {
-        display: block;
-    }
-
-    .elegant-table thead {
-        display: none;
-    }
-
-    .elegant-table tbody, .elegant-table tr, .elegant-table td {
-        display: block;
-    }
-
-    .elegant-table tr {
-        margin-bottom: 1rem;
-        border: 1px solid #e0e0e0;
-        border-radius: 6px;
-        padding: 0.5rem;
-    }
-
-    .elegant-table td {
-        padding: 0.5rem;
-        position: relative;
-        text-align: left;
-    }
-
-    .elegant-table td:before {
-        content: attr(data-label);
-        font-weight: 600;
-        display: block;
-        color: #555;
-        font-size: 0.85rem;
-        margin-bottom: 0.25rem;
-    }
-
-    .elegant-table td.text-center:before {
-        text-align: left;
-    }
-
-    .initiates-details {
-        margin-top: 0.5rem;
-    }
-}
-    </style>
-
-<div class="container-fluid py-4">
-    <div class="row">
-        <div class="col-12">
-            <div class="card my-4 shadow-sm">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-primary shadow-primary border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">Initiation Schools</h6>
+    <!-- FILTER BAR -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body py-3 px-3">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold text-uppercase">Search</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-dark text-white border-0">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </span>
+                        <input id="searchInput" class="form-control form-control-sm" placeholder="Name / Instructor / Municipality / Village" autocomplete="off" />
                     </div>
                 </div>
-                <div class="card-body px-0 pb-2">
-                    <div class="table-filter mb-3 px-3 input-group input-group-outline">
-                        <input type="text" class="form-control" placeholder="Search schools..." aria-label="Search initiation schools">
-                    </div>
-                    <div class="table-responsive p-0">
-                        <table class="elegant-table" id="initiationSchoolsTable" aria-label="List of Initiation Schools">
-                            <thead>
-                                <tr>
-                                    <th scope="col" class="text-uppercase text-secondary text-xs font-weight-bolder opacity-7">Name</th>
-                                    <th scope="col" class="text-uppercase text-secondary text-xs font-weight-bolder opacity-7">Validity</th>
-                                    <th scope="col" class="text-uppercase text-secondary text-xs font-weight-bolder opacity-7 text-center">Location</th>
-                                    <th scope="col" class="text-uppercase text-secondary text-xs font-weight-bolder opacity-7 text-center">Status</th>
-                                    <th scope="col" class="text-uppercase text-secondary text-xs font-weight-bolder opacity-7 text-center">Initiates</th>
-                                    <th scope="col" class="text-secondary opacity-7"></th>
-                                    <th scope="col" class="text-secondary opacity-7"></th>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Status</label>
+                    <select id="statusFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var s in statusValues) { <option value="@s.ToLowerInvariant()">@s</option> }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Municipality</label>
+                    <select id="municipalityFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var m in municipalities) { <option value="@m?.ToLowerInvariant()">@m</option> }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Village</label>
+                    <select id="villageFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var v in villageValues) { <option value="@v?.ToLowerInvariant()">@v</option> }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Page Size</label>
+                    <select id="pageSizeSelect" class="form-select form-select-sm">
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                        <option value="0">All</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <div id="filterMeta" class="small text-muted mt-1" aria-live="polite"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TABLE VIEW -->
+    <div id="tableView" class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="elegant-table mb-0" aria-label="Initiation Schools">
+                    <thead>
+                        <tr>
+                            <th style="width:42px;" aria-label="Expand"></th>
+                            <th>Name / Instructor</th>
+                            <th>Validity</th>
+                            <th>Location</th>
+                            <th>Status</th>
+                            <th>Initiates</th>
+                            <th class="text-end">Permit</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="schoolsBody">
+                        @if(!schools.Any())
+                        {
+                            <tr><td colspan="8" class="text-center py-5 tiny text-muted">No initiation schools found.</td></tr>
+                        }
+                        else
+                        {
+                            var i=0;
+                            foreach(var s in schools)
+                            {
+                                var name = s.Name ?? "";
+                                var instructor = s.LeadInstructorName ?? "";
+                                var municipality = s.Municipality?.Name ?? "";
+                                var village = s.Village?.Name ?? "";
+                                var status = s.Status.ToString();
+                                var from = s.OperatingFrom?.ToString("yyyy-MM-dd") ?? "";
+                                var to = s.OperatingTo?.ToString("yyyy-MM-dd") ?? "";
+                                var initiateCount = s.Initiates?.Count ?? 0;
+                                var collapseId = $"school_detail_{i}";
+                                <tr class="school-row"
+                                    data-search="@($"{name} {instructor} {municipality} {village} {status} {from} {to}".ToLowerInvariant())"
+                                    data-status="@status.ToLowerInvariant()"
+                                    data-muni="@municipality.ToLowerInvariant()"
+                                    data-village="@village.ToLowerInvariant()"
+                                    data-initiate="@initiateCount">
+                                    <td>
+                                        <button type="button" class="btn btn-sm btn-expand" data-target="#@collapseId" aria-expanded="false">
+                                            <span class="chevron"></span>
+                                        </button>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-column">
+                                            <span class="fw-semibold text-truncate" style="max-width:180px;">@name</span>
+                                            <span class="tiny text-muted">Lead: @instructor</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="tiny text-muted">@from → @to</span>
+                                    </td>
+                                    <td>
+                                        <span class="tiny text-muted">@municipality</span><br />
+                                        <span class="tiny text-muted">@village</span>
+                                    </td>
+                                    <td>
+                                        <span class="status-badge @StatusClass(status)">@status</span>
+                                    </td>
+                                    <td>
+                                        <button type="button" class="btn btn-link p-0 tiny initiates-toggle" data-target="#@collapseId" aria-label="Toggle initiates">@initiateCount</button>
+                                    </td>
+                                    <td class="text-end">
+                                        @if(s.PermitDocuments?.Any()==true)
+                                        {
+                                            var doc = s.PermitDocuments.First().FilePath;
+                                            <a asp-action="FileDownload" asp-route-folder="Logos" asp-route-filename="@doc" class="btn btn-outline-dark btn-sm" title="Download Permit">
+                                                <i class="fa-solid fa-download"></i>
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <span class="tiny text-muted">—</span>
+                                        }
+                                    </td>
+                                    <td class="text-end">
+                                        <a asp-action="TraditionalCouncilDetail" asp-route-id="@s.Id" class="btn btn-outline-dark btn-sm">
+                                            <i class="fa-solid fa-circle-info"></i>
+                                        </a>
+                                    </td>
                                 </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var item in Model)
-                                {
-                                    <tr class="table-row" tabindex="0">
-                                        <td data-label="Name">
-                                            <div class="d-flex px-2 py-1">
-                                                <div class="d-flex flex-column justify-content-center">
-                                                    <h6 class="mb-0 text-sm">@item.Name</h6>
-                                                    <p class="text-xs text-secondary mb-0">Lead by: @item.LeadInstructorName</p>
+                                <tr id="@collapseId" class="detail-row d-none">
+                                    <td></td>
+                                    <td colspan="7">
+                                        <div class="detail-panel small">
+                                            <div class="row g-3">
+                                                <div class="col-md-3">
+                                                    <div class="detail-label">School</div>
+                                                    <div class="detail-value">@name</div>
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <div class="detail-label">Instructor</div>
+                                                    <div class="detail-value">@instructor</div>
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <div class="detail-label">Validity</div>
+                                                    <div class="detail-value">@from → @to</div>
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <div class="detail-label">Status</div>
+                                                    <div class="detail-value">@status</div>
                                                 </div>
                                             </div>
-                                        </td>
-                                        <td data-label="Validity">
-                                            <p class="text-xs font-weight-bold mb-0">@item.OperatingFrom.Value.ToShortDateString()</p>
-                                            <p class="text-xs text-secondary mb-0">to @item.OperatingTo.Value.ToShortDateString()</p>
-                                        </td>
-                                        <td data-label="Location" class="text-center">
-                                            <p class="text-xs font-weight-bold mb-0">@item.Municipality.Name</p>
-                                            <p class="text-xs text-secondary mb-0">@item.Village.Name</p>
-                                        </td>
-                                        <td data-label="Status" class="text-center">
-                                            <span class="status-badge @item.Status.ToString().ToLower()">@item.Status</span>
-                                        </td>
-                                        <td data-label="Initiates" class="text-center">
-                                            <button class="initiates-toggle btn btn-link text-xs" data-bs-toggle="collapse" data-bs-target="#initiates-@item.Id" aria-expanded="false" aria-controls="initiates-@item.Id">
-                                                @item.Initiates.Count Initiate(s)
-                                            </button>
-                                        </td>
-                                        <td>
-                                            @if (item.PermitDocuments.Any())
-                                            {
-                                                var firstDoc = item.PermitDocuments.First().FilePath;
-                                                <a asp-action="FileDownload" asp-route-folder="Logos" asp-route-filename="@firstDoc">
-                                                    <i class="fa fa-download"></i>
-                                                </a>
-                                            }
-                                        </td>
-                                        <td data-label="Actions" class="align-middle text-center">
-                                            <a asp-action="TraditionalCouncilDetail" asp-route-id="@item.Id" class="text-primary font-weight-bold text-xs">Details</a>
-                                        </td>
-                                    </tr>
-                                    <tr class="collapse initiates-details" id="initiates-@item.Id">
-                                        <td colspan="6">
-                                            <div class="p-3">
-                                                <h6 class="text-sm">Initiates</h6>
-                                                @if (item.Initiates.Any())
+
+                                            <div class="mt-3">
+                                                <div class="fw-semibold mb-1 tiny">
+                                                    <i class="fa-solid fa-users me-1"></i> Initiates (@initiateCount)
+                                                </div>
+                                                @if(s.Initiates?.Any()==true)
                                                 {
-                                                    <ul class="list-unstyled text-xs">
-                                                        @foreach (var initiate in item.Initiates)
+                                                    <ul class="list-unstyled tiny mb-2">
+                                                        @foreach(var init in s.Initiates)
                                                         {
-                                                            <li>@initiate.CommunityMember.FullName - @initiate.CommunityMember.LastName [Status: <span class="fw-bold">@initiate.Status</span>]</li>
-                                                            @if (!string.IsNullOrEmpty(initiate.FatalityDetail))
-                                                            {
-                                                                <p class="text-xs text-danger">@initiate.FatalityDetail</p>
-                                                            }
+                                                            <li>
+                                                                @init.CommunityMember.FullName @init.CommunityMember.LastName
+                                                                (<span class="fw-semibold">@init.Status</span>)
+                                                                @if(!string.IsNullOrEmpty(init.FatalityDetail))
+                                                                {
+                                                                    <span class="text-danger"> - @init.FatalityDetail</span>
+                                                                }
+                                                            </li>
                                                         }
                                                     </ul>
                                                 }
                                                 else
                                                 {
-                                                    <p class="text-xs text-secondary">No initiates registered.</p>
+                                                    <div class="tiny text-muted">No initiates.</div>
                                                 }
                                             </div>
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                                            <button type="button" class="btn btn-sm btn-outline-dark collapse-btn mt-2" data-target="#@collapseId">
+                                                <i class="fa-solid fa-chevron-up me-1"></i> Collapse
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                i++;
+                            }
+                        }
+                    </tbody>
+                </table>
             </div>
+            <nav class="pagination-bar d-flex justify-content-between align-items-center px-3 py-2 border-top">
+                <div id="pageSummary" class="small text-muted"></div>
+                <ul id="pagination" class="pagination pagination-sm mb-0"></ul>
+            </nav>
         </div>
     </div>
-</div>
+
+    <!-- CARD VIEW -->
+    <div id="cardView" class="d-none mb-4">
+        <div class="row g-3" id="cardDeck">
+            @foreach(var s in schools)
+            {
+                var name = s.Name ?? "";
+                var instructor = s.LeadInstructorName ?? "";
+                var municipality = s.Municipality?.Name ?? "";
+                var village = s.Village?.Name ?? "";
+                var status = s.Status.ToString();
+                var from = s.OperatingFrom?.ToString("yyyy-MM-dd") ?? "";
+                var to = s.OperatingTo?.ToString("yyyy-MM-dd") ?? "";
+                var initiateCount = s.Initiates?.Count ?? 0;
+                <div class="col-xl-3 col-lg-4 col-md-6 school-card"
+                     data-search="@($"{name} {instructor} {municipality} {village} {status} {from} {to}".ToLowerInvariant())"
+                     data-status="@status.ToLowerInvariant()"
+                     data-muni="@municipality.ToLowerInvariant()"
+                     data-village="@village.ToLowerInvariant()"
+                     data-initiate="@initiateCount">
+                    <div class="card border-0 shadow-sm h-100 card-item">
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex justify-content-between mb-2">
+                                <h6 class="fw-semibold mb-0 text-truncate" title="@name">@name</h6>
+                                <span class="status-badge @StatusClass(status)">@status</span>
+                            </div>
+                            <div class="tiny text-muted mb-1 text-truncate">Lead: @instructor</div>
+                            <div class="tiny text-muted mb-1">@municipality • @village</div>
+                            <div class="tiny text-muted mb-2">@from → @to</div>
+                            <div class="tiny text-muted mb-2">Initiates: @initiateCount</div>
+                            <div class="mt-auto d-flex gap-1 flex-wrap">
+                                <a asp-action="TraditionalCouncilDetail" asp-route-id="@s.Id" class="btn btn-sm btn-outline-dark" title="Details">
+                                    <i class="fa-solid fa-circle-info"></i>
+                                </a>
+                                @if(s.PermitDocuments?.Any()==true)
+                                {
+                                    var doc = s.PermitDocuments.First().FilePath;
+                                    <a asp-action="FileDownload" asp-route-folder="Logos" asp-route-filename="@doc" class="btn btn-sm btn-outline-dark" title="Permit">
+                                        <i class="fa-solid fa-download"></i>
+                                    </a>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+            @if(!schools.Any())
+            {
+                <div class="col-12">
+                    <div class="empty-state text-center py-5">
+                        <p class="fw-semibold mb-1">No schools available.</p>
+                        <p class="small text-muted mb-0">Register a school to view it here.</p>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <footer class="text-center small text-muted py-3">&copy; @DateTime.UtcNow.Year Initiation Schools Registry</footer>
+</section>
 
 <script>
-    document.addEventListener('DOMContentLoaded', () => {
-        const table = document.querySelector('#initiationSchoolsTable');
-        const headers = table.querySelectorAll('thead th:not(:last-child)');
+(function(){
+    const searchInput=document.getElementById('searchInput');
+    const statusFilter=document.getElementById('statusFilter');
+    const municipalityFilter=document.getElementById('municipalityFilter');
+    const villageFilter=document.getElementById('villageFilter');
+    const pageSizeSelect=document.getElementById('pageSizeSelect');
+    const filterMeta=document.getElementById('filterMeta');
+    const toggleViewBtn=document.getElementById('toggleViewBtn');
 
-        headers.forEach((header, index) => {
-            header.style.cursor = 'pointer';
-            header.addEventListener('click', () => {
-                const rows = Array.from(table.querySelectorAll('tbody tr:not(.initiates-details)'));
-                const isAscending = header.dataset.sortOrder !== 'asc';
+    const tableView=document.getElementById('tableView');
+    const cardView=document.getElementById('cardView');
 
-                rows.sort((a, b) => {
-                    const aText = a.children[index].textContent.trim();
-                    const bText = b.children[index].textContent.trim();
-                    return isAscending ? aText.localeCompare(bText) : bText.localeCompare(aText);
-                });
+    const rows=[...document.querySelectorAll('.school-row')];
+    const detailRows=[...document.querySelectorAll('.detail-row')];
+    const cards=[...document.querySelectorAll('.school-card')];
 
-                table.querySelector('tbody').append(...rows);
-                header.dataset.sortOrder = isAscending ? 'asc' : 'desc';
+    const paginationEl=document.getElementById('pagination');
+    const pageSummary=document.getElementById('pageSummary');
 
-                headers.forEach(h => h.classList.remove('sorted'));
-                header.classList.add('sorted');
-            });
-        });
+    let inCardView=false;
+    let currentPage=1;
 
-        document.querySelector('.table-filter input').addEventListener('input', (e) => {
-            const search = e.target.value.toLowerCase();
-            document.querySelectorAll('.elegant-table tbody tr:not(.initiates-details)').forEach(row => {
-                const text = row.textContent.toLowerCase();
-                row.style.display = text.includes(search) ? '' : 'none';
-            });
+    // Expand / collapse
+    document.querySelectorAll('.btn-expand').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+            const target=btn.dataset.target;
+            const detail=document.querySelector(target);
+            const expanded=!detail.classList.contains('d-none');
+            collapseOthers(expanded? '' : target);
+            if(expanded){
+                detail.classList.add('d-none');
+                btn.classList.remove('expanded');
+                btn.setAttribute('aria-expanded','false');
+            } else {
+                detail.classList.remove('d-none');
+                btn.classList.add('expanded');
+                btn.setAttribute('aria-expanded','true');
+            }
         });
     });
+    document.querySelectorAll('.collapse-btn').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+            const t=btn.dataset.target;
+            const d=document.querySelector(t);
+            if(d){
+                d.classList.add('d-none');
+                const exp=document.querySelector(`.btn-expand[data-target="${t}"]`);
+                exp?.classList.remove('expanded');
+                exp?.setAttribute('aria-expanded','false');
+            }
+        });
+    });
+    function collapseOthers(openId){
+        detailRows.forEach(dr=>{
+            if('#'+dr.id!==openId){
+                dr.classList.add('d-none');
+                const exp=document.querySelector(`.btn-expand[data-target="#${dr.id}"]`);
+                exp?.classList.remove('expanded');
+                exp?.setAttribute('aria-expanded','false');
+            }
+        });
+    }
 
+    function matches(el){
+        const q=(searchInput.value||'').toLowerCase().trim();
+        const status=(statusFilter.value||'').toLowerCase();
+        const muni=(municipalityFilter.value||'').toLowerCase();
+        const village=(villageFilter.value||'').toLowerCase();
+
+        const search=el.dataset.search;
+        const elStatus=el.dataset.status;
+        const elMuni=el.dataset.muni;
+        const elVillage=el.dataset.village;
+
+        const searchHit=!q || search.includes(q);
+        const statusHit=!status || elStatus===status;
+        const muniHit=!muni || elMuni===muni;
+        const villageHit=!village || elVillage===village;
+
+        return searchHit && statusHit && muniHit && villageHit;
+    }
+
+    function applyFilters(){
+        const items=inCardView?cards:rows;
+        const visible=[];
+        items.forEach(el=>{
+            const ok=matches(el);
+            el.classList.toggle('d-none', !ok);
+            if(ok) visible.push(el);
+            if(!inCardView){
+                const detail=el.nextElementSibling;
+                if(detail && detail.classList.contains('detail-row') && !ok){
+                    detail.classList.add('d-none');
+                }
+            }
+        });
+        filterMeta.textContent = visible.length===0 ? 'No matching schools.' : `Filtered: ${visible.length} school${visible.length===1?'':'s'}`;
+        currentPage=1;
+        buildPagination(visible);
+        updateMetrics(visible);
+    }
+
+    function buildPagination(visibleItems){
+        const pageSize=parseInt(pageSizeSelect.value,10);
+        if(inCardView){
+            paginationEl.innerHTML='';
+            pageSummary.textContent=`${visibleItems.length} school${visibleItems.length===1?'':'s'} (cards)`;
+            return;
+        }
+        if(pageSize===0){
+            visibleItems.forEach(el=>el.classList.remove('paged-hidden'));
+            paginationEl.innerHTML='';
+            pageSummary.textContent=`${visibleItems.length} total (no pagination)`;
+            return;
+        }
+        const totalPages=Math.ceil(visibleItems.length/pageSize)||1;
+        if(currentPage>totalPages) currentPage=totalPages;
+        visibleItems.forEach((el,i)=>{
+            const show=i>=(currentPage-1)*pageSize && i<currentPage*pageSize;
+            el.classList.toggle('paged-hidden', !show);
+            if(!show){
+                const detail=el.nextElementSibling;
+                if(detail && detail.classList.contains('detail-row')) detail.classList.add('d-none');
+            }
+        });
+
+        paginationEl.innerHTML='';
+        function add(label,page,disabled=false,active=false){
+            const li=document.createElement('li');
+            li.className='page-item'+(disabled?' disabled':'')+(active?' active':'')
+            const b=document.createElement('button');
+            b.type='button'; b.className='page-link'; b.textContent=label;
+            b.addEventListener('click',()=>{
+                if(!disabled && currentPage!==page){
+                    currentPage=page; buildPagination(visibleItems);
+                }
+            });
+            li.appendChild(b); paginationEl.appendChild(li);
+        }
+        add('«',1,currentPage===1);
+        add('‹',currentPage-1,currentPage===1);
+        for(let p=1;p<=totalPages;p++){
+            if(totalPages>7){
+                if(p===1||p===totalPages||Math.abs(p-currentPage)<=2){
+                    add(String(p),p,false,p===currentPage);
+                } else if(p===2 && currentPage>4){
+                    const ell=document.createElement('li');
+                    ell.className='page-item disabled';
+                    ell.innerHTML='<span class="page-link">…</span>';
+                    paginationEl.appendChild(ell);
+                } else if(p===totalPages-1 && currentPage<totalPages-3){
+                    const ell=document.createElement('li');
+                    ell.className='page-item disabled';
+                    ell.innerHTML='<span class="page-link">…</span>';
+                    paginationEl.appendChild(ell);
+                }
+            } else {
+                add(String(p),p,false,p===currentPage);
+            }
+        }
+        add('›',currentPage+1,currentPage===totalPages);
+        add('»',totalPages,currentPage===totalPages);
+
+        const showing=Math.min(pageSize, visibleItems.length-(currentPage-1)*pageSize);
+        pageSummary.textContent=`Page ${currentPage}/${totalPages} • Showing ${showing} of ${visibleItems.length}`;
+    }
+
+    function updateMetrics(visibleItems){
+        document.getElementById('metricSchools').textContent=visibleItems.length;
+        const initTotal=visibleItems.reduce((a,b)=>a+(parseInt(b.dataset.initiate||'0')),0);
+        document.getElementById('metricInitiates').textContent=initTotal;
+        const active=visibleItems.filter(e=>e.dataset.status==='active').length;
+        const pending=visibleItems.filter(e=>e.dataset.status==='pending').length;
+        const inactive=visibleItems.filter(e=>e.dataset.status==='inactive').length;
+        document.getElementById('metricActive').textContent=`${active} / ${pending}`;
+        document.getElementById('inactiveMetric').textContent=`Inactive ${inactive}`;
+        const docs = rows.filter(r=>!r.classList.contains('d-none')).filter(r=>r.querySelector('td .fa-download')).length;
+        document.getElementById('metricDocs').textContent=docs;
+    }
+
+    [searchInput,statusFilter,municipalityFilter,villageFilter,pageSizeSelect].forEach(el=>{
+        el.addEventListener('input',applyFilters);
+        el.addEventListener('change',applyFilters);
+    });
+
+    toggleViewBtn.addEventListener('click',()=>{
+        inCardView=!inCardView;
+        if(inCardView){
+            tableView.classList.add('d-none');
+            cardView.classList.remove('d-none');
+            toggleViewBtn.innerHTML='<i class="fa-solid fa-table me-1"></i> Table';
+            toggleViewBtn.setAttribute('aria-pressed','true');
+        } else {
+            cardView.classList.add('d-none');
+            tableView.classList.remove('d-none');
+            toggleViewBtn.innerHTML='<i class="fa-solid fa-table-cells-large me-1"></i> Cards';
+            toggleViewBtn.setAttribute('aria-pressed','false');
+        }
+        applyFilters();
+    });
+
+    function getFiltered(){
+        const source=inCardView?cards:rows;
+        return source.filter(e=>!e.classList.contains('d-none')).map(e=>({
+            name: e.querySelector('.fw-semibold')?.textContent.trim(),
+            instructor: (e.dataset.search||'').split(' ').slice(1,2).join(''),
+            status: e.dataset.status,
+            municipality: e.dataset.muni,
+            village: e.dataset.village,
+            initiates: e.dataset.initiate
+        }));
+    }
+    function download(blob,filename){
+        const url=URL.createObjectURL(blob);
+        const a=document.createElement('a');
+        a.href=url; a.download=filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+    }
+    document.getElementById('exportJsonBtn').addEventListener('click',()=>{
+        const data=getFiltered();
+        const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+        download(blob,'initiation_schools.json');
+    });
+    document.getElementById('exportCsvBtn').addEventListener('click',()=>{
+        const data=getFiltered();
+        if(!data.length) return;
+        const header=Object.keys(data[0]).join(',');
+        const lines=data.map(d=>Object.values(d).map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(','));
+        const blob=new Blob([header+'\r\n'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+        download(blob,'initiation_schools.csv');
+    });
+
+    applyFilters();
+})();
 </script>
+
+<style>
+/* Scoped to avoid external stylesheet collisions */
+.is-wrapper .elegant-table {
+    width:100%;
+    border-collapse:separate;
+    border-spacing:0;
+    background:#fff;
+    table-layout:fixed;
+}
+.is-wrapper .elegant-table thead th {
+    background:#f8f9fa;
+    border-bottom:1px solid #e0e0e0;
+    font-size:.65rem;
+    font-weight:600;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    white-space:nowrap;
+}
+.is-wrapper .elegant-table tbody td {
+    border-bottom:1px solid #e9ecef;
+    font-size:.72rem;
+    vertical-align:middle;
+}
+.is-wrapper .elegant-table tbody tr:last-child td { border-bottom:none; }
+.is-wrapper .elegant-table tbody tr:hover { background:#f1f3f5; }
+
+/* Hero */
+.is-hero { background:#15242c; color:#fff; border-radius:1rem; position:relative; overflow:hidden; }
+.is-hero .hero-overlay { position:absolute; inset:0;
+    background:
+        radial-gradient(circle at 18% 22%,rgba(255,255,255,.08),transparent 60%),
+        radial-gradient(circle at 82% 70%,rgba(255,255,255,.05),transparent 65%);
+    pointer-events:none;
+}
+
+/* Metrics */
+.metric-tile {
+    display:flex; gap:.85rem; background:#fff; border:1px solid #e2e5e9;
+    border-radius:.95rem; padding:.85rem .95rem; position:relative;
+    box-shadow:0 .35rem 1rem rgba(0,0,0,.07); min-height:115px;
+}
+.metric-tile .icon {
+    width:56px; height:56px; border-radius:1.05rem; display:flex; align-items:center; justify-content:center;
+    font-size:1.35rem; color:#fff; box-shadow:0 .35rem .95rem rgba(0,0,0,.25);
+}
+.metric-tile .data { flex:1; display:flex; flex-direction:column; }
+.metric-tile .label { font-size:.6rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#555; }
+.metric-tile .value { font-size:1.45rem; font-weight:600; line-height:1.1; }
+.metric-tile .sub { font-size:.55rem; letter-spacing:.06em; margin-top:auto; }
+.metric-tile .accent { position:absolute; left:0; bottom:0; width:100%; height:4px; background:#000; }
+
+/* Expand button */
+.btn-expand {
+    background:#fff; border:1px solid #ddd; width:28px; height:28px;
+    display:flex; align-items:center; justify-content:center; border-radius:50%; transition:.25s;
+}
+.btn-expand .chevron { width:12px; height:12px; position:relative; }
+.btn-expand .chevron::before,
+.btn-expand .chevron::after {
+    content:''; position:absolute; width:9px; height:2px; background:#333;
+    top:50%; left:50%; transform-origin:center;
+}
+.btn-expand .chevron::before { transform:translate(-50%,-50%) rotate(45deg); }
+.btn-expand .chevron::after { transform:translate(-50%,-50%) rotate(-45deg); }
+.btn-expand.expanded { background:#000; }
+.btn-expand.expanded .chevron::before,
+.btn-expand.expanded .chevron::after { background:#fff; }
+.btn-expand.expanded .chevron::before { transform:translate(-50%,-50%) rotate(-45deg); }
+.btn-expand.expanded .chevron::after { transform:translate(-50%,-50%) rotate(45deg); }
+
+/* Detail panel */
+.detail-row { background:#f9fafc; }
+.detail-panel {
+    background:#fff; border:1px solid #e1e4e8; border-radius:.65rem;
+    padding:.85rem .95rem; box-shadow:inset 0 0 0 .5rem rgba(0,0,0,.015);
+}
+.detail-label { font-size:.55rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#555; }
+.detail-value { font-size:.7rem; font-weight:500; }
+
+/* Status badges */
+.status-badge {
+    display:inline-block; padding:.3rem .55rem; font-size:.55rem;
+    border-radius:.5rem; font-weight:600; letter-spacing:.05em;
+    text-transform:uppercase; background:#eceff3; color:#222;
+}
+.status-badge.status-active { background:#dcfce7; color:#065f46; }
+.status-badge.status-inactive { background:#fee2e2; color:#991b1b; }
+.status-badge.status-pending { background:#fef9c3; color:#854d0e; }
+.status-badge.status-other { background:#e0f2fe; color:#075985; }
+
+.card-item { transition:transform .25s ease, box-shadow .25s ease; }
+.card-item:hover { transform:translateY(-4px); box-shadow:0 .55rem 1.25rem rgba(0,0,0,.12); }
+
+.empty-state { max-width:420px; margin:0 auto; }
+.pagination-bar { background:#fff; }
+.paged-hidden { display:none !important; }
+
+.form-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; }
+.form-select,.form-control { border:1px solid #d1d5db; font-size:.75rem; }
+.form-select:focus,.form-control:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+
+.tiny { font-size:.55rem !important; }
+.invalid-feedback { font-size:.55rem; }
+
+/* Responsive */
+@@media (max-width: 768px){
+    .elegant-table thead { display:none; }
+    .elegant-table tbody tr.school-row,
+    .elegant-table tbody tr.detail-row { display:block; }
+    .school-row td, .detail-row td { display:block; padding:.55rem .75rem; }
+    .school-row td { border-bottom:1px solid #eee; }
+}
+</style>

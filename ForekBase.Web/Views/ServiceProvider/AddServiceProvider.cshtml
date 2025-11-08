@@ -1,109 +1,328 @@
 ﻿@using ForekBase.Domain.Entities.Enums
 @model ForekBase.Domain.Entities.ViewModels.ServiceProviderViewModel
 
-<div class="container-fluid py-2">
-    <div class="row">
-        <div class="col-12">
-            <div class="card my-4">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">Registration of a Service Provider</h6>
-                    </div>
+@{
+    ViewData["Title"] = "Register Service Provider";
+}
+
+<section class="sp-wrapper container-fluid py-4">
+    <div class="card border-0 shadow-sm sp-hero mb-4">
+        <div class="hero-overlay"></div>
+        <div class="card-body p-4 d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h5 fw-semibold text-white mb-2">
+                    <i class="fa-solid fa-briefcase me-2"></i> Service Provider Registration
+                </h1>
+                <p class="small text-white-50 mb-0">
+                    Add a village-based provider. Complete all sections, attach permit (if applicable) and review before submitting.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-light btn-sm" id="saveDraftBtn">
+                    <i class="fa-solid fa-save me-1"></i> Save Draft
+                </button>
+                <button type="button" class="btn btn-outline-light btn-sm" id="clearDraftBtn">
+                    <i class="fa-solid fa-trash me-1"></i> Clear Draft
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <form id="spForm" asp-action="AddServiceProvider" method="post" enctype="multipart/form-data" class="needs-validation" novalidate>
+                @Html.AntiForgeryToken()
+                <div id="formProgress" class="progress mb-4" style="height:6px;">
+                    <div class="progress-bar bg-dark" role="progressbar" style="width:0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
                 </div>
-                <div class="card-body px-0 pb-2 m-2">
-                    <form role="form" asp-action="AddServiceProvider" enctype="multipart/form-data">
-                        <div class="row">
-                            <div class="col-md-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label">Service Provider Name</label>
-                                    <input asp-for="Name" type="text" required autocomplete="off" class="form-control">
-                                </div>
-                            </div>
 
-                            <div class="col-md-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label"></label>
-                                    <select asp-for="ServiceProviderType" required class="form-control Type" asp-items="Html.GetEnumSelectList<eServiceProviderType>()">
-                                        <option selected="selected" value="">Select Service Provider Type</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div class="col-md-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label">Year(s) of Experience</label>
-                                    <input asp-for="YearsOfExperience" type="number" required autocomplete="off" class="form-control">
-                                </div>
-                            </div>
-
-                            <div class="col-md-3">
-                                <div class="form-group form-file-upload form-file-simple mb-3">
-                                    <input readonly type="text" class="form-control inputFileVisible" placeholder="Upload Permit">
-                                    <input name="PermitFile" type="file" class="inputFileHidden">
-                                </div>
-                            </div>
-
-                            <div class="col-md-6">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label"></label>
-                                    <select asp-for="BusinessType" required class="form-control Type" asp-items="Html.GetEnumSelectList<eBusinessType>()">
-                                        <option selected="selected" value="">Select Service Provider Business Type</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div class="col-md-6">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label">Registration Number</label>
-                                    <input asp-for="RegistrationNumber" type="text" required autocomplete="off" class="form-control">
-                                </div>
-                            </div>
-
-                            <div class="col-md-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label">Contact Person</label>
-                                    <input asp-for="ContactPerson" type="text" required autocomplete="off" class="form-control">
-                                </div>
-                            </div>
-
-                            <div class="col-md-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label">Cellphone Number</label>
-                                    <input asp-for="PrimaryCellphoneNumber" type="number" required autocomplete="off" class="form-control">
-                                </div>
-                            </div>
-
-                            <div class="col-md-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label">Alternative Number</label>
-                                    <input asp-for="SecondaryCellphoneNumber" type="number" required autocomplete="off" class="form-control">
-                                </div>
-                            </div>
-
-                            <div class="col-md-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label">Email Address</label>
-                                    <input asp-for="Email" type="email" required autocomplete="off" class="form-control">
-                                </div>
-                            </div>
-
-                            <div class="col-md-12">
-                                <div class="input-group input-group-outline mb-3">
-                                    <div class="input-group input-group-outline mb-3">
-                                        @*                                     <label class="form-label">About Village</label>
-                                        *@                                    <textarea asp-for="Description" type="text" class="form-control" placeholder="Add service provided and details about the types of services offered here...." style="text-wrap:normal" type="text"></textarea>
+                <div class="accordion" id="spAccordion">
+                    <!-- CORE -->
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="headingCore">
+                            <button class="accordion-button py-2" type="button" data-bs-toggle="collapse" data-bs-target="#collapseCore" aria-expanded="true">
+                                Core Information
+                            </button>
+                        </h2>
+                        <div id="collapseCore" class="accordion-collapse collapse show" data-bs-parent="#spAccordion">
+                            <div class="accordion-body">
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label asp-for="Name" class="form-label small fw-semibold text-uppercase">Provider Name</label>
+                                        <input asp-for="Name" class="form-control form-control-sm" autocomplete="off" required />
+                                        <div class="invalid-feedback">Name required</div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label asp-for="ServiceProviderType" class="form-label small fw-semibold text-uppercase">Provider Type</label>
+                                        <select asp-for="ServiceProviderType" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eServiceProviderType>()">
+                                            <option value="">Select Type</option>
+                                        </select>
+                                        <div class="invalid-feedback">Type required</div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label asp-for="BusinessType" class="form-label small fw-semibold text-uppercase">Business Type</label>
+                                        <select asp-for="BusinessType" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eBusinessType>()">
+                                            <option value="">Select Business</option>
+                                        </select>
+                                        <div class="invalid-feedback">Business type required</div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label asp-for="RegistrationNumber" class="form-label small fw-semibold text-uppercase">Registration Number</label>
+                                        <input asp-for="RegistrationNumber" class="form-control form-control-sm" autocomplete="off" required />
+                                        <div class="invalid-feedback">Registration number required</div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label asp-for="YearsOfExperience" class="form-label small fw-semibold text-uppercase">Years of Experience</label>
+                                        <input asp-for="YearsOfExperience" type="number" min="0" class="form-control form-control-sm" required />
+                                        <div class="invalid-feedback">Provide years</div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label asp-for="ContactPerson" class="form-label small fw-semibold text-uppercase">Contact Person</label>
+                                        <input asp-for="ContactPerson" class="form-control form-control-sm" autocomplete="off" required />
+                                        <div class="invalid-feedback">Contact person required</div>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        <div>
-                            <button type="submit" class="btn bg-gradient-dark"><i class="fa fa-save"></i> Save</button>
-                            <button type="reset" class="btn bg-gradient-warning"><i class="fa fa-undo"></i> Reset</button>
-                            <button type="reset" class="btn bg-gradient-danger float-end"><i class="fa fa-window-close"></i> Exit</button>
+                    </div>
+
+                    <!-- CONTACT -->
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="headingContact">
+                            <button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#collapseContact">
+                                Contact & Permit
+                            </button>
+                        </h2>
+                        <div id="collapseContact" class="accordion-collapse collapse" data-bs-parent="#spAccordion">
+                            <div class="accordion-body">
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label asp-for="PrimaryCellphoneNumber" class="form-label small fw-semibold text-uppercase">Primary Cell</label>
+                                        <input asp-for="PrimaryCellphoneNumber" inputmode="numeric" class="form-control form-control-sm" required />
+                                        <div class="invalid-feedback">Primary number required</div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label asp-for="SecondaryCellphoneNumber" class="form-label small fw-semibold text-uppercase">Alt Number</label>
+                                        <input asp-for="SecondaryCellphoneNumber" inputmode="numeric" class="form-control form-control-sm" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label asp-for="Email" class="form-label small fw-semibold text-uppercase">Email</label>
+                                        <input asp-for="Email" type="email" class="form-control form-control-sm" required />
+                                        <div class="invalid-feedback">Valid email required</div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-semibold text-uppercase">Permit (PDF/Image)</label>
+                                        <div class="input-group input-group-sm">
+                                            <input type="text" class="form-control form-control-sm" id="permitFake" placeholder="Select file..." readonly />
+                                            <button type="button" class="btn btn-outline-dark btn-sm" id="browsePermitBtn">
+                                                <i class="fa-solid fa-file-arrow-up"></i>
+                                            </button>
+                                        </div>
+                                        <input name="PermitFile" type="file" id="permitFileInput" class="d-none" accept=".pdf,.jpg,.jpeg,.png,.heic" />
+                                        <div class="form-text tiny text-muted">Optional – upload proof / permit.</div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label asp-for="Description" class="form-label small fw-semibold text-uppercase">Service Description</label>
+                                        <textarea asp-for="Description" rows="3" class="form-control form-control-sm" placeholder="Describe services, specialties & coverage area..." maxlength="800"></textarea>
+                                        <div class="d-flex justify-content-between">
+                                            <small class="text-muted tiny">Max 800 chars</small>
+                                            <small id="descCount" class="text-muted tiny">0 / 800</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                    </form>
+                    </div>
+
+                    <!-- REVIEW -->
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="headingReview">
+                            <button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#collapseReview">
+                                Review & Submit
+                            </button>
+                        </h2>
+                        <div id="collapseReview" class="accordion-collapse collapse" data-bs-parent="#spAccordion">
+                            <div class="accordion-body">
+                                <div id="reviewPanel" class="review-panel border rounded p-3 small">
+                                    <em class="text-muted">Fill form fields to see live summary here.</em>
+                                </div>
+                                <div class="alert alert-secondary small mt-3 mb-0">
+                                    <i class="fa-solid fa-circle-info me-1"></i>
+                                    Ensure accuracy: after submission, changes may require administrative approval.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-            </div>
+
+                <!-- Actions -->
+                <div class="mt-4 d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-dark px-4" id="submitBtn">
+                        <i class="fa-solid fa-floppy-disk me-1"></i> Save Provider
+                    </button>
+                    <button type="reset" class="btn btn-outline-dark px-4" id="resetBtn">
+                        <i class="fa-solid fa-rotate-left me-1"></i> Reset
+                    </button>
+                    <a asp-action="Index" class="btn btn-outline-secondary px-4 ms-auto">
+                        <i class="fa-solid fa-arrow-left me-1"></i> Exit
+                    </a>
+                </div>
+            </form>
+        </div>
+        <div class="card-footer text-center small text-muted py-3">
+            &copy; @DateTime.UtcNow.Year Service Provider Registry
         </div>
     </div>
-</div>
+</section>
+
+<script>
+(function(){
+    const draftKey='spDraft_v1';
+    const form=document.getElementById('spForm');
+    const progressBar=document.querySelector('#formProgress .progress-bar');
+    const reviewPanel=document.getElementById('reviewPanel');
+    const descField=document.getElementById('@Html.IdFor(m=>m.Description)');
+    const descCount=document.getElementById('descCount');
+    const permitInput=document.getElementById('permitFileInput');
+    const permitFake=document.getElementById('permitFake');
+    const browsePermitBtn=document.getElementById('browsePermitBtn');
+    const requiredSelectors=[
+        '[name="Name"]',
+        '[name="ServiceProviderType"]',
+        '[name="BusinessType"]',
+        '[name="RegistrationNumber"]',
+        '[name="YearsOfExperience"]',
+        '[name="ContactPerson"]',
+        '[name="PrimaryCellphoneNumber"]',
+        '[name="Email"]'
+    ];
+
+    browsePermitBtn.addEventListener('click',()=>permitInput.click());
+    permitInput.addEventListener('change',()=>{
+        permitFake.value = permitInput.files?.length ? permitInput.files[0].name : '';
+    });
+
+    // Progress calculation
+    function updateProgress(){
+        let filled=0;
+        requiredSelectors.forEach(sel=>{
+            const el=form.querySelector(sel);
+            if(el && el.value.trim()) filled++;
+        });
+        const pct=Math.round((filled/requiredSelectors.length)*100);
+        progressBar.style.width=pct+'%';
+        progressBar.setAttribute('aria-valuenow',pct);
+    }
+
+    // Review summary
+    function buildReview(){
+        const data=[];
+        form.querySelectorAll('input[name],select[name],textarea[name]').forEach(el=>{
+            if(el.value && el.type!=='hidden'){
+                const name=el.name;
+                let label=name;
+                // Attempt friendly label
+                const lbl=form.querySelector(`label[for="${el.id}"]`);
+                if(lbl && lbl.textContent.trim()) label=lbl.textContent.trim();
+                data.push(`<div><strong>${escapeHtml(label)}:</strong> ${escapeHtml(el.value)}</div>`);
+            }
+        });
+        reviewPanel.innerHTML = data.length ? data.join('') : '<em class="text-muted">No data yet.</em>';
+    }
+
+    // Description counter
+    if(descField){
+        function updateDescCount(){
+            descCount.textContent = descField.value.length + ' / 800';
+        }
+        descField.addEventListener('input',updateDescCount);
+        updateDescCount();
+    }
+
+    // Draft save
+    document.getElementById('saveDraftBtn').addEventListener('click',()=>{
+        try{
+            const obj={};
+            form.querySelectorAll('input[name],select[name],textarea[name]').forEach(el=>{
+                obj[el.name]=el.value;
+            });
+            localStorage.setItem(draftKey,JSON.stringify(obj));
+            alert('Draft saved locally.');
+        }catch{}
+    });
+    document.getElementById('clearDraftBtn').addEventListener('click',()=>{
+        localStorage.removeItem(draftKey);
+        alert('Draft cleared.');
+    });
+    function restoreDraft(){
+        const raw=localStorage.getItem(draftKey);
+        if(!raw) return;
+        try{
+            const obj=JSON.parse(raw);
+            Object.keys(obj).forEach(k=>{
+                const el=form.querySelector(`[name="${CSS.escape(k)}"]`);
+                if(el) el.value=obj[k];
+            });
+            updateProgress();
+            buildReview();
+        }catch{}
+    }
+    restoreDraft();
+
+    // Events
+    form.addEventListener('input',()=>{
+        updateProgress();
+        buildReview();
+    });
+    form.addEventListener('change',()=>{
+        updateProgress();
+        buildReview();
+    });
+
+    // Validation
+    form.addEventListener('submit',e=>{
+        if(!form.checkValidity()){
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        form.classList.add('was-validated');
+    });
+
+    function escapeHtml(str){
+        return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+
+    updateProgress();
+    buildReview();
+})();
+</script>
+<style>
+.sp-wrapper { background:linear-gradient(135deg,#f5f7fa 0%,#eef1f5 55%,#e8edf3 100%); min-height:100vh; }
+.sp-hero { background:#12161f; color:#fff; border-radius:1rem; position:relative; overflow:hidden; }
+.sp-hero .hero-overlay {
+    position:absolute; inset:0;
+    background:
+        radial-gradient(circle at 18% 22%, rgba(255,255,255,.08), transparent 60%),
+        radial-gradient(circle at 82% 70%, rgba(255,255,255,.05), transparent 65%);
+    pointer-events:none;
+}
+.accordion-button { font-size:.65rem; letter-spacing:.12em; font-weight:600; text-transform:uppercase; }
+.form-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; }
+.form-control, .form-select { border:1px solid #d1d5db; font-size:.75rem; }
+.form-control:focus, .form-select:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+.progress-bar { transition:width .4s ease; }
+.review-panel { background:#fafbfc; border:1px solid #e1e4e8; border-radius:.65rem; min-height:140px; }
+.btn-dark { background:#000; border:0; }
+.btn-dark:hover { background:#222; }
+.btn-outline-dark { border-color:#000; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.btn-outline-light { border-color:#fff; color:#fff; }
+.btn-outline-light:hover { background:#fff; color:#000; }
+.small, .tiny { font-size:.7rem; }
+.tiny { font-size:.55rem !important; }
+.needs-validation .invalid-feedback { font-size:.55rem; }
+@@media (max-width: 768px){
+    .accordion-button { font-size:.6rem; }
+}
+</style>

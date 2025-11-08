@@ -1,79 +1,360 @@
 ﻿@using ForekBase.Domain.Entities.Enums
 @model ForekBase.Domain.Entities.ViewModels.ChiefViewModel
 
-<div class="container-fluid py-2">
-    <div class="row">
-        <div class="col-12">
-            <div class="card my-4">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">Register Traditional Leader Biographical Details</h6>
-                    </div>
-                </div>
-                <div class="card-body px-0 pb-2 m-2">
-                    <form role="form" asp-action="Register">
-                        <div class="row">
-                            <div class="col-md-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label"></label>
-                                    <select asp-for="Title" required class="form-control Type" asp-items="Html.GetEnumSelectList<eTitle>()">
-                                        <option selected="selected" value="">Select Title</option>
-                                    </select>
-                                </div>
-                            </div>
+@{
+    ViewData["Title"] = "Register Traditional Leader";
+    // Required progress fields
+    var requiredCount = 6; // Title, Name, LastName, IDNumber, Tribe, Gender
+}
 
-                            <div class="col-md-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label">Name</label>
-                                    <input asp-for="Name" type="text" autocomplete="off" class="form-control">
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label">Surname</label>
-                                    <input asp-for="LastName" autocomplete="off" class="form-control">
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label">ID Number</label>
-                                    <input asp-for="IDNumber" autocomplete="off" type="number" class="form-control">
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label"></label>
-                                    <select asp-for="Tribe" required class="form-control Type" asp-items="Html.GetEnumSelectList<eTribes>()">
-                                        <option selected="selected" value="">Select Tribe</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label"></label>
-                                    <select asp-for="Gender" required class="form-control Type" asp-items="Html.GetEnumSelectList<eGender>()">
-                                        <option selected="selected" value="">Select Gender</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                      
-
-                        </div>
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <div class="input-group input-group-outline mb-3">
-                                    @*                                     <label class="form-label">About Village</label>
-                                    *@                                    <textarea name="Biography" type="text" class="form-control" placeholder="Write biography here..." style="text-wrap:normal" type="text"></textarea>
-                                </div>
-                            </div>
-                        </div>
-                        <div>
-                            <button type="submit" class="btn bg-gradient-dark"> Register</button>
-                        </div>
-                    </form>
-                </div>
+<section class="chief-wrapper container-fluid py-4">
+    <!-- HERO -->
+    <div class="card border-0 shadow-sm chief-hero mb-4">
+        <div class="hero-overlay"></div>
+        <div class="card-body p-4 p-lg-5 d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h5 fw-semibold text-white mb-2">
+                    <i class="fa-solid fa-crown me-2"></i> Senior Traditional Leader Registration
+                </h1>
+                <p class="small text-white-50 mb-0">
+                    Capture identity, tribal affiliation, gender and biographical narrative. Draft may be saved locally before submitting.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" id="saveDraftBtn" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-save me-1"></i> Save Draft
+                </button>
+                <button type="button" id="clearDraftBtn" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-trash me-1"></i> Clear Draft
+                </button>
             </div>
         </div>
     </div>
-</div>
+
+    <!-- FORM CARD -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <form id="chiefForm" asp-action="Register" method="post" class="needs-validation" novalidate>
+                @Html.AntiForgeryToken()
+
+                <!-- Progress -->
+                <div id="formProgress" class="progress mb-4" style="height:6px;">
+                    <div class="progress-bar bg-dark" role="progressbar" style="width:0%;" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+                </div>
+
+                <!-- Tabs -->
+                <ul class="nav nav-tabs small" role="tablist">
+                    <li class="nav-item">
+                        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-identity" type="button" role="tab">
+                            <i class="fa fa-id-card me-1"></i> Identity
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-cultural" type="button" role="tab">
+                            <i class="fa fa-people-group me-1"></i> Cultural
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-biography" type="button" role="tab">
+                            <i class="fa fa-book-open me-1"></i> Biography
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content pt-3">
+                    <!-- Identity -->
+                    <div class="tab-pane fade show active" id="tab-identity">
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="Title">Title</label>
+                                <select asp-for="Title" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eTitle>()">
+                                    <option value="">Select Title</option>
+                                </select>
+                                <div class="invalid-feedback">Title required</div>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="Name">First Name</label>
+                                <input asp-for="Name" class="form-control form-control-sm" autocomplete="off" required />
+                                <div class="invalid-feedback">First name required</div>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="LastName">Surname</label>
+                                <input asp-for="LastName" class="form-control form-control-sm" autocomplete="off" required />
+                                <div class="invalid-feedback">Surname required</div>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="IDNumber">ID Number</label>
+                                <input asp-for="IDNumber" class="form-control form-control-sm" inputmode="numeric" maxlength="13" required />
+                                <div class="invalid-feedback">Valid ID required</div>
+                                <div id="idMeta" class="form-text tiny text-muted"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cultural -->
+                    <div class="tab-pane fade" id="tab-cultural">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="Tribe">Tribe</label>
+                                <select asp-for="Tribe" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eTribes>()">
+                                    <option value="">Select Tribe</option>
+                                </select>
+                                <div class="invalid-feedback">Tribe required</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="Gender">Gender</label>
+                                <select asp-for="Gender" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eGender>()">
+                                    <option value="">Select Gender</option>
+                                </select>
+                                <div class="invalid-feedback">Gender required</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-uppercase">Estimated Age (Derived)</label>
+                                <input id="ageField" class="form-control form-control-sm bg-light" readonly />
+                                <div class="form-text tiny text-muted">Derived from first 6 digits of ID (YYMMDD) if valid SA format.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-uppercase">Birth Date (Derived)</label>
+                                <input id="birthDateField" class="form-control form-control-sm bg-light" readonly />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Biography -->
+                    <div class="tab-pane fade" id="tab-biography">
+                        <div class="row g-3">
+                            <div class="col-md-12">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="Biography">Biography / Narrative</label>
+                                <textarea asp-for="Biography" rows="6" maxlength="2500"
+                                          class="form-control form-control-sm"
+                                          placeholder="Provide historical background, leadership lineage, governance highlights, cultural stewardship, strategic vision..."></textarea>
+                                <div class="d-flex justify-content-between">
+                                    <small class="text-muted tiny">Max 2500 chars</small>
+                                    <small id="bioCount" class="text-muted tiny">0 / 2500</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUMMARY -->
+                <div class="mt-4">
+                    <div id="liveSummary" class="summary-panel border rounded small p-3">
+                        <em class="text-muted">Summary appears as required fields are completed.</em>
+                    </div>
+                </div>
+
+                <!-- ACTIONS -->
+                <div class="mt-4 d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-dark px-4">
+                        <i class="fa-solid fa-floppy-disk me-1"></i> Register
+                    </button>
+                    <button type="reset" class="btn btn-outline-dark px-4" id="resetBtn">
+                        <i class="fa-solid fa-rotate-left me-1"></i> Reset
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer class="text-center small text-muted py-3">&copy; @DateTime.UtcNow.Year Traditional Leadership Registry</footer>
+</section>
+
+<script>
+(function(){
+    const form=document.getElementById('chiefForm');
+    const progressBar=document.querySelector('#formProgress .progress-bar');
+    const titleSel=form.querySelector('[name="Title"]');
+    const nameInput=form.querySelector('[name="Name"]');
+    const surnameInput=form.querySelector('[name="LastName"]');
+    const idInput=form.querySelector('[name="IDNumber"]');
+    const tribeSel=form.querySelector('[name="Tribe"]');
+    const genderSel=form.querySelector('[name="Gender"]');
+    const bioField=form.querySelector('[name="Biography"]');
+
+    const ageField=document.getElementById('ageField');
+    const birthField=document.getElementById('birthDateField');
+    const idMeta=document.getElementById('idMeta');
+    const bioCount=document.getElementById('bioCount');
+    const summaryPanel=document.getElementById('liveSummary');
+
+    const saveDraftBtn=document.getElementById('saveDraftBtn');
+    const clearDraftBtn=document.getElementById('clearDraftBtn');
+    const draftKey='chiefRegistrationDraft_v1';
+
+    const requiredSelectors=[
+        '[name="Title"]',
+        '[name="Name"]',
+        '[name="LastName"]',
+        '[name="IDNumber"]',
+        '[name="Tribe"]',
+        '[name="Gender"]'
+    ];
+
+    function updateProgress(){
+        let filled=0;
+        requiredSelectors.forEach(sel=>{
+            const el=form.querySelector(sel);
+            if(el && el.value.trim()) filled++;
+        });
+        const pct=Math.round((filled/requiredSelectors.length)*100);
+        progressBar.style.width=pct+'%';
+        progressBar.setAttribute('aria-valuenow',pct);
+    }
+
+    function parseSouthAfricanId(id){
+        // YYMMDD... assume 13 digits
+        if(!/^\d{13}$/.test(id)) return null;
+        const yy=id.substring(0,2);
+        const mm=id.substring(2,4);
+        const dd=id.substring(4,6);
+        const yearGuess = Number(yy);
+        // Simple pivot (20 -> 2020 etc.) treat > 50 as 1900s else 2000s
+        const fullYear = yearGuess > 50 ? 1900 + yearGuess : 2000 + yearGuess;
+        const month = Number(mm);
+        const day = Number(dd);
+        if(month<1||month>12||day<1||day>31) return null;
+        const date=new Date(fullYear, month-1, day);
+        if(isNaN(date.getTime())) return null;
+        return date;
+    }
+
+    function updateIdDerived(){
+        const id=idInput.value.trim();
+        if(id.length===0){
+            idMeta.textContent='';
+            ageField.value='';
+            birthField.value='';
+            return;
+        }
+        const derived=parseSouthAfricanId(id);
+        if(!derived){
+            idMeta.textContent='Invalid SA ID format (requires 13 digits YYMMDD...).';
+            idMeta.className='form-text tiny text-danger';
+            ageField.value=''; birthField.value='';
+            return;
+        }
+        const today=new Date();
+        let age=today.getFullYear()-derived.getFullYear();
+        const m=today.getMonth()-derived.getMonth();
+        if(m<0 || (m===0 && today.getDate()<derived.getDate())) age--;
+        ageField.value=age+' year(s)';
+        birthField.value=derived.toISOString().split('T')[0];
+        idMeta.textContent='Valid ID • Birth derived.';
+        idMeta.className='form-text tiny text-muted';
+    }
+
+    function updateBiographyCount(){
+        bioCount.textContent = (bioField.value.length)+' / 2500';
+    }
+
+    function escapeHtml(str){
+        return String(str||'')
+            .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+            .replace(/'/g,'&#39;');
+    }
+
+    function buildSummary(){
+        const parts=[];
+        const title=titleSel.options[titleSel.selectedIndex]?.text.trim()||'';
+        const name=nameInput.value.trim();
+        const surname=surnameInput.value.trim();
+        const id=idInput.value.trim();
+        const tribe=tribeSel.options[tribeSel.selectedIndex]?.text.trim()||'';
+        const gender=genderSel.options[genderSel.selectedIndex]?.text.trim()||'';
+        const bio=bioField.value.trim();
+
+        if(title || name || surname) parts.push(`<div><strong>Leader:</strong> ${escapeHtml([title,name,surname].filter(x=>x).join(' '))}</div>`);
+        if(id) parts.push(`<div><strong>ID:</strong> ${escapeHtml(id)}</div>`);
+        if(tribe) parts.push(`<div><strong>Tribe:</strong> ${escapeHtml(tribe)}</div>`);
+        if(gender) parts.push(`<div><strong>Gender:</strong> ${escapeHtml(gender)}</div>`);
+        if(ageField.value) parts.push(`<div><strong>Age:</strong> ${escapeHtml(ageField.value)} (${escapeHtml(birthField.value)})</div>`);
+        if(bio) parts.push(`<div><strong>Biography:</strong> ${escapeHtml(bio.length>140 ? bio.slice(0,140)+'…' : bio)}</div>`);
+
+        summaryPanel.innerHTML = parts.length ? parts.join('') : '<em class="text-muted">Summary appears as required fields are completed.</em>';
+    }
+
+    // Draft persistence
+    saveDraftBtn.addEventListener('click',()=>{
+        const obj={};
+        form.querySelectorAll('input[name],select[name],textarea[name]').forEach(el=>{
+            obj[el.name]=el.value;
+        });
+        localStorage.setItem(draftKey, JSON.stringify(obj));
+        alert('Draft saved locally.');
+    });
+
+    clearDraftBtn.addEventListener('click',()=>{
+        localStorage.removeItem(draftKey);
+        alert('Draft cleared.');
+    });
+
+    (function restoreDraft(){
+        const raw=localStorage.getItem(draftKey);
+        if(!raw) return;
+        try{
+            const obj=JSON.parse(raw);
+            Object.keys(obj).forEach(k=>{
+                const el=form.querySelector(`[name="${CSS.escape(k)}"]`);
+                if(el) el.value=obj[k];
+            });
+            updateProgress(); updateIdDerived(); updateBiographyCount(); buildSummary();
+        }catch{}
+    })();
+
+    // Validation
+    form.addEventListener('submit',e=>{
+        if(!form.checkValidity()){
+            e.preventDefault(); e.stopPropagation();
+        }
+        form.classList.add('was-validated');
+    });
+
+    form.addEventListener('input',()=>{
+        updateProgress();
+        updateIdDerived();
+        updateBiographyCount();
+        buildSummary();
+    });
+    form.addEventListener('change',()=>{
+        updateProgress();
+        updateIdDerived();
+        buildSummary();
+    });
+
+    // Init
+    updateProgress();
+})();
+</script>
+
+
+<style>
+.chief-hero { background:#15242c; color:#fff; border-radius:1rem; position:relative; overflow:hidden; }
+.chief-hero .hero-overlay { position:absolute; inset:0;
+    background:
+        radial-gradient(circle at 22% 28%, rgba(255,255,255,.08), transparent 60%),
+        radial-gradient(circle at 78% 70%, rgba(255,255,255,.05), transparent 65%);
+    pointer-events:none;
+}
+.form-label { font-size:.6rem; letter-spacing:.08em; font-weight:600; text-transform:uppercase; }
+.form-select, .form-control { border:1px solid #d1d5db; font-size:.75rem; }
+.form-select:focus, .form-control:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+.nav-tabs .nav-link { font-size:.62rem; letter-spacing:.08em; font-weight:600; text-transform:uppercase; }
+.nav-tabs .nav-link.active { background:#000; color:#fff; }
+.progress-bar { transition:width .4s ease; }
+.summary-panel { background:#fafbfc; border:1px solid #e1e4e8; border-radius:.65rem; min-height:120px; }
+.invalid-feedback { font-size:.55rem; }
+.tiny { font-size:.55rem !important; }
+
+.btn-dark { background:#000; border:0; }
+.btn-dark:hover { background:#222; }
+.btn-outline-dark { border-color:#000; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.btn-outline-light { border-color:#fff; color:#fff; }
+.btn-outline-light:hover { background:#fff; color:#000; }
+
+@@media (max-width: 768px){
+    .nav-tabs .nav-link { font-size:.55rem; }
+}
+</style>

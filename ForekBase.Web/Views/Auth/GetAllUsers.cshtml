@@ -1,541 +1,634 @@
 ﻿@using ForekBase.Domain.Entities.ViewModels.Authentication
 @model IEnumerable<UserAccountViewModel>
 
-
 @{
     var users = Model?.ToList() ?? new List<UserAccountViewModel>();
-    var hasUsers = users.Any();
+    var roles = users.Select(u => u.Role).Where(r => !string.IsNullOrWhiteSpace(r.ToString())).Distinct().OrderBy(r => r).ToList();
+    var tenants = users.Select(u => u.Tenant?.Name).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct().OrderBy(t => t).ToList();
 }
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Users Admin Dashboard</title>
-
-    <style>
-        body {
-            background: #f4f6f8;
-            font-family: "Inter","Segoe UI",Tahoma,sans-serif;
-            color: #333;
-        }
-
-        .card {
-            border: none;
-            border-radius: 18px;
-            box-shadow: 0 4px 30px rgba(0,0,0,0.05);
-            overflow: hidden;
-        }
-
-        .card-header {
-            background: linear-gradient(135deg,#212529,#343a40);
-            color: #fff;
-            padding: 1.5rem;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 1rem;
-            flex-wrap: wrap;
-        }
-
-        .toolbar {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-            .toolbar .btn {
-                border-radius: 30px;
-                padding: 0.45rem 1.1rem;
-                font-size: 0.8rem;
-                transition: .2s;
-            }
-
-                .toolbar .btn i {
-                    margin-right: 5px;
-                }
-
-        .search-form {
-            max-width: 280px;
-        }
-
-            .search-form .input-group {
-                border-radius: 50px;
-                overflow: hidden;
-                box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-            }
-
-            .search-form .form-control {
-                border: none;
-                padding: 0.65rem 1rem;
-                font-size: .85rem;
-            }
-
-            .search-form .btn {
-                border: none;
-                background: #007bff;
-                color: #fff;
-            }
-
-                .search-form .btn:hover {
-                    background: #0b5ed7;
-                }
-
-        .table {
-            margin-bottom: 0;
-            border-collapse: separate;
-            border-spacing: 0 8px;
-        }
-
-        thead th {
-            background: #e9ecef;
-            text-transform: uppercase;
-            font-size: .65rem;
-            letter-spacing: .6px;
-            padding: .8rem .9rem;
-            border: none;
-            user-select: none;
-            white-space: nowrap;
-        }
-
-            thead th.sortable {
-                cursor: pointer;
-                position: relative;
-                padding-right: 1.4rem;
-            }
-
-                thead th.sortable:after {
-                    content: "\f0dc";
-                    font-family: "Font Awesome 6 Free";
-                    font-weight: 900;
-                    position: absolute;
-                    right: .55rem;
-                    top: 50%;
-                    transform: translateY(-50%);
-                    font-size: .6rem;
-                    opacity: .4;
-                    transition: .2s;
-                }
-
-                thead th.sortable.sorted-asc:after {
-                    content: "\f160";
-                    opacity: .9;
-                }
-
-                thead th.sortable.sorted-desc:after {
-                    content: "\f161";
-                    opacity: .9;
-                }
-
-        tbody tr.data-row {
-            background: #fff;
-            border-radius: 10px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.04);
-            transition: .25s;
-        }
-
-            tbody tr.data-row:hover {
-                transform: scale(1.01);
-                box-shadow: 0 4px 15px rgba(0,0,0,0.07);
-            }
-
-        tbody td {
-            padding: 0.85rem .95rem;
-            vertical-align: middle;
-            border-top: none;
-            font-size: .8rem;
-        }
-
-        .expand-toggle {
-            background: none;
-            border: none;
-            padding: 0;
-            cursor: pointer;
-            color: #495057;
-        }
-
-        .expand-icon {
-            transition: transform .3s ease;
-            font-size: .7rem;
-        }
-
-            .expand-icon.rotate {
-                transform: rotate(180deg);
-            }
-
-        .badge-active {
-            font-size: .65rem;
-            padding: .45em .75em;
-            border-radius: 20px;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            font-weight: 500;
-        }
-
-            .badge-active i {
-                font-size: .6rem;
-            }
-
-        .collapse-row td {
-            background: #f8f9fa;
-            border-top: none;
-            padding: 1.2rem 1.4rem;
-        }
-
-        .additional-info {
-            font-size: .7rem;
-            color: #555;
-            line-height: 1.3;
-        }
-
-            .additional-info .label {
-                font-weight: 600;
-                color: #222;
-            }
-
-            .additional-info .item {
-                margin-bottom: .35rem;
-            }
-
-        .collapse-row.collapse.show td {
-            animation: fadeIn .35s ease-in-out;
-        }
-
-        @@keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(-4px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .actions .btn {
-            font-size: .6rem;
-            padding: .35rem .55rem;
-        }
-
-        .status-pill {
-            font-size: .6rem;
-            padding: .4em .65em;
-            background: #dee2e6;
-            border-radius: 14px;
-            display: inline-block;
-        }
-
-        .no-results {
-            text-align: center;
-            font-size: .8rem;
-            padding: 2.5rem 1rem;
-            color: #6c757d;
-        }
-
-        .sticky-header thead th {
-            position: sticky;
-            top: 0;
-            z-index: 5;
-        }
-    </style>
-</head>
-<body>
-    <div class="container my-5">
-        <div class="card">
-            <div class="card-header">
-                <h4 class="mb-0">Users Management</h4>
-
-                <div class="toolbar">
-                    <a asp-action="Register" class="btn btn-outline-light"><i class="fas fa-user-plus"></i>Add User</a>
-                    <button class="btn btn-outline-light" id="btnFilter"><i class="fas fa-filter"></i>Filter</button>
-                    <button class="btn btn-outline-light" id="btnExport"><i class="fas fa-file-export"></i>Export</button>
-                    <form class="search-form ms-1" onsubmit="return false;">
-                        <div class="input-group">
-                            <input id="searchInput" type="text" class="form-control" placeholder="Search (name, tenant, role...)">
-                            <button class="btn" type="button"><i class="fas fa-search"></i></button>
-                        </div>
-                    </form>
-                </div>
+<section class="users-wrapper container-fluid py-4">
+    <!-- HERO -->
+    <div class="card border-0 shadow-sm user-hero mb-4">
+        <div class="hero-overlay"></div>
+        <div class="card-body p-4 p-lg-5 d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h5 fw-semibold text-white mb-2">
+                    <i class="fa-solid fa-user-shield me-2"></i> User Administration
+                </h1>
+                <p class="small text-white-50 mb-0">
+                    Manage accounts: filter, sort, export, inspect details, activate/deactivate & view activity.
+                </p>
             </div>
-
-            <div class="card-body p-4">
-                <div class="table-responsive sticky-header">
-                    <table class="table align-middle" id="usersTable">
-                        <thead>
-                            <tr>
-                                <th style="width:28px;"></th>
-                                <th class="sortable" data-key="Name">Name</th>
-                                <th class="sortable" data-key="LastName">Lastname</th>
-                                <th class="sortable" data-key="Tenant">Tenant</th>
-                                <th class="sortable" data-key="LastLogin">Last Login</th>
-                                <th class="sortable" data-key="Role">Role</th>
-                                <th class="sortable" data-key="Active">Active</th>
-                                <th style="width:140px;">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="userTableBody">
-
-                            @if (!hasUsers)
-                            {
-                                <tr><td class="no-results" colspan="8">No users found.</td></tr>
-                            }
-                            else
-                            {
-                                var index = 0;
-                                @foreach (var user in users)
-                                {
-                                    var collapseId = $"user-details-{index}";
-                                    <tr class="data-row" data-user-index="@index">
-                                        <td>
-                                            <button type="button"
-                                                    class="expand-toggle"
-                                                    data-bs-toggle="collapse"
-                                                    data-bs-target="#@collapseId"
-                                                    aria-expanded="false"
-                                                    aria-controls="@collapseId"
-                                                    title="Expand details">
-                                                <i class="fas fa-chevron-down expand-icon"></i>
-                                            </button>
-                                        </td>
-                                        <td>@user.Name</td>
-                                        <td>@user.LastName</td>
-                                        <td>@user.Tenant?.Name</td>
-                                        <td>
-                                            @if (user.LastLoginDate == null)
-                                            {
-                                                <span class="text-danger fw-semibold">Never</span>
-                                            }
-                                            else
-                                            {
-                                                @user.LastLoginDate
-                                            }
-
-                                        </td>
-
-                                        <td><span class="text-primary"><i class="fas fa-user-shield me-1"></i>@user.Role</span></td>
-                                        <td>
-                                            @if (user.IsActive)
-                                            {
-                                                <span class="badge bg-success badge-active"><i class="fas fa-check-circle"></i>Active</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="badge bg-danger badge-active"><i class="fas fa-xmark-circle"></i>Inactive</span>
-                                            }
-                                        </td>
-                                        <td class="actions text-end">
-                                            <div class="btn-group btn-group-sm">
-                                                <a asp-action="Details" asp-route-id="@user.Id" class="btn btn-outline-secondary" title="View"><i class="fas fa-eye"></i></a>
-                                                <a asp-action="Edit" asp-route-id="@user.Id" class="btn btn-outline-secondary" title="Edit"><i class="fas fa-edit"></i></a>
-                                                @if (user.IsActive)
-                                                {
-                                                    <a asp-action="Deactivate" asp-route-id="@user.Id" class="btn btn-outline-danger" title="Deactivate"><i class="fas fa-ban"></i></a>
-                                                }
-                                                else
-                                                {
-                                                    <a asp-action="Activate" asp-route-id="@user.Id" class="btn btn-outline-success" title="Activate"><i class="fas fa-rotate"></i></a>
-                                                }
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    <tr id="@collapseId" class="collapse collapse-row" data-index="@index">
-                                        <td colspan="8">
-                                            <div class="additional-info">
-                                                <div class="row g-2">
-                                                    <div class="col-md-3 item"><span class="label">User ID:</span> @user.Id</div>
-                                                    <div class="col-md-3 item"><span class="label">Email:</span> @user.Username</div>
-                                                    <div class="col-md-3 item"><span class="label">Tenant:</span> @user.Tenant?.Name</div>
-                                                    <div class="col-md-3 item"><span class="label">Role:</span> @user.Role</div>
-                                                    <div class="col-md-3 item"><span class="label">Active:</span> @(user.IsActive ? "Yes" : "No")</div>
-                                                    <div class="col-md-3 item"><span class="label">Last Login:</span> @(user.LastLoginDate?.ToString() ?? "Never")</div>
-                                                    <div class="col-md-3 item"><span class="label">Created:</span> @user.LastLoginDate</div>
-                                                    <div class="col-md-12 mt-2">
-                                                        <div class="d-flex gap-2">
-                                                            <button class="btn btn-sm btn-outline-primary"><i class="fas fa-key me-1"></i>Reset Password</button>
-                                                            <button class="btn btn-sm btn-outline-warning"><i class="fas fa-envelope me-1"></i>Send Email</button>
-                                                            <button class="btn btn-sm btn-outline-info"><i class="fas fa-file-alt me-1"></i>Audit Log</button>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    index++;
-                                }
-                            }
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="d-flex justify-content-between align-items-center mt-3 small" id="metaBar">
-                    <div id="rowCountLabel"></div>
-                    <div class="text-muted">Client-side filtering | Consider server paging for large datasets</div>
-                </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-action="Register" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-user-plus me-1"></i> Add User
+                </a>
+                <button id="toggleViewBtn" type="button" class="btn btn-outline-light btn-sm" aria-pressed="false">
+                    <i class="fa-solid fa-table-list me-1"></i> Cards
+                </button>
+                <button id="exportCsvBtn" type="button" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-file-csv me-1"></i> CSV
+                </button>
+                <button id="exportJsonBtn" type="button" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-code me-1"></i> JSON
+                </button>
             </div>
         </div>
+    </div>
 
-        <script>
-              (function () {
-            const tbody = document.getElementById('userTableBody');
+    <!-- FILTER BAR -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body py-3 px-3">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold text-uppercase">Search</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-dark text-white border-0">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </span>
+                        <input id="searchInput" class="form-control form-control-sm" placeholder="Name / Tenant / Role / Email" autocomplete="off" />
+                    </div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Role</label>
+                    <select id="roleFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var r in roles)
+                        {
+                            <option value="@r.ToString().ToLowerInvariant()">@r</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Tenant</label>
+                    <select id="tenantFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var t in tenants)
+                        {
+                            <option value="@t.ToLowerInvariant()">@t</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Active</label>
+                    <select id="activeFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        <option value="true">Active</option>
+                        <option value="false">Inactive</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Page Size</label>
+                    <select id="pageSizeSelect" class="form-select form-select-sm">
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                        <option value="0">All</option>
+                    </select>
+                </div>
+            </div>
+            <div id="filterMeta" class="small text-muted mt-2" aria-live="polite"></div>
+        </div>
+    </div>
 
-                tbody.addEventListener('show.bs.collapse', function (e) {
-                tbody.querySelectorAll('.collapse.show').forEach(open => {
-                    if (open !== e.target) {
-                        const inst = bootstrap.Collapse.getInstance(open);
-                        if (inst) inst.hide();
-                    }
-                });
-            });
-
-                tbody.addEventListener('shown.bs.collapse', function (e) {
-                toggleIcon(e.target, true);
-            });
-
-            tbody.addEventListener('hidden.bs.collapse', function (e) {
-                toggleIcon(e.target, false);
-            });
-
-
-                 function toggleIcon(collapseEl, expanded) {
-                const index = collapseEl.getAttribute('data-index');
-                const dataRow = tbody.querySelector('tr.data-row[data-user-index="' + index + '"]');
-                if (!dataRow) return;
-                const icon = dataRow.querySelector('.expand-icon');
-                if (icon) {
-                    icon.classList.toggle('rotate', expanded);
-                    dataRow.setAttribute('aria-expanded', expanded);
-                }
-            }
-
-                 const searchInput = document.getElementById('searchInput');
-            const rows = () => Array.from(tbody.querySelectorAll('tr.data-row'));
-            const details = (row) => row.nextElementSibling && row.nextElementSibling.classList.contains('collapse-row') ? row.nextElementSibling : null;
-            const rowCountLabel = document.getElementById('rowCountLabel');
-            let searchTimer;
-
-            function updateRowCount() {
-                const visible = rows().filter(r => r.style.display !== 'none').length;
-                rowCountLabel.textContent = visible + ' user' + (visible === 1 ? '' : 's') + ' shown';
-            }
-
-             function performSearch() {
-            const term = searchInput.value.trim().toLowerCase();
-            let visibleCount = 0;
-            rows().forEach(r => {
-                const cells = r.children;
-                const name = cells[1].textContent.toLowerCase();
-                const lastName = cells[2].textContent.toLowerCase();
-                const tenant = cells[3].textContent.toLowerCase();
-                const role = cells[5].textContent.toLowerCase();
-                const match = !term || name.includes(term) || lastName.includes(term) || tenant.includes(term) || role.includes(term);
-
-                const detailRow = details(r);
-                if (match) {
-                    r.style.display = '';
-                    if (detailRow) detailRow.style.display = '';
-                    visibleCount++;
-                } else {
-                    r.style.display = 'none';
-                    if (detailRow) detailRow.style.display = 'none';
-                }
-            });
-
-                 let noRow = tbody.querySelector('.no-results-row');
-                if (visibleCount === 0) {
-                    if (!noRow) {
-                        const tr = document.createElement('tr');
-                        tr.className = 'no-results-row';
-                        tr.innerHTML = '<td colspan="8" class="no-results">No users match your search.</td>';
-                        tbody.appendChild(tr);
-                    }
-                } else if (noRow) {
-                    noRow.remove();
-                }
-                updateRowCount();
-            }
-
-            searchInput.addEventListener('input', () => {
-                clearTimeout(searchTimer);
-                searchTimer = setTimeout(performSearch, 220);
-            });
-
-            // Initial count
-            updateRowCount();
-
-            // Client-side sorting
-            const headers = document.querySelectorAll('thead th.sortable');
-            let sortState = { key: null, dir: 1 };
-
-                 headers.forEach(h => h.addEventListener('click', () => {
-                const key = h.dataset.key;
-                if (sortState.key === key) {
-                    sortState.dir = -sortState.dir;
-                } else {
-                    sortState.key = key;
-                    sortState.dir = 1;
-                }
-                headers.forEach(o => o.classList.remove('sorted-asc', 'sorted-desc'));
-                h.classList.add(sortState.dir === 1 ? 'sorted-asc' : 'sorted-desc');
-                applySort(key, sortState.dir);
-            }));
-
-            function applySort(key, dir) {
-                const map = {
-                    Name: 1,
-                    LastName: 2,
-                    Tenant: 3,
-                    LastLogin: 4,
-                    Role: 5,
-                    Active: 6
-                };
-                const colIndex = map[key];
-                if (colIndex == null) return;
-
-                const rowPairs = rows().map(r => ({ row: r, detail: details(r) }));
-                rowPairs.sort((a, b) => {
-                    const av = a.row.children[colIndex].textContent.trim().toLowerCase();
-                    const bv = b.row.children[colIndex].textContent.trim().toLowerCase();
-                    if (av === bv) return 0;
-                    return av > bv ? dir : -dir;
-                });
-
-                // Re-append in sorted order
-                rowPairs.forEach(p => {
-                    tbody.appendChild(p.row);
-                    if (p.detail) tbody.appendChild(p.detail);
-                });
-            }
-
-                     document.getElementById('btnExport').addEventListener('click', () => {
-                    const visibleRows = rows().filter(r => r.style.display !== 'none');
-                    if (!visibleRows.length) { alert('No rows to export.'); return; }
-                    const headers = Array.from(document.querySelectorAll('thead th'))
-                        .map(th => th.textContent.trim())
-                        .filter(h => h && h !== ''); // remove blank first
-                    const csv = [headers.join(',')];
-                    visibleRows.forEach(r => {
-                        const tds = Array.from(r.querySelectorAll('td')).slice(1, 8); // skip expand + actions last
-                        csv.push(tds.map(td => {
-                            let txt = td.textContent.replace(/\s+/g, ' ').trim();
-                            if (txt.includes(',') || txt.includes('"')) {
-                                txt = '"' + txt.replace(/"/g, '""') + '"';
+    <!-- TABLE VIEW -->
+    <div id="tableView" class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-0">
+            <div class="table-responsive sticky-header">
+                <table class="table table-hover align-middle mb-0 users-table">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:34px;" aria-label="Expand"></th>
+                            <th class="sortable" data-key="name">Name</th>
+                            <th class="sortable" data-key="last">Surname</th>
+                            <th class="sortable" data-key="tenant">Tenant</th>
+                            <th class="sortable" data-key="login">Last Login</th>
+                            <th class="sortable" data-key="role">Role</th>
+                            <th class="sortable" data-key="active">Status</th>
+                            <th class="text-end" style="width:160px;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersBody">
+                        @if(!users.Any())
+                        {
+                            <tr><td colspan="8" class="text-center py-5">
+                                <div class="empty-state">
+                                    <p class="fw-semibold mb-1">No users found.</p>
+                                    <p class="small text-muted mb-0">Create a new user to populate the list.</p>
+                                </div>
+                            </td></tr>
+                        }
+                        else
+                        {
+                            var i = 0;
+                            foreach(var u in users)
+                            {
+                                var name = u.Name ?? "";
+                                var last = u.LastName ?? "";
+                                var email = u.Username ?? "";
+                                var tenant = u.Tenant?.Name ?? "";
+                                var role = u.Role.ToString() ?? "";
+                                var active = u.IsActive;
+                                var login = u.LastLoginDate?.ToString("yyyy-MM-dd") ?? "Never";
+                                var collapseId = $"userx_{i}";
+                                <tr class="user-row"
+                                    data-name="@name.ToLowerInvariant()"
+                                    data-last="@last.ToLowerInvariant()"
+                                    data-email="@email.ToLowerInvariant()"
+                                    data-tenant="@tenant.ToLowerInvariant()"
+                                    data-role="@role.ToLowerInvariant()"
+                                    data-active="@active.ToString().ToLowerInvariant()"
+                                    data-login="@login.ToLowerInvariant()"
+                                    data-search="@($"{name} {last} {email} {tenant} {role} {login} {(active?"active":"inactive")}".ToLowerInvariant())">
+                                    <td>
+                                        <button type="button" class="expand-btn btn btn-sm btn-outline-secondary" data-target="#@collapseId" aria-expanded="false">
+                                            <span class="chevron"></span>
+                                        </button>
+                                    </td>
+                                    <td><span class="fw-semibold">@name</span></td>
+                                    <td>@last</td>
+                                    <td>@tenant</td>
+                                    <td>@login</td>
+                                    <td><span class="text-primary"><i class="fa-solid fa-shield-halved me-1"></i>@role</span></td>
+                                    <td>
+                                        <span class="status-chip @(active?"status-active":"status-inactive")">
+                                            @(active ? "Active" : "Inactive")
+                                        </span>
+                                    </td>
+                                    <td class="text-end">
+                                        <div class="btn-group btn-group-sm">
+                                            <a asp-action="Details" asp-route-id="@u.Id" class="btn btn-outline-dark" title="View"><i class="fa-solid fa-eye"></i></a>
+                                            <a asp-action="Edit" asp-route-id="@u.Id" class="btn btn-outline-dark" title="Edit"><i class="fa-solid fa-pen"></i></a>
+                                            @if(active)
+                                            {
+                                                <a asp-action="Deactivate" asp-route-id="@u.Id" class="btn btn-outline-danger" title="Deactivate"><i class="fa-solid fa-ban"></i></a>
+                                            }
+                                            else
+                                            {
+                                                <a asp-action="Activate" asp-route-id="@u.Id" class="btn btn-outline-success" title="Activate"><i class="fa-solid fa-check"></i></a>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr id="@collapseId" class="detail-row d-none">
+                                    <td></td>
+                                    <td colspan="7">
+                                        <div class="detail-panel small">
+                                            <div class="row g-3">
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-label">User ID</div>
+                                                    <div class="detail-value">@u.Id</div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-label">Email</div>
+                                                    <div class="detail-value">@email</div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-label">Tenant</div>
+                                                    <div class="detail-value">@tenant</div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-label">Role</div>
+                                                    <div class="detail-value">@role</div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-label">Last Login</div>
+                                                    <div class="detail-value">@login</div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-label">Active</div>
+                                                    <div class="detail-value">@(active?"Yes":"No")</div>
+                                                </div>
+                                            </div>
+                                            <div class="mt-3 d-flex gap-2 flex-wrap">
+                                                <button type="button" class="btn btn-sm btn-outline-primary" title="Reset Password">
+                                                    <i class="fa-solid fa-key me-1"></i>Reset Password
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-warning" title="Send Email">
+                                                    <i class="fa-solid fa-envelope me-1"></i>Send Email
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-info" title="Audit Log">
+                                                    <i class="fa-solid fa-file-lines me-1"></i>Audit Log
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary collapse-btn" data-target="#@collapseId">
+                                                    <i class="fa-solid fa-chevron-up me-1"></i>Collapse
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                                i++;
                             }
-                            return txt;
-                        }).join(','));
-                    });
-                    const blob = new Blob([csv.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-                    const link = document.createElement('a');
-                    link.href = URL.createObjectURL(blob);
-                    link.download = 'users-export.csv';
-                    link.click();
-                });
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <nav class="pagination-bar d-flex justify-content-between align-items-center px-3 py-2 border-top">
+                <div id="pageSummary" class="small text-muted"></div>
+                <ul id="pagination" class="pagination pagination-sm mb-0"></ul>
+            </nav>
+        </div>
+    </div>
 
-            })();
+    <!-- CARD VIEW -->
+    <div id="cardView" class="d-none mb-4">
+        <div class="row g-3" id="cardDeck">
+            @foreach(var u in users)
+            {
+                var name = u.Name ?? "";
+                var last = u.LastName ?? "";
+                var email = u.Username ?? "";
+                var tenant = u.Tenant?.Name ?? "";
+                var role = u.Role.ToString() ?? "";
+                var login = u.LastLoginDate?.ToString("yyyy-MM-dd") ?? "Never";
+                var active = u.IsActive;
+                <div class="col-xl-3 col-lg-4 col-md-6 user-card"
+                     data-name="@name.ToLowerInvariant()"
+                     data-last="@last.ToLowerInvariant()"
+                     data-email="@email.ToLowerInvariant()"
+                     data-tenant="@tenant.ToLowerInvariant()"
+                     data-role="@role.ToLowerInvariant()"
+                     data-active="@active.ToString().ToLowerInvariant()"
+                     data-login="@login.ToLowerInvariant()"
+                     data-search="@($"{name} {last} {email} {tenant} {role} {login} {(active?"active":"inactive")}".ToLowerInvariant())">
+                    <div class="card h-100 border-0 shadow-sm card-item">
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex justify-content-between mb-2">
+                                <h6 class="fw-semibold mb-0 text-truncate" title="@name @last">@name @last</h6>
+                                <span class="status-chip @(active?"status-active":"status-inactive")">
+                                    @(active?"Active":"Inactive")
+                                </span>
+                            </div>
+                            <div class="tiny text-muted mb-1 text-truncate">@tenant</div>
+                            <div class="tiny text-muted mb-1 text-truncate"><i class="fa-solid fa-shield-halved me-1"></i>@role</div>
+                            <div class="tiny text-muted mb-2 text-truncate">Login: @login</div>
+                            <div class="mt-auto d-flex gap-1 flex-wrap">
+                                <a asp-action="Details" asp-route-id="@u.Id" class="btn btn-sm btn-outline-dark" title="View"><i class="fa-solid fa-eye"></i></a>
+                                <a asp-action="Edit" asp-route-id="@u.Id" class="btn btn-sm btn-outline-dark" title="Edit"><i class="fa-solid fa-pen"></i></a>
+                                @if(active)
+                                {
+                                    <a asp-action="Deactivate" asp-route-id="@u.Id" class="btn btn-sm btn-outline-danger" title="Deactivate"><i class="fa-solid fa-ban"></i></a>
+                                }
+                                else
+                                {
+                                    <a asp-action="Activate" asp-route-id="@u.Id" class="btn btn-sm btn-outline-success" title="Activate"><i class="fa-solid fa-check"></i></a>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+            @if(!users.Any())
+            {
+                <div class="col-12">
+                    <div class="empty-state text-center py-5">
+                        <p class="fw-semibold mb-1">No users found.</p>
+                        <p class="small text-muted mb-0">Add first user to begin.</p>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
 
-        </script>
-</body>
-</html>
+    <footer class="text-center small text-muted py-3">&copy; @DateTime.UtcNow.Year User Administration</footer>
+</section>
+
+<script>
+(function(){
+    const searchInput=document.getElementById('searchInput');
+    const roleFilter=document.getElementById('roleFilter');
+    const tenantFilter=document.getElementById('tenantFilter');
+    const activeFilter=document.getElementById('activeFilter');
+    const pageSizeSelect=document.getElementById('pageSizeSelect');
+    const filterMeta=document.getElementById('filterMeta');
+    const toggleViewBtn=document.getElementById('toggleViewBtn');
+
+    const tableView=document.getElementById('tableView');
+    const cardView=document.getElementById('cardView');
+
+    const tableRows=[...document.querySelectorAll('.user-row')];
+    const detailRows=[...document.querySelectorAll('.detail-row')];
+    const cards=[...document.querySelectorAll('.user-card')];
+
+    const paginationEl=document.getElementById('pagination');
+    const pageSummaryEl=document.getElementById('pageSummary');
+
+    let inCardView=false;
+    let currentPage=1;
+
+    // Expand / collapse detail
+    document.querySelectorAll('.expand-btn').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+            const target=btn.dataset.target;
+            const el=document.querySelector(target);
+            const expanded=!el.classList.contains('d-none');
+            collapseOthers(expanded? '' : target);
+            if(expanded){
+                el.classList.add('d-none');
+                btn.classList.remove('expanded');
+                btn.setAttribute('aria-expanded','false');
+            } else {
+                el.classList.remove('d-none');
+                btn.classList.add('expanded');
+                btn.setAttribute('aria-expanded','true');
+            }
+        });
+    });
+    document.querySelectorAll('.collapse-btn').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+            const target=btn.dataset.target;
+            const el=document.querySelector(target);
+            if(el){
+                el.classList.add('d-none');
+                const exp=tableView.querySelector(`.expand-btn[data-target="${target}"]`);
+                exp?.classList.remove('expanded');
+                exp?.setAttribute('aria-expanded','false');
+            }
+        });
+    });
+    function collapseOthers(openId){
+        detailRows.forEach(dr=>{
+            if('#'+dr.id!==openId){
+                dr.classList.add('d-none');
+                const exp=tableView.querySelector(`.expand-btn[data-target="#${dr.id}"]`);
+                exp?.classList.remove('expanded');
+                exp?.setAttribute('aria-expanded','false');
+            }
+        });
+    }
+
+    function matches(el){
+        const q=(searchInput.value||'').toLowerCase().trim();
+        const role=(roleFilter.value||'').toLowerCase();
+        const tenant=(tenantFilter.value||'').toLowerCase();
+        const active=(activeFilter.value||'').toLowerCase();
+
+        const search=el.dataset.search;
+        const elRole=el.dataset.role;
+        const elTenant=el.dataset.tenant;
+        const elActive=el.dataset.active;
+
+        const searchHit=!q || search.includes(q);
+        const roleHit=!role || elRole===role;
+        const tenantHit=!tenant || elTenant===tenant;
+        const activeHit=!active || elActive===active;
+
+        return searchHit && roleHit && tenantHit && activeHit;
+    }
+
+    function applyFilters(){
+        const items=inCardView?cards:tableRows;
+        const visible=[];
+        items.forEach(el=>{
+            const ok=matches(el);
+            el.classList.toggle('d-none', !ok);
+            if(ok) visible.push(el);
+            if(!ok && !inCardView){
+                const detail=el.nextElementSibling;
+                if(detail && detail.classList.contains('detail-row')) detail.classList.add('d-none');
+            }
+        });
+        filterMeta.textContent = visible.length===0
+            ? 'No matching users.'
+            : `Filtered: ${visible.length} user${visible.length===1?'':'s'}`;
+        currentPage=1;
+        buildPagination(visible);
+    }
+
+    function buildPagination(visibleItems){
+        const pageSize=parseInt(pageSizeSelect.value,10);
+        if(inCardView){
+            paginationEl.innerHTML='';
+            pageSummaryEl.textContent=`${visibleItems.length} user${visibleItems.length===1?'':'s'} (cards)`;
+            return;
+        }
+        if(pageSize===0){
+            visibleItems.forEach(el=>el.classList.remove('paged-hidden'));
+            paginationEl.innerHTML='';
+            pageSummaryEl.textContent=`${visibleItems.length} total (no pagination)`;
+            return;
+        }
+        const totalPages=Math.ceil(visibleItems.length/pageSize)||1;
+        if(currentPage>totalPages) currentPage=totalPages;
+        visibleItems.forEach((el,i)=>{
+            const show=i>=(currentPage-1)*pageSize && i<currentPage*pageSize;
+            el.classList.toggle('paged-hidden', !show);
+            if(!show){
+                const detail=el.nextElementSibling;
+                if(detail && detail.classList.contains('detail-row')) detail.classList.add('d-none');
+            }
+        });
+
+        paginationEl.innerHTML='';
+        function add(label,page,disabled=false,active=false){
+            const li=document.createElement('li');
+            li.className='page-item'+(disabled?' disabled':'')+(active?' active':'');
+            const b=document.createElement('button');
+            b.type='button'; b.className='page-link'; b.textContent=label;
+            b.addEventListener('click',()=>{
+                if(!disabled && currentPage!==page){
+                    currentPage=page; buildPagination(visibleItems);
+                }
+            });
+            li.appendChild(b); paginationEl.appendChild(li);
+        }
+        add('«',1,currentPage===1);
+        add('‹',currentPage-1,currentPage===1);
+        for(let p=1;p<=totalPages;p++){
+            if(totalPages>7){
+                if(p===1||p===totalPages||Math.abs(p-currentPage)<=2){
+                    add(String(p),p,false,p===currentPage);
+                } else if(p===2 && currentPage>4){
+                    const ell=document.createElement('li');
+                    ell.className='page-item disabled';
+                    ell.innerHTML='<span class="page-link">…</span>';
+                    paginationEl.appendChild(ell);
+                } else if(p===totalPages-1 && currentPage<totalPages-3){
+                    const ell=document.createElement('li');
+                    ell.className='page-item disabled';
+                    ell.innerHTML='<span class="page-link">…</span>';
+                    paginationEl.appendChild(ell);
+                }
+            } else {
+                add(String(p),p,false,p===currentPage);
+            }
+        }
+        add('›',currentPage+1,currentPage===totalPages);
+        add('»',totalPages,currentPage===totalPages);
+
+        const showing=Math.min(pageSize, visibleItems.length-(currentPage-1)*pageSize);
+        pageSummaryEl.textContent=`Page ${currentPage}/${totalPages} • Showing ${showing} of ${visibleItems.length}`;
+    }
+
+    [searchInput,roleFilter,tenantFilter,activeFilter,pageSizeSelect].forEach(el=>{
+        el.addEventListener('input',applyFilters);
+        el.addEventListener('change',applyFilters);
+    });
+
+    toggleViewBtn.addEventListener('click',()=>{
+        inCardView=!inCardView;
+        if(inCardView){
+            tableView.classList.add('d-none');
+            cardView.classList.remove('d-none');
+            toggleViewBtn.innerHTML='<i class="fa-solid fa-table me-1"></i> Table';
+            toggleViewBtn.setAttribute('aria-pressed','true');
+        } else {
+            cardView.classList.add('d-none');
+            tableView.classList.remove('d-none');
+            toggleViewBtn.innerHTML='<i class="fa-solid fa-table-list me-1"></i> Cards';
+            toggleViewBtn.setAttribute('aria-pressed','false');
+        }
+        applyFilters();
+    });
+
+    // Sorting
+    const headers=[...document.querySelectorAll('thead th.sortable')];
+    let sortState={ key:null, dir:1 };
+    headers.forEach(h=>{
+        h.addEventListener('click',()=>{
+            const key=h.dataset.key;
+            sortState.dir = (sortState.key===key) ? -sortState.dir : 1;
+            sortState.key=key;
+            headers.forEach(o=>o.classList.remove('sorted-asc','sorted-desc'));
+            h.classList.add(sortState.dir===1?'sorted-asc':'sorted-desc');
+            sortRows(key, sortState.dir);
+        });
+    });
+    function sortRows(key,dir){
+        if(inCardView) return;
+        const map={
+            name:1,last:2,tenant:3,login:4,role:5,active:6
+        };
+        const idx=map[key];
+        if(idx==null) return;
+        const pairs=tableRows.map(r=>({row:r,detail:r.nextElementSibling}));
+        pairs.sort((a,b)=>{
+            const av=a.row.children[idx].textContent.trim().toLowerCase();
+            const bv=b.row.children[idx].textContent.trim().toLowerCase();
+            if(av===bv) return 0;
+            return av>bv?dir:-dir;
+        });
+        const body=document.getElementById('usersBody');
+        pairs.forEach(p=>{
+            body.appendChild(p.row);
+            if(p.detail && p.detail.classList.contains('detail-row')) body.appendChild(p.detail);
+        });
+        applyFilters();
+    }
+
+    // Export
+    function getFiltered(){
+        const source=inCardView?cards:tableRows;
+        return source.filter(el=>!el.classList.contains('d-none')).map(el=>({
+            name:el.dataset.name,
+            surname:el.dataset.last,
+            email:el.dataset.email,
+            tenant:el.dataset.tenant,
+            role:el.dataset.role,
+            active:el.dataset.active,
+            lastLogin:el.dataset.login
+        }));
+    }
+    function download(blob,filename){
+        const url=URL.createObjectURL(blob);
+        const a=document.createElement('a');
+        a.href=url; a.download=filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+    }
+    document.getElementById('exportJsonBtn').addEventListener('click',()=>{
+        const data=getFiltered();
+        const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+        download(blob,'users.json');
+    });
+    document.getElementById('exportCsvBtn').addEventListener('click',()=>{
+        const data=getFiltered();
+        if(!data.length) return;
+        const header=Object.keys(data[0]).join(',');
+        const lines=data.map(d=>Object.values(d).map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(','));
+        const blob=new Blob([header+'\r\n'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+        download(blob,'users.csv');
+    });
+
+    applyFilters();
+})();
+</script>
+
+
+<style>
+.user-hero { background:#141d25; color:#fff; border-radius:1rem; position:relative; overflow:hidden; }
+.user-hero .hero-overlay { position:absolute; inset:0;
+    background:
+        radial-gradient(circle at 18% 22%,rgba(255,255,255,.08),transparent 60%),
+        radial-gradient(circle at 82% 70%,rgba(255,255,255,.05),transparent 65%);
+    pointer-events:none;
+}
+.form-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; }
+.form-select,.form-control { border:1px solid #d1d5db; font-size:.75rem; }
+.form-select:focus,.form-control:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+
+.users-table thead th { font-size:.65rem; letter-spacing:.12em; text-transform:uppercase; font-weight:600; cursor:default; }
+.users-table thead th.sortable { cursor:pointer; position:relative; padding-right:1.4rem; }
+.users-table thead th.sortable.sorted-asc::after,
+.users-table thead th.sortable.sorted-desc::after,
+.users-table thead th.sortable::after {
+    content:""; font-family:"Font Awesome 6 Free"; font-weight:900;
+    position:absolute; right:.55rem; top:50%; transform:translateY(-50%); font-size:.55rem;
+}
+.users-table thead th.sortable::after { content:"\f0dc"; opacity:.35; }
+.users-table thead th.sortable.sorted-asc::after { content:"\f160"; opacity:.9; }
+.users-table thead th.sortable.sorted-desc::after { content:"\f161"; opacity:.9; }
+
+.user-row:hover { background:#fafafa; }
+.detail-row { background:#f9fafc; }
+.detail-panel { background:#fff; border:1px solid #e1e4e8; border-radius:.65rem; padding:.85rem .95rem; box-shadow:inset 0 0 0 .5rem rgba(0,0,0,.015); }
+.detail-label { font-size:.55rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#555; }
+.detail-value { font-size:.7rem; font-weight:500; }
+
+.expand-btn { background:#fff; border:1px solid #ddd; width:28px; height:28px; display:flex; align-items:center; justify-content:center; border-radius:50%; transition:.25s; }
+.expand-btn .chevron { width:12px; height:12px; position:relative; }
+.expand-btn .chevron::before,.expand-btn .chevron::after {
+    content:''; position:absolute; width:9px; height:2px; background:#333; top:50%; left:50%; transform-origin:center;
+}
+.expand-btn .chevron::before { transform:translate(-50%,-50%) rotate(45deg); }
+.expand-btn .chevron::after { transform:translate(-50%,-50%) rotate(-45deg); }
+.expand-btn.expanded { background:#000; }
+.expand-btn.expanded .chevron::before,
+.expand-btn.expanded .chevron::after { background:#fff; }
+.expand-btn.expanded .chevron::before { transform:translate(-50%,-50%) rotate(-45deg); }
+.expand-btn.expanded .chevron::after { transform:translate(-50%,-50%) rotate(45deg); }
+
+.status-chip {
+    display:inline-block; padding:.3rem .55rem; font-size:.55rem;
+    border-radius:.5rem; font-weight:600; letter-spacing:.05em;
+    background:#eceff3; color:#222; text-transform:uppercase;
+}
+.status-chip.status-active { background:#dcfce7; color:#065f46; }
+.status-chip.status-inactive { background:#fee2e2; color:#991b1b; }
+
+.card-item { transition:transform .25s ease, box-shadow .25s ease; }
+.card-item:hover { transform:translateY(-4px); box-shadow:0 .55rem 1.25rem rgba(0,0,0,.12); }
+
+.empty-state { max-width:420px; margin:0 auto; }
+
+.pagination-bar { background:#fff; }
+.paged-hidden { display:none !important; }
+
+.btn-dark { background:#000; border:0; }
+.btn-dark:hover { background:#222; }
+.btn-outline-dark { border-color:#000; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.btn-outline-light { border-color:#fff; color:#fff; }
+.btn-outline-light:hover { background:#fff; color:#000; }
+
+.tiny { font-size:.55rem !important; }
+.invalid-feedback { font-size:.55rem; }
+
+@@media (max-width: 768px){
+    .users-table thead { display:none; }
+    .users-table tbody tr.user-row,
+    .users-table tbody tr.detail-row { display:block; }
+    .user-row td, .detail-row td { display:block; padding:.55rem .75rem; }
+}
+</style>

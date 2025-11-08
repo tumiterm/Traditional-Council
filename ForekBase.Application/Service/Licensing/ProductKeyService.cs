@@ -1,6 +1,4 @@
 
-
-
 #region Usings
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Common.Interfaces.Licensing;

@@ -1,333 +1,763 @@
 ﻿@using ForekBase.Domain.Entities.Enums
 @model IEnumerable<ForekBase.Domain.Entities.ViewModels.CircumcisionInitiateViewModel>
 
-    <style>
-        /* Base styles */
-* {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
+@{
+    var initiates = Model?.ToList() ?? new List<ForekBase.Domain.Entities.ViewModels.CircumcisionInitiateViewModel>();
+    var schools = initiates
+        .Select(i => i.InitiationSchool?.Name)
+        .Where(s => !string.IsNullOrWhiteSpace(s))
+        .Distinct()
+        .OrderBy(s => s)
+        .ToList();
+    var statuses = initiates
+        .Select(i => i.Status.ToString())
+        .Where(s => !string.IsNullOrWhiteSpace(s))
+        .Distinct()
+        .OrderBy(s => s)
+        .ToList();
 }
 
-body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    line-height: 1.6;
-    color: #1a1a1a;
-}
-
-/* Container */
-.container-fluid {
-    padding: 1.5rem;
-}
-
-/* Card */
-.card {
-    border: none;
-    border-radius: 12px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
-}
-
-/* Card header */
-.card-header .bg-gradient-primary {
-    background: linear-gradient(90deg, #007bff 0%, #0052cc 100%);
-    border-radius: 8px;
-}
-
-/* Table container */
-.table-responsive {
-    overflow-x: auto;
-}
-
-/* Elegant table */
-.elegant-table {
-    width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-    background: #ffffff;
-    border-radius: 8px;
-    overflow: hidden;
-}
-
-.elegant-table thead {
-    background: #f8f9fa;
-}
-
-.elegant-table th {
-    padding: 1rem;
-    font-weight: 600;
-    font-size: 0.85rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #495057;
-    border-bottom: 1px solid #e0e0e0;
-}
-
-.elegant-table tbody tr {
-    transition: background 0.2s ease, transform 0.2s ease;
-}
-
-.elegant-table tbody tr:hover {
-    background: #f1f3f5;
-    transform: translateY(-1px);
-}
-
-.elegant-table td {
-    padding: 1rem;
-    font-size: 0.9rem;
-    border-bottom: 1px solid #e9ecef;
-}
-
-.elegant-table tbody tr:last-child td {
-    border-bottom: none;
-}
-
-/* Status badges */
-.status-badge {
-    display: inline-block;
-    padding: 0.25rem 0.75rem;
-    border-radius: 12px;
-    font-size: 0.8rem;
-    font-weight: 500;
-}
-
-.status-badge.active {
-    background: #d4edda;
-    color: #155724;
-}
-
-.status-badge.inactive {
-    background: #f8d7da;
-    color: #721c24;
-}
-
-.status-badge.pending {
-    background: #fff3cd;
-    color: #856404;
-}
-
-/* Initiates toggle button */
-.initiates-toggle {
-    color: #007bff;
-    padding: 0;
-    font-weight: 600;
-}
-
-.initiates-toggle:hover {
-    color: #0052cc;
-    text-decoration: none;
-}
-
-/* Collapsible initiates details */
-.initiates-details {
-    background: #f8f9fa;
-}
-
-.initiates-details .list-unstyled li {
-    margin-bottom: 0.5rem;
-}
-
-/* Focus states */
-.elegant-table tr:focus {
-    outline: 2px solid #007bff;
-    outline-offset: -2px;
-}
-
-/* Responsive design */
-@@media (max-width: 768px) {
-    .elegant-table {
-        display: block;
-    }
-
-    .elegant-table thead {
-        display: none;
-    }
-
-    .elegant-table tbody, .elegant-table tr, .elegant-table td {
-        display: block;
-    }
-
-    .elegant-table tr {
-        margin-bottom: 1rem;
-        border: 1px solid #e0e0e0;
-        border-radius: 6px;
-        padding: 0.5rem;
-    }
-
-    .elegant-table td {
-        padding: 0.5rem;
-        position: relative;
-        text-align: left;
-    }
-
-    .elegant-table td:before {
-        content: attr(data-label);
-        font-weight: 600;
-        display: block;
-        color: #555;
-        font-size: 0.85rem;
-        margin-bottom: 0.25rem;
-    }
-
-    .elegant-table td.text-center:before {
-        text-align: left;
-    }
-
-    .initiates-details {
-        margin-top: 0.5rem;
-    }
-}
-    </style>
-
-<div class="container-fluid py-2">
-    <div class="row">
-        <div class="col-12">
-            <div class="card my-4">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">List of Circumcision Initiates</h6>
-                    </div>
-                </div>
-                <div class="card-body px-0 pb-2">
-                    <div class="table-responsive p-0">
-                        <table class="table align-items-center mb-0" id="forekBaseDT">
-                            <thead>
-                                <tr>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Full Name</th>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">ID Number</th>
-                                    <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Status</th>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Date Registered</th>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Medical Certificate</th>
-                                    <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var item in Model)
-                                {
-                                    <tr>
-                                        <td>
-                                            <div class="d-flex px-2 py-1">
-                                                <div class="d-flex flex-column justify-content-center">
-                                                    <h6 class="mb-0 text-sm">@item.CommunityMember.Title - @item.CommunityMember.FullName @item.CommunityMember.LastName</h6>
-                                                    <p class="text-xs text-secondary mb-0">(@item.CommunityMember.Occupation)</p>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <p class="text-xs font-weight-bold mb-0">@item.CommunityMember.IDNumber</p>
-                                            <p class="text-xs text-secondary mb-0">(@item.CommunityMember.DateOfBirth.ToShortDateString())</p>
-                                        </td>
-                                        <td class="align-middle text-center text-sm">
-                                            <span class="badge badge-sm bg-gradient-success">@item.Status</span>
-                                        </td>
-                                        <td>
-                                            <p class="text-xs font-weight-bold mb-0">@item.DateRegistered.ToShortDateString()</p>
-                                            <p class="text-xs text-secondary mb-0">Paid: @item.HasPaidInitiationFee</p>
-                                        </td>
-                                        <td>
-                                            <p class="text-xs font-weight-bold mb-0">
-                                                <a asp-action="DownloadMedicalCert" asp-route-file="@item.MedicalExaminationFilePath">
-                                                    <i class="fa fa-download"></i> Download
-                                                </a>
-                                            </p>
-                                        </td>
-                                        <td class="align-middle">
-                                            <a href="#" class="open-modal text-warning fw-bold text-xs"
-                                               data-id="@item.Id"
-                                               data-name="@item.CommunityMember.FullName @item.CommunityMember.LastName"
-                                               data-school="@item.InitiationSchool.Name"
-                                               data-IdNumber="@item.CommunityMember.IDNumber"
-                                               data-toggle="tooltip"
-                                               data-original-title="Edit user"
-                                               data-bs-toggle="modal"
-                                               data-bs-target="#InitiateBackdrop">
-                                                <i class="fa fa-ellipsis-h text-danger fw-bold"></i>
-                                            </a>
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+<section class="init-list-wrapper container-fluid py-4">
+    <div class="card border-0 shadow-sm mb-4 list-hero">
+        <div class="hero-overlay"></div>
+        <div class="card-body p-4 d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h5 fw-semibold text-white mb-2">
+                    <i class="fa-solid fa-users-line me-2"></i> Circumcision Initiates
+                </h1>
+                <p class="small text-white-50 mb-0">
+                    Browse, filter, expand for details, export or update status outcomes.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-action="Index" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-left-long me-1"></i> Back
+                </a>
+                <button id="exportCsvBtn" type="button" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-file-csv me-1"></i> CSV
+                </button>
+                <button id="exportJsonBtn" type="button" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-code me-1"></i> JSON
+                </button>
             </div>
         </div>
     </div>
-</div>
 
-<div class="modal fade" id="InitiateBackdrop" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg" role="document">
-        <form role="form" asp-action="UpdateInitiate">
-            <input type="hidden" name="Id" id="Id" />
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title font-weight-normal" id="exampleModalLabel">Update Initiate Information</h5>
-                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-                <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label"></label>
-                                <select name="Status" required class="form-control Type" asp-items="Html.GetEnumSelectList<eInitiationOutcomes>()">
-                                    <option selected="selected" value="">Select Status</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <input readonly name="FullName" type="text" required autocomplete="off" class="form-control" id="fullNameField">
-                            </div>
-                        </div>
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <input readonly name="School" type="text" required autocomplete="off" class="form-control" id="schoolField">
-                            </div>
-                        </div>
-
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <input readonly name="IdNumber" type="text" required autocomplete="off" class="form-control" id="idNumberField">
-                            </div>
-                        </div>
-
-                        <div class="col-md-12">
-                            <div class="input-group input-group-outline mb-3">
-                                <div class="input-group input-group-outline mb-3">
-                                   <textarea name="FatalityDetail" type="text" class="form-control" placeholder="Add fatality details, if any" style="text-wrap:normal" type="text"></textarea>
-                                </div>
-                            </div>
-                        </div>
+    <!-- Controls -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body py-3 px-3">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold text-uppercase">Search</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-dark text-white border-0"><i class="fa-solid fa-magnifying-glass"></i></span>
+                        <input id="searchInput" class="form-control form-control-sm" placeholder="Name / ID / Occupation / School" autocomplete="off" />
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn bg-gradient-secondary" data-bs-dismiss="modal">Close</button>
-                    <button type="submit" class="btn bg-gradient-primary">Save changes</button>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Status</label>
+                    <select id="statusFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var s in statuses)
+                        {
+                            <option value="@s.ToLowerInvariant()">@s</option>
+                        }
+                    </select>
                 </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Fee Paid</label>
+                    <select id="feeFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        <option value="true">Paid</option>
+                        <option value="false">Unpaid</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">School</label>
+                    <select id="schoolFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var sch in schools)
+                        {
+                            <option value="@sch.ToLowerInvariant()">@sch</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Page Size</label>
+                    <select id="pageSizeSelect" class="form-select form-select-sm">
+                        <option value="10">10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="0">All</option>
+                    </select>
+                </div>
+            </div>
+            <div id="filterMeta" class="small text-muted mt-2" aria-live="polite"></div>
+        </div>
+    </div>
+
+    <!-- Table / List -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 initiate-table">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:42px;" aria-label="Expand"></th>
+                            <th>Initiate</th>
+                            <th>ID / DOB</th>
+                            <th>Status</th>
+                            <th>Registered</th>
+                            <th>Medical</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="initiatesBody">
+                        @if (!initiates.Any())
+                        {
+                            <tr>
+                                <td colspan="7" class="text-center py-5">
+                                    <div class="empty-state">
+                                        <p class="fw-semibold mb-1">No initiates found.</p>
+                                        <p class="small text-muted mb-0">Once initiates are registered they will appear here.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach (var i in initiates)
+                            {
+                                var cm = i.CommunityMember;
+                                var full = $"{cm?.Title} {cm?.FullName} {cm?.LastName}".Trim();
+                                var school = i.InitiationSchool?.Name;
+                                var status = i.Status.ToString() ?? "";
+                                var paid = i.HasPaidInitiationFee;
+                                var dob = cm?.DateOfBirth;
+                                int? age = null;
+                                if (dob.HasValue)
+                                {
+                                    var t = DateTime.UtcNow.Date;
+                                    age = t.Year - dob.Value.Year - (t < dob.Value.AddYears(t.Year - dob.Value.Year) ? 1 : 0);
+                                }
+                                <tr class="init-row"
+                                    data-name="@full.ToLowerInvariant()"
+                                    data-id="@((cm?.IDNumber ?? "").ToLowerInvariant())"
+                                    data-occ="@((cm?.Occupation ?? "").ToLowerInvariant())"
+                                    data-status="@status.ToLowerInvariant()"
+                                    data-school="@((school ?? "").ToLowerInvariant())"
+                                    data-fee="@paid.ToString().ToLowerInvariant()"
+                                    data-age="@age"
+                                    data-dob="@dob?.ToString("yyyy-MM-dd")"
+                                    data-initiateid="@i.Id">
+                                    <td class="expand-cell">
+                                        <button type="button" class="btn btn-sm btn-expand" aria-expanded="false" aria-label="Expand row">
+                                            <span class="chevron"></span>
+                                        </button>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-column">
+                                            <span class="fw-semibold">@full</span>
+                                            <span class="small text-muted">@cm?.Occupation</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="small">@cm?.IDNumber</div>
+                                        <div class="small text-muted">@dob?.ToString("dd MMM yyyy")</div>
+                                    </td>
+                                    <td>
+                                        <span class="status-chip" data-status="@status">@status</span>
+                                        <div class="small text-muted mt-1">Fee: @(paid ? "Paid" : "Unpaid")</div>
+                                    </td>
+                                    <td>
+                                        <div class="small fw-medium">@i.DateRegistered.ToString("dd MMM yyyy")</div>
+                                        <div class="small text-muted">School: @school</div>
+                                    </td>
+                                    <td>
+                                        @if (!string.IsNullOrWhiteSpace(i.MedicalExaminationFilePath))
+                                        {
+                                            <a asp-action="DownloadMedicalCert"
+                                               asp-route-file="@i.MedicalExaminationFilePath"
+                                               class="text-decoration-none small">
+                                                <i class="fa-solid fa-download me-1"></i> Download
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <span class="small text-muted">—</span>
+                                        }
+                                    </td>
+                                    <td class="text-end">
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-dark open-update-modal"
+                                                data-id="@i.Id"
+                                                data-name="@full"
+                                                data-school="@school"
+                                                data-idnumber="@cm?.IDNumber"
+                                                data-status="@status"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#updateInitiateModal">
+                                            <i class="fa-solid fa-pen-to-square me-1"></i> Edit
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr class="detail-row d-none" data-detail="@i.Id">
+                                    <td></td>
+                                    <td colspan="6">
+                                        <div class="detail-panel">
+                                            <div class="row g-3">
+                                                <div class="col-6 col-md-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Age</div>
+                                                        <div class="detail-value">@age</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-6 col-md-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">School</div>
+                                                        <div class="detail-value">@school</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-6 col-md-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Outcome</div>
+                                                        <div class="detail-value">@status</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-6 col-md-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Fee Paid</div>
+                                                        <div class="detail-value">@(paid ? "Yes" : "No")</div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="mt-3">
+                                                <button type="button"
+                                                        class="btn btn-sm btn-dark open-update-modal"
+                                                        data-id="@i.Id"
+                                                        data-name="@full"
+                                                        data-school="@school"
+                                                        data-idnumber="@cm?.IDNumber"
+                                                        data-status="@status"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#updateInitiateModal">
+                                                    <i class="fa-solid fa-pen-to-square me-1"></i> Update Status
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            <nav class="pagination-bar d-flex justify-content-between align-items-center px-3 py-2 border-top">
+                <div id="pageSummary" class="small text-muted"></div>
+                <ul id="pagination" class="pagination pagination-sm mb-0"></ul>
+            </nav>
+        </div>
+    </div>
+</section>
+
+<!-- Modal: Update Initiate -->
+<div class="modal fade" id="updateInitiateModal" tabindex="-1" aria-labelledby="updateInitiateLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <form asp-action="UpdateInitiate" method="post" class="modal-content needs-validation" novalidate>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="Id" id="updateInitiateId" />
+            <div class="modal-header">
+                <h5 id="updateInitiateLabel" class="modal-title fw-semibold">
+                    <i class="fa-solid fa-user-gear me-2 text-dark"></i> Update Initiate Information
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Status</label>
+                        <select name="Status" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eInitiationOutcomes>()">
+                            <option value="">Select Status</option>
+                        </select>
+                        <div class="invalid-feedback">Status required</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">ID Number</label>
+                        <input name="IdNumber" id="updateIdNumber" readonly class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Full Name</label>
+                        <input name="FullName" id="updateFullName" readonly class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">School</label>
+                        <input name="School" id="updateSchool" readonly class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold text-uppercase">Fatality / Notes</label>
+                        <textarea name="FatalityDetail" rows="2" class="form-control form-control-sm" placeholder="Enter fatality details only if applicable..."></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark me-1"></i> Close
+                </button>
+                <button type="submit" class="btn btn-dark btn-sm">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Save Changes
+                </button>
             </div>
         </form>
     </div>
 </div>
-
-<script>
-    document.addEventListener("DOMContentLoaded", function () {
-        const links = document.querySelectorAll(".open-modal");
-        links.forEach(link => {
-            link.addEventListener("click", function () {
-
-                const id = this.getAttribute("data-id");
-                const name = this.getAttribute("data-name");
-                const school = this.getAttribute("data-school");
-                const idNumber = this.getAttribute("data-IdNumber");
-
-
-                document.getElementById("Id").value = id;
-                document.getElementById("fullNameField").value = name;
-                document.getElementById("schoolField").value = school;
-                document.getElementById("idNumberField").value = idNumber;
+ <script>
+        (function(){
+            // Expand / collapse
+            const expandButtons = document.querySelectorAll('.btn-expand');
+            expandButtons.forEach(btn=>{
+                btn.addEventListener('click', e=>{
+                    e.stopPropagation();
+                    const row = btn.closest('.init-row');
+                    const id = row.dataset.initiateid;
+                    const detail = document.querySelector(`.detail-row[data-detail="${id}"]`);
+                    const expanded = btn.getAttribute('aria-expanded') === 'true';
+                    collapseOthers(expanded ? '' : id);
+                    if(!expanded){
+                        detail.classList.remove('d-none');
+                        btn.classList.add('expanded');
+                        btn.setAttribute('aria-expanded','true');
+                    } else {
+                        detail.classList.add('d-none');
+                        btn.classList.remove('expanded');
+                        btn.setAttribute('aria-expanded','false');
+                    }
+                });
             });
-        });
-    });
-</script>
+            function collapseOthers(id){
+                document.querySelectorAll('.detail-row').forEach(dr=>{
+                    if(dr.dataset.detail !== id){
+                        dr.classList.add('d-none');
+                        const b = dr.previousElementSibling?.querySelector('.btn-expand');
+                        if(b){
+                            b.classList.remove('expanded');
+                            b.setAttribute('aria-expanded','false');
+                        }
+                    }
+                });
+            }
 
+            // Filters
+            const searchInput = document.getElementById('searchInput');
+            const statusFilter = document.getElementById('statusFilter');
+            const feeFilter = document.getElementById('feeFilter');
+            const schoolFilter = document.getElementById('schoolFilter');
+            const pageSizeSelect = document.getElementById('pageSizeSelect');
+            const tbody = document.getElementById('initiatesBody');
+            const rows = Array.from(tbody.querySelectorAll('.init-row'));
+            const filterMeta = document.getElementById('filterMeta');
+            const paginationEl = document.getElementById('pagination');
+            const pageSummaryEl = document.getElementById('pageSummary');
+            let currentPage = 1;
+            let pageSize = parseInt(pageSizeSelect.value,10);
+
+            function matches(r){
+                const q = (searchInput.value || '').toLowerCase().trim();
+                const st = (statusFilter.value || '').toLowerCase();
+                const fee = (feeFilter.value || '').toLowerCase();
+                const sch = (schoolFilter.value || '').toLowerCase();
+
+                const name = r.dataset.name;
+                const id = r.dataset.id;
+                const occ = r.dataset.occ;
+                const status = r.dataset.status;
+                const feeVal = r.dataset.fee;
+                const school = r.dataset.school;
+
+                const searchHit = !q || name.includes(q) || id.includes(q) || occ.includes(q) || school.includes(q);
+                const statusHit = !st || status === st;
+                const feeHit = !fee || feeVal === fee;
+                const schoolHit = !sch || school === sch;
+
+                return searchHit && statusHit && feeHit && schoolHit;
+            }
+
+            function applyFilters(){
+                const visible = [];
+                rows.forEach(r=>{
+                    const show = matches(r);
+                    r.classList.toggle('d-none', !show);
+                    const detail = r.nextElementSibling;
+                    if(detail && detail.classList.contains('detail-row')){
+                        detail.classList.add('d-none');
+                    }
+                    if(show) visible.push(r);
+                });
+                filterMeta.textContent = visible.length === 0
+                    ? 'No matching records.'
+                    : `Filtered: ${visible.length} initiate${visible.length!==1?'s':''}`;
+                currentPage = 1;
+                buildPagination(visible);
+                colorizeStatus();
+            }
+
+            function buildPagination(visibleRows){
+                pageSize = parseInt(pageSizeSelect.value,10);
+                if(pageSize === 0){
+                    visibleRows.forEach(r=>r.classList.remove('paged-hidden'));
+                    paginationEl.innerHTML = '';
+                    pageSummaryEl.textContent = `${visibleRows.length} total (no pagination)`;
+                    return;
+                }
+                const totalPages = Math.ceil(visibleRows.length / pageSize) || 1;
+                if(currentPage > totalPages) currentPage = totalPages;
+                visibleRows.forEach((r,i)=>{
+                    const inPage = i >= (currentPage-1)*pageSize && i < currentPage*pageSize;
+                    r.classList.toggle('paged-hidden', !inPage);
+                    const detail = r.nextElementSibling;
+                    if(detail && detail.classList.contains('detail-row')){
+                        detail.classList.add('d-none');
+                    }
+                });
+                paginationEl.innerHTML = '';
+                function add(label,page,disabled=false,active=false){
+                    const li=document.createElement('li');
+                    li.className='page-item'+(disabled?' disabled':'')+(active?' active':'');
+                    const btn=document.createElement('button');
+                    btn.type='button';
+                    btn.className='page-link';
+                    btn.textContent=label;
+                    btn.addEventListener('click',()=>{
+                        if(!disabled && currentPage!==page){
+                            currentPage=page;
+                            buildPagination(visibleRows);
+                        }
+                    });
+                    li.appendChild(btn);
+                    paginationEl.appendChild(li);
+                }
+                add('«',1,currentPage===1);
+                add('‹',currentPage-1,currentPage===1);
+                for(let p=1;p<=totalPages;p++){
+                    if(totalPages>7){
+                        if(p===1||p===totalPages||Math.abs(p-currentPage)<=2){
+                            add(String(p),p,false,p===currentPage);
+                        } else if(p===2 && currentPage>4){
+                            const ell=document.createElement('li');
+                            ell.className='page-item disabled';
+                            ell.innerHTML='<span class="page-link">…</span>';
+                            paginationEl.appendChild(ell);
+                        } else if(p===totalPages-1 && currentPage<totalPages-3){
+                            const ell=document.createElement('li');
+                            ell.className='page-item disabled';
+                            ell.innerHTML='<span class="page-link">…</span>';
+                            paginationEl.appendChild(ell);
+                        }
+                    } else {
+                        add(String(p),p,false,p===currentPage);
+                    }
+                }
+                add('›',currentPage+1,currentPage===totalPages);
+                add('»',totalPages,currentPage===totalPages);
+                const showing = Math.min(pageSize, visibleRows.length - (currentPage-1)*pageSize);
+                pageSummaryEl.textContent = `Page ${currentPage}/${totalPages} • Showing ${showing} of ${visibleRows.length}`;
+            }
+
+            [searchInput,statusFilter,feeFilter,schoolFilter,pageSizeSelect].forEach(el=>{
+                el.addEventListener('input',applyFilters);
+                el.addEventListener('change',applyFilters);
+            });
+
+            // Status color chips
+            function colorizeStatus(){
+                document.querySelectorAll('.status-chip').forEach(chip=>{
+                    const val = (chip.dataset.status||'').toLowerCase();
+                    chip.className='status-chip';
+                    if(val.includes('complete')||val.includes('passed')) chip.classList.add('status-ok');
+                    else if(val.includes('pending')||val.includes('inprogress')) chip.classList.add('status-pending');
+                    else if(val.includes('fail')||val.includes('fatal')||val.includes('deceased')) chip.classList.add('status-fail');
+                    else chip.classList.add('status-neutral');
+                });
+            }
+
+            // Export
+            function getFiltered(){
+                return rows.filter(r=>!r.classList.contains('d-none')).map(r=>{
+                    return {
+                        id: r.dataset.initiateid,
+                        name: r.dataset.name,
+                        idNumber: r.dataset.id,
+                        status: r.dataset.status,
+                        school: r.dataset.school,
+                        feePaid: r.dataset.fee,
+                        dob: r.dataset.dob,
+                        age: r.dataset.age
+                    };
+                });
+            }
+            function download(blob, filename){
+                const url=URL.createObjectURL(blob);
+                const a=document.createElement('a');
+                a.href=url; a.download=filename;
+                document.body.appendChild(a); a.click();
+                a.remove(); URL.revokeObjectURL(url);
+            }
+            document.getElementById('exportJsonBtn').addEventListener('click',()=>{
+                const data=getFiltered();
+                const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+                download(blob,'initiates.json');
+            });
+            document.getElementById('exportCsvBtn').addEventListener('click',()=>{
+                const data=getFiltered();
+                if(!data.length) return;
+                const header=Object.keys(data[0]).join(',');
+                const lines=data.map(d=>Object.values(d).map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(','));
+                const blob=new Blob([header+'\r\n'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+                download(blob,'initiates.csv');
+            });
+
+            // Modal populate
+            document.querySelectorAll('.open-update-modal').forEach(btn=>{
+                btn.addEventListener('click',()=>{
+                    document.getElementById('updateInitiateId').value = btn.dataset.id;
+                    document.getElementById('updateFullName').value = btn.dataset.name;
+                    document.getElementById('updateSchool').value = btn.dataset.school;
+                    document.getElementById('updateIdNumber').value = btn.dataset.idnumber;
+                    const statusSelect = document.querySelector('#updateInitiateModal select[name="Status"]');
+                    if(statusSelect){
+                        const target = btn.dataset.status;
+                        [...statusSelect.options].forEach(o=>{
+                            o.selected = o.text.trim().toLowerCase() === target.toLowerCase();
+                        });
+                    }
+                });
+            });
+
+            // Form validation
+            document.querySelectorAll('.needs-validation').forEach(form=>{
+                form.addEventListener('submit',e=>{
+                    if(!form.checkValidity()){
+                        e.preventDefault(); e.stopPropagation();
+                    }
+                    form.classList.add('was-validated');
+                });
+            });
+
+            applyFilters();
+        })();
+    </script>
+<style>
+    .init-list-wrapper {
+        background: linear-gradient(135deg,#f5f7fa 0%,#eef1f5 55%,#e8edf3 100%);
+        min-height: 100vh;
+    }
+
+    .list-hero {
+        background: #12161f;
+        color: #fff;
+        border-radius: 1rem;
+        position: relative;
+        overflow: hidden;
+    }
+
+        .list-hero .hero-overlay {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at 18% 22%, rgba(255,255,255,.08), transparent 60%), radial-gradient(circle at 82% 70%, rgba(255,255,255,.05), transparent 65%);
+            pointer-events: none;
+        }
+
+    .initiate-table thead th {
+        font-size: .65rem;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        font-weight: 600;
+    }
+
+    .init-row {
+        cursor: pointer;
+    }
+
+        .init-row:hover {
+            background: #fafafa;
+        }
+
+    .expand-cell {
+        text-align: center;
+    }
+
+    .btn-expand {
+        background: #fff;
+        border: 1px solid #ddd;
+        width: 28px;
+        height: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        transition: .25s;
+        position: relative;
+    }
+
+        .btn-expand .chevron {
+            width: 12px;
+            height: 12px;
+            position: relative;
+        }
+
+            .btn-expand .chevron::before, .btn-expand .chevron::after {
+                content: '';
+                position: absolute;
+                width: 9px;
+                height: 2px;
+                background: #333;
+                top: 50%;
+                left: 50%;
+                transform-origin: center;
+            }
+
+            .btn-expand .chevron::before {
+                transform: translate(-50%,-50%) rotate(45deg);
+            }
+
+            .btn-expand .chevron::after {
+                transform: translate(-50%,-50%) rotate(-45deg);
+            }
+
+        .btn-expand.expanded {
+            background: #000;
+        }
+
+            .btn-expand.expanded .chevron::before,
+            .btn-expand.expanded .chevron::after {
+                background: #fff;
+            }
+
+            .btn-expand.expanded .chevron::before {
+                transform: translate(-50%,-50%) rotate(-45deg);
+            }
+
+            .btn-expand.expanded .chevron::after {
+                transform: translate(-50%,-50%) rotate(45deg);
+            }
+
+    .detail-row {
+        background: #f9fafc;
+    }
+
+    .detail-panel {
+        background: #fff;
+        border: 1px solid #e1e4e8;
+        border-radius: .65rem;
+        padding: .85rem .95rem;
+        box-shadow: inset 0 0 0 .5rem rgba(0,0,0,.015);
+    }
+
+    .detail-block {
+        font-size: .7rem;
+    }
+
+    .detail-label {
+        font-size: .55rem;
+        font-weight: 700;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        color: #555;
+    }
+
+    .detail-value {
+        font-size: .75rem;
+        font-weight: 500;
+    }
+
+    .status-chip {
+        display: inline-block;
+        padding: .3rem .55rem;
+        font-size: .55rem;
+        border-radius: .5rem;
+        font-weight: 600;
+        letter-spacing: .05em;
+        background: #eceff3;
+        color: #222;
+    }
+
+        .status-chip.status-ok {
+            background: #dcfce7;
+            color: #065f46;
+        }
+
+        .status-chip.status-pending {
+            background: #fef9c3;
+            color: #854d0e;
+        }
+
+        .status-chip.status-fail {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .status-chip.status-neutral {
+            background: #e5e7eb;
+            color: #374151;
+        }
+
+    .empty-state {
+        max-width: 420px;
+        margin: 0 auto;
+    }
+
+    .pagination-bar {
+        background: #fff;
+    }
+
+    .paged-hidden {
+        display: none !important;
+    }
+
+    .form-label {
+        font-size: .6rem;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        font-weight: 600;
+    }
+
+    .form-control, .form-select {
+        border: 1px solid #d1d5db;
+    }
+
+        .form-control:focus, .form-select:focus {
+            border-color: #000;
+            box-shadow: 0 0 0 .15rem rgba(0,0,0,.15);
+        }
+
+    .modal-content {
+        border-radius: .85rem;
+    }
+
+    .needs-validation .invalid-feedback {
+        font-size: .6rem;
+    }
+    @@media (max-width: 768px) {
+        .initiate-table thead
+
+    {
+        display: none;
+    }
+
+    .initiate-table tbody tr.init-row,
+    .initiate-table tbody tr.detail-row {
+        display: block;
+    }
+
+    .init-row td, .detail-row td {
+        display: block;
+        padding: .5rem .75rem;
+    }
+
+    .expand-cell {
+        text-align: right;
+    }
+
+    }
+    </style>

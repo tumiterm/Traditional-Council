@@ -1,118 +1,611 @@
 ﻿@model IEnumerable<ForekBase.Domain.Entities.ViewModels.BurialSiteViewModel>
+@using System.Globalization
 
-<style>
-    .plot-tile {
-        width: 60px;
-        height: 60px;
-        margin: 5px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 0.9rem;
-        font-weight: bold;
-        border-radius: 5px;
-        color: #fff;
-    }
+@{
+    var sites = Model?.ToList() ?? new List<ForekBase.Domain.Entities.ViewModels.BurialSiteViewModel>();
+    var cemeteryName = sites.FirstOrDefault()?.Cemetery?.Name ?? "Cemetery";
+    // Section inference by PlotNumber prefix (A=Children, B=Adult, C=VIP, else Other)
+    string GetSection(string plot) => string.IsNullOrWhiteSpace(plot)
+        ? "Other"
+        : plot.StartsWith("A", StringComparison.OrdinalIgnoreCase) ? "Children"
+        : plot.StartsWith("B", StringComparison.OrdinalIgnoreCase) ? "Adult"
+        : plot.StartsWith("C", StringComparison.OrdinalIgnoreCase) ? "VIP"
+        : "Other";
 
-    .plot-available {
-        background-color: #28a745; /* Green */
-    }
+    var enriched = sites.Select(s => new {
+        Site = s,
+        Section = GetSection(s.PlotNumber ?? string.Empty),
+        Status = s.BurialPlotStatus.ToString() ?? "Unknown"
+    }).ToList();
 
-    .plot-reserved {
-        background-color: #dc3545; /* Red */
-    }
+    var sections = enriched
+        .GroupBy(e => e.Section)
+        .OrderBy(g => g.Key)
+        .ToDictionary(g => g.Key, g => g.ToList());
 
-    .plot-used {
-        background-color: #6c757d; /* Gray */
-    }
+    var allStatuses = enriched.Select(x => x.Status).Distinct().OrderBy(x => x).ToList();
 
-    .plot-container {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 5px;
-    }
+    int countAvailable = enriched.Count(x => x.Status.Equals("Available", StringComparison.OrdinalIgnoreCase));
+    int countReserved  = enriched.Count(x => x.Status.Equals("Reserved", StringComparison.OrdinalIgnoreCase));
+    int countSold      = enriched.Count(x => x.Status.Equals("Sold", StringComparison.OrdinalIgnoreCase));
+    int total          = enriched.Count;
 
-    .legend span {
-        display: inline-block;
-        width: 15px;
-        height: 15px;
-        margin-right: 5px;
-        border-radius: 3px;
-    }
-</style>
+    string StatusCss(string status) => status switch {
+        "Available" => "status-available",
+        "Reserved"  => "status-reserved",
+        "Sold"      => "status-sold",
+        _           => "status-other"
+    };
+}
 
-<div class="container-fluid py-2">
-    <div class="row">
-        <div class="col-12">
-            <div class="card my-4">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">@Model.First().Cemetery.Name - Burial Sites</h6>
+<section class="burial-sites-wrapper container-fluid py-4">
+    <!-- HERO -->
+    <div class="card border-0 shadow-sm bs-hero mb-4">
+        <div class="hero-overlay"></div>
+        <div class="card-body p-4 d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h5 fw-semibold text-white mb-2">
+                    <i class="fa-solid fa-cross me-2"></i> @cemeteryName Burial Sites
+                </h1>
+                <p class="small text-white-50 mb-0">
+                    Visual map of plot availability. Filter by section, status or text. Toggle between grid and table for detailed review.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button id="toggleViewBtn" type="button" class="btn btn-outline-light btn-sm" aria-pressed="false">
+                    <i class="fa-solid fa-table-list me-1"></i> Table
+                </button>
+                <button id="exportCsvBtn" type="button" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-file-csv me-1"></i> CSV
+                </button>
+                <button id="exportJsonBtn" type="button" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-code me-1"></i> JSON
+                </button>
+                <a asp-action="ConfigureVillageBurials" asp-controller="Cemetery" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-left-long me-1"></i> Back
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- STAT BAR -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body py-3 px-3">
+            <div class="row g-3 align-items-center">
+                <div class="col-6 col-md-3">
+                    <div class="stat-tile">
+                        <div class="label">Total</div>
+                        <div class="value">@total</div>
                     </div>
                 </div>
-                <div class="card-body px-0 pb-2 m-2">
-                    <div class="container mt-4">
-                        <!-- Legend -->
-                        <div class="mb-3">
-                            <strong>Legend:</strong>
-                            <span class="legend">
-                                <span style="background-color:#28a745;"></span> Available
-                                <span class="ms-3" style="background-color:#dc3545;"></span> Reserved
-                                <span class="ms-3" style="background-color:#6c757d;"></span> Sold
-                            </span>
-                        </div>
-
-                        <!-- Section: Children -->
-                        <h6 class="mb-2">Children Section</h6>
-                        <div class="plot-container mb-4">
-                            @foreach (var plot in Model.Where(p => p.PlotNumber.StartsWith("A")))
-                            {
-                                var statusClass = plot.BurialPlotStatus.ToString() switch
-                                {
-                                    "Available" => "plot-available",
-                                    "Reserved" => "plot-reserved",
-                                    "Sold" => "plot-used",
-                                    _ => "plot-available"
-                                };
-                                <div class="plot-tile @statusClass">@plot.PlotNumber</div>
-                            }
-                        </div>
-
-                        <!-- Section: Adults -->
-                        <h6 class="mb-2">Adult Section</h6>
-                        <div class="plot-container mb-4">
-                            @foreach (var plot in Model.Where(p => p.PlotNumber.StartsWith("B")))
-                            {
-                                var statusClass = plot.BurialPlotStatus.ToString() switch
-                                {
-                                    "Available" => "plot-available",
-                                    "Reserved" => "plot-reserved",
-                                    "Sold" => "plot-used",
-                                    _ => "plot-available"
-                                };
-                                <div class="plot-tile @statusClass">@plot.PlotNumber</div>
-                            }
-                        </div>
-
-                        <!-- Section: VIP -->
-                        <h6 class="mb-2">VIP Section</h6>
-                        <div class="plot-container">
-                            @foreach (var plot in Model.Where(p => p.PlotNumber.StartsWith("C")))
-                            {
-                                var statusClass = plot.BurialPlotStatus.ToString() switch
-                                {
-                                    "Available" => "plot-available",
-                                    "Reserved" => "plot-reserved",
-                                    "Sold" => "plot-used",
-                                    _ => "plot-available"
-                                };
-                                <div class="plot-tile @statusClass">@plot.PlotNumber</div>
-                            }
-                        </div>
-
+                <div class="col-6 col-md-3">
+                    <div class="stat-tile available">
+                        <div class="label">Available</div>
+                        <div class="value">@countAvailable</div>
                     </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="stat-tile reserved">
+                        <div class="label">Reserved</div>
+                        <div class="value">@countReserved</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="stat-tile sold">
+                        <div class="label">Sold</div>
+                        <div class="value">@countSold</div>
+                    </div>
+                </div>
+            </div>
+            <div class="progress mt-3" style="height:8px;">
+                @{
+                    double pctAvail = total == 0 ? 0 : (double)countAvailable / total * 100;
+                    double pctReserved = total == 0 ? 0 : (double)countReserved / total * 100;
+                    double pctSold = total == 0 ? 0 : (double)countSold / total * 100;
+                }
+                <div class="progress-bar bg-available" style="width:@pctAvail.ToString("F2",CultureInfo.InvariantCulture)%"></div>
+                <div class="progress-bar bg-reserved" style="width:@pctReserved.ToString("F2",CultureInfo.InvariantCulture)%"></div>
+                <div class="progress-bar bg-sold" style="width:@pctSold.ToString("F2",CultureInfo.InvariantCulture)%"></div>
+            </div>
+            <div class="tiny text-muted mt-1">
+                Distribution: Available @pctAvail:F1% • Reserved @pctReserved:F1% • Sold @pctSold:F1%
+            </div>
+        </div>
+    </div>
+
+    <!-- FILTERS -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body py-3 px-3">
+            <div class="row g-3">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold text-uppercase">Search</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-dark text-white border-0">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </span>
+                        <input id="searchInput" class="form-control form-control-sm" placeholder="Plot # / Section / Status" autocomplete="off" />
+                    </div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Section</label>
+                    <select id="sectionFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var sec in sections.Keys)
+                        {
+                            <option value="@sec.ToLowerInvariant()">@sec</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Status</label>
+                    <select id="statusFilter" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @foreach (var st in allStatuses)
+                        {
+                            <option value="@st.ToLowerInvariant()">@st</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">Page Size</label>
+                    <select id="pageSizeSelect" class="form-select form-select-sm">
+                        <option value="60">60</option>
+                        <option value="120">120</option>
+                        <option value="240">240</option>
+                        <option value="0">All</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-2 d-flex align-items-end">
+                    <div class="legend w-100 small">
+                        <span class="legend-chip bg-available"></span> Avail
+                        <span class="legend-chip bg-reserved ms-2"></span> Rsv
+                        <span class="legend-chip bg-sold ms-2"></span> Sold
+                    </div>
+                </div>
+            </div>
+            <div id="filterMeta" class="small text-muted mt-2" aria-live="polite"></div>
+        </div>
+    </div>
+
+    <!-- GRID VIEW -->
+    <div id="gridView" class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-3">
+            @if(!enriched.Any())
+            {
+                <div class="empty-state text-center py-5">
+                    <p class="fw-semibold mb-1">No burial sites defined.</p>
+                    <p class="small text-muted mb-0">Create sites via Burial Site allocation.</p>
+                </div>
+            }
+            else
+            {
+                foreach (var group in sections)
+                {
+                    <div class="section-block mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-semibold mb-0 section-title">@group.Key Section</h6>
+                            <span class="tiny text-muted">@group.Value.Count site(s)</span>
+                        </div>
+                        <div class="plot-container" data-section="@group.Key.ToLowerInvariant()">
+                            @foreach (var entry in group.Value)
+                            {
+                                var site = entry.Site;
+                                var css = StatusCss(entry.Status);
+                                <button type="button"
+                                        class="plot-tile @css"
+                                        data-plot="@site.PlotNumber?.ToLowerInvariant()"
+                                        data-status="@entry.Status.ToLowerInvariant()"
+                                        data-section="@entry.Section.ToLowerInvariant()"
+                                        data-bs-toggle="tooltip"
+                                        title="@($"{site.PlotNumber} • {entry.Status} • {entry.Section}")">
+                                    @site.PlotNumber
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+        <nav class="pagination-bar d-flex justify-content-between align-items-center px-3 py-2 border-top">
+            <div id="pageSummary" class="small text-muted"></div>
+            <ul id="pagination" class="pagination pagination-sm mb-0"></ul>
+        </nav>
+    </div>
+
+    <!-- TABLE VIEW -->
+    <div id="tableView" class="d-none mb-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 sites-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Plot #</th>
+                                <th>Section</th>
+                                <th>Status</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sitesTableBody">
+                            @if(!enriched.Any())
+                            {
+                                <tr>
+                                    <td colspan="4" class="text-center py-5">
+                                        <div class="empty-state">
+                                            <p class="fw-semibold mb-1">No burial sites recorded.</p>
+                                            <p class="small text-muted mb-0">Define sites to populate table.</p>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                            else
+                            {
+                                foreach (var e in enriched)
+                                {
+                                    var site = e.Site;
+                                    <tr class="site-row"
+                                        data-plot="@site.PlotNumber?.ToLowerInvariant()"
+                                        data-status="@e.Status.ToLowerInvariant()"
+                                        data-section="@e.Section.ToLowerInvariant()"
+                                        data-search="@($"{site.PlotNumber} {e.Status} {e.Section}").ToLowerInvariant()">
+                                        <td>
+                                            <span class="fw-semibold">@site.PlotNumber</span>
+                                        </td>
+                                        <td>
+                                            <span class="tiny text-muted">@e.Section</span>
+                                        </td>
+                                        <td>
+                                            <span class="status-chip @StatusCss(e.Status)">@e.Status</span>
+                                        </td>
+                                        <td class="text-end">
+                                            <button type="button"
+                                                    class="btn btn-outline-dark btn-sm detail-btn"
+                                                    data-plot="@site.PlotNumber"
+                                                    data-status="@e.Status"
+                                                    data-section="@e.Section">
+                                                <i class="fa-solid fa-circle-info me-1"></i> Info
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <nav class="pagination-bar d-flex justify-content-between align-items-center px-3 py-2 border-top">
+                    <div id="tablePageSummary" class="small text-muted"></div>
+                    <ul id="tablePagination" class="pagination pagination-sm mb-0"></ul>
+                </nav>
+            </div>
+        </div>
+    </div>
+
+    <!-- INFO MODAL -->
+    <div class="modal fade" id="plotInfoModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-sm modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold"><i class="fa-solid fa-circle-info me-2 text-primary"></i> Plot Details</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body small">
+                    <div id="infoContent">
+                        <em class="text-muted">Loading...</em>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                        <i class="fa-solid fa-xmark me-1"></i> Close
+                    </button>
                 </div>
             </div>
         </div>
     </div>
-</div>
+
+    <footer class="text-center small text-muted py-3">&copy; @DateTime.UtcNow.Year Burial Site Registry</footer>
+</section>
+
+<script>
+(function(){
+    const searchInput=document.getElementById('searchInput');
+    const sectionFilter=document.getElementById('sectionFilter');
+    const statusFilter=document.getElementById('statusFilter');
+    const pageSizeSelect=document.getElementById('pageSizeSelect');
+    const filterMeta=document.getElementById('filterMeta');
+    const toggleViewBtn=document.getElementById('toggleViewBtn');
+
+    const gridView=document.getElementById('gridView');
+    const tableView=document.getElementById('tableView');
+
+    const gridTiles=[...document.querySelectorAll('.plot-tile')];
+    const tableRows=[...document.querySelectorAll('.site-row')];
+
+    const pagination=document.getElementById('pagination');
+    const pageSummary=document.getElementById('pageSummary');
+    const tablePagination=document.getElementById('tablePagination');
+    const tablePageSummary=document.getElementById('tablePageSummary');
+
+    const exportCsvBtn=document.getElementById('exportCsvBtn');
+    const exportJsonBtn=document.getElementById('exportJsonBtn');
+
+    let inGrid=true;
+    let currentPage=1;
+    let currentTablePage=1;
+
+    function matches(el){
+        const q=(searchInput.value||'').toLowerCase().trim();
+        const section=(sectionFilter.value||'').toLowerCase();
+        const status=(statusFilter.value||'').toLowerCase();
+        const elSection=el.dataset.section;
+        const elStatus=el.dataset.status;
+        const plot=el.dataset.plot;
+        const search=(el.dataset.search || (plot+' '+elStatus+' '+elSection)).toLowerCase();
+
+        const searchHit=!q || search.includes(q);
+        const sectionHit=!section || elSection===section;
+        const statusHit=!status || elStatus===status;
+        return searchHit && sectionHit && statusHit;
+    }
+
+    function applyFilters(){
+        const items=inGrid?gridTiles:tableRows;
+        const visible=[];
+        items.forEach(el=>{
+            const ok=matches(el);
+            el.classList.toggle('d-none', !ok);
+            if(ok) visible.push(el);
+        });
+        filterMeta.textContent = visible.length===0
+            ? 'No matching burial sites.'
+            : `Filtered: ${visible.length} site${visible.length===1?'':'s'}`;
+        if(inGrid){
+            currentPage=1;
+            buildPagination(visible, pagination, pageSummary, true);
+        } else {
+            currentTablePage=1;
+            buildPagination(visible, tablePagination, tablePageSummary, false);
+        }
+    }
+
+    function buildPagination(visibleItems, pagerEl, summaryEl, isGrid){
+        const pageSize=parseInt(pageSizeSelect.value,10);
+        if(pageSize===0){
+            visibleItems.forEach(el=>el.classList.remove('paged-hidden'));
+            pagerEl.innerHTML='';
+            summaryEl.textContent=`${visibleItems.length} total (no pagination)`;
+            return;
+        }
+        const totalPages=Math.ceil(visibleItems.length/pageSize)||1;
+        let activePage=isGrid?currentPage:currentTablePage;
+        if(activePage>totalPages) activePage=totalPages;
+        if(isGrid) currentPage=activePage; else currentTablePage=activePage;
+
+        visibleItems.forEach((el,i)=>{
+            const show = i>=(activePage-1)*pageSize && i<activePage*pageSize;
+            el.classList.toggle('paged-hidden', !show);
+        });
+
+        pagerEl.innerHTML='';
+        function add(label,page,disabled=false,active=false){
+            const li=document.createElement('li');
+            li.className='page-item'+(disabled?' disabled':'')+(active?' active':'')
+;
+            const btn=document.createElement('button');
+            btn.type='button'; btn.className='page-link'; btn.textContent=label;
+            btn.addEventListener('click',()=>{
+                if(disabled) return;
+                if(isGrid){
+                    currentPage=page; buildPagination(visibleItems,pagerEl,summaryEl,true);
+                } else {
+                    currentTablePage=page; buildPagination(visibleItems,pagerEl,summaryEl,false);
+                }
+            });
+            li.appendChild(btn); pagerEl.appendChild(li);
+        }
+        add('«',1,activePage===1);
+        add('‹',activePage-1,activePage===1);
+        for(let p=1;p<=totalPages;p++){
+            if(totalPages>7){
+                if(p===1||p===totalPages||Math.abs(p-activePage)<=2){
+                    add(String(p),p,false,p===activePage);
+                } else if(p===2 && activePage>4){
+                    const ell=document.createElement('li');
+                    ell.className='page-item disabled';
+                    ell.innerHTML='<span class="page-link">…</span>';
+                    pagerEl.appendChild(ell);
+                } else if(p===totalPages-1 && activePage<totalPages-3){
+                    const ell=document.createElement('li');
+                    ell.className='page-item disabled';
+                    ell.innerHTML='<span class="page-link">…</span>';
+                    pagerEl.appendChild(ell);
+                }
+            } else {
+                add(String(p),p,false,p===activePage);
+            }
+        }
+        add('›',activePage+1,activePage===totalPages);
+        add('»',totalPages,activePage===totalPages);
+
+        const showing=Math.min(pageSize, visibleItems.length - (activePage-1)*pageSize);
+        summaryEl.textContent=`Page ${activePage}/${totalPages} • Showing ${showing} of ${visibleItems.length}`;
+    }
+
+    [searchInput,sectionFilter,statusFilter,pageSizeSelect].forEach(el=>{
+        el.addEventListener('input',applyFilters);
+        el.addEventListener('change',applyFilters);
+    });
+
+    toggleViewBtn.addEventListener('click',()=>{
+        inGrid=!inGrid;
+        if(inGrid){
+            tableView.classList.add('d-none');
+            gridView.classList.remove('d-none');
+            toggleViewBtn.innerHTML='<i class="fa-solid fa-table-list me-1"></i> Table';
+            toggleViewBtn.setAttribute('aria-pressed','false');
+        } else {
+            gridView.classList.add('d-none');
+            tableView.classList.remove('d-none');
+            toggleViewBtn.innerHTML='<i class="fa-solid fa-border-all me-1"></i> Grid';
+            toggleViewBtn.setAttribute('aria-pressed','true');
+        }
+        applyFilters();
+    });
+
+    // Tooltip (Bootstrap) activation if available
+    if(window.bootstrap){
+        const tooltipTriggerList=[...document.querySelectorAll('[data-bs-toggle="tooltip"]')];
+        tooltipTriggerList.forEach(el=> new bootstrap.Tooltip(el));
+    }
+
+    // Info modal for table rows
+    const infoModalEl=document.getElementById('plotInfoModal');
+    const infoContent=document.getElementById('infoContent');
+    document.querySelectorAll('.detail-btn').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+            const plot=btn.dataset.plot;
+            const status=btn.dataset.status;
+            const section=btn.dataset.section;
+            infoContent.innerHTML=`
+                <div><strong>Plot:</strong> ${escapeHtml(plot)}</div>
+                <div><strong>Status:</strong> ${escapeHtml(status)}</div>
+                <div><strong>Section:</strong> ${escapeHtml(section)}</div>
+            `;
+            const modal=new bootstrap.Modal(infoModalEl);
+            modal.show();
+        });
+    });
+
+    // Export helpers
+    function getFiltered(){
+        const source=inGrid?gridTiles:tableRows;
+        return source
+            .filter(el=>!el.classList.contains('d-none'))
+            .map(el=>({
+                plot: el.dataset.plot,
+                status: el.dataset.status,
+                section: el.dataset.section
+            }));
+    }
+    function download(blob,filename){
+        const url=URL.createObjectURL(blob);
+        const a=document.createElement('a');
+        a.href=url; a.download=filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+    }
+    exportJsonBtn.addEventListener('click',()=>{
+        const data=getFiltered();
+        const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+        download(blob,'burial_sites.json');
+    });
+    exportCsvBtn.addEventListener('click',()=>{
+        const data=getFiltered();
+        if(!data.length) return;
+        const header=Object.keys(data[0]).join(',');
+        const lines=data.map(d=>Object.values(d).map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(','));
+        const blob=new Blob([header+'\r\n'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+        download(blob,'burial_sites.csv');
+    });
+
+    function escapeHtml(str){
+        return String(str||'')
+            .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+            .replace(/'/g,'&#39;');
+    }
+
+    applyFilters();
+})();
+</script>
+
+
+<style>
+.burial-sites-wrapper { background:linear-gradient(135deg,#f5f7fa 0%,#eef1f5 60%,#e8edf3 100%); min-height:100vh; }
+.bs-hero { background:#1c2f38; color:#fff; border-radius:1rem; position:relative; overflow:hidden; }
+.bs-hero .hero-overlay { position:absolute; inset:0;
+    background:
+        radial-gradient(circle at 22% 28%,rgba(255,255,255,.08),transparent 60%),
+        radial-gradient(circle at 78% 70%,rgba(255,255,255,.05),transparent 65%);
+    pointer-events:none;
+}
+
+/* Stats */
+.stat-tile {
+    background:#fff; border:1px solid #e2e5e9; border-radius:.85rem;
+    padding:.65rem .8rem; display:flex; flex-direction:column;
+    box-shadow:0 .35rem .9rem rgba(0,0,0,.06); position:relative;
+    min-height:78px;
+}
+.stat-tile .label { font-size:.6rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#555; }
+.stat-tile .value { font-size:1.25rem; font-weight:600; margin-top:.15rem; }
+.stat-tile.available { border-color:#198754; }
+.stat-tile.reserved { border-color:#dc3545; }
+.stat-tile.sold { border-color:#6c757d; }
+
+.progress-bar.bg-available { background:#198754; }
+.progress-bar.bg-reserved { background:#dc3545; }
+.progress-bar.bg-sold { background:#6c757d; }
+
+.form-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; font-weight:600; }
+.form-select, .form-control { border:1px solid #d1d5db; font-size:.75rem; }
+.form-select:focus, .form-control:focus { border-color:#000; box-shadow:0 0 0 .15rem rgba(0,0,0,.15); }
+
+/* Legend */
+.legend-chip {
+    width:14px; height:14px; display:inline-block; border-radius:3px;
+    vertical-align:middle;
+}
+.bg-available { background:#198754 !important; }
+.bg-reserved { background:#dc3545 !important; }
+.bg-sold { background:#6c757d !important; }
+
+/* Plot tiles */
+.plot-container { display:flex; flex-wrap:wrap; gap:.4rem; }
+.plot-tile {
+    width:56px; height:56px; border-radius:.6rem; font-size:.6rem; font-weight:600;
+    display:flex; align-items:center; justify-content:center; letter-spacing:.05em;
+    border:1px solid rgba(0,0,0,.08); cursor:pointer; position:relative;
+    transition:.25s;
+}
+.plot-tile:hover { transform:translateY(-3px); box-shadow:0 .55rem 1.1rem rgba(0,0,0,.12); }
+
+.plot-tile.status-available { background:#198754; color:#fff; }
+.plot-tile.status-reserved  { background:#dc3545; color:#fff; }
+.plot-tile.status-sold      { background:#6c757d; color:#fff; }
+.plot-tile.status-other     { background:#6daffe; color:#0d3e5f; }
+
+.section-title { font-size:.7rem; letter-spacing:.1em; text-transform:uppercase; }
+
+.status-chip {
+    display:inline-block; padding:.3rem .55rem; font-size:.55rem;
+    border-radius:.5rem; font-weight:600; letter-spacing:.05em;
+    background:#eceff3; color:#222; text-transform:uppercase;
+}
+.status-chip.status-available { background:#d1fae5; color:#065f46; }
+.status-chip.status-reserved  { background:#fee2e2; color:#991b1b; }
+.status-chip.status-sold      { background:#e5e7eb; color:#374151; }
+.status-chip.status-other     { background:#e0f2fe; color:#075985; }
+
+.sites-table thead th { font-size:.65rem; letter-spacing:.12em; text-transform:uppercase; font-weight:600; }
+.site-row:hover { background:#fafafa; }
+.paged-hidden { display:none !important; }
+
+.empty-state { max-width:420px; margin:0 auto; }
+.pagination-bar { background:#fff; }
+
+.btn-outline-dark { border-color:#000; color:#000; }
+.btn-outline-dark:hover { background:#000; color:#fff; }
+.btn-dark { background:#000; border:0; }
+.btn-dark:hover { background:#222; }
+.btn-outline-light { border-color:#fff; color:#fff; }
+.btn-outline-light:hover { background:#fff; color:#000; }
+
+.tiny { font-size:.55rem !important; }
+.invalid-feedback { font-size:.55rem; }
+
+@@media (max-width: 768px){
+    .sites-table thead { display:none; }
+    .sites-table tbody tr.site-row { display:block; }
+    .site-row td { display:block; padding:.55rem .75rem; }
+}
+</style>
