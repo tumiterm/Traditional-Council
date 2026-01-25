@@ -136,13 +136,13 @@ namespace ForekBase.Web.Controllers.Handlers.Community
                 return BadRequest(new { Error = "Missing or invalid community member data." });
             }
 
-            if (!ModelState.IsValid)
-            {
-                var errors = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage);
-                _logger.LogError("Validation failed for community member registration. Errors: {Errors}", string.Join(", ", errors));
-                TempData["error"] = "Error: Validation Error";
-                return View(model);
-            }
+            //if (!ModelState.IsValid)
+            //{
+            //    var errors = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage);
+            //    _logger.LogError("Validation failed for community member registration. Errors: {Errors}", string.Join(", ", errors));
+            //    TempData["error"] = "Error: Validation Error";
+            //    return View(model);
+            //}
 
             try
             {
@@ -363,6 +363,7 @@ namespace ForekBase.Web.Controllers.Handlers.Community
         /// <exception cref="ArgumentNullException">
         /// Thrown if the community member cannot be found by either ID or RSA ID.
         /// </exception>
+        [HttpPost]
         public async Task<IActionResult> GetCommunityMember(Guid id, string rsaId)
         {
             CommunityMemberViewModel member = null;

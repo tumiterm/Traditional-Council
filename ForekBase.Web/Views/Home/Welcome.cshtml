@@ -1,0 +1,239 @@
+﻿@{
+    ViewData["Title"] = "Welcome";
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>@ViewData["Title"]</title>
+
+    <style>
+        :root {
+            --ink: #0b1220;
+            --glass: rgba(255,255,255,.10);
+            --glassBorder: rgba(255,255,255,.18);
+            --text: rgba(255,255,255,.92);
+            --muted: rgba(255,255,255,.72);
+        }
+
+        html, body {
+            height: 100%;
+        }
+
+        body {
+            margin: 0;
+            background: #050a14;
+            font-family: "Inter","Segoe UI",system-ui,-apple-system,sans-serif;
+            color: var(--text);
+            overflow: hidden;
+        }
+
+        .bg {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(900px 500px at 15% 20%, rgba(37,99,235,.18), transparent 55%), radial-gradient(820px 520px at 80% 70%, rgba(16,185,129,.12), transparent 55%), linear-gradient(135deg, #070c18, #0c1530);
+        }
+
+            .bg::after {
+                content: "";
+                position: absolute;
+                inset: 0;
+                background: rgba(0,0,0,.35);
+            }
+
+        .shell {
+            position: relative;
+            min-height: 100%;
+            display: grid;
+            place-items: center;
+            padding: 2rem 1rem;
+        }
+
+        .hero {
+            width: min(1100px, 100%);
+            border-radius: 1.25rem;
+            overflow: hidden;
+            border: 1px solid var(--glassBorder);
+            background: var(--glass);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 1.25rem 3.75rem rgba(0,0,0,.55);
+        }
+
+        .hero-grid {
+            display: grid;
+            grid-template-columns: 1.2fr .8fr;
+            min-height: min(72vh, 720px);
+        }
+
+        .hero-image {
+            position: relative;
+            display: grid;
+            place-items: center;
+            padding: 1.5rem;
+            background: rgba(0,0,0,.12);
+        }
+
+            .hero-image::before {
+                content: "";
+                position: absolute;
+                inset: 0;
+                background: radial-gradient(circle at 20% 20%, rgba(255,255,255,.12), transparent 55%);
+                pointer-events: none;
+            }
+
+            .hero-image img {
+                width: 100%;
+                height: 100%;
+                max-height: 62vh;
+                object-fit: contain;
+                object-position: center;
+                filter: drop-shadow(0 16px 42px rgba(0,0,0,.55));
+            }
+
+        .hero-side {
+            padding: 1.75rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 1rem;
+            background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+        }
+
+        .badge-soft {
+            display: inline-flex;
+            align-items: center;
+            gap: .45rem;
+            padding: .45rem .7rem;
+            border-radius: 999px;
+            font-size: .65rem;
+            font-weight: 800;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            border: 1px solid rgba(255,255,255,.18);
+            background: rgba(0,0,0,.18);
+            color: var(--muted);
+            width: fit-content;
+        }
+
+        .title {
+            font-size: 1.5rem;
+            font-weight: 800;
+            letter-spacing: .2px;
+            margin: 0;
+        }
+
+        .subtitle {
+            margin: 0;
+            color: var(--muted);
+            line-height: 1.6;
+            font-size: .95rem;
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .6rem;
+            margin-top: .5rem;
+        }
+
+        .btn-elev {
+            border-radius: .9rem;
+            padding: .65rem .95rem;
+            font-size: .72rem;
+            font-weight: 800;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+        }
+
+        .btn-primary-elev {
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            border: 1px solid rgba(255,255,255,.14);
+            color: #fff;
+        }
+
+            .btn-primary-elev:hover {
+                filter: brightness(1.05);
+                color: #fff;
+            }
+
+        .btn-ghost {
+            background: rgba(255,255,255,.06);
+            border: 1px solid rgba(255,255,255,.14);
+            color: rgba(255,255,255,.88);
+        }
+
+            .btn-ghost:hover {
+                background: rgba(255,255,255,.10);
+                color: rgba(255,255,255,.95);
+            }
+
+        .foot {
+            margin-top: .75rem;
+            font-size: .75rem;
+            color: rgba(255,255,255,.55);
+        }
+
+        @@media (max-width: 992px) {
+            .hero-grid
+
+        {
+            grid-template-columns: 1fr;
+        }
+
+        .hero-image img {
+            max-height: 46vh;
+        }
+
+        }
+    </style>
+</head>
+<body>
+    <div class="bg" aria-hidden="true"></div>
+
+    <main class="shell">
+        <section class="hero" role="region" aria-label="Welcome">
+            <div class="hero-grid">
+                <div class="hero-image">
+                    <img src="~/BaseTheme/assets/img/main.jpg" alt="Main image" />
+                </div>
+
+                <div class="hero-side">
+                    <span class="badge-soft">
+                        <i class="fa-solid fa-circle-check text-success"></i>
+                        Signed In
+                    </span>
+
+                    <h1 class="title">Welcome back</h1>
+                    <p class="subtitle">
+                        Your tenant is active and your account has access to the system.
+                        Select a destination to continue.
+                    </p>
+
+                    <div class="actions">
+                        <a asp-controller="Home" asp-action="Index" class="btn btn-primary-elev btn-elev">
+                            <i class="fa-solid fa-chart-line me-1"></i> Dashboard
+                        </a>
+
+                        <a asp-controller="CommunityMember" asp-action="SearchCommunityMember" class="btn btn-ghost btn-elev">
+                            <i class="fa-solid fa-id-card-clip me-1"></i> Search Member
+                        </a>
+
+                        <form asp-controller="Auth" asp-action="SignOut" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-ghost btn-elev">
+                                <i class="fa-solid fa-right-from-bracket me-1"></i> Sign out
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="foot">
+                        Tip: if you see “Access denied” on a page, it needs a `ControllerAction` + `RolePermission` mapping (or `[AllowAnonymousDb]`).
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

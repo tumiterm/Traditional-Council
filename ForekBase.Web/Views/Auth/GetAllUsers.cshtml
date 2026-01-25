@@ -159,7 +159,7 @@
                                     <td class="text-end">
                                         <div class="btn-group btn-group-sm">
                                             <a asp-action="Details" asp-route-id="@u.Id" class="btn btn-outline-dark" title="View"><i class="fa-solid fa-eye"></i></a>
-                                            <a asp-action="Edit" asp-route-id="@u.Id" class="btn btn-outline-dark" title="Edit"><i class="fa-solid fa-pen"></i></a>
+                                            <a asp-action="GetUserById" asp-route-id="@u.Id" class="btn btn-outline-dark" title="Edit"><i class="fa-solid fa-pen"></i></a>
                                             @if(active)
                                             {
                                                 <a asp-action="Deactivate" asp-route-id="@u.Id" class="btn btn-outline-danger" title="Deactivate"><i class="fa-solid fa-ban"></i></a>

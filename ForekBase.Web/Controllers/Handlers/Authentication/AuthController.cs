@@ -6,15 +6,15 @@
 // Purpose:         Defines the AuthController class
 
 #region Usings
-using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Common.Interfaces.Licensing;
 using ForekBase.Application.Service.Authentication;
-using ForekBase.Domain.Entities;
+using ForekBase.Application.Service.Permissions;
 using ForekBase.Domain.Entities.Enums;
+using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities.ViewModels.Authentication;
+using ForekBase.Web.Security;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using System.Security.Claims;
@@ -30,6 +30,8 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
         private readonly ILogger<AuthController> _logger;
         private readonly IUserAccountService _userAccountService;
         private readonly IProductKeyService _productKeyService;
+        private readonly IUserRoleService _userRoleService;
+        private static readonly Guid DefaultUnlicensedTenantId = Guid.Parse("c3e7078b-118e-4775-9346-01b5f61997a2");
         #endregion
 
         /// <summary>
@@ -54,12 +56,13 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
         /// <param name="productKeyService">The service responsible for handling product keys. Cannot be null.</param>
         /// <exception cref="ArgumentException">Thrown if <paramref name="userAccountService"/> is null.</exception>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="productKeyService"/> is null.</exception>
-        public AuthController(IConfiguration configuration, ILogger<AuthController> logger, IUserAccountService userAccountService, IProductKeyService productKeyService)
+        public AuthController(IConfiguration configuration, ILogger<AuthController> logger, IUserAccountService userAccountService, IProductKeyService productKeyService, IUserRoleService userRoleService)
         {
             _configuration = configuration;
             _logger = logger;
             _userAccountService = userAccountService ?? throw new ArgumentException(nameof(userAccountService));
             _productKeyService = productKeyService ?? throw new ArgumentNullException(nameof(productKeyService));
+            _userRoleService = userRoleService ?? throw new ArgumentNullException(nameof(userRoleService));
         }
 
         /// <summary>
@@ -188,6 +191,14 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
             }
         }
 
+        /// <summary>
+        /// Signs out the current user and clears authentication and session data.
+        /// </summary>
+        /// <remarks>This method removes the user's authentication cookie and session information,
+        /// effectively ending the user's session. If the operation fails, the user is still redirected to the sign-in
+        /// page.</remarks>
+        /// <param name="cancellationToken">A cancellation token that can be used to cancel the sign-out operation.</param>
+        /// <returns>A redirect to the sign-in page after the user is signed out.</returns>
         [HttpPost]
         public async Task<IActionResult> SignOut(CancellationToken cancellationToken)
         {
@@ -247,7 +258,7 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
         /// <param name="id">The user identifier.</param>
         /// <param name="ct">Cancellation token.</param>
         /// <returns>JSON payload with the user or 404 if not found.</returns>
-        [Authorize(Roles = "Admin,SuperAdmin")]
+        //[Authorize(Roles = "Admin,SuperAdmin")]
         [HttpGet]
         [Route("auth/users/{id:guid}")]
         public async Task<IActionResult> GetUserById(Guid id, CancellationToken ct)
@@ -266,14 +277,7 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
                     return NotFound();
                 }
 
-                return Ok(new
-                {
-                    user.Id,
-                    user.Name,
-                    user.LastName,
-                    user.Username,
-                    Role = user.Role.ToString()
-                });
+                return View(user);
             }
             catch (Exception ex)
             {
@@ -281,6 +285,122 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
                 return StatusCode(StatusCodes.Status500InternalServerError);
             }
 
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> AssignRoles(Guid id)
+        {
+            if (id == Guid.Empty) return BadRequest();
+
+            var user = await _userAccountService.GetUserByIdAsync(id);
+
+            if (user == null) return NotFound();
+
+            var allRoles = await _userRoleService.GetAllActiveRolesAsync();
+            var userRoles = await _userRoleService.GetUserRolesAsync(id);
+            var model = new AssignUserRolesViewModel
+            {
+                UserId = id,
+                UserDisplayName = $"{user.Name} {user.LastName}".Trim()
+            };
+            var userRoleIds = userRoles.Select(r => r.Id).ToHashSet();
+            foreach (var r in allRoles)
+            {
+                model.AvailableRoles.Add(new AssignUserRolesViewModel.RoleItem
+                {
+                    Id = r.Id,
+                    Name = r.Name,
+                    Assigned = userRoleIds.Contains(r.Id)
+                });
+                if (userRoleIds.Contains(r.Id))
+                    model.SelectedRoleIds.Add(r.Id);
+            }
+            var perms = await _userRoleService.GetRolePermissionsFlattenedAsync(model.SelectedRoleIds);
+            foreach (var p in perms)
+            {
+                model.PreviewPermissions.Add(new AssignUserRolesViewModel.PermissionItem
+                {
+                    Id = p.Id,
+                    Controller = p.Controller,
+                    Action = p.Action,
+                    Method = p.HttpMethod
+                });
+            }
+            return View("AssignRoles", model);
+        }
+
+        /// <summary>
+        /// Processes a request to assign roles to a user based on the provided model and updates the user's roles
+        /// accordingly.
+        /// </summary>
+        /// <remarks>This action requires a valid anti-forgery token and is intended for use in POST
+        /// requests. Success and error messages are communicated to the user through TempData. The method repopulates
+        /// available roles if the submitted model is invalid.</remarks>
+        /// <param name="model">An object containing the user identifier, the selected role identifiers, and available roles for assignment.
+        /// Must not be null and should contain valid user and role data.</param>
+        /// <returns>An <see cref="IActionResult"/> that renders the role assignment view if the model state is invalid, or
+        /// redirects to the role assignment page after updating roles. If an error occurs during role assignment, an
+        /// error message is provided via TempData.</returns>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AssignRoles(AssignUserRolesViewModel model)
+        {
+            if (!ModelState.IsValid)
+            {
+                // repopulate roles
+                var allRoles = await _userRoleService.GetAllActiveRolesAsync();
+                foreach (var r in allRoles)
+                {
+                    model.AvailableRoles.Add(new AssignUserRolesViewModel.RoleItem
+                    {
+                        Id = r.Id,
+                        Name = r.Name,
+                        Assigned = model.SelectedRoleIds?.Contains(r.Id) == true
+                    });
+                }
+                return View("AssignRoles", model);
+            }
+
+            var result = await _userRoleService.ReplaceUserRolesAsync(
+                model.UserId,
+                model.SelectedRoleIds ?? Array.Empty<Guid>(),
+                User?.Identity?.Name ?? "System");
+
+            if (!result.IsError)
+            {
+                TempData["RoleAssignSuccess"] = "Roles updated.";
+                return RedirectToAction(nameof(AssignRoles), new { id = model.UserId });
+            }
+
+            TempData["RoleAssignError"] = result.ErrorDescription ?? "Unable to save roles.";
+            return RedirectToAction(nameof(AssignRoles), new { id = model.UserId });
+        }
+
+        /// <summary>
+        /// Returns a preview of the permissions associated with the specified roles.
+        /// </summary>
+        /// <param name="roleIds">An array of role identifiers for which to retrieve permissions. If null, no roles are selected and an empty
+        /// result is returned.</param>
+        /// <returns>An <see cref="IActionResult"/> containing a JSON array of permission objects, each with the permission ID,
+        /// controller name, action name, and HTTP method. The array will be empty if no permissions are found for the
+        /// specified roles.</returns>
+        [HttpPost]
+        public async Task<IActionResult> PreviewPermissions([FromBody] Guid[] roleIds)
+        {
+            var perms = await _userRoleService.GetRolePermissionsFlattenedAsync(roleIds ?? Array.Empty<Guid>());
+            return Json(perms.Select(p => new { p.Id, p.Controller, p.Action, method = p.HttpMethod }));
+        }
+
+        /// <summary>
+        /// Returns a view that welcomes users who do not have a license.
+        /// </summary>
+        /// <returns>An <see cref="IActionResult"/> that renders the welcome view for unlicensed users.</returns>
+        [HttpGet]
+        [AllowAnonymousDb]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult UnlicensedWelcome()
+        {
+            return View();
         }
 
         #region Private Methods
@@ -322,6 +442,7 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
                 new(ClaimTypes.Name, userAccountViewModel.Name),
                 new(ClaimTypes.Surname, userAccountViewModel.LastName),
                 new(ClaimTypes.Role, userAccountViewModel.Role.ToString()),
+                new("tenantId", userAccountViewModel.TenantId.ToString()),
                 new(AuthConstants.CustomCookieClaim, AuthConstants.CustomCookieClaimValue)
             };
 
@@ -363,7 +484,12 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
                 throw new ArgumentNullException(nameof(userInfo));
             }
 
-            // Safe local return URL support
+            if (userInfo.Role == eRole.Basic && (userInfo.TenantId == Guid.Empty || userInfo.TenantId == DefaultUnlicensedTenantId))
+                return RedirectToAction(nameof(UnlicensedWelcome));
+
+            if (userInfo.Role == eRole.Admin || userInfo.Role == eRole.Basic)
+                return RedirectToAction("Welcome","Home");
+
             if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
             {
                 _logger.LogDebug("Redirecting {UserId} to returnUrl {ReturnUrl}", userInfo.Id, returnUrl);
@@ -373,19 +499,16 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
             var roleRedirectMap = new Dictionary<eRole, Func<IActionResult>>
             {
                 { eRole.None, () => RedirectToAction("AccessDenied", "Global") },
-                { eRole.Basic, () => RedirectToAction("AdminPanel", "Home") },
-                { eRole.Admin, () => RedirectToAction("AdminPanel", "Home") },
                 { eRole.SuperAdmin, () => RedirectToAction("EmployeeInfo", "Employee") }
             };
 
             if (roleRedirectMap.TryGetValue(userInfo.Role, out var redirectAction))
-            {
                 return redirectAction();
-            }
 
             _logger.LogWarning("Unknown role for user {UserId}: {Role}", userInfo.Id, userInfo.Role);
             return RedirectToAction("AccessDenied", "Global");
         }
+
         #endregion
     }
 }

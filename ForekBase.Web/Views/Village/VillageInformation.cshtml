@@ -493,6 +493,27 @@
 
 
 <style>
+    .modal .form-control,
+    .modal .form-select,
+    .modal .form-control-sm,
+    .modal .form-select-sm,
+    .modal textarea.form-control,
+    .modal textarea.form-control-sm {
+        border: 1px solid #d1d5db !important;
+        background-color: #fff;
+        border-radius: .6rem;
+    }
+
+        .modal .form-control:focus,
+        .modal .form-select:focus,
+        .modal .form-control-sm:focus,
+        .modal .form-select-sm:focus,
+        .modal textarea.form-control:focus,
+        .modal textarea.form-control-sm:focus {
+            border-color: #111827 !important; 
+            box-shadow: 0 0 0 .15rem rgba(0, 0, 0, .18) !important;
+            outline: 0;
+        }
     .village-info-wrapper { background: linear-gradient(135deg,#f4f6f9 0%,#eef1f5 55%,#e8edf3 100%); min-height:100vh; }
     .village-hero { background:#12161f; color:#fff; position:relative; border-radius:1rem; }
     .hero-bg { position:absolute; inset:0;

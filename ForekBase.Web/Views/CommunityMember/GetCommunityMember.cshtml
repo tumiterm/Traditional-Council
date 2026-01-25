@@ -33,6 +33,29 @@
     --shadow-sm: 0 .25rem .6rem rgba(0,0,0,.08);
     --shadow: 0 .6rem 1.4rem rgba(0,0,0,.12);
 }
+
+    .modal .form-control,
+    .modal .form-select,
+    .modal .form-control-sm,
+    .modal .form-select-sm,
+    .modal textarea.form-control,
+    .modal textarea.form-control-sm {
+        border: 1px solid #d1d5db !important;
+        background-color: #fff;
+        border-radius: .6rem;
+    }
+
+        .modal .form-control:focus,
+        .modal .form-select:focus,
+        .modal .form-control-sm:focus,
+        .modal .form-select-sm:focus,
+        .modal textarea.form-control:focus,
+        .modal textarea.form-control-sm:focus {
+            border-color: #111827 !important; 
+            box-shadow: 0 0 0 .15rem rgba(0, 0, 0, .18) !important;
+            outline: 0;
+        }
+
 .cm-wrapper { background:linear-gradient(135deg,var(--c-bg) 0%,#eef1f5 65%,#e9edf2 100%); min-height:100vh; }
 .cm-card { border:1px solid var(--c-border); background:var(--c-panel); border-radius:1rem; box-shadow:var(--shadow-sm); transition:.35s; }
 .cm-card:hover { box-shadow:var(--shadow); transform:translateY(-4px); }

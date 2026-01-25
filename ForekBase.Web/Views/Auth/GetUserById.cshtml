@@ -1,186 +1,371 @@
-﻿@{
-    Layout = null;
+﻿@using ForekBase.Domain.Entities.ViewModels.Authentication
+@using ForekBase.Domain.Entities.Permissions
+@model UserAccountViewModel
+@{
+    // EXPECTED supplemental data passed from controller:
+    // ViewBag.Roles => IEnumerable<Role> (active roles)
+    // ViewBag.UserRoleIds => HashSet<Guid> (currently assigned role IDs)
+    // ViewBag.TenantName => string
+    // ViewBag.PermissionPreview => IEnumerable<dynamic> { Controller, Action, HttpMethod } (optional initial permissions)
+    var allRoles = (IEnumerable<Role>) (ViewBag.Roles ?? Enumerable.Empty<Role>());
+    var assignedRoleIds = (HashSet<Guid>) (ViewBag.UserRoleIds ?? new HashSet<Guid>());
+    var preview = (IEnumerable<dynamic>) (ViewBag.PermissionPreview ?? Enumerable.Empty<dynamic>());
+    var tenantName = (string)(ViewBag.TenantName ?? "—");
+    bool isActive = Model.IsActive;
+    bool emailVerified = Model.IsEmailVerified;
+    Layout = null; // keep standalone; remove for shared layout
 }
 
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Profile Setup</title>
-    <!-- Bootstrap 5 CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-EVSTQN3/azprG1Anm3QDgpJLIm9Nao0Yz1ztcQTwFspd3yD65VohhpuuCOmLASjC" crossorigin="anonymous">
-    <!-- Bootstrap Icons -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
-    <style>
-        body {
-            background-color: #f8f9fa;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        }
-
-        .profile-card {
-            max-width: 600px;
-            margin: 100px auto;
-            border: none;
-            border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-            overflow: hidden;
-            background: white;
-        }
-
-        .card-header {
-            background: linear-gradient(135deg, #007bff, #00c6ff);
-            color: white;
-            text-align: center;
-            padding: 30px;
-            border-bottom: none;
-        }
-
-            .card-header h2 {
-                margin: 0;
-                font-weight: 600;
-            }
-
-            .card-header p {
-                margin: 5px 0 0;
-                opacity: 0.8;
-            }
-
-        .form-control {
-            border-radius: 8px;
-            padding: 12px;
-            border: 1px solid #dee2e6;
-        }
-
-            .form-control:focus {
-                box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
-            }
-
-        .role-selection {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 15px;
-            margin: 20px 0;
-        }
-
-        .role-card {
-            width: 120px;
-            padding: 15px;
-            text-align: center;
-            border: 2px solid #dee2e6;
-            border-radius: 10px;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            background: white;
-        }
-
-            .role-card i {
-                font-size: 2rem;
-                margin-bottom: 10px;
-                color: #6c757d;
-            }
-
-            .role-card label {
-                font-weight: 500;
-                margin: 0;
-                cursor: pointer;
-            }
-
-            .role-card input[type="radio"] {
-                display: none;
-            }
-
-                .role-card input[type="radio"]:checked + .role-content {
-                    border-color: #007bff;
-                    background: #e7f1ff;
-                    box-shadow: 0 4px 10px rgba(0, 123, 255, 0.2);
-                }
-
-                    .role-card input[type="radio"]:checked + .role-content i {
-                        color: #007bff;
-                    }
-
-            .role-card.disabled {
-                cursor: not-allowed;
-                opacity: 0.6;
-            }
-
-                .role-card.disabled input[type="radio"] {
-                    pointer-events: none;
-                }
-
-        .btn-primary {
-            border-radius: 8px;
-            padding: 12px;
-            font-weight: 600;
-            transition: background 0.3s;
-        }
-
-            .btn-primary:hover {
-                background: #0056b3;
-            }
-    </style>
+<meta charset="utf-8" />
+<title>User Detail & Role Management</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" />
+<style>
+body{background:#f5f7fa;font-family:"Inter","Segoe UI",sans-serif;}
+.hero{background:#142229;color:#fff;border-radius:1rem;position:relative;overflow:hidden;padding:1.6rem 1.35rem;}
+.hero:before{content:"";position:absolute;inset:0;
+    background:radial-gradient(circle at 18% 22%,rgba(255,255,255,.08),transparent 60%),
+               radial-gradient(circle at 82% 70%,rgba(255,255,255,.05),transparent 65%);pointer-events:none;}
+.metric-tile{display:flex;gap:.75rem;align-items:center;background:#fff;border:1px solid #e2e5e9;border-radius:.85rem;
+    padding:.75rem .85rem;box-shadow:0 .35rem 1rem rgba(0,0,0,.06);transition:.25s;}
+.metric-tile:hover{transform:translateY(-3px);}
+.metric-icon{width:46px;height:46px;border-radius:.85rem;display:flex;align-items:center;justify-content:center;font-size:1.2rem;color:#fff;}
+.metric-body{flex:1;display:flex;flex-direction:column;}
+.metric-label{font-size:.55rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#555;}
+.metric-value{font-size:1.1rem;font-weight:600;line-height:1.1;}
+.metric-sub{font-size:.5rem;letter-spacing:.05em;margin-top:.1rem;color:#6b7280;}
+.section-card{border:none;border-radius:1rem;box-shadow:0 .4rem 1.2rem rgba(0,0,0,.08);}
+.form-label{font-size:.6rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#334155;}
+.form-control,.form-select{font-size:.8rem;border:1px solid #d1d5db;border-radius:.6rem;padding:.55rem .65rem;}
+.form-control:focus,.form-select:focus{border-color:#2563eb;box-shadow:0 0 0 .15rem rgba(37,99,235,.25);}
+.badge-chip{font-size:.55rem;font-weight:600;letter-spacing:.06em;border-radius:.55rem;padding:.35rem .55rem;}
+.badge-chip.active{background:#dcfce7;color:#065f46;}
+.badge-chip.inactive{background:#fee2e2;color:#991b1b;}
+.badge-chip.verified{background:#e0f2fe;color:#075985;}
+.badge-chip.unverified{background:#fef9c3;color:#854d0e;}
+.tiny{font-size:.55rem!important;}
+.role-list{max-height:370px;overflow:auto;border:1px solid #e2e5e9;border-radius:.55rem;padding:.5rem .6rem;background:#fff;}
+.role-list::-webkit-scrollbar{width:6px;} .role-list::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px;}
+.role-item{display:flex;align-items:center;justify-content:space-between;padding:.4rem .45rem;border-radius:.45rem;transition:.15s;font-size:.65rem;}
+.role-item:hover{background:#f1f5f9;}
+.role-item input{margin-right:.4rem;}
+.permission-box{max-height:380px;overflow:auto;border:1px solid #e2e5e9;border-radius:.55rem;background:#fff;}
+.permission-box table thead th{font-size:.55rem;letter-spacing:.08em;text-transform:uppercase;}
+.permission-box table tbody td{font-size:.6rem;}
+.search-role{border-radius:.55rem;font-size:.65rem;margin-bottom:.5rem;}
+.btn-sm-rounded{border-radius:.55rem;font-size:.6rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;}
+.separator-label{font-size:.55rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#64748b;margin:1.1rem 0 .65rem;}
+.progress{height:6px;border-radius:4px;background:#e2e8f0;} .progress-bar{background:linear-gradient(90deg,#2563eb,#1d4ed8);}
+.table-hover tbody tr:hover{background:#f1f5f9;}
+.action-bar{display:flex;flex-wrap:wrap;gap:.5rem;}
+@@media (max-width: 768px){
+ .metric-tile{padding:.55rem .6rem;} .metric-value{font-size:.95rem;}
+ .hero{padding:1.2rem .95rem;} .permission-box,.role-list{max-height:310px;}
+}
+</style>
 </head>
 <body>
-    <div class="profile-card">
-        <div class="card-header">
-            <h2>Welcome!</h2>
-            <p>Complete your profile by providing your details and selecting your role.</p>
+<div class="container py-4">
+
+    <!-- HERO -->
+    <div class="hero mb-4">
+        <div class="d-flex flex-column flex-lg-row gap-3 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h6 fw-semibold mb-2">
+                    <i class="fa-solid fa-user-shield me-2 text-warning"></i>User Account
+                </h1>
+                <p class="tiny text-white-50 mb-0">
+                    View and manage profile, status, roles & effective permissions.
+                </p>
+            </div>
+            <div class="action-bar">
+                <button id="resetPwdBtn" class="btn btn-outline-light btn-sm-rounded">
+                    <i class="fa-solid fa-key me-1"></i> Reset Password
+                </button>
+                <button id="toggleActiveBtn" class="btn btn-outline-light btn-sm-rounded">
+                    <i class="fa-solid @(isActive ? "fa-ban" : "fa-check") me-1"></i> @(isActive ? "Deactivate" : "Activate")
+                </button>
+                <button id="deleteBtn" class="btn btn-outline-danger btn-sm-rounded">
+                    <i class="fa-solid fa-trash me-1"></i> Delete
+                </button>
+            </div>
         </div>
-        <div class="card-body p-4">
-            <form>
-                <div class="mb-3">
-                    <label for="firstName" class="form-label">First Name</label>
-                    <input type="text" class="form-control" id="firstName" placeholder="Enter your first name">
-                </div>
-                <div class="mb-3">
-                    <label for="lastName" class="form-label">Last Name</label>
-                    <input type="text" class="form-control" id="lastName" placeholder="Enter your last name">
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Select Your Role</label>
-                    <div class="role-selection">
-                        <!-- Admin (disabled) -->
-                        <div class="role-card disabled">
-                            <input type="radio" id="roleAdmin" name="role" disabled>
-                            <label for="roleAdmin" class="role-content">
-                                <i class="bi bi-shield-lock"></i>
-                                <p>Admin</p>
-                            </label>
-                        </div>
-                        <!-- Chief -->
-                        <div class="role-card">
-                            <input type="radio" id="roleChief" name="role">
-                            <label for="roleChief" class="role-content">
-                                <i class="bi bi-person-badge"></i>
-                                <p>Chief</p>
-                            </label>
-                        </div>
-                        <!-- Headsmen -->
-                        <div class="role-card">
-                            <input type="radio" id="roleHeadsmen" name="role">
-                            <label for="roleHeadsmen" class="role-content">
-                                <i class="bi bi-people"></i>
-                                <p>Headsmen</p>
-                            </label>
-                        </div>
-                        <!-- Supplier -->
-                        <div class="role-card">
-                            <input type="radio" id="roleSupplier" name="role">
-                            <label for="roleSupplier" class="role-content">
-                                <i class="bi bi-truck"></i>
-                                <p>Supplier</p>
-                            </label>
-                        </div>
-                    </div>
-                </div>
-                <button type="submit" class="btn btn-primary w-100">Save and Continue</button>
-            </form>
+        <div class="mt-3 d-flex flex-wrap gap-2">
+            <span class="badge-chip @(isActive ? "active" : "inactive")">
+                @(isActive ? "Active" : "Inactive")
+            </span>
+            <span class="badge-chip @(emailVerified ? "verified" : "unverified")">
+                @(emailVerified ? "Email Verified" : "Email Unverified")
+            </span>
         </div>
     </div>
 
-    <!-- Bootstrap 5 JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM" crossorigin="anonymous"></script>
+    <!-- METRICS -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="metric-tile">
+                <div class="metric-icon bg-primary"><i class="fa-solid fa-id-card"></i></div>
+                <div class="metric-body">
+                    <div class="metric-label">User</div>
+                    <div class="metric-value">@Model.Name @Model.LastName</div>
+                    <div class="metric-sub">@Model.Username</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="metric-tile">
+                <div class="metric-icon bg-success"><i class="fa-solid fa-building"></i></div>
+                <div class="metric-body">
+                    <div class="metric-label">Tenant</div>
+                    <div class="metric-value">@tenantName</div>
+                    <div class="metric-sub">Tenant scope</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="metric-tile">
+                <div class="metric-icon bg-info"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                <div class="metric-body">
+                    <div class="metric-label">Last Login</div>
+                    <div class="metric-value">@Model.LastLoginDate?.ToString("yyyy-MM-dd") ?? "Never"</div>
+                    <div class="metric-sub">@Model.LastLoginDate?.ToString("HH:mm:ss")</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="metric-tile">
+                <div class="metric-icon bg-warning"><i class="fa-solid fa-user-gear"></i></div>
+                <div class="metric-body">
+                    <div class="metric-label">Roles</div>
+                    <div class="metric-value">@assignedRoleIds.Count</div>
+                    <div class="metric-sub">Assigned</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- PROFILE / EDIT -->
+        <div class="col-lg-4">
+            <div class="card section-card h-100">
+                <div class="card-body">
+                    <h6 class="fw-semibold tiny text-uppercase mb-3">
+                        <i class="fa-solid fa-user-pen me-1"></i> Profile
+                    </h6>
+                    <form id="profileForm" method="post" asp-action="UpdateUser">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="Id" value="@Model.Id" />
+                        <div class="mb-2">
+                            <label class="form-label">First Name</label>
+                            <input name="Name" class="form-control" value="@Model.Name" autocomplete="off" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Last Name</label>
+                            <input name="LastName" class="form-control" value="@Model.LastName" autocomplete="off" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Email/Username</label>
+                            <input name="Username" class="form-control" value="@Model.Username" autocomplete="off" />
+                        </div>
+                       @*  <div class="mb-2">
+                            <label class="form-label">Email Verified</label>
+                            <select name="IsEmailVerified" class="form-select">
+                                <option value="false" @(emailVerified? "" : "selected")>No</option>
+                                <option value="true" @(emailVerified? "selected" : "")>Yes</option>
+                            </select>
+                        </div> *@
+@*                         <div class="mb-3">
+                            <label class="form-label">Account Active</label>
+                            <select name="IsActive" class="form-select">
+                                <option value="true" @(isActive? "selected" : "")>Active</option>
+                                <option value="false" @(isActive? "" : "selected")>Inactive</option>
+                            </select>
+                        </div>
+ *@                        <button type="submit" class="btn btn-dark btn-sm-rounded w-100">
+                            <i class="fa-solid fa-floppy-disk me-1"></i> Save Changes
+                        </button>
+                    </form>
+                    <div class="separator-label">Security</div>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-dark btn-sm-rounded" id="forceResetBtn">
+                            <i class="fa-solid fa-lock me-1"></i> Force Password Reset
+                        </button>
+                        <button class="btn btn-outline-warning btn-sm-rounded" id="resendVerifyBtn">
+                            <i class="fa-solid fa-envelope-circle-check me-1"></i> Resend Verification
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ROLES -->
+        <div class="col-lg-4">
+            <div class="card section-card h-100">
+                <div class="card-body d-flex flex-column">
+                    <h6 class="fw-semibold tiny text-uppercase mb-3">
+                        <i class="fa-solid fa-layer-group me-1"></i> Roles
+                    </h6>
+                    <input type="text" id="roleSearch" class="form-control search-role" placeholder="Search roles..." autocomplete="off" />
+                    <form id="rolesForm" asp-action="ReplaceUserRoles" method="post" class="flex-grow-1 d-flex flex-column">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="UserId" value="@Model.Id" />
+                        <div class="role-list mb-2" id="roleList">
+                            @foreach (var r in allRoles)
+                            {
+                                var isChecked = assignedRoleIds.Contains(r.Id) ? "checked" : "";
+                                <div class="role-item" data-name="@r.Name.ToLowerInvariant()">
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input role-check" type="checkbox" value="@r.Id" id="role_@r.Id" name="RoleIds" @isChecked />
+                                        <label class="form-check-label tiny" for="role_@r.Id">@r.Name</label>
+                                    </div>
+                                    <span class="tiny text-muted">@((r.RolePermissions?.Count ?? 0)) perm</span>
+                                </div>
+                            }
+                        </div>
+                        <button type="submit" class="btn btn-dark btn-sm-rounded mt-auto">
+                            <i class="fa-solid fa-floppy-disk me-1"></i> Update Roles
+                        </button>
+                    </form>
+                    <small class="text-muted tiny mt-2">Permission preview updates when roles change.</small>
+                </div>
+            </div>
+        </div>
+
+        <!-- PERMISSIONS PREVIEW -->
+        <div class="col-lg-4">
+            <div class="card section-card h-100">
+                <div class="card-body d-flex flex-column">
+                    <h6 class="fw-semibold tiny text-uppercase mb-2 d-flex align-items-center justify-content-between">
+                        <span><i class="fa-solid fa-lock-open me-1"></i> Permissions</span>
+                        <span class="badge bg-primary tiny" id="permCount">@preview.Count()</span>
+                    </h6>
+                    <div class="permission-box flex-grow-1">
+                        <table class="table table-sm table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Method</th>
+                                    <th>Controller</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="permBody">
+                            @if (!preview.Any())
+                            {
+                                <tr><td colspan="3" class="text-center tiny text-muted py-3">No permissions</td></tr>
+                            }
+                            else
+                            {
+                                foreach (var p in preview)
+                                {
+                                    <tr>
+                                        <td class="tiny">@p.HttpMethod</td>
+                                        <td class="tiny">@p.Controller</td>
+                                        <td class="tiny">@p.Action</td>
+                                    </tr>
+                                }
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="mt-2 tiny text-muted">Union of all selected roles.</div>
+                    <div class="progress mt-2" aria-hidden="true">
+                        <div id="permProgress" class="progress-bar" style="width:@(preview.Any() ? "100" : "0")%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+(function(){
+    // Role search filter
+    const roleSearch=document.getElementById('roleSearch');
+    const roleItems=[...document.querySelectorAll('#roleList .role-item')];
+    roleSearch.addEventListener('input',()=>{
+        const q=roleSearch.value.trim().toLowerCase();
+        roleItems.forEach(i=>{
+            const match=!q || i.dataset.name.includes(q);
+            i.style.display=match?'flex':'none';
+        });
+    });
+
+    // Permission preview refresh
+    const roleChecks=[...document.querySelectorAll('.role-check')];
+    const permBody=document.getElementById('permBody');
+    const permCount=document.getElementById('permCount');
+    const permProgress=document.getElementById('permProgress');
+
+    function escapeHtml(s){
+        return String(s||'')
+            .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+            .replace(/'/g,'&#39;');
+    }
+    function refreshPermissions(){
+        const selected=roleChecks.filter(c=>c.checked).map(c=>c.value);
+        fetch('@Url.Action("PreviewPermissions","Auth")',{
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify(selected)
+        })
+        .then(r=>r.json())
+        .then(data=>{
+            permBody.innerHTML='';
+            if(!data.length){
+                permBody.innerHTML='<tr><td colspan="3" class="text-center tiny text-muted py-3">No permissions</td></tr>';
+                permCount.textContent='0';
+                permProgress.style.width='0%';
+                return;
+            }
+            data.forEach(p=>{
+                const tr=document.createElement('tr');
+                tr.innerHTML=`<td class="tiny">${escapeHtml(p.method)}</td>
+                              <td class="tiny">${escapeHtml(p.controller)}</td>
+                              <td class="tiny">${escapeHtml(p.action)}</td>`;
+                permBody.appendChild(tr);
+            });
+            permCount.textContent=data.length;
+            permProgress.style.width='100%';
+        })
+        .catch(()=>{});
+    }
+    roleChecks.forEach(c=>c.addEventListener('change',refreshPermissions));
+
+    // Buttons (wire to endpoints you implement)
+    const toggleActiveBtn=document.getElementById('toggleActiveBtn');
+    toggleActiveBtn.addEventListener('click',()=>{
+        fetch('@Url.Action("ToggleActive","Auth")?id=@Model.Id',{method:'POST'})
+            .then(()=>location.reload())
+            .catch(()=>alert('Failed to toggle active state.'));
+    });
+    document.getElementById('resetPwdBtn').addEventListener('click',()=>{
+        fetch('@Url.Action("ResetPassword","Auth")?id=@Model.Id',{method:'POST'})
+            .then(r=>r.ok?alert('Reset link sent'):alert('Reset failed'))
+            .catch(()=>alert('Reset failed'));
+    });
+    document.getElementById('forceResetBtn').addEventListener('click',()=>{
+        fetch('@Url.Action("ForcePasswordExpiry","Auth")?id=@Model.Id',{method:'POST'})
+            .then(()=>alert('Password will require change on next login.'))
+            .catch(()=>alert('Operation failed'));
+    });
+    document.getElementById('resendVerifyBtn').addEventListener('click',()=>{
+        fetch('@Url.Action("ResendVerification","Auth")?id=@Model.Id',{method:'POST'})
+            .then(()=>alert('Verification email queued.'))
+            .catch(()=>alert('Operation failed'));
+    });
+    document.getElementById('deleteBtn').addEventListener('click',()=>{
+        if(!confirm('Delete this user? This cannot be undone.')) return;
+        fetch('@Url.Action("DeleteUser","Auth")?id=@Model.Id',{method:'POST'})
+            .then(()=>window.location='@Url.Action("GetAllUsers","Auth")')
+            .catch(()=>alert('Delete failed'));
+    });
+})();
+</script>
 </body>
 </html>

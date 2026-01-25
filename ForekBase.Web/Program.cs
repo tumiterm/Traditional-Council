@@ -119,6 +119,7 @@ builder.Services.AddScoped<ICurrentUserContext, CurrentUserContext>();
 builder.Services.AddHostedService<ProductKeyHousekeepingHostedService>();
 builder.Services.AddScoped<IPermissionCache, PermissionCache>();
 builder.Services.AddHostedService<ControllerActionDiscoveryHostedService>();
+builder.Services.AddScoped<IUserRoleService, UserRoleService>();
 builder.Services.AddSignalR();
 builder.Services.AddMemoryCache();
 #endregion

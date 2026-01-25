@@ -1,8 +1,7 @@
-﻿using ForekBase.Application.Service.Alerts;
-using ForekBase.Application.Service.Finance.Payfast;
+﻿using ForekBase.Application.Service.Finance.Payfast;
 using ForekBase.Application.Service.Municipal;
-using ForekBase.Domain.Entities.Alerts;
 using ForekBase.Web.Models;
+using ForekBase.Web.Security;
 using Microsoft.AspNetCore.Mvc;
 using System.Diagnostics;
 
@@ -48,6 +47,12 @@ namespace ForekBase.Web.Controllers
         public IActionResult Error()
         {
             return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+        }
+
+        [AllowAnonymousDb]
+        public IActionResult Welcome()
+        {
+            return View();
         }
     }
 }

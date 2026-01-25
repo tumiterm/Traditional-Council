@@ -306,11 +306,11 @@ namespace ForekBase.Application.Service.Authentication
                     return null;
                 }
 
-                if (user.TenantId == DefaultUnlicensedTenantId)
-                {
-                    _logger.LogInformation("Sign-in blocked: user {UserId} assigned to unlicensed sentinel tenant.", user.Id);
-                    return null;
-                }
+                //if (user.TenantId == DefaultUnlicensedTenantId)
+                //{
+                //    _logger.LogInformation("Sign-in blocked: user {UserId} assigned to unlicensed sentinel tenant.", user.Id);
+                //    return null;
+                //}
 
                 if (!VerifyPassword(user, password))
                 {
