@@ -63,5 +63,13 @@ namespace ForekBase.Application.Service.Burial
         /// A task that represents the asynchronous operation. The task result contains the matching <see cref="BurialSiteViewModel"/>, if found.
         /// </returns>
         Task<BurialSiteViewModel> GetBurialSiteByIdAsync(Guid Id);
+
+        /// <summary>
+        /// Marks the specified burial plot as sold and records the user who performed the action.
+        /// </summary>
+        /// <param name="burialSiteId">The unique identifier of the burial site to mark as sold.</param>
+        /// <param name="user">The name or identifier of the user performing the operation. Cannot be null or empty.</param>
+        /// <returns>A task that represents the asynchronous operation.</returns>
+        Task MarkPlotSoldAsync(Guid burialSiteId, string user);
     }
 }

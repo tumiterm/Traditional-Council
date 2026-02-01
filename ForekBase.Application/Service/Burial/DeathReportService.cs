@@ -81,6 +81,16 @@ namespace ForekBase.Application.Service.Burial
                     return new ValidationResponse(errorMessage);
                 }
 
+                if (!saveResult.IsError)
+                {
+                    if (deathReportViewModel.BurialSiteId.HasValue && deathReportViewModel.BurialSiteId.Value != Guid.Empty)
+                    {
+                        await _burialSiteService.MarkPlotSoldAsync(deathReportViewModel.BurialSiteId.Value, "System");
+                    }
+
+                    return new ValidationResponse();
+                }
+
                 return new ValidationResponse();
             }
             catch (Exception ex)

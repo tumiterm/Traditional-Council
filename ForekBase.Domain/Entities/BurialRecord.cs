@@ -27,6 +27,9 @@ namespace ForekBase.Domain.Entities
         [Required]
         public Guid DeathReportId { get; set; }
 
+        /// <summary>
+        /// 
+        /// </summary>
         public DeathReport DeathReport { get; set; }
 
         /// <summary>

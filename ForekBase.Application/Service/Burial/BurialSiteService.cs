@@ -9,9 +9,10 @@
 using AutoMapper;
 using ForekBase.Application.Common.GuardClauses;
 using ForekBase.Application.Common.Interfaces;
-using ForekBase.Domain.Entities.Common;
-using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities;
+using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.Enums;
+using ForekBase.Domain.Entities.ViewModels;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -142,7 +143,7 @@ namespace ForekBase.Application.Service.Burial
         {
             try
             {
-                var burialSites = await _context.BurialSite.GetAllAsync<BurialSite>(includes: "Cemetery,BurialRecord");
+                var burialSites = await _context.BurialSite.GetAllAsync<BurialSite>(includes: "Cemetery,BurialRecord,BurialRecord.DeathReport.CommunityMember");
 
                 if (burialSites == null || !burialSites.Any())
                 {
@@ -171,7 +172,7 @@ namespace ForekBase.Application.Service.Burial
 
             try
             {
-                var burialSite = await _context.BurialSite.GetEntityAsync<BurialSite>(bs => bs.Id == id, includes: "Cemetery,BurialRecord");
+                var burialSite = await _context.BurialSite.GetEntityAsync<BurialSite>(bs => bs.Id == id, includes: "Cemetery,BurialRecord, BurialRecord.DeathReport,BurialRecord.DeathReport.CommunityMember");
                 Guard.AgainstNull(burialSite, nameof(burialSite));
 
                 return _mapper.Map<BurialSiteViewModel>(burialSite);
@@ -182,6 +183,32 @@ namespace ForekBase.Application.Service.Burial
                 _logger.LogError(ex, "An error occurred while retrieving the BurialSite");
                 throw;
             }
+        }
+
+        /// <summary>
+        /// Marks the specified burial plot as sold and updates its modification details asynchronously.
+        /// </summary>
+        /// <remarks>This method updates the status of the burial plot to indicate it has been sold and
+        /// records the user and timestamp of the modification. Changes are persisted to the underlying data
+        /// store.</remarks>
+        /// <param name="burialSiteId">The unique identifier of the burial site to mark as sold. Cannot be an empty GUID.</param>
+        /// <param name="user">The name of the user performing the operation. If null, empty, or whitespace, the value defaults to
+        /// "System".</param>
+        /// <returns>A task that represents the asynchronous operation.</returns>
+        public async Task MarkPlotSoldAsync(Guid burialSiteId, string user)
+        {
+            Guard.AgainstEmptyGuid(burialSiteId, nameof(burialSiteId));
+
+            var site = await _context.BurialSite.GetEntityAsync<BurialSite>(bs => bs.Id == burialSiteId);
+
+            Guard.AgainstNull(site, nameof(site));
+
+            site.BurialPlotStatus = eBurialPlotStatus.Sold;
+            site.ModifiedBy = string.IsNullOrWhiteSpace(user) ? "System" : user;
+            site.ModifiedOn = DateTime.UtcNow;
+
+            await _context.BurialSite.UpdateEntityAsync(site);
+            await _context.SaveChangesAsync();
         }
 
         /// <summary>

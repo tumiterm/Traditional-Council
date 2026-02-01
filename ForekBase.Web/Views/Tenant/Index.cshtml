@@ -1,0 +1,396 @@
+﻿@using ForekBase.Domain.Entities
+@using ForekBase.Domain.Entities.Enums
+@model IReadOnlyList<Tenant>
+
+@{
+    ViewData["Title"] = "Tenants";
+    Layout = "_Layout";
+}
+
+<section class="tenant-page container-fluid py-3">
+    <div class="tenant-hero card border-0 shadow-sm mb-3">
+        <div class="tenant-hero-bg"></div>
+        <div class="card-body position-relative p-4">
+            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+                <div>
+                    <div class="tenant-kicker">
+                        <i class="fa-solid fa-building-user me-2"></i> Tenant Administration
+                    </div>
+                    <h1 class="tenant-title mb-1 text-white">Tenant Management</h1>
+                    <div class="tenant-sub text-white-50">
+                        Create, activate, and suspend tenants. Licensing is managed separately.
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <a asp-controller="Tenant" asp-action="Create" class="btn btn-light btn-sm fw-semibold">
+                        <i class="fa-solid fa-plus me-1"></i> New Tenant
+                    </a>
+                    <a asp-controller="License" asp-action="Activate" class="btn btn-outline-light btn-sm">
+                        <i class="fa-solid fa-key me-1"></i> License Console
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <partial name="_Notification" />
+
+    <div class="card border-0 shadow-sm tenant-table-card">
+        <div class="card-header bg-transparent border-0 p-3">
+            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+                <div>
+                    <div class="small text-muted mb-1">
+                        Showing <strong id="rowCount">@(Model?.Count ?? 0)</strong> tenant(s)
+                    </div>
+                    <div class="tenant-legend small">
+                        <span class="legend-pill"><span class="dot dot-active"></span> Active</span>
+                        <span class="legend-pill"><span class="dot dot-suspended"></span> Suspended</span>
+                    </div>
+                </div>
+
+                <!-- Filters -->
+                <div class="tenant-filters d-flex flex-column flex-md-row gap-2 align-items-md-end">
+                    <div>
+                        <label class="filter-label">Search</label>
+                        <div class="position-relative">
+                            <i class="fa-solid fa-magnifying-glass filter-icon"></i>
+                            <input id="tenantSearch" type="text" class="form-control filter-input" placeholder="Name / email / created by..." autocomplete="off" />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="filter-label">Status</label>
+                        <select id="tenantStatus" class="form-select filter-select">
+                            <option value="all" selected>All</option>
+                            <option value="active">Active</option>
+                            <option value="suspended">Suspended</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-items-center mb-0 tenant-table" id="tenantTable">
+                    <thead>
+                        <tr>
+                            <th class="ps-3">Tenant</th>
+                            <th>Contact</th>
+                            <th>Status</th>
+                            <th>Created</th>
+                            <th class="text-end pe-3">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tenantTableBody">
+                        @if (Model == null || Model.Count == 0)
+                        {
+                            <tr data-empty-row="true">
+                                <td colspan="5" class="text-center text-muted py-4">
+                                    No tenants found.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach (var t in Model.OrderBy(x => x.Name))
+                            {
+                                var isActive = t.Status == eTenantStatus.Active;
+
+                                <tr class="tenant-row"
+                                    data-status="@(isActive ? "active" : "suspended")"
+                                    data-search="@($"{t.Name} {t.ContactEmail} {t.CreatedBy}".ToLowerInvariant())">
+                                    <td class="ps-3">
+                                        <div class="fw-semibold">@t.Name</div>
+                                        <div class="text-muted small text-truncate" style="max-width:520px;">By: @t.CreatedBy</div>
+                                    </td>
+                                    <td>
+                                        <div class="small">@(!string.IsNullOrWhiteSpace(t.ContactEmail) ? t.ContactEmail : "—")</div>
+                                    </td>
+                                    <td>
+                                        <span class="status-pill @(isActive ? "status-active" : "status-suspended")">
+                                            <span class="dot @(isActive ? "dot-active" : "dot-suspended")"></span>
+                                            @(isActive ? "Active" : "Suspended")
+                                        </span>
+                                    </td>
+                                    <td class="small text-muted">@t.CreatedOn.ToString("yyyy-MM-dd")</td>
+                                    <td class="text-end pe-3">
+                                        <div class="d-inline-flex gap-2">
+                                            @if (isActive)
+                                            {
+                                                <form asp-controller="Tenant" asp-action="Suspend" method="post" class="d-inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="id" value="@t.Id" />
+                                                    <button type="submit" class="btn btn-outline-warning btn-sm">
+                                                        <i class="fa-solid fa-pause me-1"></i> Suspend
+                                                    </button>
+                                                </form>
+                                            }
+                                            else
+                                            {
+                                                <form asp-controller="Tenant" asp-action="Activate" method="post" class="d-inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="id" value="@t.Id" />
+                                                    <button type="submit" class="btn btn-outline-success btn-sm">
+                                                        <i class="fa-solid fa-play me-1"></i> Activate
+                                                    </button>
+                                                </form>
+                                            }
+
+                                            <a asp-controller="License" asp-action="Activate" class="btn btn-outline-dark btn-sm">
+                                                <i class="fa-solid fa-key me-1"></i> License
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card-footer bg-transparent border-0 p-3 small text-muted">
+            Tip: If you hit “Access denied”, add DB permission mappings for `Tenant:*` endpoints.
+        </div>
+    </div>
+</section>
+
+<script>
+    (function () {
+        const search = document.getElementById('tenantSearch');
+        const status = document.getElementById('tenantStatus');
+        const clear = document.getElementById('clearFilters');
+        const rows = Array.from(document.querySelectorAll('.tenant-row'));
+        const rowCount = document.getElementById('rowCount');
+
+        function applyFilters() {
+            const q = (search.value || '').trim().toLowerCase();
+            const s = status.value;
+
+            let visible = 0;
+            rows.forEach(r => {
+                const matchesText = !q || (r.dataset.search || '').includes(q);
+                const matchesStatus = (s === 'all') || (r.dataset.status === s);
+
+                const show = matchesText && matchesStatus;
+                r.style.display = show ? '' : 'none';
+                if (show) visible++;
+            });
+
+            if (rowCount) rowCount.textContent = String(visible);
+        }
+
+        search?.addEventListener('input', applyFilters);
+        status?.addEventListener('change', applyFilters);
+
+        clear?.addEventListener('click', () => {
+            if (search) search.value = '';
+            if (status) status.value = 'all';
+            applyFilters();
+            search?.focus();
+        });
+
+        applyFilters();
+    })();
+</script>
+
+<style>
+    .tenant-page {
+        background: linear-gradient(135deg,#f4f6f9 0%,#eef1f5 55%,#e8edf3 100%);
+        min-height: 100vh;
+    }
+
+    .tenant-hero {
+        background: #12161f;
+        color: #fff;
+        border-radius: 1rem;
+        overflow: hidden;
+        position: relative;
+    }
+
+    .tenant-hero-bg {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at 16% 22%, rgba(255,255,255,.10), transparent 60%), radial-gradient(circle at 86% 68%, rgba(255,255,255,.06), transparent 65%);
+        pointer-events: none;
+    }
+
+    .tenant-kicker {
+        font-size: .65rem;
+        font-weight: 800;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+        color: rgba(255,255,255,.75);
+    }
+
+    .tenant-title {
+        font-weight: 800;
+        letter-spacing: .3px;
+    }
+
+    .tenant-sub {
+        font-size: .9rem;
+    }
+
+    .tenant-table-card {
+        border-radius: 1rem;
+        overflow: hidden;
+    }
+
+    .tenant-table thead th {
+        font-size: .65rem;
+        font-weight: 800;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        color: #334155;
+        background: linear-gradient(95deg,#fafbfc,#f3f5f8);
+        border-bottom: 1px solid #eef1f5;
+        padding-top: .85rem;
+        padding-bottom: .85rem;
+    }
+
+    .tenant-table tbody td {
+        vertical-align: middle;
+        padding-top: .9rem;
+        padding-bottom: .9rem;
+    }
+
+    .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: .5rem;
+        padding: .35rem .65rem;
+        border-radius: 999px;
+        font-size: .75rem;
+        font-weight: 700;
+        border: 1px solid #e5e7eb;
+        background: #fff;
+    }
+
+    .status-active {
+        border-color: rgba(22,163,74,.25);
+        background: rgba(22,163,74,.06);
+        color: #14532d;
+    }
+
+    .status-suspended {
+        border-color: rgba(217,119,6,.25);
+        background: rgba(217,119,6,.08);
+        color: #7c2d12;
+    }
+
+    .dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        display: inline-block;
+    }
+
+    .dot-active {
+        background: #16a34a;
+    }
+
+    .dot-suspended {
+        background: #d97706;
+    }
+
+    .tenant-legend {
+        display: flex;
+        gap: .75rem;
+        flex-wrap: wrap;
+    }
+
+    .legend-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: .4rem;
+        padding: .25rem .55rem;
+        border-radius: 999px;
+        border: 1px solid #e5e7eb;
+        background: #fff;
+        color: #475569;
+    }
+
+    /* Filter styling + input borders (Material theme often removes them) */
+    .tenant-filters .filter-label {
+        font-size: .65rem;
+        font-weight: 800;
+        letter-spacing: .10em;
+        text-transform: uppercase;
+        color: #475569;
+        margin-bottom: .35rem;
+    }
+
+    .tenant-filters .filter-icon {
+        position: absolute;
+        top: 50%;
+        left: .75rem;
+        transform: translateY(-50%);
+        color: #64748b;
+        font-size: .85rem;
+        pointer-events: none;
+    }
+
+    .tenant-filters .filter-input {
+        padding-left: 2.1rem;
+        min-width: 320px;
+    }
+
+    .tenant-page .form-control,
+    .tenant-page .form-select {
+        border: 1px solid #d1d5db !important;
+        border-radius: .75rem;
+        background-color: #fff;
+        box-shadow: none;
+        font-size: .9rem;
+    }
+
+        .tenant-page .form-control:focus,
+        .tenant-page .form-select:focus {
+            border-color: #000 !important;
+            box-shadow: 0 0 0 .15rem rgba(0,0,0,.12);
+            outline: 0;
+        }
+
+    .filter-btn {
+        height: 38px;
+        margin-top: 1.55rem;
+    }
+
+    .btn-outline-dark {
+        border-color: #000;
+        color: #000;
+    }
+
+        .btn-outline-dark:hover {
+            background: #000;
+            color: #fff;
+        }
+
+    @@media (max-width: 992px) {
+        .tenant-filters .filter-input {
+            min-width: 240px;
+        }
+
+        .filter-btn {
+            margin-top: 0;
+        }
+    }
+
+    @@media (max-width: 576px) {
+        .tenant-title {
+            font-size: 1.2rem;
+        }
+
+        .tenant-filters {
+            width: 100%;
+        }
+
+            .tenant-filters .filter-input {
+                width: 100%;
+                min-width: 0;
+            }
+    }
+</style>
