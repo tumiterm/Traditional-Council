@@ -7,6 +7,7 @@
 
 #region Usings
 using ForekBase.Domain.Entities.Common;
+using System.ComponentModel.DataAnnotations;
 using ForekBase.Domain.Entities.Enums;
 using System;
 using System.Collections.Generic;
@@ -20,7 +21,7 @@ namespace ForekBase.Domain.Entities
     /// </summary>
     
     [Table("Headsman", Schema = "MasterData")]
-    public class Headsman : IEntity
+    public class Headsman : IEntity, IPerson
 	{
         /// <summary>
         /// Gets or sets the unique identifier for the Headsman.
@@ -34,12 +35,25 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Gets or sets the full name of the headsman.
         /// </summary>
+        [MaxLength(100)]
         public string FullName { get; set; }
 
         /// <summary>
         /// Gets or sets the last name or surname of the headsman.
         /// </summary>
+        [MaxLength(100)]
         public string LastName { get; set; }
+
+        /// <summary>
+        /// Gets or sets the headman's ID or passport number.
+        /// </summary>
+        /// <remarks>
+        /// Headsman captured no ID number at all, unlike every other person record, so a
+        /// headman could not be identified or matched to a community member. Nullable, so
+        /// existing rows stay valid and it can be filled in over time.
+        /// </remarks>
+        [MaxLength(32)]
+        public string IDNumber { get; set; }
 
         /// <summary>
         /// Gets or sets the date the headsman was appointed.

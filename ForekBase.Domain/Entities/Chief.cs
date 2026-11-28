@@ -7,6 +7,8 @@
 
 #region Using Directive
 using System;
+using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq;
@@ -21,7 +23,8 @@ namespace ForekBase.Domain.Entities
     /// </summary>
     
     [Table("Chief", Schema = "MasterData")]
-    public class Chief : IEntity
+    [Index(nameof(IDNumber))]
+    public class Chief : IEntity, IPerson
 	{
         /// <summary>
         /// Gets or sets the Title of the Chief.
@@ -31,11 +34,24 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Gets or sets the LastName of the Chief.
         /// </summary>
+        /// <summary>
+        /// Gets or sets the chief's given name.
+        /// </summary>
+        /// <remarks>
+        /// Added because Chief was the only person record with no given-name field: it
+        /// overloaded IEntity.Name, which is the record label every other entity uses for
+        /// a display title. Headsman and Councillor both already had FullName.
+        /// </remarks>
+        [MaxLength(100)]
+        public string FullName { get; set; }
+
+        [MaxLength(100)]
         public string LastName { get; set; }
 
         /// <summary>
         /// Gets or sets the IDNumber of the Chief.
         /// </summary>
+        [MaxLength(32)]
         public string IDNumber { get; set; }
 
         /// <summary>
@@ -61,6 +77,7 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// The name of the clan to which the chief belongs.
         /// </summary>
+        [MaxLength(100)]
         public string ClanName { get; set; }
 
         /// <summary>

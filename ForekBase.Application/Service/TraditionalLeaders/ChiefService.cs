@@ -1,223 +1,359 @@
 ﻿// <copyright file="ChiefService.cs" company="Forek ICT Services">
 //     Copyright © Forek ICT Services.
 // </copyright>
-// Created By:      Itumeleng Oliphant - (on DESKTOP-72504AI)
-// Created Date:    13/Jun/2025 11:55 AM
 // Purpose:         Defines the ChiefService.
 
 #region Usings
 using AutoMapper;
-using ForekBase.Application.Common.GuardClauses;
 using ForekBase.Application.Common.Interfaces;
+using ForekBase.Application.Common.Utility;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.ViewModels;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 #endregion
 
 namespace ForekBase.Application.Service.TraditionalLeaders
 {
     /// <summary>
-    /// Service responsible for managing Chief operations.
+    /// Provides senior traditional leader (chief) operations.
     /// </summary>
+    /// <remarks>
+    /// This service existed but was dead: <c>IChiefService</c> was registered in DI and
+    /// injected nowhere, because <c>ChiefController</c> went straight to
+    /// <c>_unitOfWork.Chief</c> with its own hand-written mapping. So the duplicate ID check
+    /// here never ran, and nothing validated a chief's ID number at all.
+    /// </remarks>
     public class ChiefService : IChiefService
     {
-        #region Private Fields
-        private readonly IUnitOfWork _context;
+        #region Fields
+
+        /// <summary>Audit actor used when no user is attached to the request.</summary>
+        private const string SystemActor = "System";
+
+        private readonly IUnitOfWork _unitOfWork;
         private readonly ILogger<ChiefService> _logger;
         private readonly IMapper _mapper;
+        private readonly ICurrentUserContext _currentUser;
+
         #endregion
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ChiefService"/> class.
         /// </summary>
-        /// <param name="context">The database context.</param>
-        /// <param name="logger">The logger instance.</param>
-        /// <param name="mapper">The auto mapper instance.</param>
-        public ChiefService(IUnitOfWork context, ILogger<ChiefService> logger, IMapper mapper)
+        /// <param name="unitOfWork">The unit of work for data access and persistence.</param>
+        /// <param name="logger">The logger used for logging operations.</param>
+        /// <param name="mapper">The mapper used to build view models.</param>
+        /// <param name="currentUser">Supplies the acting user for audit fields.</param>
+        /// <exception cref="ArgumentNullException">Thrown if any argument is null.</exception>
+        public ChiefService(
+            IUnitOfWork unitOfWork,
+            ILogger<ChiefService> logger,
+            IMapper mapper,
+            ICurrentUserContext currentUser)
         {
-            _context = context ?? throw new ArgumentNullException(nameof(context));
+            _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
+            _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         }
 
         /// <summary>
-        /// Asynchronously adds a new chief to the database.
+        /// Registers a new senior traditional leader.
         /// </summary>
-        /// <param name="chiefViewModel">The view model containing the chief details to add.</param>
-        /// <returns>A <see cref="ValidationResponse"/> indicating success or containing an error message if the operation fails.</returns>
-        /// <exception cref="Exception">Thrown if an unexpected error occurs during the operation.</exception>
+        /// <param name="chiefViewModel">The chief's details.</param>
+        /// <returns>A <see cref="ValidationResponse"/> describing the outcome.</returns>
         public async Task<ValidationResponse> AddChiefAsync(ChiefViewModel chiefViewModel)
         {
-            Guard.AgainstNull(chiefViewModel, nameof(chiefViewModel));
-            Guard.AgainstNullOrEmpty(chiefViewModel.Name, nameof(chiefViewModel));
-
-            var exists = await _context.Chief.DoesEntityExistAsync<Chief>(c => c.IDNumber == chiefViewModel.IDNumber);
-
-            if (exists)
+            if (chiefViewModel == null)
             {
-                string errorMessage = "Error: Senior-Traditional Leader already exists";
-                _logger.LogError(errorMessage);
-                return new ValidationResponse(errorMessage);
+                return new ValidationResponse("No traditional leader details were supplied.");
+            }
+
+            // Shared with every other person record, so a chief is now held to the same
+            // standard as a community member. Nothing validated this before.
+            PersonValidation.Normalize(chiefViewModel);
+            var validation = PersonValidation.Validate(chiefViewModel);
+
+            if (validation.IsError)
+            {
+                _logger.LogInformation(
+                    "Rejected traditional leader registration for {IDNumber}: {Reason}",
+                    chiefViewModel.IDNumber, validation.ErrorDescription);
+                return validation;
+            }
+
+            if (chiefViewModel.InstalledDate == default)
+            {
+                return new ValidationResponse("An installation date is required.");
+            }
+
+            if (chiefViewModel.InstalledDate.Date > DateTime.UtcNow.Date)
+            {
+                return new ValidationResponse("The installation date cannot be in the future.");
             }
 
             try
             {
-                var traditionalLeader = _mapper.Map<Chief>(chiefViewModel);
+                var idNumber = chiefViewModel.IDNumber;
 
-                var results = await _context.Project.CreateEntityAsync(traditionalLeader);
+                var exists = await _unitOfWork.Chief
+                    .DoesEntityExistAsync<Chief>(c => c.IDNumber == idNumber);
 
-                var saveResult = await _context.SaveChangesAsync();
-
-                if (!saveResult.IsError)
+                if (exists)
                 {
-                    return new ValidationResponse();
+                    var message = $"A traditional leader with ID number '{idNumber}' already exists.";
+                    _logger.LogInformation(message);
+                    return new ValidationResponse(message);
                 }
-                else
+
+                var actor = GetActor();
+                var timestamp = DateTime.UtcNow;
+
+                var chief = new Chief
                 {
-                    string errorMessage = "Failed to save the Senior-Traditional Leader";
-                    _logger.LogError(errorMessage);
-                    return new ValidationResponse(errorMessage);
-                }
+                    Id = Guid.NewGuid(),
+                    Title = chiefViewModel.Title,
+                    FullName = chiefViewModel.FullName,
+                    LastName = chiefViewModel.LastName,
+                    IDNumber = idNumber,
+                    Gender = chiefViewModel.Gender,
+                    Tribe = chiefViewModel.Tribe,
+                    InstalledDate = chiefViewModel.InstalledDate,
+                    IsGovernmentRecognized = chiefViewModel.IsGovernmentRecognized,
+                    RecognitionDate = chiefViewModel.RecognitionDate,
+                    ClanName = chiefViewModel.ClanName?.Trim(),
+                    Lineage = chiefViewModel.Lineage?.Trim(),
+                    AppointmentStatus = chiefViewModel.AppointmentStatus,
+                    Biography = chiefViewModel.Biography?.Trim(),
+
+                    // IEntity.Name is the record label every other entity uses for display.
+                    // Chief previously stored the given name here, which is why it had no
+                    // FullName of its own.
+                    Name = PersonValidation.ToDisplayName(chiefViewModel),
+                    CreatedBy = actor,
+                    CreatedOn = timestamp,
+                    ModifiedBy = actor,
+                    ModifiedOn = timestamp,
+                    IsActive = true,
+                };
+
+                // Was created through _unitOfWork.Project -- the project repository -- which
+                // only worked because the generic methods resolve the set from their own type
+                // parameter.
+                await _unitOfWork.Chief.CreateEntityAsync(chief);
+                await _unitOfWork.SaveChangesAsync();
+
+                chiefViewModel.Id = chief.Id;
+
+                _logger.LogInformation("Registered traditional leader {ChiefId} ({IDNumber}).", chief.Id, idNumber);
+
+                return new ValidationResponse { Message = "Traditional leader registered successfully." };
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An error occurred while adding the service provider");
-                return new ValidationResponse("An error occurred while adding the service provider");
+                _logger.LogError(ex, "Failed to register a traditional leader.");
+                return new ValidationResponse("An unexpected error occurred while registering the traditional leader.");
             }
         }
 
         /// <summary>
-        /// Asynchronously deletes th Chief from the database.
+        /// Deactivates a senior traditional leader.
         /// </summary>
-        /// <param name="chiefViewModel">The view model containing the Chief's details, including the ID of the Chief to delete.</param>
-        /// <returns>A <see cref="ValidationResponse"/> indicating success or containing an error message if the operation fails.</returns>
-        /// <exception cref="Exception">Thrown if an unexpected error occurs during the operation.</exception>
+        /// <param name="chiefViewModel">Identifies the chief to deactivate.</param>
+        /// <returns>A <see cref="ValidationResponse"/> describing the outcome.</returns>
+        /// <remarks>
+        /// A soft delete, because a chief owns headmen and is referenced by a traditional
+        /// council; removing the row would break those or orphan them. The previous
+        /// implementation called the repository's soft delete, whose only mutation is
+        /// commented out, so it reported success and changed nothing.
+        /// </remarks>
         public async Task<ValidationResponse> DeleteChiefAsync(ChiefViewModel chiefViewModel)
         {
-            Guard.AgainstNull(chiefViewModel, nameof(chiefViewModel));
-            Guard.AgainstEmptyGuid(chiefViewModel.Id, nameof(chiefViewModel));
+            if (chiefViewModel == null || chiefViewModel.Id == Guid.Empty)
+            {
+                return new ValidationResponse("A traditional leader must be identified.");
+            }
 
             try
             {
-                var chief = await _context.Chief.GetEntityAsync<Chief>(c => c.Id == chiefViewModel.Id);
+                var chief = await _unitOfWork.Chief.GetEntityAsync<Chief>(
+                    c => c.Id == chiefViewModel.Id, asNoTracking: false);
 
-                Guard.AgainstNull(chief, nameof(chief));
-
-                await _context.Chief.DeleteEntityAsync(chief);
-                var saveResult = await _context.SaveChangesAsync();
-
-                if (!saveResult.IsError)
+                if (chief == null)
                 {
-                    return new ValidationResponse();
+                    return new ValidationResponse("Traditional leader not found.");
                 }
-                else
+
+                if (!chief.IsActive)
                 {
-                    string errorMessage = "Failed to delete the Chief...";
-                    _logger.LogError(errorMessage);
-                    return new ValidationResponse(errorMessage);
+                    return new ValidationResponse { Message = "That traditional leader is already inactive." };
                 }
+
+                chief.IsActive = false;
+                chief.ModifiedBy = GetActor();
+                chief.ModifiedOn = DateTime.UtcNow;
+
+                await _unitOfWork.SaveChangesAsync();
+
+                _logger.LogInformation("Deactivated traditional leader {ChiefId}.", chief.Id);
+
+                return new ValidationResponse { Message = "Traditional leader deactivated." };
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An error occurred while deleting the Chief");
-                return new ValidationResponse("An error occurred while deleting the Chief");
+                _logger.LogError(ex, "Failed to deactivate traditional leader {ChiefId}.", chiefViewModel.Id);
+                return new ValidationResponse("An error occurred while deactivating the traditional leader.");
             }
         }
 
         /// <summary>
-        /// Asynchronously retrieves all Chiefs from the database.
+        /// Retrieves every senior traditional leader.
         /// </summary>
-        /// <returns>An <see cref="IEnumerable{ChiefViewModel}"/> containing all Chiefs, or an empty collection if none are found.</returns>
-        /// <exception cref="Exception">Thrown if an unexpected error occurs during the retrieval process.</exception>
+        /// <returns>The chiefs, or an empty collection.</returns>
         public async Task<IEnumerable<ChiefViewModel>> GetAllChiefsAsync()
         {
             try
             {
-                var chiefs = await _context.Chief.GetAllAsync<Chief>(includes: "TraditionalCouncil,Headmen");
+                // "TraditionalCouncil" was included here, but Chief has no such navigation --
+                // the relationship is declared on TraditionalCouncil, pointing at Chief. EF
+                // throws on an unknown include, so this threw every time it was called. It was
+                // never noticed because nothing injected this service.
+                var chiefs = await _unitOfWork.Chief.GetAllAsync<Chief>(
+                    sort: q => q.OrderBy(c => c.LastName).ThenBy(c => c.FullName),
+                    includes: "Headmen");
 
-                if (chiefs == null || !chiefs.Any())
-                {
-                    _logger.LogInformation("No Chiefs found...");
-                    return Enumerable.Empty<ChiefViewModel>();
-                }
-
-                return _mapper.Map<IEnumerable<ChiefViewModel>>(chiefs);
+                return chiefs == null || chiefs.Count == 0
+                    ? Enumerable.Empty<ChiefViewModel>()
+                    : _mapper.Map<List<ChiefViewModel>>(chiefs);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An error occurred while retrieving chiefs...");
-                throw;
+                _logger.LogError(ex, "Failed to retrieve traditional leaders.");
+                return Enumerable.Empty<ChiefViewModel>();
             }
         }
 
         /// <summary>
-        /// Asynchronously retrieves a chief by its unique identifier.
+        /// Retrieves a senior traditional leader by identifier.
         /// </summary>
-        /// <param name="Id">The unique identifier of the chief to retrieve.</param>
-        /// <returns>A <see cref="ChiefViewModel"/> representing the chief, or null if not found.</returns>
-        /// <exception cref="Exception">Thrown if an unexpected error occurs during the retrieval process.</exception>
-        public async Task<ChiefViewModel> GetChiefByIdAsync(Guid Id)
+        /// <param name="id">The chief's identifier.</param>
+        /// <returns>The chief, or <see langword="null"/> if no such chief exists.</returns>
+        /// <remarks>
+        /// Returns null rather than throwing a guard-clause exception, which used to surface
+        /// an unknown id as a 500.
+        /// </remarks>
+        public async Task<ChiefViewModel> GetChiefByIdAsync(Guid id)
         {
-            Guard.AgainstEmptyGuid(Id, nameof(Id));
+            if (id == Guid.Empty)
+            {
+                return null;
+            }
 
             try
             {
-                var chief = await _context.Chief.GetEntityAsync<Chief>(c => c.Id == Id);
+                var chief = await _unitOfWork.Chief.GetEntityAsync<Chief>(
+                    c => c.Id == id, includes: "Headmen");
 
-                Guard.AgainstNull(chief, nameof(chief));
-
-                return _mapper.Map<ChiefViewModel>(chief);
+                return chief == null ? null : _mapper.Map<ChiefViewModel>(chief);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An error occurred while retrieving the chief information...");
-                throw;
+                _logger.LogError(ex, "Failed to retrieve traditional leader {ChiefId}.", id);
+                return null;
             }
         }
 
         /// <summary>
-        /// Asynchronously updates an existing chief in the database.
+        /// Updates an existing senior traditional leader.
         /// </summary>
-        /// <param name="chiefViewModel">The view model containing the updated chief details.</param>
-        /// <returns>A <see cref="ValidationResponse"/> indicating success or containing an error message if the operation fails.</returns>
-        /// <exception cref="Exception">Thrown if an unexpected error occurs during the operation.</exception>
+        /// <param name="chiefViewModel">The updated details.</param>
+        /// <returns>A <see cref="ValidationResponse"/> describing the outcome.</returns>
         public async Task<ValidationResponse> UpdateChiefAsync(ChiefViewModel chiefViewModel)
         {
-            Guard.AgainstNull(chiefViewModel, nameof(chiefViewModel));
-            Guard.AgainstEmptyGuid(chiefViewModel.Id, nameof(chiefViewModel.Id));
+            if (chiefViewModel == null || chiefViewModel.Id == Guid.Empty)
+            {
+                return new ValidationResponse("A traditional leader must be identified.");
+            }
+
+            PersonValidation.Normalize(chiefViewModel);
+            var validation = PersonValidation.Validate(chiefViewModel);
+
+            if (validation.IsError)
+            {
+                return validation;
+            }
 
             try
             {
-                var existingChief = await _context.Chief.GetEntityAsync<Chief>(c => c.Id == chiefViewModel.Id);
-                Guard.AgainstNull(existingChief, nameof(existingChief));
+                var chief = await _unitOfWork.Chief.GetEntityAsync<Chief>(
+                    c => c.Id == chiefViewModel.Id, asNoTracking: false);
 
-                _mapper.Map(chiefViewModel, existingChief);
-                await _context.ServiceProvider.UpdateEntityAsync(existingChief);
-                var saveResult = await _context.SaveChangesAsync();
+                if (chief == null)
+                {
+                    return new ValidationResponse("Traditional leader not found.");
+                }
 
-                if (!saveResult.IsError)
+                // Another chief must not already hold this ID number.
+                var idNumber = chiefViewModel.IDNumber;
+                var duplicate = await _unitOfWork.Chief.DoesEntityExistAsync<Chief>(
+                    c => c.IDNumber == idNumber && c.Id != chief.Id);
+
+                if (duplicate)
                 {
-                    return new ValidationResponse();
+                    return new ValidationResponse($"Another traditional leader already has ID number '{idNumber}'.");
                 }
-                else
-                {
-                    string errorMessage = "Failed to update the Chief";
-                    _logger.LogError(errorMessage);
-                    return new ValidationResponse(errorMessage);
-                }
+
+                var actor = GetActor();
+
+                chief.Title = chiefViewModel.Title;
+                chief.FullName = chiefViewModel.FullName;
+                chief.LastName = chiefViewModel.LastName;
+                chief.IDNumber = idNumber;
+                chief.Gender = chiefViewModel.Gender;
+                chief.Tribe = chiefViewModel.Tribe;
+                chief.InstalledDate = chiefViewModel.InstalledDate;
+                chief.IsGovernmentRecognized = chiefViewModel.IsGovernmentRecognized;
+                chief.RecognitionDate = chiefViewModel.RecognitionDate;
+                chief.ClanName = chiefViewModel.ClanName?.Trim();
+                chief.Lineage = chiefViewModel.Lineage?.Trim();
+                chief.AppointmentStatus = chiefViewModel.AppointmentStatus;
+                chief.Biography = chiefViewModel.Biography?.Trim();
+                chief.Name = PersonValidation.ToDisplayName(chiefViewModel);
+                chief.ModifiedBy = actor;
+                chief.ModifiedOn = DateTime.UtcNow;
+
+                // The entity is tracked, so one SaveChanges persists it. This previously went
+                // through _unitOfWork.ServiceProvider -- the service-provider repository --
+                // which committed on its own, and then saved a second time.
+                await _unitOfWork.SaveChangesAsync();
+
+                _logger.LogInformation("Updated traditional leader {ChiefId}.", chief.Id);
+
+                return new ValidationResponse { Message = "Traditional leader updated." };
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An error occurred while updating the Chief");
-                return new ValidationResponse("An error occurred while updating the Chief");
+                _logger.LogError(ex, "Failed to update traditional leader {ChiefId}.", chiefViewModel.Id);
+                return new ValidationResponse("An error occurred while updating the traditional leader.");
             }
         }
+
+        #region Private Methods
+
+        /// <summary>Returns the acting user for audit fields.</summary>
+        /// <remarks>Audit fields were previously hardcoded to "Admin".</remarks>
+        private string GetActor()
+        {
+            var name = _currentUser.Principal?.Identity?.Name;
+            return string.IsNullOrWhiteSpace(name) ? SystemActor : name;
+        }
+
+        #endregion
     }
 }

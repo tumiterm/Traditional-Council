@@ -99,6 +99,13 @@ namespace ForekBase.Web.Mappings
             // Qualification. The blanket ReverseMap here could not, which left the view
             // model half-populated in two different ways depending on the lookup used.
 
+            // Chief had no map at all, so _mapper.Map<ChiefViewModel>(chief) threw. It went
+            // unnoticed because nothing injected IChiefService. Read direction only: the
+            // entity is built field by field in the service.
+            CreateMap<Chief, ChiefViewModel>()
+                .ForMember(d => d.TribalAuthorityId, o => o.Ignore())
+                .ForMember(d => d.TraditionalCouncil, o => o.Ignore());
+
             CreateMap<BeneficiaryViewModel, Beneficiary>().ReverseMap();
 
             CreateMap<ICollection<BeneficiaryViewModel>, Beneficiary>().ReverseMap();

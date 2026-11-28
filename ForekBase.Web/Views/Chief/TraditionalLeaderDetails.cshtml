@@ -1,4 +1,4 @@
-﻿@model ForekBase.Domain.Entities.Chief
+﻿@model ForekBase.Domain.Entities.ViewModels.ChiefViewModel
 
 <div class="container-fluid py-2">
     <div class="col-md-12 mt-4">
@@ -10,7 +10,7 @@
                 <ul class="list-group">
                     <li class="list-group-item border-0 d-flex p-4 mb-2 bg-gray-100 border-radius-lg">
                         <div class="d-flex flex-column">
-                            <h6 class="mb-3 text-sm">@Model.Title @Model.Name</h6>
+                            <h6 class="mb-3 text-sm">@Model.Title @Model.FullName</h6>
                             <span class="mb-2 text-xs">Surname: <span class="text-dark font-weight-bold ms-sm-2">@Model.LastName</span></span>
                             <span class="mb-2 text-xs">RSA ID Number: <span class="text-dark ms-sm-2 font-weight-bold">@Model.IDNumber</span></span>
                             <span class="mb-2 text-xs">Gender: <span class="text-dark ms-sm-2 font-weight-bold">@Model.Gender</span></span>

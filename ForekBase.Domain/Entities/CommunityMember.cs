@@ -29,7 +29,7 @@ namespace ForekBase.Domain.Entities
     // not globally, so a global unique index would have to be dropped again. Existing
     // data may also already hold duplicates. Uniqueness is enforced in the service.
     [Index(nameof(IDNumber))]
-    public class CommunityMember : IEntity
+    public class CommunityMember : IEntity, IPerson
 	{
 		/// <summary>
 		/// Gets or sets the unique identifier for the Community Member.

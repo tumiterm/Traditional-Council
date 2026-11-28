@@ -8,6 +8,7 @@
 
 #region Usings
 using ForekBase.Domain.Entities.Enums;
+using System.ComponentModel.DataAnnotations;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,7 +19,7 @@ namespace ForekBase.Domain.Entities.ViewModels
     /// <summary>
     /// Represents a village senior traditional leader.
     /// </summary>
-    public record ChiefViewModel
+    public record ChiefViewModel : Common.IPerson
     {
         /// <summary>
         /// Gets or sets the Primary Key.
@@ -33,16 +34,30 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// <summary>
         /// Gets or sets the name of the Chief.
         /// </summary>
-        public string Name { get; set; }
+        /// <summary>
+        /// Gets or sets the chief's given name.
+        /// </summary>
+        /// <remarks>
+        /// Renamed from Name. The entity had no given-name field and reused IEntity.Name —
+        /// the record label — for it, so the form, the view model and the display label were
+        /// all the same string.
+        /// </remarks>
+        [Required(ErrorMessage = "First name is required.")]
+        [StringLength(100)]
+        public string FullName { get; set; }
 
         /// <summary>
         /// Gets or sets the LastName of the Chief.
         /// </summary>
+        [Required(ErrorMessage = "Surname is required.")]
+        [StringLength(100)]
         public string LastName { get; set; }
 
         /// <summary>
         /// Gets or sets the IDNumber of the Chief.
         /// </summary>
+        [Required(ErrorMessage = "ID number is required.")]
+        [StringLength(32)]
         public string IDNumber { get; set; }
 
         /// <summary>
@@ -55,6 +70,15 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// </summary>
         public eTribes Tribe { get; set; }
 
+        /// <summary>
+        /// Gets or sets the date the chief was installed.
+        /// </summary>
+        /// <remarks>
+        /// The registration form never collected this, so every chief was saved with
+        /// default(DateTime) — the year 0001.
+        /// </remarks>
+        [Required(ErrorMessage = "Installation date is required.")]
+        [DataType(DataType.Date)]
         public DateTime InstalledDate { get; set; }
         public bool IsGovernmentRecognized { get; set; }
         public DateTime? RecognitionDate { get; set; }
@@ -70,5 +94,14 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// Gets the biography of the Traditional Leader.
         /// </summary>
         public string Biography { get; set; }
+
+        /// <summary>Gets or sets who captured the record. Read-only on screen.</summary>
+        public string CreatedBy { get; set; }
+
+        /// <summary>Gets or sets when the record was captured. Read-only on screen.</summary>
+        public DateTime CreatedOn { get; set; }
+
+        /// <summary>Gets or sets whether the record is active.</summary>
+        public bool IsActive { get; set; } = true;
     }
 }

@@ -35,6 +35,8 @@
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body p-4">
             <form id="chiefForm" asp-action="Register" method="post" class="needs-validation" novalidate>
+                    @* Surfaces the server-side validation this form previously discarded. *@
+                    <div asp-validation-summary="All" class="text-danger small mb-2"></div>
                 @Html.AntiForgeryToken()
 
                 <!-- Progress -->
@@ -73,8 +75,8 @@
                                 <div class="invalid-feedback">Title required</div>
                             </div>
                             <div class="col-md-3">
-                                <label class="form-label small fw-semibold text-uppercase" asp-for="Name">First Name</label>
-                                <input asp-for="Name" class="form-control form-control-sm" autocomplete="off" required />
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="FullName">First Name</label>
+                                <input asp-for="FullName" class="form-control form-control-sm" autocomplete="off" required />
                                 <div class="invalid-feedback">First name required</div>
                             </div>
                             <div class="col-md-3">
@@ -94,6 +96,20 @@
                     <!-- Cultural -->
                     <div class="tab-pane fade" id="tab-cultural">
                         <div class="row g-3">
+                            @* Installation date was never on this form, so every chief was
+                               saved with the year 0001. It is required on the entity. *@
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="InstalledDate">Installed on</label>
+                                <input asp-for="InstalledDate" type="date" class="form-control form-control-sm" required />
+                                <span asp-validation-for="InstalledDate" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="AppointmentStatus">Appointment status</label>
+                                <select asp-for="AppointmentStatus" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<eAppointmentStatus>()">
+                                    <option value="">Select status</option>
+                                </select>
+                                <span asp-validation-for="AppointmentStatus" class="text-danger small"></span>
+                            </div>
                             <div class="col-md-6">
                                 <label class="form-label small fw-semibold text-uppercase" asp-for="Tribe">Tribe</label>
                                 <select asp-for="Tribe" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eTribes>()">
@@ -165,7 +181,7 @@
     const form=document.getElementById('chiefForm');
     const progressBar=document.querySelector('#formProgress .progress-bar');
     const titleSel=form.querySelector('[name="Title"]');
-    const nameInput=form.querySelector('[name="Name"]');
+    const nameInput=form.querySelector('[name="FullName"]');
     const surnameInput=form.querySelector('[name="LastName"]');
     const idInput=form.querySelector('[name="IDNumber"]');
     const tribeSel=form.querySelector('[name="Tribe"]');
@@ -184,7 +200,7 @@
 
     const requiredSelectors=[
         '[name="Title"]',
-        '[name="Name"]',
+        '[name="FullName"]',
         '[name="LastName"]',
         '[name="IDNumber"]',
         '[name="Tribe"]',

@@ -677,3 +677,85 @@ already populated.
   FK warnings on `UserRole.UserId1` and `Opportunity.ProjectId1` remain.
 - Tenant filtering is not applied to raw SQL. `ExecuteQueryAsync` and `ExecuteCommandAsync`
   on the generic repository bypass query filters by nature; nothing currently calls them.
+
+---
+
+## 2026-11-28 — Feature slice 3: Chief (senior traditional leader), plus a shared Person contract
+
+Verified against a throwaway LocalDB, then dropped. **Nothing was run against the hosted
+production database.**
+
+### On the Person observation
+
+Correct, and the entities had already drifted apart four different ways:
+
+| | CommunityMember | Chief | Headsman | Councillor |
+| --- | --- | --- | --- | --- |
+| Given name | `FullName` | **none** — used `IEntity.Name` | `FullName` | `FullName` |
+| ID number | `IDNumber` | `IDNumber` | **none** | `IdNumber` (different column) |
+| Gender | yes | yes | **none** | yes |
+| Contact | `ContactDetails` FK | none | none | inline `ContactNumber`/`Email` |
+
+Two separate refactors hide behind the word "Person", with very different costs:
+
+- **The behaviour** — one validator, one display-name formatter, one set of length rules.
+  Cheap, no schema change beyond giving Chief a real name column. **Done in this slice.**
+- **The schema** — stop duplicating people at all. A chief, headman or councillor is a
+  community member who holds an office, which is exactly what
+  `TraditionalCouncilMembers` already models by pointing at a `CommunityMember`. That is
+  the better target than a `Person` base table, because it reuses everything the
+  CommunityMember slice already fixed (ID validation, address, contact, qualification,
+  tenant scoping). **Deferred**: it touches four features and live data, and it is a bigger
+  change than anything done so far.
+
+Added `IPerson` (Domain) and `PersonValidation` (Application), implemented by all four
+entities. Councillor maps the shared `IDNumber` name onto its existing `IdNumber` column via
+a `[NotMapped]` alias, so no live column is renamed. `Headsman` gained a nullable `IDNumber`
+so a headman can be identified at all.
+
+### Broken behaviour fixed
+
+| Issue | Detail |
+| --- | --- |
+| **The whole `ChiefService` was dead code** | `IChiefService` was registered in DI and injected nowhere; `ChiefController` went straight to `_unitOfWork.Chief` with its own hand-written mapping. So the service's duplicate-ID check never ran, and **nothing validated a chief's ID number at all**. The controller now goes through the service. |
+| **`Chief/Index` could not work** | It returned `View()` with no model and there is no `Index.cshtml`, so it could only fail to resolve a view — there was no way to list traditional leaders. Added the view and the action. *Verified: 200.* |
+| **No AutoMapper map for `Chief` existed** | `_mapper.Map<ChiefViewModel>(chief)` would have thrown. Latent only because the service was dead — wiring the controller to the service would have broken it immediately. |
+| **`Include("TraditionalCouncil")` was invalid** | `Chief` has exactly one navigation, `Headmen`; the relationship is declared on `TraditionalCouncil` pointing *at* Chief. EF throws on an unknown include, so `GetAllChiefsAsync` threw every time it was called — again latent, because nothing called it. |
+| **Every chief was saved with the year 0001** | The registration form never collected `InstalledDate`, which is non-nullable. Added it, plus `AppointmentStatus`, and validation that rejects a future date. *Verified: `installed=2015-06-01`.* |
+| **`ModelState.IsValid` was commented out** | Same as CommunityMember. Restored, and the form gained a validation summary so server-side errors are shown at all. |
+| **Chief had no given-name field** | It stored the given name in `IEntity.Name`, the record label. Added `FullName`, with a migration that copies `Name` into it and rebuilds `Name` as a display label. *Verified: `Name=Mopeli` → `FullName=Mopeli`, `Name=Mopeli Sekhonyana`.* |
+| **A missing chief returned 500** | `TraditionalLeaderDetails` threw `ArgumentNullException`; `GetChiefByIdAsync` tripped a guard clause. Both now treat not-found as the ordinary outcome it is. *Verified: 302 to the list.* |
+| **Errors were returned as JSON from an HTML form post** | `BadRequest(new { Error = ... })` and `StatusCode(500, new { ... })`, so a failed registration showed the user raw JSON instead of the form with its errors. |
+| **Logging silently discarded its context** | `LogError(string message, object context)` called `_logger.LogError(message, context)` — the wrong overload, treating the message as a format template and dropping the context when it has no placeholders. Same bug class as in `CommunityMembersService`. |
+| **Created through the wrong repository** | `_unitOfWork.Project.CreateEntityAsync(chief)` created a chief through the *project* repository, and `UpdateChiefAsync` used `_unitOfWork.ServiceProvider`. Both only worked because the generic methods resolve the set from their own type parameter. |
+| **Delete silently did nothing** | `DeleteChiefAsync` used the repository soft delete whose only mutation is commented out. Now a real deactivation — a chief owns headmen and is referenced by a council, so the row must not be removed. |
+| **Double save on update** | `UpdateEntityAsync` commits internally and the service then saved again. |
+| **The registration form loaded every village for nothing** | Neither `ChiefViewModel` nor `Chief` has a village, and the view never referenced `ViewBag.VillageList`. Removed. |
+| **Audit fields were hardcoded `"Admin"`** | Now the signed-in user. *Verified: `by=System`, the seeded admin's name.* |
+| Unsized text columns | `FullName`, `LastName`, `IDNumber`, `ClanName` sized across Chief, Headsman and Councillor; `Chief.IDNumber` indexed, since the duplicate check queries it. |
+
+### Verified
+
+| Test | Result |
+| --- | --- |
+| `Chief/Index` | 200, listing the chief with given name, surname and clan |
+| Invalid South African ID | Rejected with the shared person message |
+| Future installation date | Rejected |
+| Valid chief | 302 to details; `FullName`/`LastName` stored separately, `Name` a proper label, real installation date, audit actor from the signed-in user |
+| Duplicate ID number | Rejected — this check had never run |
+| Unknown chief id | 302 to the list, not a 500 |
+| Name backfill SQL | `Name=Mopeli` → `FullName=Mopeli`, `Name=Mopeli Sekhonyana` |
+
+### Still open
+
+- **The schema-level Person consolidation** described above. Recommended shape: Chief,
+  Headsman and Councillor become office records pointing at a `CommunityMember`.
+- **No edit or delete UI for chiefs**, although the service supports both.
+- **`Councillor.IdNumber` is still the real column**, with `IDNumber` as a `[NotMapped]`
+  alias. Renaming the column is a separate, trivial migration whenever it is wanted.
+- **`Headsman.IDNumber` is empty for every existing row** and nothing collects it yet; the
+  Headsman slice should add it to its form.
+- **Chief has no contact details or address**, unlike CommunityMember — the consolidation
+  above would give it both for free.
+- `Chief.Name` for pre-existing rows is rebuilt as "given surname" without the title, while
+  newly saved records include it. They converge as records are edited.
