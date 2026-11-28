@@ -38,6 +38,7 @@ namespace ForekBase.Application.Service.Authentication
         private readonly IMapper _mapper;
         private readonly IPasswordHasher<UserAccount> _passwordHasher;
         private readonly IProductKeyService _productKeyService;
+        private readonly ITenantContext _tenantContext;
 
         private const string SystemUser = "System";
         private const int ResetCodeBytes = 32;
@@ -55,13 +56,14 @@ namespace ForekBase.Application.Service.Authentication
         /// <param name="productKeyService">The service for handling product key operations. Cannot be null.</param>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="context"/>, <paramref name="logger"/>, <paramref name="mapper"/>, or <paramref
         /// name="productKeyService"/> is null.</exception>
-        public UserAccountService(IUnitOfWork context, ILogger<UserAccountService> logger, IMapper mapper, IProductKeyService productKeyService)
+        public UserAccountService(IUnitOfWork context, ILogger<UserAccountService> logger, IMapper mapper, IProductKeyService productKeyService, ITenantContext tenantContext)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
             _passwordHasher = new PasswordHasher<UserAccount>();
             _productKeyService = productKeyService ?? throw new ArgumentNullException(nameof(productKeyService));
+            _tenantContext = tenantContext ?? throw new ArgumentNullException(nameof(tenantContext));
         }
 
         /// <summary>
@@ -202,9 +204,15 @@ namespace ForekBase.Application.Service.Authentication
 
             try
             {
-                var exists = await _context
-                    .UserAccount
-                    .DoesEntityExistAsync<UserAccount>(u => u.Username == userAccountVM.Username);
+                // A username is the login for the whole platform, so uniqueness has to be
+                // checked across every tenant, not just the current one.
+                bool exists;
+                using (_tenantContext.SuppressFilter())
+                {
+                    exists = await _context
+                        .UserAccount
+                        .DoesEntityExistAsync<UserAccount>(u => u.Username == userAccountVM.Username);
+                }
 
                 if (exists)
                 {
@@ -292,7 +300,16 @@ namespace ForekBase.Application.Service.Authentication
 
             try
             {
-                var user = await _context.UserAccount.GetEntityAsync<UserAccount>(u => u.Username == normalized);
+                // Credentials are looked up before the tenant is known -- the tenantId claim
+                // is only issued once this succeeds -- so the UserAccount tenant filter has
+                // to be suppressed for exactly this read. Without it no user could ever be
+                // found and nobody could sign in. The suppression ends before any other
+                // work, and the licence and role checks downstream are per user.
+                UserAccount user;
+                using (_tenantContext.SuppressFilter())
+                {
+                    user = await _context.UserAccount.GetEntityAsync<UserAccount>(u => u.Username == normalized);
+                }
 
                 if (user == null)
                 {

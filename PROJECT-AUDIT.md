@@ -554,3 +554,126 @@ Hand-edited after scaffolding, because the generated version would have broken e
   dropdowns. They are bounded by the number of levies and members rather than payments, and
   moving them to `GetCommunityMembersForSelectAsync` belongs with those slices.
 - Proof-of-payment and EFT PDF rendering still depends on IronPDF, whose licence is expired.
+
+---
+
+## 2026-11-28 — Phase 3: tenant isolation
+
+Closes audit item #13, the cross-tenant data leak. Before this, only `UserAccount` and
+`ProductKey` carried a tenant and there were no query filters, so any authenticated user
+could read and write every other council's community members, plots, levies, payments,
+burials and disputes.
+
+Verified against a throwaway LocalDB holding two tenants, then dropped. **Nothing was run
+against the hosted production database.**
+
+### How it works
+
+| Piece | Role |
+| --- | --- |
+| `ITenantContext` / `TenantContext` | Resolves the tenant from the signed-in user's `tenantId` claim, and provides `SuppressFilter()` for work that legitimately spans tenants. |
+| `TenantModelConfiguration` | Adds a shadow `TenantId` column, an index on it, and a global query filter to every entity that is not explicitly exempt. |
+| `ApplicationDbContext` | Implements `ITenantFilterSource` and stamps the tenant onto new rows in `SaveChanges`. |
+
+Three decisions worth stating:
+
+- **`TenantId` is a shadow property**, not a property on the entity classes. That left 40-odd
+  entity files untouched — 40 fewer chances to get it wrong — and, more usefully, means no
+  service or controller *can* set it. It is stamped once, centrally, on insert.
+- **The exemption list is a deny-list.** Anything not named in it is tenant-scoped, so a
+  newly added entity is isolated by default and sharing it takes a deliberate, reviewable
+  decision. Opting entities in would fail open, which is how this got missed in the first
+  place.
+- **The filter reads a reference, not a captured value.** EF Core caches one model per
+  context type, so a filter closing over a tenant value would have pinned every request to
+  whichever tenant built the model first. The filter goes through `ITenantFilterSource` so
+  its properties are read per query. **This was the main risk in the design, so it was
+  tested directly rather than assumed** — see below.
+
+### Exemptions, each with a reason
+
+| Entity | Why it is not tenant-scoped |
+| --- | --- |
+| `Tenant` | Is the tenant; platform administration reads across all of them. |
+| `ProductKey` | Licences a tenant and already carries its own `TenantId`. |
+| `UserAccount` | Already has a first-class `TenantId`, so it is filtered on that rather than a second shadow column. |
+| `User` | Legacy duplicate of `UserAccount`, unused by the authorization path (audit #25). |
+| `Role`, `UserRole`, `RolePermission`, `ControllerAction` | Role definitions and the application's own endpoints are platform-wide; assignment is per user, and users are tenant-scoped. |
+| `Municipality`, `Ward` | Public South African government geography. Several councils sit in the same municipality and ward, none of it is private, and duplicating it per tenant would be wrong as well as wasteful. |
+
+**Assumption stated:** a tenant may own one or more traditional councils. `TraditionalCouncil`
+is tenant-scoped, which supports both one-council and multi-council tenants.
+
+### Where filtering is deliberately suppressed
+
+Four places, all of them running with no signed-in user or legitimately spanning tenants:
+
+- **Credential lookup in `SignInAsync`.** Unavoidable: the `tenantId` claim is only issued
+  *after* credentials verify, so the user has to be found before the tenant is known.
+  Without this nobody could sign in at all. The suppression covers that one read and ends
+  before anything else.
+- **Username uniqueness on registration.** A username is the login for the whole platform,
+  so it must be unique across every tenant.
+- **Startup work:** migrations, controller-action discovery, and seeding.
+- **Licence housekeeping**, which runs on a timer across every tenant.
+
+Suppression is held in an `AsyncLocal` counter, so it flows into the `ApplicationDbContext`
+even though that is a different scoped instance, and nests correctly.
+
+### Fail-safe behaviour
+
+Saving a new tenant-scoped row with no tenant in scope and no suppression **throws** rather
+than writing `TenantId = Guid.Empty`. An empty tenant would create a row the filters hide
+from everyone — invisible, undeletable through the UI, and easy to mistake for data loss.
+Failing loudly at the point of the mistake is better.
+
+### Migration: `TenantIsolation`
+
+Adds `TenantId` and an index to 45 tables (47 now carry the column, counting the two that
+already had one). Hand-edited after scaffolding, because as generated it would have been
+indistinguishable from total data loss: the column defaults to an empty GUID and the new
+filters require a match, so **every existing row would have become invisible to everyone.**
+
+The migration therefore backfills, driven off `sys.columns` so it covers all 45 tables
+without restating them:
+
+- Exactly one real tenant (ignoring the unlicensed sentinel) → all existing rows are
+  assigned to it.
+- No tenants yet → nothing to assign; no-op.
+- More than one tenant → **the migration fails deliberately** rather than guessing which
+  council owns the data, but only if there is data that would be orphaned, so an empty
+  database still migrates cleanly.
+
+`UserAccount` and `ProductKey` are excluded from the backfill; their `TenantId` is real and
+already populated.
+
+### Verified
+
+| Test | Result |
+| --- | --- |
+| Tenant A signs in | Sees exactly its own 3 members |
+| The same admin moved to tenant B, signing in again **in the same process** | Sees exactly B's 2 members and none of A's — so the filter is evaluated per request, not baked into the cached model |
+| Tenant B opens one of A's members by id | Not found (302), not a 200 |
+| Tenant B searches by A's ID number | Not found |
+| Tenant B registers a member | Stamped with B automatically, **including its address, contact and qualification rows**, with no application code touching `TenantId` |
+| Back on tenant A | Still sees only its own 3; B's new member does not appear, with 6 members in the database |
+| Startup on a fresh database | Migrations, discovery and seeding all succeed under suppression |
+
+### Still open after this phase
+
+- **Existing production data has no tenant.** The backfill assigns it automatically only
+  when exactly one real tenant exists. Check `SELECT Id, Name FROM [Authentication].[Tenant]`
+  before deploying; if more than one exists the migration will stop and ask for an explicit
+  assignment.
+- **Cross-tenant foreign keys are not prevented.** The filters hide other tenants' rows, but
+  nothing stops a deliberately crafted id from being stored as a foreign key to another
+  tenant's row. The read filter means it would simply come back empty. A per-tenant
+  composite key, or validation on assignment, would close it properly.
+- **`TenantId` is invisible in C#**, which is the point for safety but does mean a report or
+  admin screen that genuinely needs to show it must use `EF.Property<Guid>(e, "TenantId")`.
+- **No UI for managing tenants or moving a user between them.** `LicenseController` covers
+  licensing only.
+- **The `User` / `UserAccount` duplication (audit #25) is still unresolved**, and the shadow
+  FK warnings on `UserRole.UserId1` and `Opportunity.ProjectId1` remain.
+- Tenant filtering is not applied to raw SQL. `ExecuteQueryAsync` and `ExecuteCommandAsync`
+  on the generic repository bypass query filters by nature; nothing currently calls them.

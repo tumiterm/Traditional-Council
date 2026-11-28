@@ -206,6 +206,11 @@ builder.Services.AddHttpClient<IPayfastService, PayfastService>();
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("EmailSettings"));
 builder.Services.Configure<PayFastSettings>(builder.Configuration.GetSection("PayFast"));
 builder.Services.AddScoped<ICurrentUserContext, CurrentUserContext>();
+
+// Resolves the tenant whose rows a request may touch. ApplicationDbContext reads this
+// to build its global query filters and to stamp new rows, so without it every council
+// could read every other council's data.
+builder.Services.AddScoped<ITenantContext, TenantContext>();
 builder.Services.AddHostedService<ProductKeyHousekeepingHostedService>();
 
 // MUST be a singleton: it caches the permission graph in instance fields, so a scoped

@@ -93,6 +93,11 @@ namespace ForekBase.Infrastructure.Security
                 var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
                 var actionProvider = scope.ServiceProvider.GetRequiredService<IActionDescriptorCollectionProvider>();
 
+                // ControllerAction is exempt from tenant scoping, but this runs at startup
+                // with no signed-in user, so filtering is suppressed explicitly rather than
+                // relying on that exemption staying true.
+                using var _ = scope.ServiceProvider.GetRequiredService<ITenantContext>().SuppressFilter();
+
                 var discovered = Discover(actionProvider);
                 if (discovered.Count == 0)
                 {

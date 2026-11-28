@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using ForekBase.Application.Common.Interfaces.Licensing;
+using ForekBase.Application.Common.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -29,6 +30,12 @@ namespace ForekBase.Infrastructure.Security
                 try
                 {
                     using var scope = _scopeFactory.CreateScope();
+
+                    // Licence housekeeping runs across every tenant on a timer, with no
+                    // signed-in user, so tenant filtering is suppressed for it.
+                    using var tenantScope = scope.ServiceProvider
+                        .GetRequiredService<ITenantContext>().SuppressFilter();
+
                     var svc = scope.ServiceProvider.GetRequiredService<IProductKeyService>();
                     await svc.ExpireIfNeededAsync();
                 }

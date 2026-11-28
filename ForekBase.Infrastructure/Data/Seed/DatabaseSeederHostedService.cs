@@ -102,6 +102,10 @@ namespace ForekBase.Infrastructure.Data.Seed
                 using var scope = _serviceProvider.CreateScope();
                 var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
+                // Seeding creates the tenant itself and platform-wide roles, so it has to
+                // run outside tenant filtering.
+                using var _ = scope.ServiceProvider.GetRequiredService<ITenantContext>().SuppressFilter();
+
                 var tenantCreated = await EnsureDefaultTenantAsync(uow).ConfigureAwait(false);
                 var role = await EnsureSuperAdminRoleAsync(uow).ConfigureAwait(false);
                 var grantsAdded = await GrantAllActionsToRoleAsync(uow, role).ConfigureAwait(false);

@@ -13,14 +13,51 @@ using ForekBase.Domain.Entities.Events;
 using ForekBase.Domain.Entities.Finance;
 using ForekBase.Domain.Entities.Permissions;
 using ForekBase.Domain.Entities.Trading;
+using ForekBase.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 #endregion
 
 namespace ForekBase.Infrastructure.Data
 {
-    public class ApplicationDbContext : DbContext
+    public class ApplicationDbContext : DbContext, ITenantFilterSource
     {
-        public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options) { }
+        private readonly ITenantContext _tenantContext;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ApplicationDbContext"/> class.
+        /// </summary>
+        /// <param name="options">The context options.</param>
+        /// <param name="tenantContext">
+        /// Supplies the tenant whose rows this context may see. Optional so the EF design-time
+        /// tooling and migrations can construct the context without a request in scope; when it
+        /// is absent, tenant filtering is suppressed rather than matching nothing.
+        /// </param>
+        public ApplicationDbContext(
+            DbContextOptions<ApplicationDbContext> options,
+            ITenantContext tenantContext = null) : base(options)
+        {
+            _tenantContext = tenantContext;
+        }
+
+        /// <summary>
+        /// Gets the tenant the global query filters compare against. <see cref="Guid.Empty"/>
+        /// matches no rows, which is the safe answer when no tenant is in scope.
+        /// </summary>
+        public Guid TenantId => _tenantContext?.CurrentTenantId ?? Guid.Empty;
+
+        /// <summary>
+        /// Gets a value indicating whether tenant filtering is suppressed for this operation.
+        /// </summary>
+        /// <remarks>
+        /// Also true when no tenant context was supplied at all, which is the design-time and
+        /// migration case. A request always has one, so a signed-in user can never reach this.
+        /// </remarks>
+        public bool IsSuppressed => _tenantContext == null || _tenantContext.IsFilterSuppressed;
 
         #region DbSets
 
@@ -350,6 +387,85 @@ namespace ForekBase.Infrastructure.Data
                 e.Property(t => t.Name).HasMaxLength(128).IsRequired();
                 e.Property(t => t.ContactEmail).HasMaxLength(256);
             });
+
+            // Applied last, so it sees every entity the configuration above has produced.
+            // Adds the shadow TenantId column, its index, and the global query filter to
+            // every entity that is not on the documented exemption list.
+            TenantModelConfiguration.ApplyTenantIsolation(modelBuilder, this);
+        }
+
+        /// <inheritdoc />
+        public override int SaveChanges(bool acceptAllChangesOnSuccess)
+        {
+            StampTenantOnNewEntities();
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
+        /// <inheritdoc />
+        public override Task<int> SaveChangesAsync(
+            bool acceptAllChangesOnSuccess,
+            CancellationToken cancellationToken = default)
+        {
+            StampTenantOnNewEntities();
+            return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        /// <summary>
+        /// Stamps the current tenant onto every new tenant-scoped entity.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Done centrally because the column is a shadow property: no service or controller
+        /// can set it, so none of them can get it wrong or forget it.
+        /// </para>
+        /// <para>
+        /// An insert with no tenant in scope and no suppression is refused rather than
+        /// written with an empty tenant, which would create a row no council could ever
+        /// see and that the filters would hide from everyone.
+        /// </para>
+        /// </remarks>
+        private void StampTenantOnNewEntities()
+        {
+            var tenantId = TenantId;
+            var suppressed = IsSuppressed;
+
+            foreach (var entry in ChangeTracker.Entries().ToList())
+                {
+                if (entry.State != EntityState.Added ||
+                    !TenantModelConfiguration.IsTenantScoped(entry.Metadata.ClrType))
+                {
+                    continue;
+                }
+
+                var property = entry.Metadata.FindProperty(TenantModelConfiguration.TenantIdProperty);
+                if (property == null)
+                {
+                    continue;
+                }
+
+                var current = entry.Property(TenantModelConfiguration.TenantIdProperty);
+
+                // A suppressed operation (seeding, migration) may set the tenant itself.
+                if (current.CurrentValue is Guid existing && existing != Guid.Empty)
+                {
+                    continue;
+                }
+
+                if (tenantId == Guid.Empty)
+                {
+                    if (suppressed)
+                    {
+                        continue;
+                    }
+
+                    throw new InvalidOperationException(
+                        $"Cannot save a new {entry.Metadata.ClrType.Name} without a tenant. " +
+                        "The signed-in user has no tenantId claim, or this is a background " +
+                        "operation that should run inside ITenantContext.SuppressFilter().");
+                }
+
+                current.CurrentValue = tenantId;
+            }
         }
     }
 }
