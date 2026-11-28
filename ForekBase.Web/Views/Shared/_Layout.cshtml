@@ -701,6 +701,48 @@
     <script src="~/BaseTheme/assets/js/material-dashboard.min.js?v=3.2.0"></script>
     <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
     <script src="https://cdn.datatables.net/2.3.2/js/dataTables.min.js"></script>
+    @*
+        Antiforgery is validated on every unsafe verb (AutoValidateAntiforgeryTokenAttribute
+        in Program.cs). Razor form tag helpers inject the hidden field automatically, but
+        jQuery $.ajax and window.fetch callers do not, so attach the token as a header
+        once here rather than at each call site.
+    *@
+    @Html.AntiForgeryToken()
+    <script>
+        (function () {
+            var tokenField = document.querySelector('input[name="__RequestVerificationToken"]');
+            if (!tokenField) { return; }
+            var token = tokenField.value;
+            var HEADER = 'RequestVerificationToken';
+            var UNSAFE = /^(POST|PUT|PATCH|DELETE)$/i;
+
+            if (window.jQuery) {
+                window.jQuery.ajaxSetup({
+                    beforeSend: function (xhr, settings) {
+                        if (UNSAFE.test(settings.type || 'GET') && !settings.crossDomain) {
+                            xhr.setRequestHeader(HEADER, token);
+                        }
+                    }
+                });
+            }
+
+            var nativeFetch = window.fetch;
+            if (typeof nativeFetch !== 'function') { return; }
+
+            window.fetch = function (resource, init) {
+                init = init || {};
+                var method = init.method || (resource instanceof Request ? resource.method : 'GET');
+
+                if (UNSAFE.test(method)) {
+                    var headers = new Headers(init.headers || (resource instanceof Request ? resource.headers : undefined));
+                    if (!headers.has(HEADER)) { headers.set(HEADER, token); }
+                    init.headers = headers;
+                }
+
+                return nativeFetch.call(this, resource, init);
+            };
+        })();
+    </script>
     <!-- Github buttons -->
     <script async defer src="https://buttons.github.io/buttons.js"></script>
     <!-- Control Center for Material Dashboard: parallax effects, scripts for the example pages etc -->

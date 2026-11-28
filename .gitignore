@@ -362,3 +362,24 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 /ForekBase.Web/wwwroot/Logos
+
+# ---------------------------------------------------------------------------
+# Secrets — never commit real credentials.
+# appsettings.json itself IS tracked, but must contain no secret values; real
+# values come from `dotnet user-secrets` locally and environment variables in
+# hosting. See README.md "Configuration".
+# ---------------------------------------------------------------------------
+appsettings.Production.json
+appsettings.Staging.json
+appsettings.*.local.json
+secrets.json
+*.pfx
+*.p12
+.env
+.env.*
+
+# Visual Studio local workspace state (was previously committed)
+.vs/
+
+# Old-style packages.config restore folder (legacy ForekBase.Test)
+packages/

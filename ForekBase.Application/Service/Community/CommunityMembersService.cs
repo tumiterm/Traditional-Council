@@ -9,6 +9,7 @@
 using AutoMapper;
 using ForekBase.Application.Common.GuardClauses;
 using ForekBase.Application.Common.Interfaces;
+using ForekBase.Application.Common.Utility;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
@@ -30,417 +31,737 @@ namespace ForekBase.Application.Service.Community
     public class CommunityMembersService : ICommunityMembersService
     {
         #region Fields
-        /// <summary>
-        /// The unit of work used for accessing repositories and committing changes.
-        /// </summary>
-        private readonly IUnitOfWork _context;
 
-        /// <summary>
-        /// Logger instance for logging service operations and errors.
-        /// </summary
+        /// <summary>Navigation properties needed to build a complete view model.</summary>
+        private const string MemberIncludes = "ContactDetails,Qualification,Address,Village,Ward";
+
+        /// <summary>Audit actor used when no user is attached to the request.</summary>
+        private const string SystemActor = "System";
+
+        private readonly IUnitOfWork _unitOfWork;
         private readonly ILogger<CommunityMembersService> _logger;
-
-        /// <summary>
-        /// Auto-Mapper instance for for mapping.
-        /// </summary
         private readonly IMapper _mapper;
+        private readonly ICurrentUserContext _currentUser;
+
         #endregion
 
         /// <summary>
         /// Initializes a new instance of the <see cref="CommunityMembersService"/> class.
         /// </summary>
-        /// <param name="context">The unit of work for data access and persistence.</param>
+        /// <param name="unitOfWork">The unit of work for data access and persistence.</param>
         /// <param name="logger">The logger used for logging operations.</param>
-        public CommunityMembersService(IUnitOfWork context, ILogger<CommunityMembersService> logger, IMapper mapper)
+        /// <param name="mapper">The mapper used to build view models.</param>
+        /// <param name="currentUser">Supplies the acting user for audit fields.</param>
+        /// <exception cref="ArgumentNullException">Thrown if any argument is null.</exception>
+        public CommunityMembersService(
+            IUnitOfWork unitOfWork,
+            ILogger<CommunityMembersService> logger,
+            IMapper mapper,
+            ICurrentUserContext currentUser)
         {
-            _context = context;
-            _logger = logger;
+            _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
+            _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         }
 
         /// <summary>
-        /// Asynchronously adds a new community member to the database.
+        /// Adds a new community member, together with the address, contact and qualification
+        /// records that belong to them.
         /// </summary>
         /// <param name="request">The view model containing the community member's details.</param>
-        /// <returns>
-        /// A <see cref="ValidationResponse"/> indicating the success or failure of the operation.
-        /// </returns>
-        /// <exception cref="Exception">Thrown when an unexpected error occurs during the operation.</exception>
+        /// <returns>A <see cref="ValidationResponse"/> describing the outcome.</returns>
         public async Task<ValidationResponse> AddCommunityMemberAsync(CommunityMemberViewModel request)
         {
-            _logger.LogInformation("Adding new community member...");
-
             if (request == null)
             {
-                return new ValidationResponse("Input data is null");
+                return new ValidationResponse("No community member details were supplied.");
             }
 
-            List<Beneficiary> beneficiaries = new();
+            // Server-side validation. The controller's ModelState check had been commented
+            // out, so malformed records could previously be persisted unchecked.
+            var validation = ValidateMember(request);
+            if (validation.IsError)
+            {
+                _logger.LogInformation(
+                    "Rejected community member registration for {IDNumber}: {Reason}",
+                    request.IDNumber, validation.ErrorDescription);
+                return validation;
+            }
 
             try
             {
-                var exists = await _context.CommunityMembers.DoesEntityExistAsync<CommunityMember>(cm => cm.IDNumber == request.IDNumber);
+                var idNumber = request.IDNumber.Trim();
+
+                var exists = await _unitOfWork.CommunityMembers
+                    .DoesEntityExistAsync<CommunityMember>(cm => cm.IDNumber == idNumber);
 
                 if (exists)
                 {
-                    return new ValidationResponse("Member already exists");
+                    return new ValidationResponse($"A community member with ID number '{idNumber}' already exists.");
                 }
 
-                #region Global Id's
-                request.Id = Guid.NewGuid();
-                Guid addressId = Guid.NewGuid();
-                Guid contactId = Guid.NewGuid();
-                Guid qualificationId = Guid.NewGuid();
-                #endregion
+                var actor = GetActor();
+                var timestamp = DateTime.UtcNow;
 
-                CommunityMember communityMember = new()
+                // Ids are assigned explicitly so the caller's view model carries the new
+                // member's id back, and so the foreign keys are set without relying on
+                // fixup ordering.
+                var memberId = request.Id == Guid.Empty ? Guid.NewGuid() : request.Id;
+                var addressId = Guid.NewGuid();
+                var contactId = Guid.NewGuid();
+                var qualificationId = Guid.NewGuid();
+
+                request.Id = memberId;
+
+                var communityMember = new CommunityMember
                 {
-                    Address = new()
-                    {
-                        StreetLine = request.StreetLine,
-                        AddressType = eAddressType.Residential,
-                        city = request.City,
-                        Province = request.Province,
-                        PostalCode = request.PostalCode,
-                        IsActive = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.Now,
-                        Id = addressId,
-                        ModifiedBy = "System",
-                        ModifiedOn = DateTime.Now,
-                        Version = "1.0.0"
-                    },
-                    AddressId = addressId,
-                    ContactDetails = new()
-                    {
-                        Id = contactId,
-                        SecondaryCellphoneNumber = request.PhoneNumber,
-                        PrimaryCellphoneNumber = request.PhoneNumber,
-                        Email = request.Email,
-                    },
-                    DateOfBirth = request.DateOfBirth,
-                    ContactDetailsId = contactId,
-                    FullName = request.FullName,
-                    LastName = request.LastName,
+                    Id = memberId,
+                    FullName = request.FullName?.Trim(),
+                    LastName = request.LastName?.Trim(),
+                    IDNumber = idNumber,
+                    Title = request.Title,
                     Gender = request.Gender,
-                    IDNumber = request.IDNumber,
-                    IsEmployed = request.IsEmployed,
+                    Race = request.Race,
+                    DateOfBirth = request.DateOfBirth,
                     IsForeigner = request.IsForeigner,
                     IsDisabled = request.IsDisabled,
-                    Occupation = request.Occupation,
-                    Race = request.Race,
-                    Title = request.Title,
+                    IsEmployed = request.IsEmployed,
+                    Occupation = request.Occupation?.Trim(),
                     YearOfDwellership = request.YearOfOccupancy,
-                    IsActive = true,
-                    CreatedBy = "System",
-                    CreatedOn = DateTime.UtcNow,
-                    ModifiedBy = "System",
-                    ModifiedOn = DateTime.UtcNow,
-                    Id = request.Id,
-                    Version = "1.0.0",
-                    QualificationId = qualificationId,
-                    Qualification = new()
-                    {
-                        HighSchoolName = request.HighSchoolName,
-                        Status = request.Status,
-                        HasPostMatricQualification = request.HasPostMatricQualification,
-                        HighestGradePassed = request.HighestGradePassed,
-                        Name = request.QualificationName,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow,
-                        IsActive = true,
-                        ModifiedBy = "System",
-                        ModifiedOn = DateTime.UtcNow,
-                        Version = "1.0.0",
-                        Id = qualificationId,
-                        QualificationFile = "File"
-
-                    },
                     WardId = request.WardId,
                     VillageId = request.VillageId,
-                    GetBeneficiaries = new List<Beneficiary>
+                    IsDeceased = false,
+
+                    AddressId = addressId,
+                    Address = new Address
                     {
-                        new Beneficiary { FirstName = request.FullName, LastName = request.LastName } }
-                    };
+                        Id = addressId,
+                        StreetLine = request.StreetLine?.Trim(),
+                        city = request.City?.Trim(),
+                        Province = request.Province,
+                        PostalCode = request.PostalCode,
+                        AddressType = eAddressType.Residential,
+                    },
 
-                var result = await _context.CommunityMembers.CreateEntityAsync(communityMember);
+                    ContactDetailsId = contactId,
+                    ContactDetails = new ContactDetails
+                    {
+                        Id = contactId,
+                        PrimaryCellphoneNumber = request.PhoneNumber?.Trim(),
+                        // Previously the same number was written to both fields, which made
+                        // the secondary number meaningless. Left null until supplied.
+                        SecondaryCellphoneNumber = null,
+                        Email = request.Email?.Trim(),
+                    },
 
-                if (result == null)
-                {
-                    return new ValidationResponse("Something went wrong while registering the member");
-                }
+                    QualificationId = qualificationId,
+                    Qualification = new Qualification
+                    {
+                        Id = qualificationId,
+                        Name = request.QualificationName?.Trim(),
+                        HighSchoolName = request.HighSchoolName?.Trim(),
+                        HighestGradePassed = request.HighestGradePassed,
+                        HasPostMatricQualification = request.HasPostMatricQualification,
+                        Status = request.Status,
+                        // Was the literal string "File". Left null until a document is
+                        // actually uploaded.
+                        QualificationFile = null,
+                    },
 
-                var finalResults = await _context.SaveChangesAsync();
+                    // NOTE: registration no longer fabricates a Beneficiary naming the member
+                    // as their own beneficiary. That created a junk row for every member, with
+                    // no relationship, share or contact details set. Beneficiaries are added
+                    // deliberately through BeneficiaryController.
+                };
 
-                if (!finalResults.IsError)
-                {
-                    return new ValidationResponse();
-                }
+                StampCreated(communityMember, actor, timestamp);
+                StampCreated(communityMember.Address, actor, timestamp);
+                StampCreated(communityMember.Qualification, actor, timestamp);
 
-                return new ValidationResponse("Database save operation failed.");
+                await _unitOfWork.CommunityMembers.CreateEntityAsync(communityMember);
+                await _unitOfWork.SaveChangesAsync();
 
+                _logger.LogInformation("Registered community member {MemberId} ({IDNumber}).", memberId, idNumber);
+
+                return new ValidationResponse { Message = "Community member registered successfully." };
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to add Community Member");
-                return new ValidationResponse("An unexpected error occurred.");
+                _logger.LogError(ex, "Failed to add community member with ID number {IDNumber}.", request.IDNumber);
+                return new ValidationResponse("An unexpected error occurred while registering the community member.");
             }
         }
 
         /// <summary>
-        /// Deletes a community member by their unique identifier.
+        /// Soft-deletes a community member by marking the record inactive.
         /// </summary>
-        /// <param name="id">The unique identifier (GUID) of the community member to delete.</param>
-        /// <returns>
-        /// A <see cref="Task{bool}"/> representing the asynchronous operation, indicating whether the deletion was successful.
-        /// </returns>
-        /// <exception cref="NotImplementedException">Thrown as the method is not yet implemented.</exception>
-        public Task<bool> DeleteCommunityMemberAsync(Guid id)
+        /// <param name="id">The unique identifier of the community member.</param>
+        /// <returns><see langword="true"/> if the member was found and deactivated.</returns>
+        /// <remarks>
+        /// Previously threw <see cref="NotImplementedException"/>. Community members are
+        /// referenced by burials, levies, plots and opportunities, so the record is
+        /// deactivated rather than removed — a hard delete would either fail on the foreign
+        /// keys or orphan history.
+        /// </remarks>
+        public async Task<bool> DeleteCommunityMemberAsync(Guid id)
         {
-            throw new NotImplementedException();
+            if (id == Guid.Empty)
+            {
+                _logger.LogWarning("DeleteCommunityMemberAsync called with an empty id.");
+                return false;
+            }
+
+            try
+            {
+                var member = await _unitOfWork.CommunityMembers
+                    .GetEntityAsync<CommunityMember>(cm => cm.Id == id, asNoTracking: false);
+
+                if (member == null)
+                {
+                    _logger.LogInformation("Delete skipped: community member {MemberId} not found.", id);
+                    return false;
+                }
+
+                if (!member.IsActive)
+                {
+                    return true;
+                }
+
+                member.IsActive = false;
+                StampModified(member, GetActor(), DateTime.UtcNow);
+
+                await _unitOfWork.SaveChangesAsync();
+
+                _logger.LogInformation("Deactivated community member {MemberId}.", id);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to deactivate community member {MemberId}.", id);
+                return false;
+            }
         }
 
         /// <summary>
-        /// Retrieves all community members who are not deceased, including their related contact details, qualifications, address, village, and ward.
+        /// Retrieves every living community member with their related details.
         /// </summary>
-        /// <returns>
-        /// A collection of <see cref="CommunityMemberViewModel"/> representing all active community members.
-        /// Returns an empty collection if no members are found.
-        /// </returns>
+        /// <returns>All living community members, or an empty collection.</returns>
+        /// <remarks>
+        /// Unpaged, and used by several controllers to populate dropdowns. Prefer
+        /// <see cref="GetCommunityMembersPagedAsync"/> for list screens and
+        /// <see cref="GetCommunityMembersForSelectAsync"/> for dropdowns; both read far less.
+        /// </remarks>
         public async Task<IEnumerable<CommunityMemberViewModel>> GetAllCommunityMembersAsync()
         {
-            var members = await _context.CommunityMembers.GetAllAsync<CommunityMember>(filter: cm => !cm.IsDeceased, includes: "ContactDetails,Qualification,Address,Village,Ward");
-
-            if (members == null || !members.Any())
+            try
             {
+                var members = await _unitOfWork.CommunityMembers.GetAllAsync<CommunityMember>(
+                    filter: cm => !cm.IsDeceased,
+                    includes: MemberIncludes);
+
+                if (members == null || members.Count == 0)
+                {
+                    return Enumerable.Empty<CommunityMemberViewModel>();
+                }
+
+                // Mapped rather than hand-projected. The previous hand projection read
+                // m.Address.city, m.Qualification.* and m.ContactDetails.* with no null
+                // guard, so a member missing any child row threw a NullReferenceException
+                // and took the whole list down; it also left Address and ContactDetails
+                // null on the result, which blanked the details view.
+                return _mapper.Map<List<CommunityMemberViewModel>>(members);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to retrieve community members.");
                 return Enumerable.Empty<CommunityMemberViewModel>();
             }
-
-            return members.Select(m => new CommunityMemberViewModel
-            {
-                DateOfBirth = m.DateOfBirth,
-                IDNumber = m.IDNumber,
-                IsDisabled = m.IsDisabled,
-                FullName = m.FullName,
-                LastName = m.LastName,
-                IsEmployed = m.IsEmployed,
-                Title = m.Title,
-                Race = m.Race,
-                Gender = m.Gender,
-                Occupation = m.Occupation,
-                YearOfOccupancy = m.YearOfDwellership,
-                IsForeigner = m.IsForeigner,
-                Id = m.Id,
-                SpouseId = m.SpouseId,
-                City = m.Address.city,
-                PostalCode = m.Address.PostalCode,
-                Province = m.Address.Province,
-                StreetLine = m.Address.StreetLine,
-                HighestGradePassed = m.Qualification.HighestGradePassed,
-                QualificationId = m.QualificationId,
-                HasPostMatricQualification = m.Qualification.HasPostMatricQualification,
-                QualificationName = m.Qualification.Name,
-                Email = m.ContactDetails.Email,
-                PhoneNumber = m.ContactDetails.PrimaryCellphoneNumber,
-                HighSchoolName = m.Qualification.HighSchoolName,
-                Status = m.Qualification.Status,
-                Ward = m.Ward,
-                WardId = m.WardId,
-                Qualification = m.Qualification,
-                Village = m.Village,
-                VillageId = m.VillageId,
-
-            }).ToList();
-
         }
 
         /// <summary>
-        /// Retrieves a community member by their unique identifier, including related contact details, qualifications, address, ward, and village.
+        /// Retrieves one page of living community members, optionally filtered by a search term.
         /// </summary>
-        /// <param name="id">The unique identifier (GUID) of the community member.</param>
-        /// <returns>
-        /// A <see cref="CommunityMemberViewModel"/> representing the community member's details.
-        /// </returns>
-        /// <exception cref="ArgumentNullException">Thrown when the provided <paramref name="id"/> is an empty GUID.</exception>
+        /// <param name="pageNumber">The 1-based page number.</param>
+        /// <param name="pageSize">The page size; clamped to a sane maximum.</param>
+        /// <param name="searchTerm">Optional text matched against name, surname and ID number.</param>
+        /// <param name="cancellationToken">A token to observe while querying.</param>
+        /// <returns>The requested page together with its paging metadata.</returns>
+        public async Task<PagedResult<CommunityMemberViewModel>> GetCommunityMembersPagedAsync(
+            int pageNumber = 1,
+            int pageSize = PagedResult<CommunityMemberViewModel>.DefaultPageSize,
+            string searchTerm = null,
+            CancellationToken cancellationToken = default)
+        {
+            var effectivePageSize = PagedResult<CommunityMemberViewModel>.ClampPageSize(pageSize);
+            var effectivePageNumber = pageNumber < 1 ? 1 : pageNumber;
+
+            try
+            {
+                var (items, totalCount) = await _unitOfWork.CommunityMembers.GetPagedAsync(
+                    effectivePageNumber, effectivePageSize, searchTerm, cancellationToken);
+
+                var viewModels = _mapper.Map<List<CommunityMemberViewModel>>(items);
+
+                return new PagedResult<CommunityMemberViewModel>(
+                    viewModels, totalCount, effectivePageNumber, effectivePageSize);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to retrieve page {PageNumber} of community members.", effectivePageNumber);
+                return PagedResult<CommunityMemberViewModel>.Empty(effectivePageNumber, effectivePageSize);
+            }
+        }
+
+        /// <summary>
+        /// Retrieves a community member by their unique identifier.
+        /// </summary>
+        /// <param name="id">The unique identifier of the community member.</param>
+        /// <returns>The community member, or <see langword="null"/> if no such member exists.</returns>
+        /// <remarks>
+        /// Returns null for "not found" rather than throwing. The previous implementation
+        /// did not check the query result before reading <c>member.Address.city</c>, so an
+        /// unknown id produced a NullReferenceException and a 500.
+        /// </remarks>
         public async Task<CommunityMemberViewModel> GetCommunityMemberByIdAsync(Guid id)
         {
             if (id == Guid.Empty)
             {
-                throw new ArgumentNullException(nameof(id));
+                _logger.LogWarning("GetCommunityMemberByIdAsync called with an empty id.");
+                return null;
             }
 
-            var member = await _context.CommunityMembers.GetEntityAsync<CommunityMember>(cm => cm.Id == id, includes: "ContactDetails,Qualification,Address,Ward,Village");
-
-            CommunityMemberViewModel memberViewModel = new()
+            try
             {
-                City = member.Address.city,
-                Province = member.Address.Province,
-                PostalCode = member.Address.PostalCode,
-                StreetLine = member.Address.StreetLine,
-                Title = member.Title,
-                FullName = member.FullName,
-                LastName = member.LastName,
-                IDNumber = member.IDNumber,
-                Id = member.Id,
-                HighSchoolName = member.Qualification.HighSchoolName,
-                HasPostMatricQualification = member.Qualification.HasPostMatricQualification,
-                DateOfBirth = member.DateOfBirth,
-                Email = member.ContactDetails.Email,
-                PhoneNumber = member.ContactDetails.PrimaryCellphoneNumber,
-                HighestGradePassed = member.Qualification.HighestGradePassed,
-                IsDisabled = member.IsDisabled,
-                Race = member.Race,
-                Occupation = member.Occupation,
-                YearOfOccupancy = member.YearOfDwellership,
-                Gender = member.Gender,
-                IsEmployed = member.IsEmployed,
-                QualificationId = member.QualificationId,
-                QualificationName = member.Qualification.Name,
-                IsForeigner = member.IsForeigner,
-                Ward = member.Ward,
-                WardId = member.WardId,
-                Village = member.Village,
-                VillageId = member.VillageId,
-                Qualification = member.Qualification,
-            };
+                var member = await _unitOfWork.CommunityMembers.GetEntityAsync<CommunityMember>(
+                    cm => cm.Id == id,
+                    includes: MemberIncludes);
 
-            return memberViewModel;
+                if (member == null)
+                {
+                    _logger.LogInformation("Community member {MemberId} not found.", id);
+                    return null;
+                }
+
+                return _mapper.Map<CommunityMemberViewModel>(member);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to retrieve community member {MemberId}.", id);
+                return null;
+            }
         }
 
         /// <summary>
-        /// Retrieves a community member by their ID number, including related contact details, qualifications, address, ward, and village.
+        /// Retrieves a community member by their ID or passport number.
         /// </summary>
         /// <param name="idNumber">The ID number of the community member.</param>
-        /// <returns>
-        /// A <see cref="CommunityMemberViewModel"/> representing the community member's details.
-        /// </returns>
-        /// <exception cref="ArgumentNullException">Thrown when the <paramref name="idNumber"/> is null or empty.</exception>
-        /// <exception cref="Exception">Thrown when an unexpected error occurs during the operation.</exception>
+        /// <returns>The community member, or <see langword="null"/> if no such member exists.</returns>
+        /// <remarks>
+        /// A search that finds nothing is an expected outcome, so this returns null instead
+        /// of throwing. Previously a miss tripped a guard clause and surfaced as a 500, and
+        /// the catch block rethrew <c>new Exception(ex.StackTrace)</c> — discarding the
+        /// original exception's type, message and stack.
+        /// </remarks>
         public async Task<CommunityMemberViewModel> GetCommunityMemberByIdNumberAsync(string idNumber)
         {
-            Guard.AgainstNullOrEmpty(idNumber, nameof(idNumber));
+            if (string.IsNullOrWhiteSpace(idNumber))
+            {
+                _logger.LogWarning("GetCommunityMemberByIdNumberAsync called with no ID number.");
+                return null;
+            }
+
+            var normalized = idNumber.Trim();
 
             try
             {
-                var member = await _context.CommunityMembers.GetEntityAsync<CommunityMember>(cm => cm.IDNumber == idNumber, includes: "ContactDetails,Qualification,Address,Ward.Municipality,Village");
-                Guard.AgainstNull(member, nameof(member));
+                var member = await _unitOfWork.CommunityMembers.GetEntityAsync<CommunityMember>(
+                    cm => cm.IDNumber == normalized,
+                    includes: "ContactDetails,Qualification,Address,Ward.Municipality,Village");
 
-                var getMember = _mapper.Map<CommunityMemberViewModel>(member);
+                if (member == null)
+                {
+                    _logger.LogInformation("No community member found for ID number {IDNumber}.", normalized);
+                    return null;
+                }
 
-                return getMember;
+                return _mapper.Map<CommunityMemberViewModel>(member);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex.Message, ex);
-                throw new Exception(ex.StackTrace);
+                _logger.LogError(ex, "Failed to retrieve community member by ID number {IDNumber}.", normalized);
+                return null;
             }
         }
 
         /// <summary>
-        /// Asynchronously retrieves contact information for all community members 
-        /// who have either an email address or a primary cellphone number.
+        /// Retrieves contact details for living, active members who have an email address or
+        /// a cellphone number.
         /// </summary>
-        /// <returns>
-        /// A task that represents the asynchronous operation. The task result contains a collection of <see cref="ContactViewModel"/> instances.
-        /// </returns>
+        /// <returns>The contactable members.</returns>
+        /// <remarks>
+        /// Now excludes deceased and deactivated members. It previously did not, so bulk
+        /// email and SMS would have been addressed to deceased members.
+        /// </remarks>
         public async Task<ICollection<ContactViewModel>> GetAllContactInfoAsync()
         {
-            var contacts = await _context.CommunityMembers.GetAllByAsync<CommunityMember, ContactViewModel>(
-                includes: "ContactDetails",
-                filter: m =>
-                    !string.IsNullOrEmpty(m.ContactDetails.Email) ||
-                    !string.IsNullOrEmpty(m.ContactDetails.PrimaryCellphoneNumber),
-                        selector: m => new ContactViewModel
-                        {
-                            Email = m.ContactDetails.Email,
-                            CellphoneNumber = m.ContactDetails.PrimaryCellphoneNumber
-                        }
-            );
-
-            return contacts;
-        }
-
-        /// <summary>
-        /// Asynchronously retrieves a collection of partial community member information, including name, last name, and ID.
-        /// </summary>
-        /// <returns>
-        /// A <see cref="Task{ICollection{CommunityMemberPartialViewModel}}"/> containing a collection of partial community member view models.
-        /// </returns>
-        public async Task<ICollection<CommunityMemberPartialViewModel>> GetCommunityMembersPartialInfoAsync()
-        {
-            var contacts = await _context.CommunityMembers.GetAllByAsync<CommunityMember, CommunityMemberPartialViewModel>(
-                filter: m =>
-                    !string.IsNullOrEmpty(m.FullName) ||
-                    !string.IsNullOrEmpty(m.LastName),
-                        selector: m => new CommunityMemberPartialViewModel
-                        {
-                            Name = m.FullName,
-                            LastName = m.LastName,
-                            Id = m.Id
-                        }
-            );
-
-            return contacts;
-        }
-
-        /// <summary>
-        /// Asynchronously retrieves a collection of community members formatted for selection controls.
-        /// </summary>
-        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
-        /// <returns>
-        /// A task that represents the asynchronous operation. The task result contains a collection of <see cref="SelectViewModel"/> instances.
-        /// </returns>
-        public async Task<IEnumerable<SelectViewModel>> GetCommunityMembersForSelectAsync(CancellationToken cancellationToken = default)
-        {
-            return await _context.CommunityMembers.GetAllByAsync<CommunityMember, SelectViewModel>(cm => !cm.IsDeceased, selector: cm => new SelectViewModel
-            {
-                Id = cm.Id,
-                DisplayText = $"{cm.Title} {cm.FullName} {cm.LastName}"
-            });
-        }
-
-        /// <summary>
-        /// Asynchronously updates an existing community-member in the database.
-        /// </summary>
-        /// <param name="communityMemberViewModel">The view model containing the updated community-member details.</param>
-        /// <returns>A <see cref="ValidationResponse"/> indicating success or containing an error message if the operation fails.</returns>
-        /// <exception cref="Exception">Thrown if an unexpected error occurs during the operation.</exception>
-        public async Task<ValidationResponse> UpdateCommunityMemberAsync(CommunityMemberViewModel communityMemberViewModel)
-        {
-            Guard.AgainstNull(communityMemberViewModel, nameof(communityMemberViewModel));
-            Guard.AgainstEmptyGuid(communityMemberViewModel.Id, nameof(communityMemberViewModel.Id));
-
             try
             {
-                var existingCommunityMember = await _context.CommunityMembers.GetEntityAsync<CommunityMember>(cm => cm.Id == communityMemberViewModel.Id && (!cm.IsDeceased));
-
-                if (existingCommunityMember == null)
-                {
-                    string errorMessage = "Community-member not found";
-                    _logger.LogError(errorMessage);
-                    return new ValidationResponse(errorMessage);
-                }
-
-                _mapper.Map(communityMemberViewModel, existingCommunityMember);
-                var member = await _context.CommunityMembers.UpdateEntityAsync(existingCommunityMember);
-                await _context.SaveChangesAsync();
-
-                if (member != null)
-                {
-                    return new ValidationResponse();
-                }
-                else
-                {
-                    string errorMessage = "Failed to update the Community-member";
-                    _logger.LogError(errorMessage);
-                    return new ValidationResponse(errorMessage);
-                }
+                return await _unitOfWork.CommunityMembers.GetAllByAsync<CommunityMember, ContactViewModel>(
+                    filter: m =>
+                        !m.IsDeceased &&
+                        m.IsActive &&
+                        (!string.IsNullOrEmpty(m.ContactDetails.Email) ||
+                         !string.IsNullOrEmpty(m.ContactDetails.PrimaryCellphoneNumber)),
+                    selector: m => new ContactViewModel
+                    {
+                        Email = m.ContactDetails.Email,
+                        CellphoneNumber = m.ContactDetails.PrimaryCellphoneNumber,
+                    });
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An error occurred while updating the Community-member");
-                return new ValidationResponse("An error occurred while updating the Community-member");
+                _logger.LogError(ex, "Failed to retrieve community member contact details.");
+                return new List<ContactViewModel>();
             }
         }
+
+        /// <summary>
+        /// Retrieves a lightweight list of living, active members.
+        /// </summary>
+        /// <returns>Identifier, first name and surname for each member.</returns>
+        public async Task<ICollection<CommunityMemberPartialViewModel>> GetCommunityMembersPartialInfoAsync()
+        {
+            try
+            {
+                return await _unitOfWork.CommunityMembers.GetAllByAsync<CommunityMember, CommunityMemberPartialViewModel>(
+                    filter: m => !m.IsDeceased && m.IsActive,
+                    selector: m => new CommunityMemberPartialViewModel
+                    {
+                        Name = m.FullName,
+                        LastName = m.LastName,
+                        Id = m.Id,
+                    });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to retrieve partial community member information.");
+                return new List<CommunityMemberPartialViewModel>();
+            }
+        }
+
+        /// <summary>
+        /// Retrieves living, active members formatted for a selection control.
+        /// </summary>
+        /// <param name="cancellationToken">A token to observe while querying.</param>
+        /// <returns>Members ordered by surname, then first name.</returns>
+        /// <remarks>
+        /// The display text is composed in memory. Interpolating <c>cm.Title</c> inside the
+        /// projection made it part of the SQL, where the enum is its underlying integer — so
+        /// dropdowns read "3 John Doe" instead of "Mr John Doe".
+        /// </remarks>
+        public async Task<IEnumerable<SelectViewModel>> GetCommunityMembersForSelectAsync(
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var members = await _unitOfWork.CommunityMembers
+                    .GetAllByAsync<CommunityMember, MemberNameProjection>(
+                        filter: cm => !cm.IsDeceased && cm.IsActive,
+                        selector: cm => new MemberNameProjection
+                        {
+                            Id = cm.Id,
+                            Title = cm.Title,
+                            FullName = cm.FullName,
+                            LastName = cm.LastName,
+                        },
+                        sort: q => q.OrderBy(cm => cm.LastName).ThenBy(cm => cm.FullName),
+                        cancellationToken: cancellationToken);
+
+                if (members == null || members.Count == 0)
+                {
+                    return Enumerable.Empty<SelectViewModel>();
+                }
+
+                return members
+                    .Select(m => new SelectViewModel
+                    {
+                        Id = m.Id,
+                        DisplayText = BuildDisplayName(m.Title, m.FullName, m.LastName),
+                    })
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to retrieve community members for selection.");
+                return Enumerable.Empty<SelectViewModel>();
+            }
+        }
+
+        /// <summary>
+        /// Updates an existing community member and the address, contact and qualification
+        /// records that belong to them.
+        /// </summary>
+        /// <param name="communityMemberViewModel">The updated details.</param>
+        /// <returns>A <see cref="ValidationResponse"/> describing the outcome.</returns>
+        /// <remarks>
+        /// <para>
+        /// Fields are copied explicitly instead of through <c>_mapper.Map(vm, entity)</c>.
+        /// That previous approach had three defects:
+        /// </para>
+        /// <list type="bullet">
+        /// <item>
+        /// The entity was loaded with no includes, and the flat view model fields
+        /// (<c>City</c>, <c>StreetLine</c>, <c>Email</c>, <c>PhoneNumber</c>, the
+        /// qualification fields) have no counterpart on <c>CommunityMember</c> — so edits to
+        /// a member's address, contact details or qualification were silently discarded.
+        /// </item>
+        /// <item>
+        /// The view model exposes <c>Ward</c>, <c>Village</c> and <c>Qualification</c> as
+        /// full entities. Mapping them onto the tracked member put those unrelated rows into
+        /// the Modified state, so saving a member rewrote its ward and village from
+        /// potentially stale copies.
+        /// </item>
+        /// <item>
+        /// It saved twice — <c>UpdateEntityAsync</c> commits internally, and the service then
+        /// called <c>SaveChangesAsync</c> again.
+        /// </item>
+        /// </list>
+        /// </remarks>
+        public async Task<ValidationResponse> UpdateCommunityMemberAsync(CommunityMemberViewModel communityMemberViewModel)
+        {
+            if (communityMemberViewModel == null)
+            {
+                return new ValidationResponse("No community member details were supplied.");
+            }
+
+            if (communityMemberViewModel.Id == Guid.Empty)
+            {
+                return new ValidationResponse("A community member identifier is required.");
+            }
+
+            try
+            {
+                // Tracked, with children, so one SaveChanges persists the whole aggregate.
+                var member = await _unitOfWork.CommunityMembers.GetEntityAsync<CommunityMember>(
+                    cm => cm.Id == communityMemberViewModel.Id,
+                    includes: "ContactDetails,Qualification,Address",
+                    asNoTracking: false);
+
+                if (member == null)
+                {
+                    _logger.LogWarning("Update failed: community member {MemberId} not found.", communityMemberViewModel.Id);
+                    return new ValidationResponse("Community member not found.");
+                }
+
+                var actor = GetActor();
+                var timestamp = DateTime.UtcNow;
+
+                // --- the member itself -------------------------------------------------
+                member.FullName = communityMemberViewModel.FullName?.Trim() ?? member.FullName;
+                member.LastName = communityMemberViewModel.LastName?.Trim() ?? member.LastName;
+                member.Title = communityMemberViewModel.Title;
+                member.Gender = communityMemberViewModel.Gender;
+                member.Race = communityMemberViewModel.Race;
+                member.DateOfBirth = communityMemberViewModel.DateOfBirth;
+                member.IsForeigner = communityMemberViewModel.IsForeigner;
+                member.IsDisabled = communityMemberViewModel.IsDisabled;
+                member.IsEmployed = communityMemberViewModel.IsEmployed;
+                member.Occupation = communityMemberViewModel.Occupation?.Trim();
+                member.YearOfDwellership = communityMemberViewModel.YearOfOccupancy;
+                member.IsDeceased = communityMemberViewModel.IsDeceased;
+
+                // Only the foreign keys are touched for related aggregates, never the rows.
+                if (communityMemberViewModel.WardId != Guid.Empty)
+                {
+                    member.WardId = communityMemberViewModel.WardId;
+                }
+
+                if (communityMemberViewModel.VillageId != Guid.Empty)
+                {
+                    member.VillageId = communityMemberViewModel.VillageId;
+                }
+
+                // --- address -----------------------------------------------------------
+                if (member.Address != null)
+                {
+                    member.Address.StreetLine = communityMemberViewModel.StreetLine?.Trim() ?? member.Address.StreetLine;
+                    member.Address.city = communityMemberViewModel.City?.Trim() ?? member.Address.city;
+                    member.Address.Province = communityMemberViewModel.Province;
+
+                    if (communityMemberViewModel.PostalCode > 0)
+                    {
+                        member.Address.PostalCode = communityMemberViewModel.PostalCode;
+                    }
+
+                    StampModified(member.Address, actor, timestamp);
+                }
+
+                // --- contact details ---------------------------------------------------
+                if (member.ContactDetails != null)
+                {
+                    member.ContactDetails.Email = communityMemberViewModel.Email?.Trim() ?? member.ContactDetails.Email;
+                    member.ContactDetails.PrimaryCellphoneNumber =
+                        communityMemberViewModel.PhoneNumber?.Trim() ?? member.ContactDetails.PrimaryCellphoneNumber;
+                }
+
+                // --- qualification -----------------------------------------------------
+                if (member.Qualification != null)
+                {
+                    member.Qualification.Name = communityMemberViewModel.QualificationName?.Trim() ?? member.Qualification.Name;
+                    member.Qualification.HighSchoolName =
+                        communityMemberViewModel.HighSchoolName?.Trim() ?? member.Qualification.HighSchoolName;
+                    member.Qualification.HighestGradePassed = communityMemberViewModel.HighestGradePassed;
+                    member.Qualification.HasPostMatricQualification = communityMemberViewModel.HasPostMatricQualification;
+                    member.Qualification.Status = communityMemberViewModel.Status;
+
+                    StampModified(member.Qualification, actor, timestamp);
+                }
+
+                StampModified(member, actor, timestamp);
+
+                await _unitOfWork.SaveChangesAsync();
+
+                _logger.LogInformation("Updated community member {MemberId}.", member.Id);
+
+                return new ValidationResponse { Message = "Community member updated successfully." };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to update community member {MemberId}.", communityMemberViewModel.Id);
+                return new ValidationResponse("An error occurred while updating the community member.");
+            }
+        }
+
+        #region Private Methods
+
+        /// <summary>
+        /// Validates the details supplied for a new or updated member.
+        /// </summary>
+        /// <param name="request">The details to validate.</param>
+        /// <returns>A failed response describing the first problem found, or a successful one.</returns>
+        private static ValidationResponse ValidateMember(CommunityMemberViewModel request)
+        {
+            if (string.IsNullOrWhiteSpace(request.FullName))
+            {
+                return new ValidationResponse("First name is required.");
+            }
+
+            if (string.IsNullOrWhiteSpace(request.LastName))
+            {
+                return new ValidationResponse("Surname is required.");
+            }
+
+            if (string.IsNullOrWhiteSpace(request.IDNumber))
+            {
+                return new ValidationResponse("ID or passport number is required.");
+            }
+
+            // A South African ID is 13 digits with a Luhn check digit. Foreign nationals
+            // carry a passport number instead, which has no such structure.
+            if (!request.IsForeigner && !ValidationHelper.IsValidRsaIdentityNumber(request.IDNumber.Trim()))
+            {
+                return new ValidationResponse(
+                    "That is not a valid South African ID number. Tick 'foreign national' to capture a passport number instead.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Email) && !ValidationHelper.IsValidEmailAddress(request.Email.Trim()))
+            {
+                return new ValidationResponse("That is not a valid email address.");
+            }
+
+            if (request.WardId == Guid.Empty)
+            {
+                return new ValidationResponse("A ward must be selected.");
+            }
+
+            if (request.VillageId == Guid.Empty)
+            {
+                return new ValidationResponse("A village must be selected.");
+            }
+
+            if (request.DateOfBirth == default)
+            {
+                return new ValidationResponse("Date of birth is required.");
+            }
+
+            if (request.DateOfBirth.Date > DateTime.UtcNow.Date)
+            {
+                return new ValidationResponse("Date of birth cannot be in the future.");
+            }
+
+            var currentYear = DateTime.UtcNow.Year;
+            if (request.YearOfOccupancy != 0 &&
+                (request.YearOfOccupancy < 1900 || request.YearOfOccupancy > currentYear))
+            {
+                return new ValidationResponse($"Year of occupancy must be between 1900 and {currentYear}.");
+            }
+
+            return new ValidationResponse();
+        }
+
+        /// <summary>
+        /// Builds a human-readable display name from a title and names.
+        /// </summary>
+        private static string BuildDisplayName(eTitle title, string fullName, string lastName)
+        {
+            var titleText = ValidationHelper.GetEnumDisplayName(title);
+
+            var parts = new[] { titleText, fullName?.Trim(), lastName?.Trim() }
+                .Where(p => !string.IsNullOrWhiteSpace(p));
+
+            return string.Join(" ", parts);
+        }
+
+        /// <summary>
+        /// Returns the acting user for audit fields, falling back to the system actor.
+        /// </summary>
+        /// <remarks>
+        /// Audit fields were previously hardcoded to "System" on every write, so the record
+        /// never showed who captured or changed a member.
+        /// </remarks>
+        private string GetActor()
+        {
+            var name = _currentUser.Principal?.Identity?.Name;
+            return string.IsNullOrWhiteSpace(name) ? SystemActor : name;
+        }
+
+        /// <summary>Stamps the creation and modification audit fields.</summary>
+        private static void StampCreated(Domain.Entities.Common.IEntity entity, string actor, DateTime timestamp)
+        {
+            entity.CreatedBy = actor;
+            entity.CreatedOn = timestamp;
+            entity.ModifiedBy = actor;
+            entity.ModifiedOn = timestamp;
+            entity.IsActive = true;
+            entity.Version = "1.0.0";
+        }
+
+        /// <summary>Stamps the modification audit fields.</summary>
+        private static void StampModified(Domain.Entities.Common.IEntity entity, string actor, DateTime timestamp)
+        {
+            entity.ModifiedBy = actor;
+            entity.ModifiedOn = timestamp;
+        }
+
+        /// <summary>
+        /// Narrow projection used to build selection lists without loading whole members.
+        /// </summary>
+        public sealed class MemberNameProjection
+        {
+            /// <summary>Gets or sets the member identifier.</summary>
+            public Guid Id { get; set; }
+
+            /// <summary>Gets or sets the member's title.</summary>
+            public eTitle Title { get; set; }
+
+            /// <summary>Gets or sets the member's first name.</summary>
+            public string FullName { get; set; }
+
+            /// <summary>Gets or sets the member's surname.</summary>
+            public string LastName { get; set; }
+        }
+
+        #endregion
     }
 }

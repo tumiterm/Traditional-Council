@@ -11,9 +11,12 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="AutoMapper" Version="14.0.0" />
-    <PackageReference Include="Microsoft.AspNetCore.Http.Abstractions" Version="2.3.0" />
-      <PackageReference Include="Microsoft.CSharp" Version="4.7.0" />
-    <PackageReference Include="System.Data.DataSetExtensions" Version="4.5.0" />
+    <!--
+      Supplies HttpContext (IPermissionCache) and PasswordHasher<T>
+      (UserAccountService) from the shared framework. Replaces a stale
+      Microsoft.AspNetCore.Http.Abstractions 2.3.0 package reference.
+    -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ForekBase.Domain\ForekBase.Domain.csproj" />

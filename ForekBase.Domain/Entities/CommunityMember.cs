@@ -8,8 +8,10 @@
 #region Usings
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 #endregion
 
@@ -20,6 +22,13 @@ namespace ForekBase.Domain.Entities
     /// </summary>
     /// 
     [Table("Members", Schema = "MasterData")]
+    // IDNumber is the natural key callers search on (GetCommunityMemberByIdNumberAsync)
+    // and was previously unindexed nvarchar(max), so every lookup was a full table scan.
+    //
+    // Deliberately NOT unique: once tenancy lands an ID number is unique *per tenant*,
+    // not globally, so a global unique index would have to be dropped again. Existing
+    // data may also already hold duplicates. Uniqueness is enforced in the service.
+    [Index(nameof(IDNumber))]
     public class CommunityMember : IEntity
 	{
 		/// <summary>
@@ -30,11 +39,13 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Gets or sets the full name of the Community Member.
         /// </summary>
+        [MaxLength(100)]
         public string FullName { get; set; }
 
         /// <summary>
         /// Gets or sets the last name of the Community Member.
         /// </summary>
+        [MaxLength(100)]
         public string LastName { get; set; }
 
         /// <summary>
@@ -50,6 +61,7 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Gets or sets the RSA ID Number of the Community Member.
         /// </summary>
+        [MaxLength(32)]
         public string IDNumber { get; set; }
 
         /// <summary>
@@ -125,6 +137,7 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Gets or sets the Occupation of the Community Member.
         /// </summary>
+        [MaxLength(100)]
         public string? Occupation { get; set; }
 
         /// <summary>
@@ -176,6 +189,7 @@ namespace ForekBase.Domain.Entities
 
         /// Gets or sets the name of the member.
         /// </summary>
+        [MaxLength(200)]
         public string Name { get; set; }
 
         /// <summary>

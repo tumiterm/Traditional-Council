@@ -36,6 +36,24 @@ namespace ForekBase.Application.Service.Community
         Task<IEnumerable<CommunityMemberViewModel>> GetAllCommunityMembersAsync();
 
         /// <summary>
+        /// Retrieves one page of living community members, optionally filtered by a search term.
+        /// </summary>
+        /// <param name="pageNumber">The 1-based page number.</param>
+        /// <param name="pageSize">The page size; clamped to a sane maximum.</param>
+        /// <param name="searchTerm">Optional text matched against name, surname and ID number.</param>
+        /// <param name="cancellationToken">A token to observe while querying.</param>
+        /// <returns>The requested page together with its paging metadata.</returns>
+        /// <remarks>
+        /// Prefer this over <see cref="GetAllCommunityMembersAsync"/> for list screens.
+        /// The unpaged call loads every living member with five eager includes.
+        /// </remarks>
+        Task<PagedResult<CommunityMemberViewModel>> GetCommunityMembersPagedAsync(
+            int pageNumber = 1,
+            int pageSize = PagedResult<CommunityMemberViewModel>.DefaultPageSize,
+            string searchTerm = null,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Retrieves a community member by their unique identifier.
         /// </summary>
         /// <param name="id">The unique identifier of the community member.</param>

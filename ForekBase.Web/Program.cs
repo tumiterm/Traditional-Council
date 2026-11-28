@@ -32,6 +32,7 @@ using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Alerts;
 using ForekBase.Domain.Entities.Finance.Payfast;
 using ForekBase.Infrastructure.Data;
+using ForekBase.Infrastructure.Data.Seed;
 using ForekBase.Infrastructure.Repository;
 using ForekBase.Infrastructure.Security;
 using ForekBase.Web.Hubs;
@@ -41,28 +42,115 @@ using ForekBase.Web.Middleware.Exceptions;
 using ForekBase.Web.ReportConfigs;
 using ForekBase.Web.UIHelper;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using System.Reflection;
+using System.Threading.RateLimiting;
 #endregion
 
 var builder = WebApplication.CreateBuilder(args);
-License.LicenseKey = "IRONSUITE.INFO.ELEPHONIC.CO.ZA.17772-BC53BC5C55-DYTGPVK-DR6PXLZ4UY5G-JCYFTRZJQULN-XZVWVK62PVPD-QF4ACBO4I3CN-FAXVWIR4FJVH-MXYAFFWKZ53M-RLQ6NY-TVUQWRF6GECQEA-DEPLOYMENT.TRIAL-4D7EQF.TRIAL.EXPIRES.26.AUG.2025";
 
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(option =>
+// IronPDF licence key comes from configuration (user-secrets / environment), never
+// from source. Left unset, IronPDF runs unlicensed and watermarks its output.
+// NOTE: the key previously hardcoded here was a TRIAL key that expired 26 Aug 2025.
+var ironPdfLicenseKey = builder.Configuration["IronPdf:LicenseKey"];
+if (!string.IsNullOrWhiteSpace(ironPdfLicenseKey))
 {
-    option.LoginPath = "/Auth/SignIn";
-    option.Cookie.Name = "TribalAppCookie";
+    License.LicenseKey = ironPdfLicenseKey;
+}
+
+#region Authentication & Authorization
+
+// Cookies must be Secure-only in any real deployment. In Development they must not be,
+// because the launch profile also serves plain HTTP (http://localhost:5042) and
+// CookieSecurePolicy.Always makes the antiforgery system *throw* on a non-SSL request
+// rather than degrade — which 500s every page. Same reason applies behind a proxy that
+// terminates TLS without forwarding X-Forwarded-Proto.
+var cookieSecurePolicy = builder.Environment.IsDevelopment()
+    ? CookieSecurePolicy.SameAsRequest
+    : CookieSecurePolicy.Always;
+
+builder.Services
+    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/Auth/SignIn";
+        options.LogoutPath = "/Auth/SignOut";
+        options.AccessDeniedPath = "/Auth/SignIn";
+        options.Cookie.Name = "TribalAppCookie";
+
+        // Hardening. Previously only the name was set, leaving the cookie without an
+        // explicit SameSite policy and transmissible over plain HTTP.
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;          // Lax, not Strict, so the post-login redirect works.
+        options.Cookie.SecurePolicy = cookieSecurePolicy;
+        options.Cookie.IsEssential = true;
+
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.SlidingExpiration = true;
+    });
+
+// Defence in depth. The application has no [Authorize] attributes at all, so
+// UseAuthorization() previously enforced nothing and DbAuthorizationMiddleware was the
+// only perimeter. This fallback policy means an endpoint is authenticated-only unless it
+// explicitly opts out with [AllowAnonymous] or [AllowAnonymousDb]; the database layer
+// then applies role grants on top.
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
 });
+
+#endregion
 
 #region Service Registration
-builder.Services.AddControllersWithViews();
 
-builder.Services.AddSession(s =>
+builder.Services.AddControllersWithViews(options =>
 {
-    s.IdleTimeout = TimeSpan.FromHours(10);
+    // Antiforgery validation on every unsafe verb rather than per action. 8 of 49 POST
+    // actions previously had no [ValidateAntiForgeryToken], and the attribute was
+    // commented out at class level on AuthController, leaving sign-in open to CSRF.
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
 });
 
+builder.Services.AddAntiforgery(options =>
+{
+    // Header name used by the AJAX helper in _Layout, so fetch/jQuery callers can send
+    // the token without a form post.
+    options.HeaderName = "RequestVerificationToken";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = cookieSecurePolicy;
+});
+
+builder.Services.AddSession(options =>
+{
+    // Was 10 hours, which kept an abandoned session alive well past the auth cookie.
+    options.IdleTimeout = TimeSpan.FromMinutes(60);
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = cookieSecurePolicy;
+    options.Cookie.IsEssential = true;
+});
+
+// Brute-force protection for sign-in. Applied with [EnableRateLimiting("login")] on the
+// SignIn POST; there was previously no lockout, throttling or attempt tracking at all.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddPolicy("login", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(5),
+            QueueLimit = 0,
+        }));
+});
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
                                                     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -117,55 +205,109 @@ builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Emai
 builder.Services.Configure<PayFastSettings>(builder.Configuration.GetSection("PayFast"));
 builder.Services.AddScoped<ICurrentUserContext, CurrentUserContext>();
 builder.Services.AddHostedService<ProductKeyHousekeepingHostedService>();
-builder.Services.AddScoped<IPermissionCache, PermissionCache>();
+
+// MUST be a singleton: it caches the permission graph in instance fields, so a scoped
+// registration meant the whole graph was re-read from SQL on every request.
+builder.Services.AddSingleton<IPermissionCache, PermissionCache>();
+
+// Order matters. Discovery populates ControllerAction; the seeder then grants those
+// actions to SuperAdmin. Hosted services start sequentially in registration order.
 builder.Services.AddHostedService<ControllerActionDiscoveryHostedService>();
+builder.Services.AddHostedService<DatabaseSeederHostedService>();
+
 builder.Services.AddScoped<IUserRoleService, UserRoleService>();
 builder.Services.AddSignalR();
 builder.Services.AddMemoryCache();
+// Liveness only. Both DbAuthorizationMiddleware and the licence middleware already
+// exempt /health by path, but nothing ever mapped it. A database readiness probe needs
+// the HealthChecks.EntityFrameworkCore package and belongs with the Phase 5 ops work.
+builder.Services.AddHealthChecks();
+
+// The app is hosted out-of-process behind IIS, which terminates TLS. Without this the
+// forwarded scheme is lost and UseHttpsRedirection can bounce an already-secure request.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 #endregion
 
 var app = builder.Build();
 
-var controllerActions = Assembly.GetExecutingAssembly()
-    .GetTypes()
-    .Where(t => typeof(Controller).IsAssignableFrom(t))
-    .SelectMany(t => t.GetMethods(BindingFlags.Instance | BindingFlags.DeclaredOnly | BindingFlags.Public))
-    .Where(m => m.IsPublic && !m.IsDefined(typeof(NonActionAttribute)))
-    .Select(m => new
-    {
-        Controller = m.DeclaringType.Name.Replace("Controller", ""),
-        Action = m.Name
-    })
-    .ToList();
+#region Database preparation
 
-// Configure the HTTP request pipeline.
-if (!app.Environment.IsDevelopment())
+// Apply pending migrations before the server accepts traffic. There was previously no
+// Migrate() call and no seeding, so deployment depended on undocumented manual steps.
+//
+// Set Database:MigrateOnStartup to false where migrations are applied by a release
+// pipeline instead, so a deployment cannot silently alter the schema.
+if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
 {
-    app.UseMiddleware<ExceptionMiddleware>();
-    //app.UseExceptionHandler("Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
-    app.UseHsts();
+    await using var migrationScope = app.Services.CreateAsyncScope();
+    var migrationLogger = migrationScope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    try
+    {
+        var dbContext = migrationScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await dbContext.Database.MigrateAsync();
+        migrationLogger.LogInformation("Database migrations are up to date.");
+    }
+    catch (Exception ex)
+    {
+        // Surfaced rather than swallowed, but startup continues so the failure is
+        // diagnosable from the running app's logs instead of a silent crash loop.
+        migrationLogger.LogCritical(ex, "Applying database migrations failed. The application may not work correctly.");
+    }
+}
+
+#endregion
+
+#region HTTP pipeline
+
+app.UseForwardedHeaders();
+
+if (app.Environment.IsDevelopment())
+{
+    // The custom middleware was previously registered in both branches, so this page was
+    // never reachable and developers saw a generic error instead of the real exception.
+    app.UseDeveloperExceptionPage();
 }
 else
 {
     app.UseMiddleware<ExceptionMiddleware>();
+    app.UseHsts();
 }
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
 app.UseRouting();
-app.UseProductKeyValidation();
-app.UseSession();
-app.UseAuthentication();
-app.UseMiddleware<DbAuthorizationMiddleware>();
-app.UseAuthorization();
+app.UseRateLimiter();
 app.UseCookiePolicy();
+app.UseSession();
+
+// Authentication, then framework authorization, then the database permission layer.
+//
+// The previous order ran DbAuthorizationMiddleware before UseAuthorization(). An
+// unauthenticated visitor was answered with a bare "Access denied" 403 instead of being
+// challenged and redirected to the login page. Authorization now runs first so anonymous
+// requests get a redirect, and the database layer only has to rule on role grants for
+// users who are already signed in.
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseProductKeyValidation();
+app.UseMiddleware<DbAuthorizationMiddleware>();
+
+app.MapHealthChecks("/health").AllowAnonymous();
 
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Auth}/{action=SignIn}/{id?}");
 
 app.MapHub<UserHub>("/hubs/userCount");
+
+#endregion
+
 HostingEnvironmentHelper.Initialize(app.Services.GetRequiredService<IWebHostEnvironment>());
 app.Run();

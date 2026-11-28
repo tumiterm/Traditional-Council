@@ -20,6 +20,7 @@ using ForekBase.Application.Common.Interfaces.TraditionalLeaders;
 using ForekBase.Application.Common.Interfaces.VillagePlot;
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
 using ForekBase.Infrastructure.Repository.Authentication;
 using ForekBase.Infrastructure.Repository.Burial;
 using ForekBase.Infrastructure.Repository.Community;
@@ -334,17 +335,25 @@ namespace ForekBase.Infrastructure.Repository
         /// Saves all changes made in the unit of work to the database asynchronously.
         /// </summary>
         /// <returns>A <see cref="ValidationResponse"/> indicating the outcome of the save operation.</returns>
+        /// <summary>
+        /// Commits all pending changes in the unit of work.
+        /// </summary>
+        /// <returns>
+        /// A successful <see cref="ValidationResponse"/>. Failures surface as exceptions
+        /// from the provider (for example <see cref="DbUpdateException"/>).
+        /// </returns>
+        /// <remarks>
+        /// This previously reported an error whenever <c>SaveChanges</c> returned 0. Zero is
+        /// the normal, successful result when there is nothing pending — an idempotent
+        /// operation that found no work to do, or an update whose values were unchanged — so
+        /// callers were told "Save failed" for operations that had in fact succeeded.
+        /// A genuine failure throws rather than returning 0.
+        /// </remarks>
         public async Task<ValidationResponse> SaveChangesAsync()
         {
-            int resultCode = await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync();
 
-            //assuming its not successful
-            if(resultCode == 0)
-            {
-                return new ValidationResponse("Error, something unexpected happened. Save failed");
-            }
-
-           return new ValidationResponse();
+            return new ValidationResponse();
         }
 
     }

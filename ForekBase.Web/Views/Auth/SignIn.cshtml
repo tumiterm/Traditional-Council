@@ -79,6 +79,15 @@
                             </div>
                             <div class="card-body">
                                 <form role="form" asp-action="SignIn" class="text-start">
+                                    @*
+                                        The controller reports failures through ModelState
+                                        (invalid credentials, licence problems, no role assigned).
+                                        Without a validation summary every one of those messages
+                                        was discarded and the form simply reloaded blank.
+                                    *@
+                                    <div asp-validation-summary="All" class="text-danger text-sm mb-2"></div>
+                                    @* Preserve the page the visitor was originally trying to reach. *@
+                                    <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
                                     <div class="input-group input-group-outline my-3">
                                         <label class="form-label">Email</label>
                                         <input name="Username" type="email" class="form-control">
@@ -88,7 +97,7 @@
                                         <input name="Password" type="password" class="form-control">
                                     </div>
                                     <div class="form-check form-switch d-flex align-items-center mb-3">
-                                        <input class="form-check-input" type="checkbox" id="rememberMe" checked>
+                                        <input class="form-check-input" type="checkbox" id="rememberMe" name="rememberMe" value="true" checked>
                                         <label class="form-check-label mb-0 ms-3" for="rememberMe">Remember me</label>
                                     </div>
                                     <div class="text-center">

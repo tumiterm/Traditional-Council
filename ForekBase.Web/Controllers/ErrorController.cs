@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using ForekBase.Application.Common.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,7 +7,9 @@ namespace ForekBase.Web.Controllers
 {
     public class ErrorController : Controller
     {
-        [AllowAnonymous]
+        // [AllowAnonymous] alone satisfied the framework but not the database layer, so
+        // the error page itself answered 403. [AllowAnonymousDb] covers both.
+        [AllowAnonymousDb]
         [Route("Error")]
         public IActionResult Error()
         {

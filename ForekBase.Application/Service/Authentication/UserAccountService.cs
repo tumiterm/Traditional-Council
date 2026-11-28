@@ -318,16 +318,19 @@ namespace ForekBase.Application.Service.Authentication
                     return null;
                 }
 
-                if (user.TenantId.HasValue)
-                {
-                    var licenseResult = await _productKeyService.ValidateTenantLicenseAsync(user.TenantId.Value);
-                    if (!licenseResult.IsValid)
-                    {
-                        _logger.LogInformation("Sign-in blocked: invalid or expired license for tenant {TenantId}, user {UserId}.",
-                            user.TenantId, user.Id);
-                        return null;
-                    }
-                }
+                // Licence enforcement deliberately does NOT happen here.
+                //
+                // This method previously rejected any user whose tenant had no valid
+                // licence. Because it ran before the caller's own check, it also rejected
+                // SuperAdmin, which made the bypass in AuthController.SignIn unreachable
+                // and left a fresh installation with no product key unable to sign anyone
+                // in at all — including the administrator who needs to sign in to activate
+                // a licence.
+                //
+                // Credential verification is this method's responsibility; deciding what an
+                // invalid licence means for a given role is the caller's. AuthController
+                // performs that check and exempts SuperAdmin so licence activation stays
+                // reachable.
 
                 user.LastLoginDate = DateTime.UtcNow;
                 await _context.UserAccount.UpdateEntityAsync(user);

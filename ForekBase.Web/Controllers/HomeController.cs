@@ -1,7 +1,7 @@
 ﻿using ForekBase.Application.Service.Finance.Payfast;
 using ForekBase.Application.Service.Municipal;
 using ForekBase.Web.Models;
-using ForekBase.Web.Security;
+using ForekBase.Application.Common.Security;
 using Microsoft.AspNetCore.Mvc;
 using System.Diagnostics;
 
@@ -43,6 +43,7 @@ namespace ForekBase.Web.Controllers
             return View();
         }
 
+        [AllowAnonymousDb]
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {

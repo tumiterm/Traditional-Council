@@ -27,7 +27,9 @@ using ForekBase.Domain.Entities.ViewModels.Village;
 using ForekBase.Web.ReportConfigs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using System.Diagnostics.Metrics;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
 using System.Reflection;
 #endregion
 
@@ -40,6 +42,10 @@ namespace ForekBase.Web.Controllers.Handlers.Community
     public class CommunityMemberController : Controller
     {
         #region Private Fields
+
+        /// <summary>Default page size for the members list.</summary>
+        private const int DefaultPageSize = 25;
+
         private readonly ICommunityMembersService _context;
         private readonly IWardService _wardService;
         private readonly IVillageService _villageService;
@@ -92,29 +98,7 @@ namespace ForekBase.Web.Controllers.Handlers.Community
         [HttpGet]
         public async Task<IActionResult> RegisterCommunityMember()
         {
-            try
-            {
-                var wards = await _wardService.GetAllWardsAsync();
-                var villages = await _villageService.GetAllVillagesAsync();
-
-                if (wards == null || villages == null)
-                {
-                    _logger.LogWarning("Error: something went wrong...");
-                    throw new Exception("Error: something went wrong...");
-                }
-
-                ViewBag.WardId = CreateSelectList(wards,
-                w => w.Id.ToString(),
-                w => $"{w.Description} <<{w.Municipality.Name}>>");
-
-                ViewBag.VillageId = CreateSelectList(villages,
-                v => v.Id.ToString(),
-                v => $"{v.Code} - {v.Name} | Headsmen: {v.Headsmen.LastName} {v.Headsmen.LastName}");
-            }
-            catch (Exception)
-            {
-                throw;
-            }
+            await PopulateRegistrationDropdownsAsync();
             return View();
         }
 
@@ -135,14 +119,18 @@ namespace ForekBase.Web.Controllers.Handlers.Community
                 _logger.LogError("{Method} received a null model.", nameof(RegisterCommunityMember));
                 return BadRequest(new { Error = "Missing or invalid community member data." });
             }
+            // Server-side validation restored. This block was commented out, so the
+            // view model data annotations were never enforced and malformed records
+            // went straight to the service.
+            if (!ModelState.IsValid)
+            {
+                var errors = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage);
+                _logger.LogWarning("Validation failed registering a community member: {Errors}", string.Join(" | ", errors));
+                TempData["error"] = "Please correct the highlighted fields and try again.";
+                await PopulateRegistrationDropdownsAsync();
+                return View(model);
+            }
 
-            //if (!ModelState.IsValid)
-            //{
-            //    var errors = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage);
-            //    _logger.LogError("Validation failed for community member registration. Errors: {Errors}", string.Join(", ", errors));
-            //    TempData["error"] = "Error: Validation Error";
-            //    return View(model);
-            //}
 
             try
             {
@@ -150,8 +138,11 @@ namespace ForekBase.Web.Controllers.Handlers.Community
 
                 if (response.IsError)
                 {
-                    TempData["error"] = response.Message;
-                    ModelState.AddModelError(string.Empty, response.ErrorDescription ?? "An error occurred while registering the community member."); return View(model);
+                    TempData["error"] = response.ErrorDescription ?? response.Message;
+                    ModelState.AddModelError(string.Empty, response.ErrorDescription ?? "An error occurred while registering the community member.");
+                    // Without this the dropdowns come back empty on a failed submit.
+                    await PopulateRegistrationDropdownsAsync();
+                    return View(model);
                 }
 
                 TempData["success"] = "Member registered successfully!";
@@ -161,6 +152,7 @@ namespace ForekBase.Web.Controllers.Handlers.Community
             {
                 _logger.LogError(ex, "An error occurred while registering the community member.");
                 TempData["error"] = "An unexpected error occurred. Please try again later.";
+                await PopulateRegistrationDropdownsAsync();
                 return View(model);
             }
         }
@@ -169,11 +161,19 @@ namespace ForekBase.Web.Controllers.Handlers.Community
         /// Retrieves and displays a list of all registered community members.
         /// </summary>
         /// <returns>A view containing the list of community members.</returns>
-        public async Task<IActionResult> GetCommunityMembers()
+        public async Task<IActionResult> GetCommunityMembers(
+            int page = 1,
+            int pageSize = DefaultPageSize,
+            string search = null,
+            CancellationToken cancellationToken = default)
         {
-            var commityMembers = await _context.GetAllCommunityMembersAsync();
+            // Paged at the database. This previously called GetAllCommunityMembersAsync,
+            // loading every living member with five eager includes on every request.
+            var members = await _context.GetCommunityMembersPagedAsync(page, pageSize, search, cancellationToken);
 
-            return View(commityMembers);
+            ViewData["Search"] = search;
+
+            return View(members);
         }
 
         /// <summary>
@@ -215,7 +215,8 @@ namespace ForekBase.Web.Controllers.Handlers.Community
                 DeceasedName = $"{deathReport.CommunityMember.Title} {deathReport.CommunityMember.FullName} {deathReport.CommunityMember.LastName}",
                 BurialDate = deathReport.BurialDate,
                 IDNumber = deathReport.CommunityMember.IDNumber,
-                BurialType = deathReport.BurialRecord.BurialType.ToString(),
+                // Guarded like the BurialSiteId read above, which already used ?.
+                BurialType = deathReport.BurialRecord?.BurialType.ToString(),
                 CemeteryName = burialSite.Cemetery?.Name,
                 FuneralServiceProvider = funeralServices.Name,
                 PlotNumber = burialSite.PlotNumber,
@@ -248,20 +249,11 @@ namespace ForekBase.Web.Controllers.Handlers.Community
         /// <returns>An <see cref="IActionResult"/> that renders the employment confirmation view.</returns>
         public IActionResult EmploymentConfirmation()
         {
-            var model = new EmploymentConfirmationViewModel
-            {
-                //CommunityMemberId = 1,
-                FullName = "Itu Mokoena",
-                IdNumber = "8001015009087",
-                StreetLine1 = "123 Village Street",
-                Village = "Lekoa Village",
-                ProjectName = "Community Clean-Up 2025",
-                Position = "Cleaner",
-                StartDate = DateTime.Now,
-                SignedBy = "Chief Maphosa",
-                PositionTitle = "Village Head"
-            };
-            return View(model);
+            // This returned a hardcoded dummy letter — a fabricated name, a plausible
+            // South African ID number and an invented chief. It is the Razor template
+            // used by DownloadEmploymentConfirmationPdf, so it is served empty; a real
+            // letter is produced from member data by that action.
+            return View(new EmploymentConfirmationViewModel());
         }
 
         /// <summary>
@@ -303,12 +295,26 @@ namespace ForekBase.Web.Controllers.Handlers.Community
 
             var assignedOpps = await _communityMemberOpportunityService.GetOpportunityByCommunityMemberIdAsync(id);
 
-            var primaryOpp = assignedOpps.OrderByDescending(o => o.Opportunity.StartDate).FirstOrDefault();
-
-            if (assignedOpps == null || !assignedOpps.Any())
+            // The emptiness check has to come first. It used to run *after*
+            // assignedOpps.OrderByDescending(...), so a member with no opportunities threw
+            // a NullReferenceException before the friendly BadRequest could be returned.
+            if (assignedOpps == null || assignedOpps.Count == 0)
             {
-                _logger.LogWarning("No assigned opportunities for member ID {Id}", id);
-                return BadRequest("The member has no associated opportunities.");
+                _logger.LogWarning("No assigned opportunities for member {MemberId}.", id);
+                TempData["error"] = "This member has no assigned opportunities, so no letter can be produced.";
+                return RedirectToAction(nameof(GetCommunityMember), new { id });
+            }
+
+            var primaryOpp = assignedOpps
+                .Where(o => o.Opportunity != null)
+                .OrderByDescending(o => o.Opportunity.StartDate)
+                .FirstOrDefault();
+
+            if (primaryOpp?.Opportunity == null)
+            {
+                _logger.LogWarning("Member {MemberId} has opportunity links with no opportunity attached.", id);
+                TempData["error"] = "This member's opportunity records are incomplete, so no letter can be produced.";
+                return RedirectToAction(nameof(GetCommunityMember), new { id });
             }
 
             var project = await GetProject(primaryOpp.Opportunity.ProjectId);
@@ -363,6 +369,10 @@ namespace ForekBase.Web.Controllers.Handlers.Community
         /// <exception cref="ArgumentNullException">
         /// Thrown if the community member cannot be found by either ID or RSA ID.
         /// </exception>
+        // Reachable by GET and POST. It was [HttpPost] only, while the members list links
+        // to it with <a asp-route-id="..."> — a GET — so opening a member from the list
+        // could only ever produce 405 Method Not Allowed. The search form still posts.
+        [HttpGet]
         [HttpPost]
         public async Task<IActionResult> GetCommunityMember(Guid id, string rsaId)
         {
@@ -378,7 +388,16 @@ namespace ForekBase.Web.Controllers.Handlers.Community
                 member = await _context.GetCommunityMemberByIdNumberAsync(rsaId);
             }
 
-            Guard.AgainstNull(member, nameof(member));
+            // Not finding a member is an ordinary search outcome, not a fault. This used
+            // to trip a guard clause and surface as a 500.
+            if (member == null)
+            {
+                _logger.LogInformation(
+                    "Community member lookup found nothing. Id: {Id}, ID number supplied: {HasRsaId}.",
+                    id, !string.IsNullOrWhiteSpace(rsaId));
+                TempData["error"] = "No community member was found for those details.";
+                return RedirectToAction(nameof(SearchCommunityMember));
+            }
 
             var assignedOpportunities = await _communityMemberOpportunityService.GetOpportunityByCommunityMemberIdAsync(member.Id);
             var beneficiaries = await _beneficiaryService.GetBeneficiariesByMainMemberIdAsync(member.Id);
@@ -424,11 +443,15 @@ namespace ForekBase.Web.Controllers.Handlers.Community
                 Email = member.Email,
                 FullName = $"{member.Title} {member.FullName} {member.LastName}",
                 PostalCode = member.PostalCode,
-                MunicipalityName = ward.Municipality.Name,
+                // ward and ward.Municipality may both be missing; this used to dereference
+                // them unguarded.
+                MunicipalityName = ward?.Municipality?.Name,
                 VillageName = village.Name,
-                Ward = ward.Description,
-                MunicipalLogo = ward.Municipality.Logo,
-                Mayor = ward.Municipality.Logo,
+                Ward = ward?.Description,
+                MunicipalLogo = ward?.Municipality?.Logo,
+                // Was assigned ward.Municipality.Logo, so the mayor's name rendered as an
+                // image path. Municipality.Mayor is the correct source.
+                Mayor = ward?.Municipality?.Mayor,
                 //MunicipalityAddress1 = ward.Municipality.
             };
 
@@ -437,6 +460,42 @@ namespace ForekBase.Web.Controllers.Handlers.Community
         }
 
         #region Private
+
+        /// <summary>
+        /// Populates the ward and village dropdowns used by the registration form.
+        /// </summary>
+        /// <remarks>
+        /// Shared by the GET and by every failure path of the POST. Previously only the GET
+        /// filled them, so a rejected submission redisplayed the form with empty dropdowns.
+        /// Reference data is treated as optional: a ward with no municipality or a village
+        /// with no headsman used to throw a NullReferenceException here.
+        /// </remarks>
+        private async Task PopulateRegistrationDropdownsAsync()
+        {
+            var wards = (await _wardService.GetAllWardsAsync())?.ToList() ?? new List<WardViewModel>();
+            var villages = (await _villageService.GetAllVillagesAsync())?.ToList() ?? new List<VillageViewModel>();
+
+            if (wards.Count == 0 || villages.Count == 0)
+            {
+                _logger.LogWarning(
+                    "Registration form opened with incomplete reference data. Wards: {WardCount}, villages: {VillageCount}.",
+                    wards.Count, villages.Count);
+                TempData["error"] = "Wards and villages must be captured before community members can be registered.";
+            }
+
+            ViewBag.WardId = CreateSelectList(wards,
+                w => w.Id.ToString(),
+                w => w.Municipality == null
+                    ? w.Description
+                    : $"{w.Description} <<{w.Municipality.Name}>>");
+
+            // Previously rendered the surname twice ("Headsmen: Dlamini Dlamini").
+            ViewBag.VillageId = CreateSelectList(villages,
+                v => v.Id.ToString(),
+                v => v.Headsmen == null
+                    ? $"{v.Code} - {v.Name}"
+                    : $"{v.Code} - {v.Name} | Headsmen: {v.Headsmen.FullName} {v.Headsmen.LastName}");
+        }
 
         /// <summary>
         /// Creates a <see cref="SelectList"/> from a collection of items using the specified value and text selectors.

@@ -94,9 +94,10 @@ namespace ForekBase.Web.Mappings
 
             CreateMap<PlotTransactionViewModel, PlotTransaction>().ReverseMap();
 
-            CreateMap<PlotTransactionViewModel, PlotTransaction>().ReverseMap();
-
-            CreateMap<CommunityMemberViewModel, CommunityMember>().ReverseMap(); 
+            // CommunityMember <-> CommunityMemberViewModel now lives in
+            // CommunityMemberProfile, which flattens Address, ContactDetails and
+            // Qualification. The blanket ReverseMap here could not, which left the view
+            // model half-populated in two different ways depending on the lookup used.
 
             CreateMap<BeneficiaryViewModel, Beneficiary>().ReverseMap();
 

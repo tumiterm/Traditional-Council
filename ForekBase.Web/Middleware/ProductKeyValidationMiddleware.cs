@@ -28,12 +28,13 @@ namespace ForekBase.Web.Middleware
             }
 
             var path = context.Request.Path.Value?.ToLowerInvariant() ?? "";
+
+            // Licence activation and sign-in must stay reachable, or an unlicensed tenant
+            // could never reach the page that licenses it.
             if (path.StartsWith("/license") ||
                 path.StartsWith("/auth") ||
-                path.StartsWith("/css") ||
-                path.StartsWith("/js") ||
-                path.StartsWith("/images") ||
-                path.Contains(".") ) // static
+                path.StartsWith("/health") ||
+                IsStaticAsset(context, path))
             {
                 await _next(context);
                 return;
@@ -50,6 +51,35 @@ namespace ForekBase.Web.Middleware
             }
 
             await _next(context);
+        }
+
+        /// <summary>
+        /// Determines whether the request targets a static asset rather than an MVC action.
+        /// </summary>
+        /// <remarks>
+        /// Replaces a <c>path.Contains(".")</c> test, which let <i>any</i> dotted path skip
+        /// licence enforcement entirely — including real actions reached with a dot in a
+        /// route value, for example an email address or a filename as an id.
+        /// <para>
+        /// A request that routing matched to an endpoint is an application request, whatever
+        /// its path looks like. Only unmatched requests under the known asset folders are
+        /// treated as static.
+        /// </para>
+        /// </remarks>
+        private static bool IsStaticAsset(HttpContext context, string path)
+        {
+            // Matched by routing, so it is an MVC endpoint and must be licence-checked.
+            if (context.GetEndpoint() is not null)
+            {
+                return false;
+            }
+
+            return path.StartsWith("/css")
+                   || path.StartsWith("/js")
+                   || path.StartsWith("/images")
+                   || path.StartsWith("/lib")
+                   || path.StartsWith("/basetheme")
+                   || path.StartsWith("/favicon.ico");
         }
     }
 

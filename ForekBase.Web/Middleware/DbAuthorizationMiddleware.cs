@@ -7,7 +7,7 @@
 
 #region Usings
 using ForekBase.Application.Service.Permissions;
-using ForekBase.Web.Security;
+using ForekBase.Application.Common.Security;
 using System.Net;
 #endregion
 namespace ForekBase.Web.Middleware

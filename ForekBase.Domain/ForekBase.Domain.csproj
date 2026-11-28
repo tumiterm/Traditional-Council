@@ -10,9 +10,20 @@
     <FileVersion>1.0.0.0</FileVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Http.Features" Version="5.0.17" />
-    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="8.0.0-rc.2.23480.2" />
-    <PackageReference Include="Microsoft.CSharp" Version="4.7.0" />
-    <PackageReference Include="System.Data.DataSetExtensions" Version="4.5.0" />
+    <!--
+      Needed only because 9 ViewModels under Entities/ViewModels expose IFormFile.
+      Replaces a stale Microsoft.AspNetCore.Http.Features 5.0.17 package reference
+      (a 5.0 package on a net8 target). Phase 5 moves ViewModels into ForekBase.Web,
+      after which this framework reference should be removed and Domain left
+      framework-free.
+    -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <!--
+      Entities use the EF Core [Index] data annotation (BurialSite, DeathReport,
+      ProductKey, Tenant). This was previously arriving transitively through
+      Microsoft.AspNetCore.Identity.EntityFrameworkCore, which Domain did not
+      otherwise use; referenced directly now so the dependency is explicit.
+    -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.34" />
   </ItemGroup>
 </Project>

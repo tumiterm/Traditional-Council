@@ -1,7 +1,11 @@
-﻿@model IEnumerable<ForekBase.Domain.Entities.ViewModels.Community.CommunityMemberViewModel>
+﻿@model ForekBase.Domain.Entities.Common.PagedResult<ForekBase.Domain.Entities.ViewModels.Community.CommunityMemberViewModel>
 
 @{
-    var members = Model?.ToList() ?? new List<ForekBase.Domain.Entities.ViewModels.Community.CommunityMemberViewModel>();
+    // Server-paged. This view used to receive every living member in the database and
+    // paginate them in the browser.
+    var members = Model?.Items?.ToList() ?? new List<ForekBase.Domain.Entities.ViewModels.Community.CommunityMemberViewModel>();
+    var search = ViewData["Search"] as string;
+    var pageSize = Model?.PageSize ?? 25;
     // Distinct filters
     var occupations = members.Select(m => m.Occupation).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
     var genders = members.Select(m => m.Gender.ToString()).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
@@ -38,14 +42,18 @@
     <!-- FILTER BAR -->
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body py-3 px-3">
-            <div class="row g-3 align-items-end">
+            @* Search and page size are applied by the server, across all members.
+               The occupation, gender and nationality selects below refine the page
+               currently shown. *@
+            <form method="get" asp-action="GetCommunityMembers" id="serverFilterForm" class="row g-3 align-items-end">
                 <div class="col-12 col-md-4">
-                    <label class="form-label small fw-semibold text-uppercase">Search</label>
+                    <label class="form-label small fw-semibold text-uppercase" for="searchInput">Search all members</label>
                     <div class="input-group input-group-sm">
                         <span class="input-group-text bg-dark text-white border-0">
                             <i class="fa-solid fa-magnifying-glass"></i>
                         </span>
-                        <input id="searchInput" class="form-control form-control-sm" placeholder="Name / ID / Email / Occupation" autocomplete="off" />
+                        <input id="searchInput" name="search" value="@search" class="form-control form-control-sm" placeholder="Name, surname or ID number" autocomplete="off" />
+                        <button class="btn btn-dark btn-sm" type="submit">Search</button>
                     </div>
                 </div>
                 <div class="col-6 col-md-2">
@@ -79,15 +87,17 @@
                     </select>
                 </div>
                 <div class="col-6 col-md-2">
-                    <label class="form-label small fw-semibold text-uppercase">Page Size</label>
-                    <select id="pageSizeSelect" class="form-select form-select-sm">
-                        <option value="25">25</option>
-                        <option value="50">50</option>
-                        <option value="100">100</option>
-                        <option value="0">All</option>
+                    <label class="form-label small fw-semibold text-uppercase" for="pageSizeSelect">Page size</label>
+                    @* Submits to the server. "All" was removed: it is what made this page
+                       load the entire table. *@
+                    <select id="pageSizeSelect" name="pageSize" class="form-select form-select-sm" onchange="document.getElementById('serverFilterForm').submit();">
+                        <option value="25" selected="@(pageSize == 25)">25</option>
+                        <option value="50" selected="@(pageSize == 50)">50</option>
+                        <option value="100" selected="@(pageSize == 100)">100</option>
+                        <option value="200" selected="@(pageSize == 200)">200</option>
                     </select>
                 </div>
-            </div>
+            </form>
             <div id="filterMeta" class="small text-muted mt-2" aria-live="polite"></div>
         </div>
     </div>
@@ -177,9 +187,54 @@
                     </tbody>
                 </table>
             </div>
+            @* Server-side paging. Page links carry the active search and page size so
+               navigating does not silently drop the filter. *@
             <nav class="pagination-bar d-flex justify-content-between align-items-center px-3 py-2 border-top">
-                <div id="pageSummary" class="small text-muted"></div>
-                <ul id="pagination" class="pagination pagination-sm mb-0"></ul>
+                <div id="pageSummary" class="small text-muted">
+                    @if (Model != null && Model.TotalCount > 0)
+                    {
+                        <text>Showing @Model.FirstItemOnPage&ndash;@Model.LastItemOnPage of @Model.TotalCount member@(Model.TotalCount == 1 ? "" : "s")</text>
+                    }
+                    else
+                    {
+                        <text>No members to show</text>
+                    }
+                </div>
+                @if (Model != null && Model.TotalPages > 1)
+                {
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item @(Model.HasPrevious ? "" : "disabled")">
+                            <a class="page-link" asp-action="GetCommunityMembers"
+                               asp-route-page="@(Model.PageNumber - 1)"
+                               asp-route-pageSize="@Model.PageSize"
+                               asp-route-search="@search">Previous</a>
+                        </li>
+
+                        @{
+                            // A short sliding window, so a few thousand members do not
+                            // render a few thousand page links.
+                            var windowStart = Math.Max(1, Model.PageNumber - 2);
+                            var windowEnd = Math.Min(Model.TotalPages, windowStart + 4);
+                            windowStart = Math.Max(1, windowEnd - 4);
+                        }
+                        @for (var p = windowStart; p <= windowEnd; p++)
+                        {
+                            <li class="page-item @(p == Model.PageNumber ? "active" : "")">
+                                <a class="page-link" asp-action="GetCommunityMembers"
+                                   asp-route-page="@p"
+                                   asp-route-pageSize="@Model.PageSize"
+                                   asp-route-search="@search">@p</a>
+                            </li>
+                        }
+
+                        <li class="page-item @(Model.HasNext ? "" : "disabled")">
+                            <a class="page-link" asp-action="GetCommunityMembers"
+                               asp-route-page="@(Model.PageNumber + 1)"
+                               asp-route-pageSize="@Model.PageSize"
+                               asp-route-search="@search">Next</a>
+                        </li>
+                    </ul>
+                }
             </nav>
         </div>
     </div>
@@ -247,7 +302,6 @@
     const occupationFilter=document.getElementById('occupationFilter');
     const genderFilter=document.getElementById('genderFilter');
     const foreignerFilter=document.getElementById('foreignerFilter');
-    const pageSizeSelect=document.getElementById('pageSizeSelect');
     const filterMeta=document.getElementById('filterMeta');
     const toggleViewBtn=document.getElementById('toggleViewBtn');
 
@@ -256,29 +310,25 @@
     const rows=[...document.querySelectorAll('.member-row')];
     const cards=[...document.querySelectorAll('.member-card')];
 
-    const paginationEl=document.getElementById('pagination');
-    const pageSummaryEl=document.getElementById('pageSummary');
-
+    // Paging is rendered by the server; the client only refines the current page.
     let inCardView=false;
-    let currentPage=1;
 
     function matches(el){
-        const q=(searchInput.value||'').toLowerCase().trim();
+        // The search box is submitted to the server and matches across all members,
+        // so it is deliberately not applied again here.
         const occ=(occupationFilter.value||'').toLowerCase();
         const gen=(genderFilter.value||'').toLowerCase();
         const foreign=(foreignerFilter.value||'').toLowerCase();
 
-        const searchData=el.dataset.search;
         const elOcc=el.dataset.occupation;
         const elGen=el.dataset.gender;
         const elForeign=el.dataset.foreigner;
 
-        const searchHit=!q || searchData.includes(q);
         const occHit=!occ || elOcc===occ;
         const genHit=!gen || elGen===gen;
         const foreignHit=!foreign || elForeign===foreign;
 
-        return searchHit && occHit && genHit && foreignHit;
+        return occHit && genHit && foreignHit;
     }
 
     function applyFilters(){
@@ -289,75 +339,22 @@
             el.classList.toggle('d-none', !ok);
             if(ok) visible.push(el);
         });
-        filterMeta.textContent = visible.length===0
-            ? 'No matching members.'
-            : `Filtered: ${visible.length} member${visible.length===1?'':'s'}`;
-        currentPage=1;
-        buildPagination(visible);
+        filterMeta.textContent = visible.length===items.length
+            ? ''
+            : (visible.length===0
+                ? 'No members on this page match those filters.'
+                : `Showing ${visible.length} of ${items.length} on this page`);
     }
 
-    function buildPagination(visibleItems){
-        const pageSize=parseInt(pageSizeSelect.value,10);
-        if(inCardView){
-            // Card view - no pagination (or could implement)
-            paginationEl.innerHTML='';
-            pageSummaryEl.textContent=`${visibleItems.length} member${visibleItems.length===1?'':'s'} (cards)`;
-            return;
-        }
-        if(pageSize===0){
-            visibleItems.forEach(el=>el.classList.remove('paged-hidden'));
-            paginationEl.innerHTML='';
-            pageSummaryEl.textContent=`${visibleItems.length} total (no pagination)`;
-            return;
-        }
-        const totalPages=Math.ceil(visibleItems.length / pageSize) || 1;
-        if(currentPage>totalPages) currentPage=totalPages;
-        visibleItems.forEach((el,i)=>{
-            const show=i>=(currentPage-1)*pageSize && i<currentPage*pageSize;
-            el.classList.toggle('paged-hidden', !show);
-        });
-        paginationEl.innerHTML='';
-        function add(label,page,disabled=false,active=false){
-            const li=document.createElement('li');
-            li.className='page-item'+(disabled?' disabled':'')+(active?' active':'')
-            const btn=document.createElement('button');
-            btn.type='button'; btn.className='page-link'; btn.textContent=label;
-            btn.addEventListener('click',()=>{
-                if(!disabled && currentPage!==page){
-                    currentPage=page; buildPagination(visibleItems);
-                }
-            });
-            li.appendChild(btn); paginationEl.appendChild(li);
-        }
-        add('«',1,currentPage===1);
-        add('‹',currentPage-1,currentPage===1);
-        for(let p=1;p<=totalPages;p++){
-            if(totalPages>7){
-                if(p===1||p===totalPages||Math.abs(p-currentPage)<=2){
-                    add(String(p),p,false,p===currentPage);
-                } else if(p===2 && currentPage>4){
-                    const ell=document.createElement('li');
-                    ell.className='page-item disabled';
-                    ell.innerHTML='<span class="page-link">…</span>';
-                    paginationEl.appendChild(ell);
-                } else if(p===totalPages-1 && currentPage<totalPages-3){
-                    const ell=document.createElement('li');
-                    ell.className='page-item disabled';
-                    ell.innerHTML='<span class="page-link">…</span>';
-                    paginationEl.appendChild(ell);
-                }
-            } else {
-                add(String(p),p,false,p===currentPage);
-            }
-        }
-        add('›',currentPage+1,currentPage===totalPages);
-        add('»',totalPages,currentPage===totalPages);
-        const showing=Math.min(pageSize, visibleItems.length - (currentPage-1)*pageSize);
-        pageSummaryEl.textContent=`Page ${currentPage}/${totalPages} • Showing ${showing} of ${visibleItems.length}`;
-    }
+    // buildPagination removed: the server renders the paging bar now. Leaving it
+    // in place would have produced a second, page-local pager inside each server
+    // page.
 
-    [searchInput,occupationFilter,genderFilter,foreignerFilter,pageSizeSelect].forEach(el=>{
-        el.addEventListener('input',applyFilters);
+    // searchInput and pageSizeSelect are submitted to the server, so they are not wired
+    // to the page-local filter. pageSizeSelect is no longer read in script at all;
+    // referencing it here threw a ReferenceError and killed this whole block.
+    [occupationFilter,genderFilter,foreignerFilter].forEach(el=>{
+        if(!el) return;
         el.addEventListener('change',applyFilters);
     });
 

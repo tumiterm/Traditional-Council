@@ -1,0 +1,477 @@
+# Traditional Council Management System — Code Audit & Remediation Plan
+
+Audit date: 2026-11-28 · Branch `master` @ `74fec91` · .NET 8 / ASP.NET Core MVC
+
+**Status:** builds clean (0 errors, 232 warnings). The architecture is sound in outline
+(Domain / Application / Infrastructure / Web, repository + unit-of-work, DB-driven RBAC,
+per-tenant licensing). The domain coverage is genuinely broad — ~69 entities spanning
+community members, villages, plots, burials, initiation schools, levies/payments,
+disputes/hearings, trading permits, cultural events, projects and opportunities.
+
+The gap is between that outline and the wiring. A fresh deployment cannot log in,
+production credentials are in git history, and tenant isolation does not exist.
+Details below, by severity.
+
+---
+
+## P0 — Secrets exposure (act first; code changes alone cannot fix this)
+
+1. **Live credentials committed to git** in `ForekBase.Web/appsettings.json`, present in at
+   least 8 commits of history (`3bd4d5d`, `07896c0`, `d15b5d2`, `8b0fcb5`, `e9648f5`,
+   `54dc0f1`, `95b001b`, `1fe0651`). Exposed:
+   - SQL Server login for the live hosted DB (`SQL8005.site4now.net`, `db_ac43c8_tribal`)
+   - SMTP account password (`smtp.forek.co.za`)
+   - WinSMS API key
+   - Forek API JWT username + password
+   - PayFast merchant key **and** passphrase
+
+   Every one must be **rotated**, not merely deleted — they are in history and in any
+   clone or fork. Removing the line protects nobody.
+
+2. `.gitignore` has **no rule for `appsettings*.json`** and no secrets rules at all.
+
+3. **IronPDF licence key hardcoded** at `ForekBase.Web/Program.cs:50` — and it is a
+   *trial* key that **expired 26 Aug 2025**. PDF output is currently watermarked or
+   failing. Decide: buy a licence, or migrate to QuestPDF (MIT).
+
+4. `"AllowedHosts": "*"` — no host-header filtering.
+
+---
+
+## P0 — Functional blockers (not deployable as-is)
+
+5. **A fresh deployment cannot log in — the app locks everyone out, including the login
+   page.** Four faults combine:
+   - `ControllerActionDiscoveryHostedService.cs:86` — `IsSecured = !allowAnon` is
+     **commented out**, so discovery can never mark an endpoint anonymous.
+   - `ControllerAction.IsSecured` defaults to `true` in the entity.
+   - There is **no seed data** for `Role`, `UserRole`, `RolePermission` (no `HasData`, no
+     seeder anywhere).
+   - `/Auth/SignIn` is **not** marked `[AllowAnonymousDb]` (only `UnlicensedWelcome` and
+     one `HomeController` action are).
+
+   Result: `PermissionCache.AuthorizeAsync` finds no mapping for any key and returns
+   `false` → `403 "Access denied"` on every request, login included. The system is usable
+   only after undocumented manual SQL seeding.
+
+6. **`PermissionCache` is not a cache.** Registered `AddScoped` (`Program.cs:120`) but it
+   holds `_initialized` / `_actionRoles` / `_publicEndpoints` in *instance* fields. A new
+   instance per request means `EnsureInitializedAsync()` re-reads **all** ControllerActions
+   + **all** RolePermissions + **all** Roles from the database on **every single HTTP
+   request**, plus a 4th query for user roles. Must be `AddSingleton`.
+
+7. **Soft delete silently does nothing.** `Repository.DeleteEntityAsync` runs with
+   `_useSoftDelete = true` by default, and in that branch `entity.IsActive = false` is
+   **commented out** (`Repository.cs:183`) — it just calls `dbSet.Update(entity)`. Every
+   delete action in the application is a no-op that reports success.
+
+8. **PayFast integration is broken and unverifiable.**
+   - `PayfastService.cs:56-58` — the signature is computed and then **thrown away**; it is
+     never added to `orderedData`. The form posts unsigned.
+   - `PayfastService.cs:117` — `Console.WriteLine` logs the signature string, which
+     **includes the passphrase**.
+   - `ReturnUrl` / `CancelUrl` / `NotifyUrl` are all hardcoded to `https://localhost:7006/...`.
+   - `NotifyUrl` points at a *page* (`/Levy/AddCommunityMemberLevy`), not an ITN webhook
+     handler. There is **no server-side verification** of payment outcome, so a user can
+     return to the success URL and self-report a levy as paid.
+
+9. **`ExceptionMiddleware` will throw inside its own catch block.** It sets
+   `ViewName = context.Request.Path.Value.TrimStart('/')` (`:70-74`) — it looks for a Razor
+   view named after the request URL, which almost never resolves. It is also registered in
+   **both** the dev and prod branches (`Program.cs:144` and `:151`), so the developer
+   exception page is never reachable.
+
+10. **No `Database.Migrate()` and no seeding** anywhere. Deployment needs a manual
+    `dotnet ef database update` plus manual permission seeding, none of it documented
+    (there is no README).
+
+11. Migration `20260130150743_First` is **empty** (no-op `Up`/`Down`) and future-dated.
+
+---
+
+## P0/P1 — Security design
+
+12. **Zero `[Authorize]` attributes in the entire codebase.** `app.UseAuthorization()`
+    therefore enforces nothing; all authorization rests on `DbAuthorizationMiddleware`.
+    There is no defence in depth — reorder or bypass that one middleware and everything is
+    open. Worse, `PermissionCache.AuthorizeAsync` **returns `true`** when a request has no
+    `controller`/`action` route values (`PermissionCache.cs:64-69`), so any non-MVC
+    endpoint is unprotected (the SignalR hub at `/hubs/userCount` included).
+    Fix: add a global `AuthorizationPolicy` fallback (`RequireAuthenticatedUser`) with
+    explicit `[AllowAnonymous]`, and keep DB permissions as the second layer.
+
+13. **Multi-tenancy is not enforced at all.** Only `UserAccount` and `ProductKey` carry
+    `TenantId`; **no** other entity does, and there are **zero** `HasQueryFilter` calls.
+    Licensing is per-tenant, but any authenticated user can read and write every other
+    council's community members, plots, levies, burial records and disputes. For a
+    per-tenant licensed product this is the single biggest design gap.
+
+14. **No brute-force protection on login** — no lockout, no failed-attempt counter, no rate
+    limiting, no CAPTCHA. `UserAccount` has no `AccessFailedCount` / `LockoutEnd`.
+
+15. **CSRF gaps.** `[AutoValidateAntiforgeryToken]` is commented out on `AuthController`
+    (`:25`); the `SignIn` POST has no token. 41 `[ValidateAntiForgeryToken]` against 49
+    `[HttpPost]` actions. Should be global via `AutoValidateAntiforgeryTokenAttribute`.
+
+16. **Cookie / session not hardened.** No `SecurePolicy = Always`, no `SameSite`, no
+    explicit `HttpOnly`, no session cookie config. Session idle timeout is **10 hours**;
+    `SignInUserAsync` is always called with `rememberMe: true` (`AuthController.cs:179`),
+    hardcoding persistent 8-hour cookies regardless of user choice.
+
+17. **Unrestricted file upload** (`FileOperations.UploadFileAsync`):
+    - no extension allowlist, no MIME/content-sniff check, no size limit
+    - the extension is taken raw from `file.FileName` (only the *base name* is sanitized)
+    - files are written **inside `wwwroot`**, which `UseStaticFiles()` serves directly
+      → stored XSS via uploaded `.html`/`.svg`, plus arbitrary file hosting
+    - the target directory is never created → `FileStream` throws if missing
+    - `RemoveFileAsync` passes a stored filename straight into `Path.Combine` (`:115`)
+      → **path-traversal delete** if that value is attacker-influenced.
+
+18. **`EncryptionHelper` is cryptographically broken** — hardcoded AES key *and a hardcoded
+    static IV* (`:22-23`), so identical plaintext always yields identical ciphertext, and
+    there is no authentication tag. Use AES-GCM with a per-record nonce and a key from
+    configuration / Key Vault.
+
+19. **Middleware order.** `UseProductKeyValidation()` runs *before* `UseAuthentication()`
+    (`Program.cs:158-160`), so licence decisions cannot see the current user or tenant.
+    Its bypass list also includes `path.Contains(".")` — any dotted path skips licensing
+    entirely.
+
+20. **Two competing authorization sources of truth**: the `eRole` enum on `UserAccount`
+    (drives sign-in redirect and the licence bypass for `SuperAdmin`) *and* the
+    `Role`/`UserRole`/`RolePermission` tables (drive the middleware). They can disagree.
+
+---
+
+## P1 — Data model & performance
+
+21. **The schema is almost entirely `nvarchar(max)`** — ~9,900 occurrences across
+    migrations; only **9 of 69** entities declare any `MaxLength`/`StringLength`.
+    `nvarchar(max)` cannot be indexed and bloats storage and memory.
+
+22. **Almost no indexes.** Corrected on re-check: there are **four** unique indexes,
+    declared with the EF Core `[Index]` data annotation rather than `HasIndex` —
+    `BurialSite(CemeteryId, PlotNumber)`, `DeathReport(CommunityMemberId)`,
+    `ProductKey(Key)` and `Tenant(Name)`. There are still **zero** `HasIndex` calls in
+    `ApplicationDbContext`, and the hottest lookups in the app remain unindexed:
+    `UserRole.UserId`, `ControllerAction(ControllerName, ActionName, HttpMethod)`,
+    `UserAccount.Username`.
+
+23. **No unique constraint on `UserAccount.Username`** — `RegisterAsync` does
+    exists-check-then-insert, a classic race that will create duplicate accounts under
+    concurrency.
+
+24. **No pagination anywhere.** Services call `GetAllAsync` with eager `includes` (e.g.
+    `CommunityMembersService.cs:212` pulls every member with 5 includes). This will not
+    survive real data volumes.
+
+25. **Duplicate user entities**: `Domain/Entities/User.cs` and
+    `Domain/Entities/Authentication/UserAccount.cs`. `UserRole.User` navigates to `User`,
+    while `PermissionCache` filters `UserRole.UserId` by a `UserAccount` id. Needs
+    reconciling to one.
+
+26. **Unit-of-work boundary is broken.** `CreateEntityAsync` does *not* save, but
+    `UpdateEntityAsync` and `DeleteEntityAsync` call `_db.SaveChangesAsync()` themselves —
+    so multi-step operations are not atomic and partial writes are possible.
+
+27. **Repository generics give fake type safety.** `Repository<T>`'s methods declare their
+    own `<TEntity>`, ignoring `T`, so `uow.UserAccount.GetAllAsync<Plot>()` compiles and
+    runs. The repository type parameter is decorative.
+
+28. **`isDirtyRead` is a lie.** It maps to `TagWith("WITH (NOLOCK)")`, which only emits a
+    SQL *comment*. No NOLOCK hint is applied. Either implement it via an isolation level or
+    remove the parameter.
+
+29. **No audit interceptor** — `CreatedBy` / `ModifiedBy` / `ModifiedOn` exist on every
+    entity but default to `"System"` and are set by hand, or not at all. One `SaveChanges`
+    interceptor should stamp them, plus `TenantId`.
+
+---
+
+## P1 — Dependencies
+
+30. **EF Core is on a prerelease: `8.0.0-rc.2.23480.1`** across Infrastructure and Web
+    (also `Identity.EntityFrameworkCore 8.0.0-rc.2`). Ship-blocker — move to 8.0.x stable.
+31. `System.Data.DataSetExtensions` — a **deprecated .NET Framework** package (and
+    `4.6.0-preview3` in Infrastructure); should not be referenced on .NET Core at all.
+32. `Microsoft.AspNetCore.Mvc.Core 2.3.0` (ASP.NET Core 2.x) referenced from a net8
+    library; `Microsoft.AspNetCore.Http.Features 5.0.17` in **Domain**;
+    `Microsoft.Extensions.Hosting.Abstractions 9.0.9` mixed into a net8 project.
+33. No `Directory.Packages.props` / central package management — versions drift per project.
+33b. **AutoMapper 14.0.0 has three known high-severity advisories** (surfaced by NuGet
+     once restore was re-run): CVE-2026-128082 / GHSA-6vhm-j9h7-f9gh,
+     CVE-2026-128081 / GHSA-gpwp-5797-mjff, CVE-2026-32933 / GHSA-rvv3-g6hj-g44x.
+     All three are CWE-674 uncontrolled recursion — availability-only DoS: a
+     sufficiently deep object graph overflows the stack and takes down the whole
+     worker process (not just the request). No data disclosure, no code execution.
+     Fixed in **15.1.4** / **16.3.0**; there is no 14.x patch.
+     **Deliberately not upgraded** — AutoMapper 15+ is both a breaking major version
+     and a licensing change (commercial above a revenue threshold), so it is a
+     business decision. Realistic exposure here looks low: mapping is EF entity ->
+     view model, with no dictionary/ExpandoObject/object-typed mapping of request
+     input, which is where the advisories concentrate. Worth confirming before
+     accepting the risk.
+
+## P1 — Layering (Clean Architecture violations)
+
+34. **All 77 ViewModels live in `ForekBase.Domain`** (`Domain/Entities/ViewModels/`) —
+    presentation concerns inside the domain layer.
+35. **Domain references ASP.NET Core packages** (Identity.EFCore, Http.Features) and
+    Application references `Microsoft.AspNetCore.Http.Abstractions`. The inner layers
+    should be framework-free.
+36. `Domain/Entities/ErrorViewModel.cs` and `Domain/InitiationSchool.cs` (stray, outside
+    `Entities/`) are misplaced.
+
+## P2 — Dead code & housekeeping
+
+37. Orphan **`ForekBase/`** project — the default MVC template, **not in the solution** but
+    tracked in git, carrying its own `appsettings.json`, `Program.cs`, controllers and a
+    full bootstrap/jquery `wwwroot`.
+38. Orphan **`ForekBase.Application.Common.Interfaces.Licensing/`** folder — one file, not
+    in the solution, duplicating
+    `ForekBase.Application/Common/Interfaces/Licensing/IProductKeyService.cs`.
+39. `Program.cs:129-139` — a controller-action scan whose result is computed and never used
+    (dead; duplicates the hosted service).
+40. `packages/` + `packages.config` remnants from the old-style test project.
+41. ~~`.vs/` tracked in git~~ — corrected on re-check: it is untracked. Now also gitignored.
+
+## P2 — Testing, CI, operability
+
+42. **Effectively no tests.** `ForekBase.Test` is a **.NET Framework 4.7.2** MSTest project
+    using `packages.config`, containing one empty `TestMethod1()`. It cannot even reference
+    the net8 projects. Needs replacing with a net8 xUnit project.
+43. **No CI, no README, no `.editorconfig`, no `Directory.Build.props`, no Dockerfile.**
+44. **No health check** — `DbAuthorizationMiddleware` and the licence middleware both
+    exempt `/health`, but nothing maps it.
+45. **No structured logging.** `wwwroot/logs/` exists but nothing writes to it; no Serilog,
+    no provider config. Default console logging only.
+46. **232 build warnings**, mostly CS8600/8602/8618 nullability — `Nullable` is enabled in
+    Web only, and the warnings are being ignored rather than fixed.
+47. `AspNetCoreHostingModel = OutOfProcess` combined with `UseHttpsRedirection()` is a
+    common source of redirect loops behind IIS / reverse proxies.
+48. Fat controllers — `CommunityMemberController` injects **13** services; several
+    `catch (Exception) { throw; }` blocks add nothing; dropdowns are wired through `ViewBag`.
+
+---
+
+# Remediation plan
+
+Ordered so each phase leaves the system more deployable than the last. Phases 0 and 1 are
+prerequisites for anything else being meaningful.
+
+### Phase 0 — Contain the secrets exposure
+- Rotate **all six** credential sets (SQL login, SMTP, WinSMS, Forek JWT, PayFast key +
+  passphrase). Treat them as public.
+- Move configuration to user-secrets locally and environment variables / Key Vault in
+  hosting. Commit a sanitized `appsettings.template.json`.
+- Add `appsettings*.json` (except the template), `.vs/`, `packages/` to `.gitignore`.
+- Decide on history: BFG / `git-filter-repo` purge + force-push, or accept history and rely
+  on rotation. Rotation is mandatory either way.
+- Resolve the IronPDF licence (purchase, or swap to QuestPDF).
+
+### Phase 1 — Make it start, log in, and fail closed
+- Fix the lockout: restore `IsSecured = !allowAnon`, mark `SignIn` / `Register` / error /
+  licence endpoints `[AllowAnonymousDb]`, and add an idempotent **seeder** (SuperAdmin role,
+  an initial admin user, ControllerAction rows, RolePermission grants).
+- `PermissionCache` → `AddSingleton`; make reload explicit and thread-safe; stop querying
+  user roles on every request (cache with a short TTL or memoize per request).
+- Add a **global authorization fallback policy** plus explicit `[AllowAnonymous]`; deny
+  non-MVC endpoints by default rather than allowing them.
+- Add global antiforgery; restore it on `AuthController`.
+- Harden cookies and session (`SecurePolicy.Always`, `SameSite.Lax`, `HttpOnly`, sane
+  timeouts, honour a real "remember me" checkbox).
+- Add login lockout + rate limiting (`AddRateLimiter`, `AccessFailedCount` / `LockoutEnd`).
+- EF Core and Identity → **8.0.x stable**; drop `DataSetExtensions` and the ASP.NET Core
+  2.x / 5.x stragglers; add `Directory.Packages.props`.
+- Move `UseProductKeyValidation()` after `UseAuthentication()`; replace the
+  `Contains(".")` bypass with a real static-file check.
+
+### Phase 2 — Fix the broken behaviour
+- Implement soft delete properly (constrain `IRepository` to an `IEntity` with `IsActive`,
+  set the flag, add a global `IsActive` query filter).
+- Rewrite `ExceptionMiddleware`: a single fixed error view, proper ProblemDetails for API
+  paths, registered **once**, with `UseDeveloperExceptionPage` in Development.
+- PayFast: attach the signature to the payload, remove the `Console.WriteLine`, move URLs to
+  configuration, and add a real **ITN handler** that verifies the signature, the source IP
+  and the amount server-side before marking a levy paid.
+- Repository/UoW: make writes non-saving and commit only through
+  `IUnitOfWork.SaveChangesAsync`.
+- Remove or correctly implement `isDirtyRead`.
+- Lock down uploads: extension + MIME allowlist, size cap, GUID-only filenames, store
+  **outside** `wwwroot` and serve through a controller; validate paths on delete.
+- Replace `EncryptionHelper` with AES-GCM, per-record nonce, key from configuration.
+
+### Phase 3 — Tenant isolation *(needs a product decision first)*
+- Introduce an `ITenantScoped` interface (`TenantId`) across tenant-owned entities.
+- Global query filters on every such entity, driven by `ICurrentUserContext`.
+- A `SaveChanges` interceptor stamping `TenantId` + audit fields.
+- A backfill migration assigning existing rows to a tenant.
+- Reconcile `User` vs `UserAccount` into one entity, and collapse `eRole` and the DB role
+  tables into a single source of truth.
+
+### Phase 4 — Data model & performance
+- Add `MaxLength` across entities (or a convention that eliminates `nvarchar(max)`) plus a
+  migration.
+- Indexes: `UserAccount.Username` (unique), `UserRole.UserId`,
+  `ControllerAction(ControllerName, ActionName, HttpMethod)` (unique), plus FK indexes.
+- Pagination on every list endpoint and `GetAll*` service method.
+- Replace magic-string `includes` with typed include expressions.
+
+### Phase 5 — Structure, tests, CI
+- Move ViewModels from Domain into Web; strip ASP.NET Core packages from Domain and
+  Application.
+- Delete the orphan `ForekBase/` and `...Interfaces.Licensing/` folders, the dead scan in
+  `Program.cs`, and `packages/`.
+- Replace `ForekBase.Test` with a net8 xUnit project; start with the security-critical paths
+  (PermissionCache, UserAccountService, PayFast signature, upload validation).
+- Add CI (build + test + `dotnet format`), a README with real setup/deploy steps,
+  `.editorconfig`, `Directory.Build.props`, a `/health` endpoint, Serilog, and begin burning
+  down the 232 warnings (`TreatWarningsAsErrors` once near zero).
+
+---
+
+# Progress log
+
+## 2026-11-28 — Phase 0 (secrets) and Phase 1 (make it start, log in, fail closed)
+
+Verified by running the application against a throwaway LocalDB database, first against an
+empty schema and then repeatedly against the seeded one. Both throwaway databases were
+dropped afterwards. **Nothing was run against the hosted production database.**
+
+### Fixed
+
+| # | Issue | What changed |
+| --- | --- | --- |
+| 1, 2 | Live credentials committed | All 8 values moved into the `dotnet user-secrets` store (`UserSecretsId` added to `ForekBase.Web`). `appsettings.json` keeps only non-secret structure. `.gitignore` gained secrets rules. **Rotation is still outstanding and is the user's to do.** |
+| 3 | IronPDF trial key hardcoded, expired | Reads `IronPdf:LicenseKey` from configuration; unset means unlicensed rather than a crash. |
+| 5 | Fresh deploy could not log in | `IsSecured = !allowAnon` restored; discovery rewritten onto `IActionDescriptorCollectionProvider`; `[AllowAnonymousDb]` applied to sign-in, register, sign-out and the error pages; idempotent seeder added. |
+| 5b | **New:** `SignInAsync` blocked *every* user, SuperAdmin included, when the tenant licence was invalid — so the AuthController SuperAdmin bypass was unreachable and nobody could sign in to activate a licence | Licence policy removed from the service; AuthController remains the single place that decides, and still exempts SuperAdmin. |
+| 5c | **New:** successful SuperAdmin sign-in redirected to `Employee/EmployeeInfo`, and an unassigned role to `Global/AccessDenied` — neither controller exists, so login ended on a 404 | Redirect map rewritten over real targets; `returnUrl` now honoured for every role instead of only non-Admin/Basic. |
+| 6 | `PermissionCache` reloaded the whole graph per request | Registered singleton; immutable snapshot swapped atomically; captive `ICurrentUserContext` dependency removed (principal now read from the passed `HttpContext`); user-role lookup cached 60s. Measured: **1 load per process across many requests**, previously 1 per request. |
+| 12 | No `[Authorize]` anywhere; non-MVC endpoints allowed unconditionally | Global `FallbackPolicy` requires an authenticated user; `AllowAnonymousDbAttribute` now implements `IAllowAnonymous` so one attribute covers both layers; matched non-MVC endpoints now require authentication instead of being allowed. |
+| 14 | No brute-force protection | Fixed-window rate limit (10 attempts / 5 min / IP) on sign-in and register. Verified: 429 after the 10th attempt. |
+| 15 | CSRF gaps | `AutoValidateAntiforgeryTokenAttribute` applied globally; `_Layout` attaches the token to jQuery `$.ajax` and `window.fetch` so AJAX callers are covered. Verified: tokenless POST → 400. |
+| 16 | Cookies and session not hardened | `HttpOnly`, `SameSite=Lax`, `SecurePolicy` (environment-aware), session idle 10h → 60min, real remember-me checkbox instead of a hardcoded `true`. |
+| 19 | Licence middleware ran before authentication; `Contains(".")` bypass | Moved after `UseAuthentication`/`UseAuthorization`; bypass replaced with a routing-aware static-asset check. |
+| 9 | `ExceptionMiddleware` registered in both branches | Development now uses `UseDeveloperExceptionPage`. (The middleware's own `ViewName`-from-path defect is still open — Phase 2.) |
+| 10 | No migrate, no seed | `MigrateAsync` on startup behind `Database:MigrateOnStartup`; seeder behind `Seed:Enabled`. |
+| 30–32 | Prerelease / wrong packages | EF Core and Identity `8.0.0-rc.2` → **8.0.34 stable**. Dropped `System.Data.DataSetExtensions`, `Microsoft.CSharp`, `Microsoft.AspNetCore.Mvc.Core 2.3.0`, `Http.Features 5.0.17`, `Http.Abstractions 2.3.0`, `Hosting.Abstractions 9.0.9`; replaced with `FrameworkReference Microsoft.AspNetCore.App`. |
+| 44 | `/health` exempted but never mapped | Mapped (liveness only). |
+| — | **New:** `UnitOfWork.SaveChangesAsync` reported "Save failed" whenever `SaveChanges` returned 0 | 0 is the normal result when nothing is pending; it is no longer treated as an error. Found by running the seeder twice. |
+| — | **New:** no validation summary on the sign-in or register views, so every `ModelState` error was silently discarded and the form just reloaded blank | `asp-validation-summary` added to both; `returnUrl` now round-trips through a hidden field. |
+| — | **New:** `dotnet ef` executed `Program.cs`, so tooling would have applied the startup migration to whatever connection resolved — i.e. `migrations add` could migrate production | `ApplicationDbContextFactory` (`IDesignTimeDbContextFactory`) added; the tools no longer execute `Program.cs`. |
+| 39 | Dead controller-action scan in `Program.cs` | Removed. |
+
+### Corrected in this audit
+
+- **#22** — there *are* four unique indexes, via the `[Index]` attribute rather than `HasIndex`.
+- **#41** — `.vs/` was never tracked.
+
+### Newly found, still open
+
+- **#33b** — AutoMapper 14.0.0 carries three high-severity DoS advisories. Not upgraded: 15+ is a breaking major version *and* a licensing change. Needs a decision.
+- **Shadow-state foreign keys.** EF warns at startup that `UserRole.UserId1` and
+  `Opportunity.ProjectId1` were created in shadow state because of conflicting property
+  names. For `UserRole` this is the `User` vs `UserAccount` duplication (#25) showing up at
+  runtime: the `UserRole.User` navigation points at `User` while `PermissionCache` filters
+  on the unmapped `UserId` scalar. Two columns, one concept — must be resolved with #25.
+- **`HomeController.Index()` throws `NotImplementedException`.**
+- **`ErrorController.Error()`** dereferences `IExceptionHandlerPathFeature` without a null
+  check, and nothing calls `UseExceptionHandler`, so that feature is never populated.
+- **Auth views reference actions that do not exist** on `AuthController`:
+  `ToggleActive`, `ResetPassword`, `ForcePasswordExpiry`, `ResendVerification`,
+  `DeleteUser`. The views are ahead of the controller.
+- **Decimal precision** not configured on `Beneficiary.PercentageShare` and other decimal
+  properties; EF warns values will be silently truncated.
+
+### Deliberately deferred
+
+- **Account-level lockout** (`AccessFailedCount` / `LockoutEnd`). IP rate limiting ships
+  now; per-account lockout needs `SignInAsync` to return a richer result than
+  "view model or null" so the caller can tell "wrong password" from "locked out". That is
+  a change to the auth contract and belongs with the Auth/UserAccount feature slice.
+- `AspNetCoreHostingModel = OutOfProcess` left as-is; it is a deployment choice.
+  `UseForwardedHeaders` was added so the forwarded scheme survives IIS TLS termination.
+
+---
+
+## 2026-11-28 — Feature slice 1: CommunityMember
+
+Full vertical pass: entity → repository → service → controller → views, plus one migration.
+Verified by running the application against a throwaway LocalDB database seeded with
+reference data and members, exercising every path over HTTP, then dropping the database.
+**Nothing was run against the hosted production database.**
+
+### Broken behaviour fixed
+
+| Issue | Detail |
+| --- | --- |
+| **Members could not be opened from the list at all** | `GetCommunityMember` was `[HttpPost]` only, but `GetCommunityMembers.cshtml` links to it with `<a asp-route-id="...">` — a GET. Every "Open" button could only ever return 405. Now accepts GET and POST. *Verified: GET details → 200.* |
+| **Details page showed a blank email and blank address** | `GetCommunityMemberByIdAsync` hand-projected the view model and filled the flat fields but left `Address` and `ContactDetails` null — and the view reads `member.Address?.StreetLine` / `member.ContactDetails?.Email`. Meanwhile `GetCommunityMemberByIdNumberAsync` used AutoMapper and did the opposite: navigations filled, flat fields empty, so the residence and employment letters printed blank addresses. One `CommunityMemberProfile` now fills both halves. *Verified: email, street and city render on both the GET and the search path.* |
+| **Registration accepted anything** | The controller's `ModelState.IsValid` check was commented out and the service validated nothing. Restored, plus server-side validation using the already-present but unused `ValidationHelper.IsValidRsaIdentityNumber` / `IsValidEmailAddress`. *Verified: Luhn-invalid ID rejected with a message; valid ID → 302 to the list; duplicate rejected.* |
+| **Unknown id or ID number returned a 500** | `GetCommunityMemberByIdAsync` never null-checked the query result before reading `member.Address.city`; `GetCommunityMemberByIdNumberAsync` tripped a guard clause. A search that finds nothing is an ordinary outcome — both now return null and the controller redirects with a message. *Verified: 302, not 500.* |
+| **Exceptions were destroyed** | `GetCommunityMemberByIdNumberAsync` did `catch (ex) { _logger.LogError(ex.Message, ex); throw new Exception(ex.StackTrace); }` — wrong logger overload (message as template, exception as argument) and a rethrow whose *message was the stack trace*, discarding the original type, message and stack. |
+| **Employment letter crashed for members with no opportunities** | `assignedOpps.OrderByDescending(...)` ran *before* the null/empty check, so the friendly `BadRequest` was unreachable. Reordered, and the no-opportunity case now redirects with a message. |
+| **Residence letter printed the municipal logo as the mayor name** | `Mayor = ward.Municipality.Logo`. `Municipality.Mayor` exists and is now used. `ward` and `ward.Municipality` were also dereferenced unguarded. |
+| **`DeleteCommunityMemberAsync` threw `NotImplementedException`** | Implemented as a soft delete (`IsActive = false`); members are referenced by burials, levies, plots and opportunities, so a hard delete would fail on the foreign keys or orphan history. |
+| **Registration created junk data** | Every new member got a fabricated `Beneficiary` naming the member as their own beneficiary, and `QualificationFile` was set to the literal string `"File"`. Both removed. The same phone number was also written to both the primary and secondary cellphone fields. *Verified: no placeholder rows.* |
+| **Dropdowns showed a number instead of a title** | `GetCommunityMembersForSelectAsync` interpolated `cm.Title` inside the projection, so the enum went into SQL as its underlying integer — "3 John Doe" rather than "Mr John Doe". Display text is now composed in memory. |
+| **Edits to address, contact details and qualification were silently discarded** | `UpdateCommunityMemberAsync` loaded the entity with no includes and used `_mapper.Map(vm, entity)`. The flat view model fields have no counterpart on `CommunityMember`, so they went nowhere; the view model's `Ward`, `Village` and `Qualification` *entities* were mapped onto the tracked member, putting those unrelated rows into Modified state; and it saved twice. Rewritten as an explicit field-by-field update over the loaded aggregate, touching only foreign keys for related aggregates. |
+| **Registration form broke on incomplete reference data** | A ward with no municipality or a village with no headsman threw a `NullReferenceException`. Also, a rejected submission redisplayed the form with empty dropdowns — only the GET populated them. Extracted `PopulateRegistrationDropdownsAsync` and made it null-tolerant. |
+| **Village dropdown showed the surname twice** | `$"... Headsmen: {v.Headsmen.LastName} {v.Headsmen.LastName}"`. *Verified: now "Headsmen: Tumelo Dlamini".* |
+| **`EmploymentConfirmation()` served fabricated personal data** | Hardcoded name, a plausible South African ID number and an invented chief. It is the Razor template for the PDF action, so it is now served empty. |
+| **Audit fields were always "System"** | Every write hardcoded `CreatedBy`/`ModifiedBy`, so records never showed who captured them. Now taken from `ICurrentUserContext`. *Verified: member, address and qualification all stamped with the signed-in user.* |
+
+### Performance and data
+
+- **The members list loaded every living member on every request**, with five eager includes,
+  then paginated in the browser. Added `ICommunityMembersRepository.GetPagedAsync` (the
+  generic repository offers no `Skip`/`Take`), a `PagedResult<T>`, and server-side search
+  over name, surname and ID number. The view occupation/gender/nationality selects now
+  refine the current page; the search box and page size go to the server. The "All" page
+  size option — which was what loaded the whole table — was removed.
+  *Verified: `pageSize=2` returns 2 then 1 of 3 with distinct content; `search=Ndlovu` returns 1 of 1.*
+- `GetAllContactInfoAsync` did not exclude deceased or deactivated members, so bulk email
+  and SMS would have been addressed to deceased members. Now filtered.
+- Migration `CommunityMemberFieldLengthsAndIdIndex`: `FullName`, `LastName`, `IDNumber`,
+  `Occupation` and `Name` move off `nvarchar(max)`, and `IDNumber` gets an index — it is the
+  natural key `GetCommunityMemberByIdNumberAsync` searches on and was a full table scan.
+  The index is deliberately **non-unique**: an ID number is unique per tenant, not globally.
+  The migration carries a pre-flight query in its remarks, because `ALTER COLUMN` fails
+  rather than truncating if existing values are too long.
+- Removed `ICommunityMembersRepository.Update`, which duplicated the generic
+  `UpdateEntityAsync` and committed outside the unit of work. Nothing referenced it.
+
+### Newly found, still open
+
+- **`Spouse` and `Children` are two ends of one relationship.** The model maps
+  `HasOne(Spouse).WithMany(Children).HasForeignKey(SpouseId)`, so `member.Children` contains
+  every member who names that member as their *spouse*. There is no parent/child foreign key
+  on `Members`. `NumberOfChildren` is therefore deliberately left unmapped rather than
+  reporting a spouse count as a child count. Family structure belongs on the existing
+  `Family` entity, which already has a `CommunityMembers` collection and a `FamilyId` column
+  on `Members` — this needs a modelling decision.
+- **Existing ID numbers may fail the Luhn check.** Validation now applies to records created
+  or updated through the service, but says nothing about rows already in the database. Worth
+  a one-off report over `MasterData.Members`.
+- **Decimal properties have no configured precision** on `Beneficiary.PercentageShare`,
+  `Cemetery.BurialFee`, `Cemetery.SizeSqMeters`, `Levy.Amount`, `Payment.Amount`,
+  `PlotTransaction.Amount`, `Project.Budget` and `InitiationSchool.RegistrationFee`. EF warns
+  on every startup that values will be silently truncated. Cross-slice; belongs with #21.
+- **Two `IEntity` interfaces** exist — `ForekBase.Application.Common.Interfaces.IEntity` and
+  `ForekBase.Domain.Entities.Common.IEntity` — which forced an explicit qualification here.
+- **`CommunityMember` has no `TenantId`**, so every council still sees every other council
+  members. Phase 3.
+- **`ValidationResponse` never sets `IsSuccess`**, so that property is always false. Callers
+  use `IsError`, so nothing is broken today, but the property is a trap.
+- There is still **no edit or delete UI** for community members, although the service now
+  supports both.
+
+### Not changed, deliberately
+
+- `GetAllCommunityMembersAsync` keeps its signature and remains unpaged: eight other
+  controllers call it to populate dropdowns. Its null-dereference bugs are fixed and it is
+  now documented as the wrong choice for list screens. Moving those callers to
+  `GetCommunityMembersForSelectAsync` belongs with their own slices.
+- `GetBeneficiaries` (a navigation property named like a method) left alone; renaming it
+  touches the model snapshot and several migrations for no functional gain.

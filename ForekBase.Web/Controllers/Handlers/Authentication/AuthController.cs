@@ -12,7 +12,8 @@ using ForekBase.Application.Service.Permissions;
 using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities.ViewModels.Authentication;
-using ForekBase.Web.Security;
+using ForekBase.Application.Common.Security;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
@@ -22,7 +23,8 @@ using System.Security.Claims;
 
 namespace ForekBase.Web.Controllers.Handlers.Authentication
 {
-    //[AutoValidateAntiforgeryToken]
+    // Antiforgery is applied globally via AutoValidateAntiforgeryTokenAttribute in
+    // Program.cs. It was previously commented out here, leaving sign-in open to CSRF.
     public class AuthController : Controller
     {
         #region Fields
@@ -32,6 +34,9 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
         private readonly IProductKeyService _productKeyService;
         private readonly IUserRoleService _userRoleService;
         private static readonly Guid DefaultUnlicensedTenantId = Guid.Parse("c3e7078b-118e-4775-9346-01b5f61997a2");
+
+        /// <summary>Rate-limit policy guarding the credential endpoints. Defined in Program.cs.</summary>
+        private const string LoginRateLimitPolicy = "login";
         #endregion
 
         /// <summary>
@@ -72,6 +77,7 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
         /// version of the registration page is always served.</remarks>
         /// <returns>An <see cref="IActionResult"/> that renders the registration view.</returns>
         [HttpGet]
+        [AllowAnonymousDb]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public IActionResult Register() => View();
 
@@ -87,6 +93,8 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
         /// the user account details if the model state is invalid or if registration fails. Redirects to the sign-in
         /// action upon successful registration. Returns a 500 status code if an unhandled exception occurs.</returns>
         [HttpPost]
+        [AllowAnonymousDb]
+        [EnableRateLimiting(LoginRateLimitPolicy)]
         public async Task<IActionResult> Register([Bind("Name,LastName,Username,Password")] UserAccountViewModel userAccountViewModel, CancellationToken cancellationToken)
         {
             if (!ModelState.IsValid)
@@ -123,6 +131,7 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
         /// <param name="returnUrl">The URL to redirect to after a successful sign-in. Can be <see langword="null"/>.</param>
         /// <returns>An <see cref="IActionResult"/> that renders the sign-in view.</returns>
         [HttpGet]
+        [AllowAnonymousDb]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public IActionResult SignIn(string? returnUrl = null)
         {
@@ -144,7 +153,9 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
         /// <returns>An <see cref="IActionResult"/> that represents the result of the sign-in operation. This could be a view
         /// with error messages if sign-in fails, or a redirection if successful.</returns>
         [HttpPost]
-        public async Task<IActionResult> SignIn(string username, string password, string? returnUrl = null, CancellationToken cancellationToken = default)
+        [AllowAnonymousDb]
+        [EnableRateLimiting(LoginRateLimitPolicy)]
+        public async Task<IActionResult> SignIn(string username, string password, bool rememberMe = false, string? returnUrl = null, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
             {
@@ -176,7 +187,7 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
                 // if (!hasValidLicense && user.Role == eRole.SuperAdmin)
                 //     return RedirectToAction("Activate", "License");
 
-                await SignInUserAsync(user, rememberMe: true, cancellationToken);
+                await SignInUserAsync(user, rememberMe, cancellationToken);
                 SetUserSession(user);
 
                 _logger.LogInformation("User signed in successfully: {Username}", username);
@@ -200,6 +211,7 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
         /// <param name="cancellationToken">A cancellation token that can be used to cancel the sign-out operation.</param>
         /// <returns>A redirect to the sign-in page after the user is signed out.</returns>
         [HttpPost]
+        [AllowAnonymousDb]
         public async Task<IActionResult> SignOut(CancellationToken cancellationToken)
         {
             try
@@ -484,29 +496,45 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
                 throw new ArgumentNullException(nameof(userInfo));
             }
 
-            if (userInfo.Role == eRole.Basic && (userInfo.TenantId == Guid.Empty || userInfo.TenantId == DefaultUnlicensedTenantId))
+            // An unlicensed Basic account gets the holding page regardless of returnUrl.
+            if (userInfo.Role == eRole.Basic &&
+                (userInfo.TenantId == Guid.Empty || userInfo.TenantId == DefaultUnlicensedTenantId))
+            {
                 return RedirectToAction(nameof(UnlicensedWelcome));
+            }
 
-            if (userInfo.Role == eRole.Admin || userInfo.Role == eRole.Basic)
-                return RedirectToAction("Welcome","Home");
-
+            // Honour returnUrl for every role. It was previously only reached by roles other
+            // than Admin and Basic, so those two always landed on Welcome and lost the page
+            // they were originally trying to open.
             if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
             {
                 _logger.LogDebug("Redirecting {UserId} to returnUrl {ReturnUrl}", userInfo.Id, returnUrl);
                 return Redirect(returnUrl);
             }
 
-            var roleRedirectMap = new Dictionary<eRole, Func<IActionResult>>
+            // Previously this mapped SuperAdmin to Employee/EmployeeInfo and None to
+            // Global/AccessDenied. Neither controller exists, so a successful SuperAdmin
+            // sign-in ended on a 404 and an unassigned role did too.
+            switch (userInfo.Role)
             {
-                { eRole.None, () => RedirectToAction("AccessDenied", "Global") },
-                { eRole.SuperAdmin, () => RedirectToAction("EmployeeInfo", "Employee") }
-            };
+                case eRole.None:
+                    _logger.LogWarning("User {UserId} signed in with no role assigned.", userInfo.Id);
+                    ModelState.AddModelError(string.Empty, "Your account has no role assigned. Contact an administrator.");
+                    return View(nameof(SignIn));
 
-            if (roleRedirectMap.TryGetValue(userInfo.Role, out var redirectAction))
-                return redirectAction();
+                case eRole.SuperAdmin:
+                case eRole.Admin:
+                case eRole.Basic:
+                case eRole.Chief:
+                case eRole.Headsmen:
+                case eRole.InitiationLeader:
+                case eRole.ProjectManager:
+                    return RedirectToAction("Welcome", "Home");
 
-            _logger.LogWarning("Unknown role for user {UserId}: {Role}", userInfo.Id, userInfo.Role);
-            return RedirectToAction("AccessDenied", "Global");
+                default:
+                    _logger.LogWarning("Unknown role for user {UserId}: {Role}", userInfo.Id, userInfo.Role);
+                    return RedirectToAction("Welcome", "Home");
+            }
         }
 
         #endregion
