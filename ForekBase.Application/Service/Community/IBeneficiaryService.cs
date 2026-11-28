@@ -10,6 +10,7 @@ using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.ViewModels;
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 #endregion
 
@@ -46,6 +47,26 @@ namespace ForekBase.Application.Service.Community
         /// </summary>
         /// <param name="mainMemberId">The ID of the main community member.</param>
         Task<ICollection<BeneficiaryViewModel>> GetBeneficiariesByMainMemberIdAsync(Guid mainMemberId);
+
+        /// <summary>
+        /// Removes a beneficiary from a member's nominations.
+        /// </summary>
+        /// <param name="id">The beneficiary to remove.</param>
+        /// <returns>A <see cref="ValidationResponse"/> describing the outcome.</returns>
+        /// <remarks>
+        /// There was previously no way to remove a beneficiary, so a mistake was permanent.
+        /// Deactivates rather than deletes, keeping the nomination history.
+        /// </remarks>
+        Task<ValidationResponse> RemoveBeneficiaryAsync(Guid id);
+
+        /// <summary>
+        /// Returns the total share a member has allocated, and what remains.
+        /// </summary>
+        /// <param name="mainMemberId">The nominating member.</param>
+        /// <param name="cancellationToken">A token to observe while querying.</param>
+        Task<(decimal Allocated, decimal Remaining)> GetShareSummaryAsync(
+            Guid mainMemberId,
+            CancellationToken cancellationToken = default);
 
     }
 }

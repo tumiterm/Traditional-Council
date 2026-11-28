@@ -99,17 +99,23 @@ namespace ForekBase.Domain.Entities
         /// Nullable to indicate 'not applicable' in contexts where percentage sharing is not used.
         /// </remarks>
         [Range(0, 100)]
+        // EF leaves an unconfigured decimal at decimal(18,2) and warns that values may be
+        // silently truncated. A share is 0-100 with two decimals.
+        [Column(TypeName = "decimal(5,2)")]
         public decimal? PercentageShare { get; set; }
 
         /// <summary>
         /// Gets or sets the address of the beneficiary
         /// </summary>
-        public Address Address { get; set; }
+        // AddressId and ContactId are both nullable, so these navigations are too. They
+        // were declared non-nullable, which misrepresented a beneficiary captured without
+        // an address or contact details.
+        public Address? Address { get; set; }
 
         /// <summary>
         /// Gets or sets the contact details of the beneficiary
         /// </summary>
-        public Contact Contact { get; set; }
+        public Contact? Contact { get; set; }
 
         /// <summary>
         /// Gets or sets the unique identifier of the associated contact.

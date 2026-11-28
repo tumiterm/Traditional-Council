@@ -106,9 +106,13 @@ namespace ForekBase.Web.Mappings
                 .ForMember(d => d.TribalAuthorityId, o => o.Ignore())
                 .ForMember(d => d.TraditionalCouncil, o => o.Ignore());
 
-            CreateMap<BeneficiaryViewModel, Beneficiary>().ReverseMap();
-
-            CreateMap<ICollection<BeneficiaryViewModel>, Beneficiary>().ReverseMap();
+            // Beneficiary <-> BeneficiaryViewModel now lives in BeneficiaryProfile, which
+            // flattens Address and Contact. The blanket ReverseMap here could not: the view
+            // model holds them as flat strings while the entity holds child entities, so
+            // writing meant string -> Address and reading fell back to ToString().
+            //
+            // The second registration mapped ICollection<BeneficiaryViewModel> to a single
+            // Beneficiary, which is not a meaningful mapping.
 
         }
     }

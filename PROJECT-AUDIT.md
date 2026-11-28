@@ -759,3 +759,70 @@ so a headman can be identified at all.
   above would give it both for free.
 - `Chief.Name` for pre-existing rows is rebuilt as "given surname" without the title, while
   newly saved records include it. They converge as records are edited.
+
+---
+
+## 2026-11-28 — Feature slice 4: Beneficiary
+
+Verified against a throwaway LocalDB, then dropped. **Nothing was run against the hosted
+production database.**
+
+### Broken behaviour fixed
+
+| Issue | Detail |
+| --- | --- |
+| **Adding a beneficiary always failed, even when it succeeded** | Every path in the controller ended in `View(beneficiaryViewModel)` — including the success path — and there is no `Views/Beneficiary` folder. Beneficiaries are captured from the community member's details page, so the controller now redirects back there or answers with JSON. *Verified: 302 back to the member.* |
+| **A member's beneficiaries could be allocated any total at all** | Nothing summed the shares, so five beneficiaries at 100% each was accepted. Shares are now checked against what the member has left, and an update excludes the beneficiary's own current share so raising 20% to 30% is checked against the other 70%. *Verified: at 91% allocated, +10% refused, +9% accepted to exactly 100.00%, a further +1% refused.* |
+| **A person could only ever be one member's beneficiary** | The duplicate check was global on ID number, so once someone had been nominated by anyone they could never be nominated by anyone else — a child could not be a beneficiary of both parents. Now scoped to the member. *Verified: the same child nominated by 2 members; a duplicate by the same member still refused.* |
+| **ID numbers were barely validated** | A `^\d{13}$` regex with no check digit, so an invented number passed, and because it demanded exactly 13 digits a beneficiary with a passport could not be captured at all. Now uses the shared `PersonValidation`. *Verified: a Luhn-invalid ID is refused.* |
+| **A beneficiary could be saved with no share** | `PercentageShare` is `decimal?`, and a null satisfies neither `<= 0` nor `> 100` in C#, so the range check let a null straight through. Now required. |
+| **There was no way to remove a beneficiary** | Neither the service nor the controller offered one, so a mistyped nomination was permanent and kept consuming the member's allocation. Added `RemoveBeneficiaryAsync` — a deactivation, so the nomination history survives. *Verified: removal took the allocation from 100% to 99%.* |
+| **The view model and entity could not be mapped in either direction** | `CreateMap<BeneficiaryViewModel, Beneficiary>().ReverseMap()` had to turn the view model's flat `Address` string into an `Address` entity when writing, and fell back to `ToString()` when reading — so a beneficiary's address came back as the type name. Replaced with `BeneficiaryProfile`, which flattens `Address` and `Contact` properly; writes are field by field in the service. |
+| **A meaningless mapping was registered** | `CreateMap<ICollection<BeneficiaryViewModel>, Beneficiary>()` — a collection mapped onto a single entity. Removed. |
+| **`OtherNames` was hardcoded to `"N/A"`** | Whatever the form supplied was discarded. *Verified: `other=Middle` persisted.* |
+| **The relationship never appeared in the panel** | The JS template read `b.relationship`, but the JSON payload only ever carried first name, surname and share. The payload now carries the id, relationship, primary flag, contact number and the share summary. *Verified: `"relationship":"Spouse"`.* |
+| **Several beneficiaries of one member could all be primary** | Nothing enforced one. Setting a beneficiary primary now clears the flag on the member's others. |
+| **Empty child rows on every save** | The `Address` and `Contact` records were created unconditionally, so a beneficiary captured without contact details still produced an empty address row and an empty contact row. They are now created only when there is something to put in them. |
+| **Exceptions as normal control flow** | `GetBeneficiariesByMainMemberIdAsync` threw `ArgumentException` for an empty id, `KeyNotFoundException` when the member did not exist and `InvalidOperationException` on a mapping failure, and the controller carried four catch blocks to translate them. A read now returns an empty collection. |
+| **An existence check loaded the whole member** | Both the add and the list path called `GetCommunityMemberByIdAsync`, which loads the member with five eager includes, to answer a yes-or-no question. Replaced with a projection of the one field actually needed. |
+| **Misdirected guard and double save on update** | `Guard.AgainstNull(beneficiaryViewModel, nameof(existingBeneficiary))` checked the view model while naming the entity, so a missing beneficiary was never caught and `_mapper.Map(vm, null)` followed. `UpdateEntityAsync` also commits internally, and the service saved again. |
+| **Not-found returned 500** | `GetBeneficiaryByIdAsync` tripped a guard clause and rethrew. |
+| **Audit fields were always "System"** | Now the signed-in user. |
+| **`PercentageShare` had no configured precision** | EF left it at `decimal(18,2)` and warned about silent truncation. Now `decimal(5,2)`, which is what a 0–100 percentage with two decimals needs. |
+| Logger typed to the entity | `ILogger<Beneficiary>` rather than `ILogger<BeneficiaryService>`, so entries were filed under the wrong category. |
+
+Also extended `PersonValidation` with a field-level `ValidateNames` overload. `Beneficiary`
+is a person record but has no title, so it cannot implement `IPerson` without inventing one;
+this lets it share the name and ID rules anyway. That makes Beneficiary the **fifth** person
+shape in the model — it spells the given name `FirstName` (clearer than the `FullName` the
+others use) and the ID `IdNumber`, which reinforces the case for the consolidation noted in
+slice 3.
+
+### Verified
+
+| Test | Result |
+| --- | --- |
+| Add a beneficiary | 302 back to the member's page, record saved — previously a view-not-found error even on success |
+| 91% allocated, add 10% | Refused (would total 101%) |
+| Add 9% | Accepted, total exactly 100.00% |
+| Add a further 1% | Refused, nothing left to allocate |
+| Luhn-invalid ID | Refused |
+| Member's own ID as beneficiary | Refused |
+| Same child nominated by two members | Allowed — previously impossible |
+| Same child nominated twice by one member | Refused |
+| Remove a beneficiary | Allocation fell from 100% to 99%, 1% free |
+| `BeneficiaryList` payload | Carries `allocated`, `remaining` and `items` with id, relationship, primary flag |
+
+### Still open
+
+- **No edit UI.** `UpdateBeneficiaryAsync` is correct and reachable, but nothing calls it —
+  a beneficiary can be added and removed, not amended.
+- **Shares are not required to total 100%**, only not to exceed it. Whether an incomplete
+  allocation should be blocked, or just flagged, is a policy question.
+- **No concurrency control on the share total.** Two simultaneous submissions can both pass
+  the check and together exceed 100%, the same gap noted for payments.
+- **`Beneficiary` uses a third contact shape**, `Contact`, where `CommunityMember` uses
+  `ContactDetails` and `Councillor` holds the fields inline.
+- **`IdNumber` is a third spelling** of the same concept, after `IDNumber` and Councillor's
+  `IdNumber`.
+- The entity has no `Title`, so a beneficiary cannot be addressed formally on a letter.

@@ -247,7 +247,7 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<decimal?>("PercentageShare")
-                        .HasColumnType("decimal(18,2)");
+                        .HasColumnType("decimal(5,2)");
 
                     b.Property<int>("Relationship")
                         .HasColumnType("int");

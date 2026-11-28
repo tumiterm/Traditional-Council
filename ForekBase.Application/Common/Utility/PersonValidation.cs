@@ -52,6 +52,49 @@ namespace ForekBase.Application.Common.Utility
                 return new ValidationResponse("No person details were supplied.");
             }
 
+            var titleCheck = Enum.IsDefined(typeof(eTitle), person.Title)
+                ? new ValidationResponse()
+                : new ValidationResponse("A valid title must be selected.");
+
+            if (titleCheck.IsError)
+            {
+                return titleCheck;
+            }
+
+            return ValidateNames(person.FullName, person.LastName, person.IDNumber, isForeignNational, requireIdNumber);
+        }
+
+        /// <summary>
+        /// Validates person name and identity fields directly, for records that hold them
+        /// without implementing <see cref="IPerson"/>.
+        /// </summary>
+        /// <param name="givenName">The person's given name.</param>
+        /// <param name="surname">The person's surname.</param>
+        /// <param name="idNumber">The ID or passport number, if captured.</param>
+        /// <param name="isForeignNational">When true, the South African structural check is skipped.</param>
+        /// <param name="requireIdNumber">Whether an ID number must be present.</param>
+        /// <returns>A failed response describing the first problem found, or a successful one.</returns>
+        /// <remarks>
+        /// <c>Beneficiary</c> is a person record but has no title, so it cannot implement
+        /// <see cref="IPerson"/> without inventing one. It uses this overload instead, which
+        /// means a beneficiary is finally held to the same ID rules as everyone else: it
+        /// previously checked only that the value matched 13 digits, with no check digit, and
+        /// had no way to capture a passport at all.
+        /// </remarks>
+        public static ValidationResponse ValidateNames(
+            string givenName,
+            string surname,
+            string idNumber,
+            bool isForeignNational = false,
+            bool requireIdNumber = true)
+        {
+            var person = new FieldPerson
+            {
+                FullName = givenName,
+                LastName = surname,
+                IDNumber = idNumber,
+            };
+
             if (string.IsNullOrWhiteSpace(person.FullName))
             {
                 return new ValidationResponse("First name is required.");
@@ -72,28 +115,25 @@ namespace ForekBase.Application.Common.Utility
                 return new ValidationResponse($"Surname cannot be longer than {MaxNameLength} characters.");
             }
 
-            if (!Enum.IsDefined(typeof(eTitle), person.Title))
-            {
-                return new ValidationResponse("A valid title must be selected.");
-            }
+            // Title is validated by the IPerson overload before it delegates here;
+            // FieldPerson supplies a valid default for callers that have no title.
+            var normalizedId = person.IDNumber?.Trim();
 
-            var idNumber = person.IDNumber?.Trim();
-
-            if (string.IsNullOrWhiteSpace(idNumber))
+            if (string.IsNullOrWhiteSpace(normalizedId))
             {
                 return requireIdNumber
                     ? new ValidationResponse("ID or passport number is required.")
                     : new ValidationResponse();
             }
 
-            if (idNumber.Length > MaxIdNumberLength)
+            if (normalizedId.Length > MaxIdNumberLength)
             {
                 return new ValidationResponse($"ID or passport number cannot be longer than {MaxIdNumberLength} characters.");
             }
 
             // A South African ID is 13 digits with a Luhn check digit. A passport has no
             // such structure, so it is only checked for presence and length.
-            if (!isForeignNational && !ValidationHelper.IsValidRsaIdentityNumber(idNumber))
+            if (!isForeignNational && !ValidationHelper.IsValidRsaIdentityNumber(normalizedId))
             {
                 return new ValidationResponse(
                     "That is not a valid South African ID number. Capture a passport number instead if the person is a foreign national.");
@@ -143,6 +183,22 @@ namespace ForekBase.Application.Common.Utility
             person.FullName = Clean(person.FullName);
             person.LastName = Clean(person.LastName);
             person.IDNumber = Clean(person.IDNumber);
+        }
+
+        /// <summary>Carries loose person fields through the shared checks.</summary>
+        private sealed class FieldPerson : IPerson
+        {
+            /// <inheritdoc />
+            public eTitle Title { get; set; } = eTitle.Mr;
+
+            /// <inheritdoc />
+            public string FullName { get; set; }
+
+            /// <inheritdoc />
+            public string LastName { get; set; }
+
+            /// <inheritdoc />
+            public string IDNumber { get; set; }
         }
 
         /// <summary>Trims a value, returning null when nothing is left.</summary>

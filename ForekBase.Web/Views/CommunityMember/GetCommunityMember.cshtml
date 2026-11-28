@@ -501,6 +501,12 @@
     const emptyMsg = document.getElementById('beneficiariesEmpty');
     let loaded = false;
 
+    // Razor runs on the server, so these are resolved once here rather than inside the
+    // JS template literal below, where tag helpers would be emitted verbatim.
+    const removeUrl = '@Url.Action("RemoveBeneficiary", "Beneficiary")';
+    const memberId = '@Model.CommunityMemberId';
+    const antiforgeryToken = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+
     async function loadBeneficiaries(){
         if(loaded) return;
         loader.classList.remove('d-none');
@@ -511,30 +517,48 @@
             if(!resp.ok) throw new Error('Failed');
             const data = await resp.json();
             beneficiaryPanel.innerHTML = '';
-            if(!data.length){
-                beneficiaryPanel.innerHTML = '<div class="text-muted small">No beneficiaries found.</div>';
+            // The payload is now { allocated, remaining, items } rather than a bare array,
+            // so the panel can show how much of the estate is still unallocated and offer
+            // removal. It also carries the relationship, which this template already read
+            // but the old payload never sent, so it always rendered blank.
+            const items = data.items || [];
+            if(!items.length){
+                beneficiaryPanel.innerHTML = '<div class="text-muted small">No beneficiaries nominated yet.</div>';
             } else {
-                let totalShare = 0;
-                data.forEach(b=>{
-                    totalShare += (b.percentageShare || 0);
+                items.forEach(b=>{
                     const danger = (b.percentageShare || 0) > 50;
                     beneficiaryPanel.insertAdjacentHTML('beforeend', `
                         <div class="beneficiary-card">
                             <div class="avatar"><i class="fa-solid fa-user"></i></div>
                             <div class="flex-grow-1">
-                                <div class="small fw-semibold">${escapeHtml(b.name)} ${escapeHtml(b.lastName)}</div>
+                                <div class="small fw-semibold">
+                                    ${escapeHtml(b.name)} ${escapeHtml(b.lastName)}
+                                    ${b.isPrimary ? '<span class="badge bg-dark ms-1" style="font-size:.6rem;">Primary</span>' : ''}
+                                </div>
                                 <div class="small text-muted">${escapeHtml(b.relationship || '')}</div>
                             </div>
-                            <div>
+                            <div class="d-flex align-items-center gap-2">
                                 <span class="badge-share ${danger?'share-danger':''}">${b.percentageShare || 0}%</span>
+                                <form method="post" action="${removeUrl}"
+                                      onsubmit="return confirm('Remove this beneficiary?');" class="d-inline">
+                                    <input type="hidden" name="id" value="${b.id}" />
+                                    <input type="hidden" name="memberId" value="${memberId}" />
+                                    <input type="hidden" name="__RequestVerificationToken" value="${antiforgeryToken}" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1" title="Remove">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </form>
                             </div>
                         </div>
                     `);
                 });
-                // Share summary
+                // Totals come from the server, which is also what enforces them, so the
+                // panel cannot disagree with the rule that rejected an over-allocation.
                 beneficiaryPanel.insertAdjacentHTML('beforeend',
-                    `<div class="small mt-2 ${totalShare>100?'text-danger':'text-muted'}">
-                        Total percentage allocated: <strong>${totalShare}%</strong>${totalShare>100?' (exceeds 100%)':''}
+                    `<div class="small mt-2 ${data.allocated > 100 ? 'text-danger' : 'text-muted'}">
+                        Allocated: <strong>${data.allocated}%</strong> &middot;
+                        Unallocated: <strong>${data.remaining}%</strong>
+                        ${data.allocated > 100 ? ' (exceeds 100%)' : ''}
                      </div>`);
             }
             loaded = true;
