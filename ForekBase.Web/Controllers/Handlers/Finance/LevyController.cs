@@ -14,6 +14,10 @@ using ForekBase.Application.Service.Community;
 using ForekBase.Application.Service.Finance;
 using ForekBase.Application.Service.Finance.Payfast;
 using ForekBase.Domain.Entities.Enums;
+using ForekBase.Domain.Entities.Finance.Payfast;
+using ForekBase.Application.Common.Security;
+using Microsoft.AspNetCore.Antiforgery;
+using System.Globalization;
 using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Web.ReportConfigs;
 using Microsoft.AspNetCore.Mvc;
@@ -242,53 +246,163 @@ namespace ForekBase.Web.Controllers.Handlers.Finance
         /// <returns>A redirect to the list view on success, or the same view with errors on failure.</returns>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ActionPayment(PaymentViewModel paymentViewModel)
+        public async Task<IActionResult> ActionPayment(PaymentViewModel paymentViewModel, CancellationToken cancellationToken)
         {
-            const string HomeAction = "Default";
-            const string HomeController = "Home";
-
             try
             {
-                var response = await _paymentService.AddPaymentAsync(paymentViewModel);
+                // The payment is recorded first, but a gateway payment is recorded as
+                // Pending and settles nothing. Previously the payment was written and the
+                // levy marked paid here, *before* the payer was redirected to PayFast, so
+                // abandoning the checkout left a levy recorded as settled with no money
+                // received.
+                var result = await _paymentService.AddPaymentAsync(paymentViewModel, cancellationToken);
 
-                if (response.IsError)
+                if (result.IsError)
                 {
-                    _logger.LogError("Failed to add payment for reference {ReferenceNumber}: {ErrorMessage}",paymentViewModel.ReferenceNumber, response.ErrorDescription);
-                    TempData["error"] = response.ErrorDescription ?? "Payment failed. Please try again.";
-                    return RedirectToAction(HomeAction, HomeController);
+                    _logger.LogWarning(
+                        "Rejected payment for reference {ReferenceNumber}: {ErrorMessage}",
+                        paymentViewModel?.ReferenceNumber, result.Response.ErrorDescription);
+                    TempData["error"] = result.Response.ErrorDescription ?? "Payment failed. Please try again.";
+                    return RedirectToAction(nameof(ActionPayment));
                 }
 
-                switch (paymentViewModel.PaymentMethod)
+                if (!result.RequiresGatewayRedirect)
                 {
-                    case ePaymentType.EFT:
-                    case ePaymentType.Card:
-                    case ePaymentType.Mobile:
-
-                        var paymentReference = $"{paymentViewModel.ReferenceNumber}.{DateTime.Now.ToShortDateString()}";
-                        var payfastModel = _payfastService.GeneratePaymentData(paymentReference, paymentViewModel.Amount);
-                        ViewBag.PayFastUrl = _payfastService.GetPayFastUrl();
-
-                        return View("EftOnlinePayment", payfastModel);
-
-                    default:
-                        if (response.IsSuccess)
-                        {
-                            TempData["success"] = "Payment Successfully Made.";
-                            return RedirectToAction(nameof(DownloadProofOfPayment), new { id = paymentViewModel.Id });
-                        }
-
-                        _logger.LogError("Payment not successful for reference {ReferenceNumber}",
-                            paymentViewModel.ReferenceNumber);
-                        TempData["error"] = "Payment was not successful. Please try again.";
-                        return RedirectToAction(HomeAction, HomeController);
+                    // Cash: money is in hand, so the levy is already settled.
+                    TempData["success"] = $"Payment {result.TransactionNumber} recorded.";
+                    return RedirectToAction(nameof(DownloadProofOfPayment), new { id = result.PaymentId });
                 }
+
+                return await RedirectToPayfastAsync(result, paymentViewModel, cancellationToken);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Unexpected error processing payment for reference {ReferenceNumber}",paymentViewModel.ReferenceNumber);
+                _logger.LogError(ex, "Unexpected error processing a payment.");
                 TempData["error"] = "An unexpected error occurred. Please try again.";
-                return RedirectToAction(HomeAction, HomeController);
+                return RedirectToAction(nameof(ActionPayment));
             }
+        }
+
+        /// <summary>
+        /// Receives the PayFast instant transaction notification and settles the payment.
+        /// </summary>
+        /// <param name="cancellationToken">A token to observe while verifying.</param>
+        /// <returns>Always 200, which is what the gateway expects.</returns>
+        /// <remarks>
+        /// <para>
+        /// This endpoint did not exist. The configured notify URL pointed at the
+        /// AddCommunityMemberLevy page, so nothing ever verified that money had arrived —
+        /// a payer could reach the success page without paying.
+        /// </para>
+        /// <para>
+        /// It is anonymous and antiforgery-exempt because PayFast calls it server to
+        /// server with no session and no token. That is safe only because the
+        /// notification is authenticated twice: its signature is recomputed against the
+        /// merchant passphrase, and it is posted back to PayFast for confirmation. The
+        /// amount must also match what was recorded.
+        /// </para>
+        /// </remarks>
+        [HttpPost]
+        [AllowAnonymousDb]
+        [IgnoreAntiforgeryToken]
+        public async Task<IActionResult> PaymentNotify(CancellationToken cancellationToken)
+        {
+            // Always answer 200: a non-success tells PayFast to keep retrying.
+            try
+            {
+                var notification = Request.Form.ToDictionary(f => f.Key, f => f.Value.ToString());
+
+                if (!_payfastService.IsValidNotificationSignature(notification))
+                {
+                    _logger.LogWarning("Discarded a PayFast notification with an invalid signature.");
+                    return Ok();
+                }
+
+                if (!await _payfastService.ValidateNotificationWithPayfastAsync(notification, cancellationToken))
+                {
+                    _logger.LogWarning("PayFast did not confirm a notification it supposedly sent. Discarded.");
+                    return Ok();
+                }
+
+                if (!notification.TryGetValue("m_payment_id", out var rawPaymentId) ||
+                    !Guid.TryParse(rawPaymentId, out var paymentId))
+                {
+                    _logger.LogWarning("PayFast notification carried no usable m_payment_id.");
+                    return Ok();
+                }
+
+                notification.TryGetValue("payment_status", out var status);
+                notification.TryGetValue("pf_payment_id", out var gatewayReference);
+                notification.TryGetValue("amount_gross", out var rawAmount);
+
+                if (!string.Equals(status, "COMPLETE", StringComparison.OrdinalIgnoreCase))
+                {
+                    await _paymentService.CloseUnsuccessfulPaymentAsync(
+                        paymentId, ePaymentStatus.Failed, $"PayFast reported {status ?? "no status"}.", cancellationToken);
+                    return Ok();
+                }
+
+                if (!decimal.TryParse(rawAmount, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount))
+                {
+                    _logger.LogError(
+                        "PayFast notification for payment {PaymentId} carried an unreadable amount: {Amount}",
+                        paymentId, rawAmount);
+                    return Ok();
+                }
+
+                await _paymentService.ConfirmPaymentAsync(paymentId, amount, gatewayReference, cancellationToken);
+
+                return Ok();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to process a PayFast notification.");
+                return Ok();
+            }
+        }
+
+        /// <summary>
+        /// Landing page after the payer returns from PayFast.
+        /// </summary>
+        /// <param name="id">The payment identifier passed through the return URL.</param>
+        /// <remarks>
+        /// Deliberately does not settle anything. The return URL is driven by the payer\u0027s
+        /// browser and can be opened without paying; only the verified notification
+        /// settles a payment.
+        /// </remarks>
+        [HttpGet]
+        public async Task<IActionResult> PaymentReturn(Guid id)
+        {
+            var payment = await _paymentService.GetPaymentByIdAsync(id);
+
+            if (payment == null)
+            {
+                TempData["error"] = "That payment could not be found.";
+                return RedirectToAction(nameof(ActionPayment));
+            }
+
+            TempData["success"] = payment.Status == ePaymentStatus.Completed
+                ? $"Payment {payment.TransactionNumber} confirmed."
+                : $"Payment {payment.TransactionNumber} received and awaiting confirmation from PayFast.";
+
+            return RedirectToAction(nameof(SearchPaymentByCommunityMemberId), new { communityMemberId = payment.CommunityMemberId });
+        }
+
+        /// <summary>
+        /// Landing page when the payer cancels at PayFast.
+        /// </summary>
+        /// <param name="id">The payment identifier passed through the cancel URL.</param>
+        [HttpGet]
+        public async Task<IActionResult> PaymentCancelled(Guid id, CancellationToken cancellationToken)
+        {
+            if (id != Guid.Empty)
+            {
+                await _paymentService.CloseUnsuccessfulPaymentAsync(
+                    id, ePaymentStatus.Cancelled, "The payer cancelled at PayFast.", cancellationToken);
+            }
+
+            TempData["error"] = "The payment was cancelled. Nothing has been charged.";
+            return RedirectToAction(nameof(ActionPayment));
         }
 
         /// <summary>
@@ -304,13 +418,18 @@ namespace ForekBase.Web.Controllers.Handlers.Finance
         [HttpGet]
         public async Task<IActionResult> GetUnpaidLeviesByMemberId(Guid communityMemberId)
         {
-            var cml = await _communityMemberLevyService.GetAllCommunityMemberLevysAsync();
-            var filtered = cml
-                .Where(c => c.CommunityMemberId == communityMemberId && !c.IsPaid)
-                .Select(c => new {
+            // Filtered in the database. This used to read every levy assignment in the
+            // system on each keystroke-driven lookup and filter them in memory.
+            var unpaid = await _communityMemberLevyService.GetUnpaidLeviesByMemberAsync(communityMemberId);
+
+            var filtered = unpaid
+                .Where(c => c.Levy != null)
+                .Select(c => new
+                {
                     id = c.Id,
                     name = c.Levy.Name.GetDisplayName(),
-                    amount = c.Levy.Amount
+                    amount = c.Levy.Amount,
+                    dueDate = c.DueDate,
                 })
                 .ToList();
 
@@ -396,29 +515,107 @@ namespace ForekBase.Web.Controllers.Handlers.Finance
             Guard.AgainstEmptyGuid(id, nameof(id));
 
             var payment = await _paymentService.GetPaymentByIdAsync(id);
-            Guard.AgainstNull(payment, nameof(payment));
+
+            if (payment == null)
+            {
+                TempData["error"] = "That payment could not be found.";
+                return RedirectToAction(nameof(SearchPayments));
+            }
+
+            // CommunityMemberLevyId is nullable by design, for payments not tied to a
+            // levy. It was dereferenced with .Value, so such a payment threw here.
+            if (!payment.CommunityMemberLevyId.HasValue)
+            {
+                TempData["error"] = "That payment is not linked to a levy, so no receipt can be produced.";
+                return RedirectToAction(nameof(SearchPayments));
+            }
 
             var memberLevy = await _communityMemberLevyService.GetCommunityMemberLevyByIdAsync(payment.CommunityMemberLevyId.Value);
-            Guard.AgainstNull(memberLevy, nameof(memberLevy));
-            
+
+            if (memberLevy?.CommunityMember == null)
+            {
+                TempData["error"] = "The levy behind that payment could not be loaded.";
+                return RedirectToAction(nameof(SearchPayments));
+            }
+
             var village = await _villageService.GetVillageAsync(memberLevy.CommunityMember.VillageId);
-            Guard.AgainstNull(village, nameof(village));
 
             MemberLevyPaymentViewModel model = new()
             {
                 Payment = payment,
                 CML = memberLevy,
-                VillageName = village.Name,
-                TraditionalCouncilName = village.TraditionalCouncil.Name,
-                TraditionalCouncilEmail = "info@admin.co.za",
-                TraditionalCouncilPhoneNumber = "013 790 0000"
+                VillageName = village?.Name,
+                // Taken from the council record rather than the hardcoded placeholders
+                // ("info@admin.co.za", "013 790 0000") that were printed on every receipt.
+                TraditionalCouncilName = village?.TraditionalCouncil?.Name,
+                TraditionalCouncilEmail = village?.TraditionalCouncil?.Contact?.Email,
+                TraditionalCouncilPhoneNumber = village?.TraditionalCouncil?.Contact?.PhoneNumber,
             };
 
             var pdf = await _pdfService.RenderViewToPdfAsync(nameof(ProofOfPayment), model);
-            return File(pdf, "application/pdf", $"PaymentProof{DateTime.Now.ToShortTimeString()}.pdf");
+
+            // Named after the transaction, not the local short time, which contains a
+            // colon (invalid in a filename), varies by culture, and collided for any two
+            // receipts produced in the same minute.
+            var fileName = $"PaymentProof-{payment.TransactionNumber ?? payment.Id.ToString("N")}.pdf";
+
+            return File(pdf, "application/pdf", fileName);
         }
 
         #region Private
+
+        /// <summary>
+        /// Builds a signed PayFast request for a recorded payment and renders the checkout.
+        /// </summary>
+        /// <param name="result">The recorded, still-pending payment.</param>
+        /// <param name="paymentViewModel">The submitted payment details.</param>
+        /// <param name="cancellationToken">A token to observe while loading the payer.</param>
+        /// <remarks>
+        /// The return, cancel and notify URLs are built from the live request, so they are
+        /// correct in every environment. They were previously hardcoded in configuration to
+        /// https://localhost:7006, which no deployed instance could ever reach.
+        /// </remarks>
+        private async Task<IActionResult> RedirectToPayfastAsync(
+            PaymentResult result,
+            PaymentViewModel paymentViewModel,
+            CancellationToken cancellationToken)
+        {
+            var member = await _communityMemberService.GetCommunityMemberByIdAsync(paymentViewModel.CommunityMemberId);
+
+            if (member == null)
+            {
+                // The payment is recorded but cannot be taken, so close it off rather
+                // than leaving it pending for ever.
+                await _paymentService.CloseUnsuccessfulPaymentAsync(
+                    result.PaymentId, ePaymentStatus.Failed, "The payer could not be loaded.", cancellationToken);
+
+                TempData["error"] = "The community member for this payment could not be loaded.";
+                return RedirectToAction(nameof(ActionPayment));
+            }
+
+            var request = new PayfastPaymentRequest
+            {
+                PaymentId = result.PaymentId,
+                ItemName = $"Levy payment {result.TransactionNumber}",
+                Amount = paymentViewModel.Amount,
+                // Supplied from the member record and signed, instead of being collected
+                // on the checkout form after the signature had been computed.
+                BuyerFirstName = member.FullName,
+                BuyerLastName = member.LastName,
+                BuyerEmail = member.Email,
+                ReturnUrl = Url.Action(nameof(PaymentReturn), "Levy", new { id = result.PaymentId }, Request.Scheme),
+                CancelUrl = Url.Action(nameof(PaymentCancelled), "Levy", new { id = result.PaymentId }, Request.Scheme),
+                NotifyUrl = Url.Action(nameof(PaymentNotify), "Levy", null, Request.Scheme),
+            };
+
+            // The returned dictionary now includes the signature. It used to be computed
+            // and thrown away, and the view read a ViewBag.Signature nothing ever set.
+            var payfastFields = _payfastService.CreatePaymentRequest(request);
+
+            ViewBag.PayFastUrl = _payfastService.GetPayFastUrl();
+
+            return View("EftOnlinePayment", payfastFields);
+        }
 
         /// <summary>
         /// Creates a <see cref="SelectList"/> from a generic collection using specified value and text selectors.

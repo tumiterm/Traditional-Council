@@ -1,85 +1,84 @@
 ﻿@model Dictionary<string, string>
 @{
-    var signature = ViewBag.Signature as string;
     var payfastUrl = ViewBag.PayFastUrl as string;
-    var amount = Model["amount"];
-    var itemName = Model["item_name"];
+    Model.TryGetValue("amount", out var amount);
+    Model.TryGetValue("item_name", out var itemName);
+    Model.TryGetValue("name_first", out var buyerFirstName);
+    Model.TryGetValue("name_last", out var buyerLastName);
+    Model.TryGetValue("email_address", out var buyerEmail);
 }
+@*
+    Every field posted here is signed by the server, and the signature is part of Model.
+
+    This page previously rendered a hidden "signature" input from ViewBag.Signature, which
+    nothing ever set, and collected the payer's name and email as form inputs. Both were
+    fatal to the signature: PayFast signs the exact field set it receives, so adding
+    unsigned buyer fields after the fact guarantees a mismatch. The payer's details now
+    come from their member record and are signed with the rest of the payload, so this form
+    only confirms and submits.
+*@
 <div class="container-fluid py-2">
     <div class="row">
         <div class="col-12">
             <div class="card my-4">
                 <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
                     <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">Instant EFT Payment</h6>
+                        <h6 class="text-white text-capitalize ps-3">Secure online payment</h6>
                     </div>
                 </div>
                 <div class="card-body px-0 pb-2 m-2">
-
-                    <div class="container mt-5">
+                    <div class="container mt-4">
                         <div class="row justify-content-center">
-                            <div class="col-md-8">
+                            <div class="col-md-7">
 
-                                <h4 class="mb-3">Checkout</h4>
+                                <h4 class="mb-3">Confirm payment</h4>
 
-                                <div class="row">
-                                    <!-- Product Info -->
-                                    <div class="col-md-6">
-                                        <h5 class="text-muted">Order Summary</h5>
-                                        <ul class="list-group mb-4">
-                                            <li class="list-group-item d-flex justify-content-between align-items-center">
-                                                <span>@itemName</span>
-                                                <strong>R @amount</strong>
-                                            </li>
-                                        </ul>
+                                <ul class="list-group mb-3">
+                                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                                        <span>@itemName</span>
+                                        <strong>R @amount</strong>
+                                    </li>
+                                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                                        <span class="text-muted small">Payer</span>
+                                        <span class="small">@buyerFirstName @buyerLastName</span>
+                                    </li>
+                                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                                        <span class="text-muted small">Receipt sent to</span>
+                                        <span class="small">@buyerEmail</span>
+                                    </li>
+                                </ul>
+
+                                <p class="text-muted small">
+                                    You will be taken to PayFast to complete this payment. The levy is only
+                                    marked as settled once PayFast confirms the payment to us, so closing
+                                    this window will not record a payment.
+                                </p>
+
+                                @* Posts the server-signed field set verbatim. Changing, adding or
+                                   removing any field here will invalidate the signature. *@
+                                <form method="post" action="@payfastUrl">
+                                    @foreach (var field in Model)
+                                    {
+                                        <input type="hidden" name="@field.Key" value="@field.Value" />
+                                    }
+
+                                    <div class="d-grid gap-2 mt-4">
+                                        <button type="submit" class="btn btn-warning btn-lg shadow-sm">
+                                            Pay with PayFast
+                                        </button>
+                                        <a asp-action="PaymentCancelled"
+                                           asp-route-id="@(Model.TryGetValue("m_payment_id", out var pid) ? pid : null)"
+                                           class="btn btn-outline-secondary btn-sm">
+                                            Cancel this payment
+                                        </a>
                                     </div>
-
-                                    <div class="col-md-6">
-                                        <form method="post" action="@payfastUrl">
-                                            @foreach (var field in Model)
-                                            {
-                                                <input type="hidden" name="@field.Key" value="@field.Value" />
-                                            }
-                                            <input type="hidden" name="signature" value="@signature" />
-
-                                            <div class="mb-3">
-                                                <div class="input-group input-group-outline mb-3">
-                                                    <label for="name_first" class="form-label">First Name</label>
-                                                    <input type="text" class="form-control" name="name_first" required />
-                                                </div>
-                                            </div>
-
-                                            <div class="mb-3">
-                                                <div class="input-group input-group-outline mb-3">
-                                                    <label for="name_last" class="form-label">Last Name</label>
-                                                    <input type="text" class="form-control" name="name_last" required />
-                                                </div>
-                                            </div>
-
-                                            <div class="mb-3">
-                                                <div class="input-group input-group-outline mb-3">
-                                                    <label for="email_address" class="form-label">Email Address</label>
-                                                    <input type="email" class="form-control" name="email_address" required />
-                                                </div>
-                                            </div>
-
-                                            <div class="d-grid mt-4">
-                                                <button type="submit" class="btn btn-warning btn-lg shadow-sm">
-                                                    Pay with PayFast
-                                                </button>
-                                            </div>
-                                        </form>
-                                    </div>
-                                </div>
+                                </form>
 
                             </div>
                         </div>
-
                     </div>
                 </div>
             </div>
-
         </div>
     </div>
 </div>
-

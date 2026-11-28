@@ -33,6 +33,9 @@ namespace ForekBase.Domain.Entities.Finance
         /// <summary>
         /// The standard amount required for this levy.
         /// </summary>
+        // EF defaults an unconfigured decimal to decimal(18,2) and warns that values
+        // may be silently truncated. Stated explicitly for a money column.
+        [Column(TypeName = "decimal(18,2)")]
         public decimal Amount { get; set; }
 
         /// <summary>

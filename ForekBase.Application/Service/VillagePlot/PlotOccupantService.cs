@@ -218,7 +218,7 @@ namespace ForekBase.Application.Service.VillagePlotOccupant
 
             try
             {
-                var existingPlotOccupant = await _context.PlotOccupants.GetEntityAsync<PlotOccupant>(p => p.Id == p.Id);
+                var existingPlotOccupant = await _context.PlotOccupants.GetEntityAsync<PlotOccupant>(p => p.Id == plotOccupantViewModel.Id);
 
                 Guard.AgainstNull(plotOccupantViewModel, nameof(existingPlotOccupant));
 

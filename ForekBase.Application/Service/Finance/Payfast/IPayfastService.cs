@@ -1,11 +1,14 @@
-﻿// <copyright file="IPayfastService.cs" company="Forek ICT Services">
-//     Copyright © Forek ICT Services.
+﻿// <copyright>
+//     Copyright © Forek ICT.
 // </copyright>
-// Created By:      Itumeleng Oliphant - (on DESKTOP-72504AI)
-// Created Date:    19/Jul/2025 15:01 PM
-// Purpose:         Defines the IPayfastService contract.
+// Purpose:         Defines the IPayfastService interface
 
+#region Usings
+using ForekBase.Domain.Entities.Finance.Payfast;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+#endregion
 
 namespace ForekBase.Application.Service.Finance.Payfast
 {
@@ -15,20 +18,46 @@ namespace ForekBase.Application.Service.Finance.Payfast
     public interface IPayfastService
     {
         /// <summary>
-        /// Generates the payment data dictionary required for submitting a payment request to PayFast.
+        /// Builds the complete, signed field set to post to PayFast.
         /// </summary>
-        /// <param name="itemName">The name of the item being purchased.</param>
-        /// <param name="amount">The payment amount.</param>
+        /// <param name="request">The payment details, including the buyer and callback URLs.</param>
         /// <returns>
-        /// A dictionary containing key-value pairs of required PayFast payment parameters.
+        /// The fields to post, in signature order, **including** the <c>signature</c> entry.
         /// </returns>
-        Dictionary<string, string> GeneratePaymentData(string itemName, decimal amount);
+        /// <remarks>
+        /// Replaces <c>GeneratePaymentData(string itemName, decimal amount)</c>, which computed
+        /// a signature and then discarded it — the returned dictionary never contained it, and
+        /// the checkout view read a <c>ViewBag.Signature</c> that nothing ever set. Every
+        /// request was therefore posted unsigned.
+        /// </remarks>
+        Dictionary<string, string> CreatePaymentRequest(PayfastPaymentRequest request);
 
         /// <summary>
-        /// Gets the PayFast payment URL, returning either the sandbox (test) or live environment URL depending on configuration.
+        /// Gets the PayFast URL to post payment requests to, sandbox or live per configuration.
         /// </summary>
-        /// <returns>The PayFast URL to which payment data should be posted.</returns>
         string GetPayFastUrl();
-    }
 
+        /// <summary>
+        /// Recomputes the signature over a received instant transaction notification and
+        /// compares it with the one supplied.
+        /// </summary>
+        /// <param name="notification">The posted ITN fields.</param>
+        /// <returns><see langword="true"/> if the signature matches.</returns>
+        bool IsValidNotificationSignature(IDictionary<string, string> notification);
+
+        /// <summary>
+        /// Asks PayFast to confirm that it really sent the notification.
+        /// </summary>
+        /// <param name="notification">The posted ITN fields.</param>
+        /// <param name="cancellationToken">A token to observe while calling PayFast.</param>
+        /// <returns><see langword="true"/> if PayFast confirms the notification.</returns>
+        /// <remarks>
+        /// A signature alone only proves the sender knows the passphrase. This server-to-server
+        /// postback is what distinguishes a genuine PayFast notification from a replayed or
+        /// forged one, so a payment must not be accepted without it.
+        /// </remarks>
+        Task<bool> ValidateNotificationWithPayfastAsync(
+            IDictionary<string, string> notification,
+            CancellationToken cancellationToken = default);
+    }
 }

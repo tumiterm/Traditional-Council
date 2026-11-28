@@ -475,3 +475,82 @@ reference data and members, exercising every path over HTTP, then dropping the d
   `GetCommunityMembersForSelectAsync` belongs with their own slices.
 - `GetBeneficiaries` (a navigation property named like a method) left alone; renaming it
   touches the model snapshot and several migrations for no functional gain.
+
+---
+
+## 2026-11-28 — Feature slice 2: Levy / Payment
+
+Full vertical pass: entities → repositories → services → PayFast → controller → views, plus
+one migration with data repair. Verified by running against a throwaway LocalDB seeded with
+a R500 levy and three members, exercising each path over HTTP, then dropping the database.
+**Nothing was run against the hosted production database.**
+
+### Money-integrity defects fixed
+
+| Issue | Detail |
+| --- | --- |
+| **Levies were marked paid before any money arrived** | For EFT, card and mobile, `ActionPayment` recorded the payment and set `IsPaid = true` *before* redirecting the payer to PayFast. Abandoning checkout left a levy recorded as settled with nothing received. Gateway payments are now recorded `Pending` and settle only on a verified notification. *Verified: EFT payment → status Pending, levy still unpaid.* |
+| **Nothing verified that money arrived** | There was no ITN endpoint at all — the configured notify URL pointed at the *AddCommunityMemberLevy page*. Added `PaymentNotify`, which checks the signature, posts the notification back to PayFast for confirmation, and requires the amount to match before settling. *Verified: forged signature discarded; correctly-signed-but-not-genuine notification also discarded because PayFast answered `INVALID` — it fails closed.* |
+| **Every PayFast request was unsigned** | `GeneratePaymentData` computed a signature and then discarded it; the returned dictionary never held it, and the checkout view read a `ViewBag.Signature` nothing ever set. The view also collected the buyer's name and email *after* signing, which alone would break any signature. Buyer details now come from the member record and are signed with the payload. *Verified: the posted signature matches an independent MD5 recomputation over all 11 fields.* |
+| **Any partial payment settled the whole levy** | `AddPaymentAsync` set `IsPaid = true` unconditionally, so R1 against a R500 levy marked it fully paid. Completed payments are now summed and the levy settles only when covered. *Verified: R100 of R500 → unpaid; a further R400 → paid; a further R50 → refused.* |
+| **Transaction numbers were a random integer from 1 to 98** | `new Random().NextInt64(0001, 00099).ToString()` — 98 possible receipt references, so collisions were near-certain. Replaced with `PAY-{yyyyMMdd}-{10 hex}`, checked for uniqueness and backed by a unique index. |
+| **Updating a payment overwrote an arbitrary row** | `GetEntityAsync<Payment>(p => p.Id == p.Id)` is always true, so it loaded whichever payment the database returned first and mapped the posted view model over it. The same bug existed in `LevyService`, `CommunityMemberLevyService`, `BeneficiaryService`, `PlotService`, `PlotOccupantService` and `PlotTransactionService` — **all seven fixed**. In `CommunityMemberLevyService` it was reachable from the payment flow, so settling a levy could settle the wrong member's. |
+| **Cash payments were saved then reported as failed** | The success branch tested `response.IsSuccess`, which `ValidationResponse` never sets, so it was always false: the payment was written, the user was told it failed, redirected home, and got no receipt. |
+| **Deleting a payment silently did nothing** | `DeletePaymentAsync` used the repository soft delete whose only mutation is commented out, so it reported success and changed nothing. Replaced with `VoidPaymentAsync`, which records the reversal, keeps the record for audit, and re-opens the levy if it is no longer covered. |
+| **The payments list counted money never received** | `totalAmount` summed every row. With statuses now present, a cancelled payment would have been reported as income. Totals are split into Received and Not received, server and client side, and a status badge was added. *Verified: a cancelled R500 shows Received R0.00 / Not received R500.00.* |
+| **Payment amounts had no configured precision** | `Levy.Amount` and `Payment.Amount` were unconfigured decimals; EF warned on every startup that values could be silently truncated. Both are now `decimal(18,2)`. |
+| **A member could be assigned the same levy repeatedly** | The duplicate check was on `Id`, which for a new assignment is empty or freshly generated, so it never matched. Now keyed on (member, levy, unpaid). *Verified: duplicate assignment refused.* |
+| **Nullable levy link dereferenced** | `CommunityMemberLevyId` is nullable by design, yet `.Value` was read unguarded in `AddPaymentAsync`, `ValidatePaymentAmountAsync` and `DownloadProofOfPayment`. |
+| **Receipts carried placeholder contact details** | `"info@admin.co.za"` and `"013 790 0000"` were hardcoded onto every proof of payment; now read from the council record. The filename came from `DateTime.Now.ToShortTimeString()` — culture-dependent, contains a colon, and collided within the same minute; it now uses the transaction number. |
+| **A hardcoded R250 payment page** | `HomeController.Pay` built a PayFast request for "Circumcision Registration" with no member, levy or payment record, so money taken through it was untraceable. Removed, along with its orphaned view. |
+| **Hardcoded callback URLs** | Return, cancel and notify URLs were pinned to `https://localhost:7006` in configuration. They are now built from the live request, so they are correct in every environment. |
+| **The passphrase was written to stdout** | `Console.WriteLine` logged the signature string, which includes the merchant passphrase. Removed. |
+| **Amount formatting was culture-dependent** | `amount.ToString()` would emit `500,00` under an af-ZA locale and PayFast would reject it. Now invariant `F2`. |
+| **Signature encoding upper-cased the data** | `Uri.EscapeDataString(...).ToUpper()` upper-cased the whole encoded value, not just the percent-escapes, so any field containing letters produced a signature PayFast could never reproduce. |
+
+### Performance and other fixes
+
+- `GetUnpaidLeviesByMemberId` read every levy assignment in the system and filtered in
+  memory on each lookup; it now filters in SQL via a new service method.
+- Added `IPaymentRepository.GetPagedAsync` and a paged payments query; the previous
+  `GetAllPaymentsAsync` read the entire ledger with no includes.
+- Indexed `Payment.CommunityMemberId`, `Payment.CommunityMemberLevyId`,
+  `CommunityMemberLevy.CommunityMemberId` and `(CommunityMemberId, LevyId)`; sized the
+  `Payment` text columns off `nvarchar(max)`.
+- Audit fields now come from the signed-in user rather than a hardcoded `"System"`.
+- Removed `IPaymentRepository.Update`, which committed outside the unit of work — which
+  matters here because a payment and the levy it settles must commit together.
+
+### Migration: `FinancePaymentStatusAndIndexes`
+
+Hand-edited after scaffolding, because the generated version would have broken existing data:
+
+- `Status` defaults to `0` (Pending), which would have made every historic payment stop
+  counting towards its levy. Existing payments are backfilled to `Completed` with
+  `ConfirmedOn = PaymentDate`.
+- The unique index on `TransactionNumber` would have **failed to create**, since the old
+  random 1–98 values collide. Duplicates, blanks and nulls are reassigned unique
+  `PAY-LEGACY-*` values, with the original appended to `Notes` for audit.
+- The migration's remarks carry a query for reviewing duplicates before applying it.
+
+### Newly found, still open
+
+- **`ValidationResponse.IsSuccess` is never set**, so it is always false. One live bug from
+  this was fixed here, but any other caller testing `IsSuccess` is also silently wrong — it
+  should either be computed from `IsError` or removed.
+- **`CommunityMemberLevy.IsPaid`/`PaidDate` duplicate what the payment ledger already
+  implies.** They are now kept consistent by the service, but nothing prevents drift if a
+  payment is changed another way. A computed view or a check would be sturdier.
+- **No concurrency token on `Payment` or `CommunityMemberLevy`**, so two simultaneous
+  payments against the same levy can both pass the outstanding-balance check.
+- **Existing production transaction numbers are meaningless** (values 1–98). The migration
+  makes them unique but cannot recover what they were meant to identify.
+- **No tenant scoping** on any finance entity. Phase 3.
+- `Levy.Name` is an enum, so levy types are fixed in code; adding one needs a deployment.
+
+### Not changed, deliberately
+
+- `AddLevy`, `ActionPayment` and `SearchPayments` still load all members/levies for their
+  dropdowns. They are bounded by the number of levies and members rather than payments, and
+  moving them to `GetCommunityMembersForSelectAsync` belongs with those slices.
+- Proof-of-payment and EFT PDF rendering still depends on IronPDF, whose licence is expired.

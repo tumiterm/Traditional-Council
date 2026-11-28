@@ -1206,6 +1206,8 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.HasIndex("LevyId");
 
+                    b.HasIndex("CommunityMemberId", "LevyId");
+
                     b.ToTable("CommunityMemberLevy", "Finance");
                 });
 
@@ -1265,11 +1267,18 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<Guid?>("CommunityMemberLevyId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("ConfirmedOn")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("CreatedBy")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("GatewayReference")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -1284,7 +1293,8 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Notes")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<DateTime>("PaymentDate")
                         .HasColumnType("datetime2");
@@ -1293,10 +1303,15 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("ReferenceNumber")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
 
                     b.Property<string>("TransactionNumber")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
@@ -1308,6 +1323,10 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasIndex("CommunityMemberLevyId");
 
                     b.HasIndex("LevyId");
+
+                    b.HasIndex("TransactionNumber")
+                        .IsUnique()
+                        .HasFilter("[TransactionNumber] IS NOT NULL");
 
                     b.ToTable("Payment", "Finance");
                 });

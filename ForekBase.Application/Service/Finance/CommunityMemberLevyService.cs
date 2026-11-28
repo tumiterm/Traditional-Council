@@ -17,6 +17,7 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 #endregion
 
@@ -56,12 +57,25 @@ namespace ForekBase.Application.Service.Finance
         {
             Guard.AgainstNull(communityMemberLevyViewModel, nameof(communityMemberLevyViewModel));
 
-            var exists = await _context.CommunityMemberLevy.DoesEntityExistAsync<CommunityMemberLevy>(cml => cml.Id == communityMemberLevyViewModel.Id);
-
-            if (exists)
+            if (communityMemberLevyViewModel.CommunityMemberId == Guid.Empty ||
+                communityMemberLevyViewModel.LevyId == Guid.Empty)
             {
-                const string errorMessage = "This communityMemberLevy is already registered and existing.";
-                _logger.LogError(errorMessage);
+                return new ValidationResponse("A community member and a levy must both be selected.");
+            }
+
+            // The duplicate check used to be on Id, which for a new assignment is either
+            // empty or freshly generated -- so it never matched and the same levy could be
+            // assigned to the same member repeatedly. What must be unique is the
+            // outstanding assignment of a levy to a member.
+            var alreadyAssigned = await _context.CommunityMemberLevy.DoesEntityExistAsync<CommunityMemberLevy>(
+                cml => cml.CommunityMemberId == communityMemberLevyViewModel.CommunityMemberId &&
+                       cml.LevyId == communityMemberLevyViewModel.LevyId &&
+                       !cml.IsPaid);
+
+            if (alreadyAssigned)
+            {
+                const string errorMessage = "That member already has an unpaid assignment of this levy.";
+                _logger.LogInformation(errorMessage);
                 return new ValidationResponse(errorMessage);
             }
 
@@ -162,6 +176,39 @@ namespace ForekBase.Application.Service.Finance
         }
 
         /// <summary>
+        /// Retrieves the unpaid levies assigned to one community member.
+        /// </summary>
+        /// <param name="communityMemberId">The member whose outstanding levies to return.</param>
+        /// <param name="cancellationToken">A token to observe while querying.</param>
+        public async Task<IEnumerable<CommunityMemberLevyViewModel>> GetUnpaidLeviesByMemberAsync(
+            Guid communityMemberId,
+            CancellationToken cancellationToken = default)
+        {
+            if (communityMemberId == Guid.Empty)
+            {
+                return Enumerable.Empty<CommunityMemberLevyViewModel>();
+            }
+
+            try
+            {
+                var levies = await _context.CommunityMemberLevy.GetAllAsync<CommunityMemberLevy>(
+                    filter: cml => cml.CommunityMemberId == communityMemberId && !cml.IsPaid,
+                    sort: q => q.OrderBy(cml => cml.DueDate),
+                    includes: "Levy",
+                    cancellationToken: cancellationToken);
+
+                return levies == null
+                    ? Enumerable.Empty<CommunityMemberLevyViewModel>()
+                    : _mapper.Map<List<CommunityMemberLevyViewModel>>(levies);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to retrieve unpaid levies for member {MemberId}.", communityMemberId);
+                return Enumerable.Empty<CommunityMemberLevyViewModel>();
+            }
+        }
+
+        /// <summary>
         /// Asynchronously retrieves a CommunityMemberLevy by its unique identifier.
         /// </summary>
         /// <param name="Id">The unique identifier of the CommunityMemberLevy to retrieve.</param>
@@ -201,12 +248,31 @@ namespace ForekBase.Application.Service.Finance
 
             try
             {
-                var existingLevy = await _context.CommunityMemberLevy.GetEntityAsync<CommunityMemberLevy>(cml => cml.Id == cml.Id);
+                // Was "cml => cml.Id == cml.Id", which is always true, so this loaded
+                // whichever assignment the database returned first. Combined with the
+                // payment flow calling this to mark a levy paid, that could settle the
+                // wrong member's levy.
+                var existingLevy = await _context.CommunityMemberLevy.GetEntityAsync<CommunityMemberLevy>(
+                    cml => cml.Id == communityMemberLevyViewModel.Id, asNoTracking: false);
 
-                Guard.AgainstNull(communityMemberLevyViewModel, nameof(existingLevy));
+                if (existingLevy == null)
+                {
+                    _logger.LogWarning(
+                        "Update failed: community member levy {Id} not found.", communityMemberLevyViewModel.Id);
+                    return new ValidationResponse("Community member levy not found.");
+                }
 
-                _mapper.Map(communityMemberLevyViewModel, existingLevy);
-                await _context.ServiceProvider.UpdateEntityAsync(existingLevy);
+                // Only the mutable fields. Mapping the whole view model also copied its
+                // CommunityMember and Levy entities onto the tracked row, marking those
+                // unrelated records as modified.
+                existingLevy.DueDate = communityMemberLevyViewModel.DueDate;
+                existingLevy.IsPaid = communityMemberLevyViewModel.IsPaid;
+                existingLevy.PaidDate = communityMemberLevyViewModel.PaidDate;
+                existingLevy.ModifiedOn = DateTime.UtcNow;
+
+                // Was routed through _context.ServiceProvider -- the service-provider
+                // repository -- to update a levy. It only worked because the generic
+                // methods resolve the set from their own type parameter.
                 var saveResult = await _context.SaveChangesAsync();
 
                 if (!saveResult.IsError)

@@ -60,6 +60,18 @@ namespace ForekBase.Domain.Entities.ViewModels
         public ePaymentType PaymentMethod { get; set; }
 
         /// <summary>
+        /// Gets or sets where the payment sits in its lifecycle. Only a completed payment
+        /// settles a levy; a gateway payment stays pending until PayFast confirms it.
+        /// </summary>
+        public ePaymentStatus Status { get; set; }
+
+        /// <summary>Gets or sets the payment gateway own reference, once confirmed.</summary>
+        public string GatewayReference { get; set; }
+
+        /// <summary>Gets or sets the moment the payment was confirmed, if it has been.</summary>
+        public DateTime? ConfirmedOn { get; set; }
+
+        /// <summary>
         /// The payment reference number or proof of payment identifier.
         /// </summary>
         public string ReferenceNumber { get; set; }

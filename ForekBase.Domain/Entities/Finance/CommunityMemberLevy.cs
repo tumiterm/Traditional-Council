@@ -7,6 +7,7 @@
 
 #region Usings
 using ForekBase.Domain.Entities.Common;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.ComponentModel.DataAnnotations.Schema;
 #endregion
@@ -17,6 +18,10 @@ namespace ForekBase.Domain.Entities.Finance
     /// Represents a specific levy assigned to a community member, including payment tracking and due dates.
     /// </summary>
     [Table("CommunityMemberLevy", Schema = "Finance")]
+    // Every query against this table filters by member, by levy, or by both; none of
+    // those columns were indexed.
+    [Index(nameof(CommunityMemberId))]
+    [Index(nameof(CommunityMemberId), nameof(LevyId))]
     public class CommunityMemberLevy : IEntity
     {
         /// <summary>

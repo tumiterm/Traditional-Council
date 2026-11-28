@@ -204,12 +204,24 @@ namespace ForekBase.Application.Service.Finance
 
             try
             {
-                var existingLevy = await _context.Levy.GetEntityAsync<Levy>(l => l.Id == l.Id);
+                // Was "l => l.Id == l.Id", which is always true, so this loaded whichever
+                // levy the database returned first and overwrote it.
+                var existingLevy = await _context.Levy.GetEntityAsync<Levy>(
+                    l => l.Id == levyViewModel.Id, asNoTracking: false);
 
-                Guard.AgainstNull(levyViewModel, nameof(existingLevy));
+                // The guard previously checked levyViewModel -- already known non-null --
+                // while naming existingLevy, so a missing levy was never caught.
+                if (existingLevy == null)
+                {
+                    _logger.LogWarning("Update failed: levy {LevyId} not found.", levyViewModel.Id);
+                    return new ValidationResponse("Levy not found.");
+                }
 
                 _mapper.Map(levyViewModel, existingLevy);
-                await _context.Levy.UpdateEntityAsync(existingLevy);
+                existingLevy.ModifiedOn = DateTime.UtcNow;
+
+                // Tracked, so SaveChanges alone persists it; UpdateEntityAsync would
+                // commit separately.
                 var saveResult = await _context.SaveChangesAsync();
 
                 if (!saveResult.IsError)

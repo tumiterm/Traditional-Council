@@ -172,7 +172,7 @@ namespace ForekBase.Application.Service.VillagePlot
 
             try
             {
-                var existingPlot = await _context.PlotTransaction.GetEntityAsync<PlotTransaction>(p => p.Id == p.Id);
+                var existingPlot = await _context.PlotTransaction.GetEntityAsync<PlotTransaction>(p => p.Id == plotTransactionViewModel.Id);
 
                 Guard.AgainstNull(plotTransactionViewModel, nameof(existingPlot));
 

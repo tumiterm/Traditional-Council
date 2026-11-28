@@ -344,6 +344,37 @@ namespace ForekBase.Domain.Entities.Enums
     }
 
     #endregion
+    #region Payment Status
+
+    /// <summary>
+    /// Lifecycle of a payment record.
+    /// </summary>
+    /// <remarks>
+    /// Added because payments taken through a gateway were previously written straight to
+    /// the ledger and the levy marked paid <i>before</i> the payer was redirected to
+    /// PayFast. Abandoning the checkout left a levy recorded as settled with no money
+    /// received. A gateway payment is now recorded as <see cref="Pending"/> and only
+    /// becomes <see cref="Completed"/> once PayFast confirms it.
+    /// </remarks>
+    public enum ePaymentStatus
+    {
+        /// <summary>Recorded, awaiting confirmation from the payment gateway.</summary>
+        Pending = 0,
+
+        /// <summary>Money received and confirmed. Only these settle a levy.</summary>
+        Completed = 1,
+
+        /// <summary>The gateway reported the payment as failed.</summary>
+        Failed = 2,
+
+        /// <summary>The payer abandoned the payment.</summary>
+        Cancelled = 3,
+
+        /// <summary>Reversed after the fact. Kept for audit; does not settle a levy.</summary>
+        Voided = 4,
+    }
+
+    #endregion
     #region Permissions
     public enum ePermission : int
     {

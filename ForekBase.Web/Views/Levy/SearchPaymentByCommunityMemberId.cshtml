@@ -2,7 +2,12 @@
 
 @{
     var payments = Model?.ToList() ?? new List<ForekBase.Domain.Entities.ViewModels.PaymentViewModel>();
-    var totalAmount = payments.Sum(p => p.Amount);
+    // Only completed payments are money received. Summing every row counted pending,
+    // cancelled, failed and voided payments as income, overstating the total.
+    var receivedTotal = payments
+        .Where(p => p.Status == ForekBase.Domain.Entities.Enums.ePaymentStatus.Completed)
+        .Sum(p => p.Amount);
+    var notReceivedTotal = payments.Sum(p => p.Amount) - receivedTotal;
 }
 
 <section class="member-payments-wrapper container-fluid py-4">
@@ -87,6 +92,7 @@
                             <th>Amount</th>
                             <th>Date</th>
                             <th>Method</th>
+                            <th>Status</th>
                             <th>Reference</th>
                             <th class="text-end">Action</th>
                         </tr>
@@ -95,7 +101,7 @@
                         @if(!payments.Any())
                         {
                             <tr>
-                                <td colspan="6" class="text-center py-5">
+                                <td colspan="7" class="text-center py-5">
                                     <div class="empty-state">
                                         <p class="fw-semibold mb-1">No payments found.</p>
                                         <p class="small text-muted mb-0">Try adjusting filters or search criteria.</p>
@@ -110,11 +116,19 @@
                                 var method = p.PaymentMethod.ToString() ?? "";
                                 var refNum = p.ReferenceNumber ?? "";
                                 var dateStr = p.PaymentDate.ToString("yyyy-MM-dd");
+                                var statusClass = p.Status switch
+                                {
+                                    ForekBase.Domain.Entities.Enums.ePaymentStatus.Completed => "bg-success",
+                                    ForekBase.Domain.Entities.Enums.ePaymentStatus.Pending => "bg-warning text-dark",
+                                    ForekBase.Domain.Entities.Enums.ePaymentStatus.Cancelled => "bg-secondary",
+                                    _ => "bg-danger",
+                                };
                                 <tr class="pay-row"
                                     data-ref="@refNum.ToLowerInvariant()"
                                     data-method="@method.ToLowerInvariant()"
                                     data-date="@dateStr"
                                     data-amount="@p.Amount"
+                                    data-status="@p.Status"
                                     data-search="@($"{refNum} {method} {p.Amount} {dateStr}".ToLowerInvariant())"
                                     data-id="@p.Id">
                                     <td class="expand-cell">
@@ -132,7 +146,14 @@
                                         <span class="status-chip method-chip">@method</span>
                                     </td>
                                     <td>
+                                        <span class="badge @statusClass">@p.Status</span>
+                                    </td>
+                                    <td>
                                         <span class="small fw-medium">@refNum</span>
+                                        @if (!string.IsNullOrWhiteSpace(p.TransactionNumber))
+                                        {
+                                            <br /><span class="text-muted" style="font-size:.7rem;">@p.TransactionNumber</span>
+                                        }
                                     </td>
                                     <td class="text-end">
                                         <a asp-action="DownloadProofOfPayment" asp-route-id="@p.Id" class="btn btn-outline-dark btn-sm" title="Download Proof">
@@ -186,10 +207,14 @@
                     </tbody>
                     <tfoot>
                         <tr>
-                            <td colspan="6" class="pe-4 py-3 text-end">
+                            <td colspan="7" class="pe-4 py-3 text-end">
                                 <strong class="small">
                                     Total Records: <span id="totalCount">@payments.Count</span> |
-                                    Total Amount: <span class="text-danger">R <span id="totalAmount">@totalAmount.ToString("N2")</span></span>
+                                    Received: <span class="text-success">R <span id="totalAmount">@receivedTotal.ToString("N2")</span></span>
+                                    @if (notReceivedTotal > 0)
+                                    {
+                                        <text> | Not received: <span class="text-muted">R @notReceivedTotal.ToString("N2")</span></text>
+                                    }
                                 </strong>
                             </td>
                         </tr>
@@ -304,7 +329,10 @@
             if(detail && detail.classList.contains('detail-row')) detail.classList.add('d-none');
             if(ok){
                 visible.push(r);
-                total += parseFloat(r.dataset.amount||'0');
+                // Mirrors the server total: only completed payments are money received.
+                if((r.dataset.status||'') === 'Completed'){
+                    total += parseFloat(r.dataset.amount||'0');
+                }
             }
         });
         filterMeta.textContent=visible.length===0 ? 'No matching payments.' : `Filtered: ${visible.length} payment${visible.length===1?'':'s'}`;

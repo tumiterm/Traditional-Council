@@ -200,7 +200,9 @@ builder.Services.AddHttpClient<ISmsSender, WinSmsMessageSender>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<ITenantService, TenantService>();
 builder.Services.AddScoped<IProductKeyService, ProductKeyService>();
-builder.Services.AddScoped<IPayfastService, PayfastService>();
+// Registered with a typed HttpClient: the service now posts notifications back to
+// PayFast for server-to-server verification before any payment is settled.
+builder.Services.AddHttpClient<IPayfastService, PayfastService>();
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("EmailSettings"));
 builder.Services.Configure<PayFastSettings>(builder.Configuration.GetSection("PayFast"));
 builder.Services.AddScoped<ICurrentUserContext, CurrentUserContext>();

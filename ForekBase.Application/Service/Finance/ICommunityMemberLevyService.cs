@@ -10,6 +10,7 @@ using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.ViewModels;
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 #endregion
 
@@ -54,6 +55,19 @@ namespace ForekBase.Application.Service.Finance
         /// A task that represents the asynchronous operation. The task result contains a collection of <see cref="CommunityMemberLevyViewModel"/>.
         /// </returns>
         Task<IEnumerable<CommunityMemberLevyViewModel>> GetAllCommunityMemberLevysAsync();
+
+        /// <summary>
+        /// Retrieves the unpaid levies assigned to one community member.
+        /// </summary>
+        /// <param name="communityMemberId">The member whose outstanding levies to return.</param>
+        /// <param name="cancellationToken">A token to observe while querying.</param>
+        /// <remarks>
+        /// Filters in the database. The unpaid-levies endpoint previously read every
+        /// assignment in the system and filtered them in memory.
+        /// </remarks>
+        Task<IEnumerable<CommunityMemberLevyViewModel>> GetUnpaidLeviesByMemberAsync(
+            Guid communityMemberId,
+            CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Retrieves a specific Community-Member Levy by its unique identifier asynchronously.

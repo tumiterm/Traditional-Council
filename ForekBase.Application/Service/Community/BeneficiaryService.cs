@@ -257,7 +257,7 @@ namespace ForekBase.Application.Service.Community
 
             try
             {
-                var existingBeneficiary = await _context.Beneficiary.GetEntityAsync<Beneficiary>(b => b.Id == b.Id);
+                var existingBeneficiary = await _context.Beneficiary.GetEntityAsync<Beneficiary>(b => b.Id == beneficiaryViewModel.Id);
 
                 Guard.AgainstNull(beneficiaryViewModel, nameof(existingBeneficiary));
 

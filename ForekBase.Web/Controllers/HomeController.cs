@@ -1,5 +1,4 @@
-﻿using ForekBase.Application.Service.Finance.Payfast;
-using ForekBase.Application.Service.Municipal;
+﻿using ForekBase.Application.Service.Municipal;
 using ForekBase.Web.Models;
 using ForekBase.Application.Common.Security;
 using Microsoft.AspNetCore.Mvc;
@@ -11,13 +10,11 @@ namespace ForekBase.Web.Controllers
     {
         private readonly ILogger<HomeController> _logger;
         private readonly IMunicipalityService _municipalityService;
-        private readonly IPayfastService _payfastService;
 
-        public HomeController(IMunicipalityService municipalityService, ILogger<HomeController> logger, IPayfastService payfastService)
+        public HomeController(IMunicipalityService municipalityService, ILogger<HomeController> logger)
         {
             _logger = logger;
             _municipalityService = municipalityService;
-            _payfastService = payfastService;
         }
 
         public async Task<IActionResult> Index()
@@ -25,13 +22,10 @@ namespace ForekBase.Web.Controllers
             throw new NotImplementedException();
         }
 
-        public IActionResult Pay()
-        {
-            var formData = _payfastService.GeneratePaymentData("Circumcision Registration", 250.00m);
-            ViewBag.PayFastUrl = _payfastService.GetPayFastUrl();
-
-            return View(formData);
-        }
+        // Removed: this built a hardcoded R250.00 "Circumcision Registration" PayFast
+        // request with no community member, no levy and no payment record, so any money
+        // taken through it was untraceable. Payments go through LevyController, which
+        // records them and settles only on a verified gateway notification.
 
         public IActionResult Default()
         {

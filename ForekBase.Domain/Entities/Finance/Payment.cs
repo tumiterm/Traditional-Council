@@ -7,6 +7,8 @@
 
 #region Usings
 using ForekBase.Domain.Entities.Common;
+using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
 using ForekBase.Domain.Entities.Enums;
 using System;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -18,6 +20,12 @@ namespace ForekBase.Domain.Entities.Finance
     /// Represents a financial transaction made by a community member to settle a levy or other fee.
     /// </summary>
     [Table("Payment", Schema = "Finance")]
+    // TransactionNumber is the receipt reference and must be unique. It was generated as
+    // a random integer between 1 and 98, so collisions were near-certain.
+    [Index(nameof(TransactionNumber), IsUnique = true)]
+    // The two lookups this table actually serves.
+    [Index(nameof(CommunityMemberId))]
+    [Index(nameof(CommunityMemberLevyId))]
     public class Payment : IEntity
     {
         /// <summary>
@@ -44,6 +52,7 @@ namespace ForekBase.Domain.Entities.Finance
         /// <summary>
         /// The amount that was paid.
         /// </summary>
+        [Column(TypeName = "decimal(18,2)")]
         public decimal Amount { get; set; }
 
         /// <summary>
@@ -57,18 +66,37 @@ namespace ForekBase.Domain.Entities.Finance
         public ePaymentType PaymentMethod { get; set; }
 
         /// <summary>
+        /// Where this payment sits in its lifecycle. Only <see cref="ePaymentStatus.Completed"/>
+        /// payments count towards settling a levy.
+        /// </summary>
+        public ePaymentStatus Status { get; set; } = ePaymentStatus.Pending;
+
+        /// <summary>
+        /// The payment gateway's own reference, recorded when a payment is confirmed, so a
+        /// ledger entry can be traced back to the gateway.
+        /// </summary>
+        [MaxLength(128)]
+        public string GatewayReference { get; set; }
+
+        /// <summary>The moment the payment was confirmed, if it has been.</summary>
+        public DateTime? ConfirmedOn { get; set; }
+
+        /// <summary>
         /// The payment reference number or proof of payment identifier.
         /// </summary>
+        [MaxLength(64)]
         public string ReferenceNumber { get; set; }
 
         /// <summary>
         /// The unique transaction number of the payment.
         /// </summary>
+        [MaxLength(64)]
         public string TransactionNumber { get; set; }
 
         /// <summary>
         /// Any additional notes or remarks related to the payment.
         /// </summary>
+        [MaxLength(500)]
         public string Notes { get; set; }
 
         /// <summary>
