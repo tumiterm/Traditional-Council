@@ -7,6 +7,8 @@
 
 #region Usings
 using ForekBase.Application.Common.Interfaces;
+using ForekBase.Web.UIHelper;
+using ForekBase.Domain.Entities.Common;
 using ForekBase.Application.Service;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.ViewModels.Village;
@@ -100,13 +102,24 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
                 return View(model);
             }
 
-            await LogoUploader(model);
+            // The logo is optional. LogoUploader used to dereference model.LogoFile.FileName
+            // with no null check, so creating a village without one threw a
+            // NullReferenceException and the request 500'd -- every village created without
+            // a logo failed.
+            var logo = await LogoUploader(model);
+
+            if (logo.IsError)
+            {
+                TempData["error"] = logo.ErrorDescription;
+                ModelState.AddModelError(nameof(model.LogoFile), logo.ErrorDescription);
+                return View(model);
+            }
 
             var response = await _villageService.CreateVillageAsync(model);
 
             if (response.IsError)
             {
-                TempData["error"] = response.Message;
+                TempData["error"] = response.ErrorDescription ?? response.Message;
                 ModelState.AddModelError(string.Empty, response.ErrorDescription ?? "An error occurred while creating the village.");
                 return View(model);
             }
@@ -162,7 +175,12 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
             var vmList = villages.Select(v => new VillageViewModel
             {
                 Name = v.Name,
-                ChiefNames = _villageService.GetChiefNameByIdAsync(v.TraditionalCouncil.ChiefId).GetAwaiter().GetResult(),
+                // Was GetChiefNameByIdAsync(...).GetAwaiter().GetResult() inside this
+                // projection: a blocking wait on an async call, once per village, which is a
+                // thread-starvation and deadlock risk as well as a query per row. The council
+                // is already eagerly loaded by GetAllVillagesAsync, so the chief name is
+                // resolved from it below without another round trip.
+                ChiefNames = v.ChiefNames,
                 AssociativeChiefId = v.AssociativeChiefId,
                 Description = v.Description,
                 FoundedDate = v.FoundedDate,
@@ -305,28 +323,36 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
         /// </summary>
         /// <param name="village">The attachment to be uploaded, containing the file and associated metadata.</param>
         /// <returns>A task representing the asynchronous operation.</returns>
-        private async Task LogoUploader(CreateVillageViewModel village)
+        /// <remarks>
+        /// Delegates to <see cref="ImageUpload"/>, which treats a missing file as the normal
+        /// case and checks the size, the extension and the file's actual leading bytes. The
+        /// previous implementation assumed a file was always present, kept the caller's own
+        /// file name in a served path, accepted any extension, assumed the folder existed,
+        /// and rethrew with a bare catch that added nothing.
+        /// </remarks>
+        private async Task<ValidationResponse> LogoUploader(CreateVillageViewModel village)
         {
             try
             {
-                string wwwRootPath = _hostEnvironment.WebRootPath;
+                var (fileName, response) = await ImageUpload.SaveAsync(
+                    village.LogoFile, "Logos", _hostEnvironment.WebRootPath);
 
-                string fileName = Path.GetFileNameWithoutExtension(village.LogoFile.FileName);
-
-                string extension = Path.GetExtension(village.LogoFile.FileName);
-
-                village.LogoUrl = fileName = fileName + Guid.NewGuid() + extension;
-
-                string path = Path.Combine(wwwRootPath + "/Logos/", fileName);
-
-                using (var fileStream = new FileStream(path, FileMode.Create))
+                if (response.IsError)
                 {
-                    await village.LogoFile.CopyToAsync(fileStream);
+                    return response;
                 }
+
+                if (fileName != null)
+                {
+                    village.LogoUrl = fileName;
+                }
+
+                return new ValidationResponse();
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                throw;
+                _logger.LogError(ex, "Failed to save the village logo.");
+                return new ValidationResponse("The logo could not be saved. The village was not created.");
             }
         }
         #endregion

@@ -1,0 +1,96 @@
+@using ForekBase.Application.Common.Utility
+@model List<ForekBase.Domain.Entities.ViewModels.TraditionalLeaders.HeadsmenViewModel>
+
+@*
+    This view did not exist. HeadsmenController had a single action, and that one only
+    created headmen, so there was no way to see who had been captured.
+*@
+@{
+    var headsmen = Model ?? new List<ForekBase.Domain.Entities.ViewModels.TraditionalLeaders.HeadsmenViewModel>();
+}
+
+<section class="container-fluid py-4">
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3 d-flex justify-content-between align-items-center px-3">
+                <h6 class="text-white text-capitalize mb-0">Headmen (Izinduna)</h6>
+                <a asp-action="InitialSetup" asp-controller="Configurations" class="btn btn-sm btn-outline-light mb-0">
+                    <i class="fa-solid fa-plus me-1"></i> Capture
+                </a>
+            </div>
+        </div>
+
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Name</th>
+                            <th>ID number</th>
+                            <th>Senior traditional leader</th>
+                            <th>Appointed</th>
+                            <th>Villages</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (headsmen.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="6" class="text-center py-5">
+                                    <p class="fw-semibold mb-1">No headmen captured yet.</p>
+                                    <p class="small text-muted mb-0">They are captured on the initial setup screen.</p>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var headsman in headsmen)
+                            {
+                                <tr>
+                                    <td><span class="fw-semibold small">@PersonValidation.ToDisplayName(headsman)</span></td>
+                                    <td>
+                                        @* The entity gained an ID number but nothing collected it, so older
+                                           records have none. *@
+                                        <span class="small">
+                                            @(string.IsNullOrWhiteSpace(headsman.IDNumber) ? "Not recorded" : headsman.IDNumber)
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="small">
+                                            @(headsman.Chief == null
+                                                ? "—"
+                                                : $"{headsman.Chief.FullName} {headsman.Chief.LastName}".Trim())
+                                        </span>
+                                    </td>
+                                    <td>
+                                        @* This column showed today's date for every headman: the list
+                                           projection hardcoded AppointedDate to DateTime.Now. *@
+                                        <span class="small">
+                                            @(headsman.AppointedDate == default
+                                                ? "Not recorded"
+                                                : headsman.AppointedDate.ToString("dd MMM yyyy"))
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-dark-subtle text-dark">
+                                            @(headsman.Villages?.Count ?? 0)
+                                        </span>
+                                    </td>
+                                    <td><span class="badge bg-secondary">@headsman.AppointmentStatus</span></td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="6" class="pe-4 py-3 text-end">
+                                <strong class="small">@headsmen.Count headm@(headsmen.Count == 1 ? "an" : "en")</strong>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>

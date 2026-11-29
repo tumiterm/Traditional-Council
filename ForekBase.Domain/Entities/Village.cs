@@ -7,6 +7,8 @@
 
 #region Usings
 using ForekBase.Domain.Entities.Common;
+using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
 using ForekBase.Domain.Entities.Enums;
 using System;
 using System.Collections.Generic;
@@ -20,16 +22,21 @@ namespace ForekBase.Domain.Entities
     /// Represents a village managed under a Chief's oversight.
     /// </summary>
     [Table("Villages", Schema = "MasterData")]
+    // Code identifies the village on letters and in dropdowns, so it has to be unique.
+    // It is filtered so the many existing rows with no code do not collide.
+    [Index(nameof(Code), IsUnique = true)]
     public class Village : IEntity
 	{
         /// <summary>
 		/// Gets or sets the Description.
 		/// </summary>
+        [MaxLength(500)]
         public string? Description { get; set; }
 
         /// <summary>
 		/// Gets or sets the Code.
 		/// </summary>
+        [MaxLength(20)]
         public string? Code { get; set; }
 
         /// <summary>
@@ -40,6 +47,7 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Gets or sets the Region.
         /// </summary>
+        [MaxLength(100)]
         public string? Region { get; set; }
 
         /// <summary>
@@ -70,11 +78,13 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Gets or sets the Logo on the Village.
         /// </summary>
+        [MaxLength(300)]
         public string? LogoUrl { get; set; }
 
         /// <summary>
         /// Gets or sets the slogan on the Village.
         /// </summary>
+        [MaxLength(200)]
         public string? Moto { get; set; }
 
         /// <summary>
@@ -91,7 +101,9 @@ namespace ForekBase.Domain.Entities
         public TraditionalCouncil TraditionalCouncil { get; set;}
 
         public Guid? HeadsmenId { get; set; }
-        public Headsman Headsmen { get; set; }
+        // HeadsmenId is nullable, so this is too. It was declared non-nullable, which
+        // misrepresented a village with no headman appointed yet.
+        public Headsman? Headsmen { get; set; }
 
         /// <summary>
         /// Helper property for navigating to the respective location.
@@ -108,6 +120,7 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Gets or sets the name of the Village.
         /// </summary>
+        [MaxLength(150)]
         public string Name { get; set; }
 
         /// <summary>

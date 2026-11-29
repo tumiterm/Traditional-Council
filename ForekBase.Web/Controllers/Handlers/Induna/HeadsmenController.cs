@@ -2,87 +2,154 @@
 //     Copyright © Forek ICT.
 // </copyright>
 // Created By:      IF Oliphant (on IFOliphantPC)
-// Created Date:    30/05/2025 11:26 AM
-// Purpose:         Defines the HeadsmenController
+// Purpose:         Defines the HeadsmenController Class
 
-
-using Azure;
-using ForekBase.Application.Common.Interfaces;
-using ForekBase.Application.Service;
+#region Usings
 using ForekBase.Application.Service.TraditionalLeaders;
 using ForekBase.Domain.Entities.ViewModels.TraditionalLeaders;
-using ForekBase.Web.Controllers.Handlers.VillageHandlers;
 using Microsoft.AspNetCore.Mvc;
+using System.Linq;
+#endregion
 
 namespace ForekBase.Web.Controllers.Handlers.Induna
 {
     /// <summary>
-    /// Controller responsible for managing headsmen-related operations such as creating,
-    /// updating, retrieving, and viewing headsmen information.
+    /// Manages headmen (izinduna) serving under a senior traditional leader.
     /// </summary>
+    /// <remarks>
+    /// Headmen are captured from the initial setup screen, so the mutating actions redirect
+    /// back there rather than rendering a view of their own — there is no
+    /// <c>Views/Headsmen</c> folder, which is why the previous error path,
+    /// <c>return View(validationResponse)</c>, could only ever fail to resolve a view. It
+    /// also passed a <c>ValidationResponse</c> as the model.
+    /// </remarks>
     public class HeadsmenController : Controller
     {
-        #region Fields
+        #region Private Fields
 
-        /// <summary>
-        /// Provides access to the unit of work for data operations.
-        /// </summary>
-        public readonly IUnitOfWork _unitOfWork;
-
-        /// <summary>
-        /// Provides access to the current HTTP context.
-        /// </summary>
-        private readonly IHttpContextAccessor _contextAccessor;
-
-        /// <summary>
-        /// Logger for capturing controller-specific log entries.
-        /// </summary
-        private readonly ILogger<HeadsmenController> _logger;
-
-        /// <summary>
-        /// Service for performing headsmen-related business logic.
-        /// </summary>
         private readonly IHeadsmenService _headsmenService;
-        private readonly IWebHostEnvironment _hostEnvironment;
+        private readonly ILogger<HeadsmenController> _logger;
 
         #endregion
 
         /// <summary>
         /// Initializes a new instance of the <see cref="HeadsmenController"/> class.
         /// </summary>
-        /// <param name="unitOfWork">The unit of work instance.</param>
-        /// <param name="contextAccessor">Provides access to the HTTP context.</param>
-        /// <param name="logger">Logger instance for logging information.</param>
-        /// <param name="headsmenService">Headsmen service instance for business logic.</param>
-        /// <param name="hostEnvironment">The web host environment for accessing server paths and files.</param>
-        public HeadsmenController(IUnitOfWork unitOfWork, IHttpContextAccessor contextAccessor, ILogger<HeadsmenController> logger, IHeadsmenService headsmenService, IWebHostEnvironment hostEnvironment)
+        /// <param name="headsmenService">Service for headman operations.</param>
+        /// <param name="logger">Logger for controller events.</param>
+        /// <exception cref="ArgumentNullException">Thrown if any argument is null.</exception>
+        /// <remarks>
+        /// <c>IUnitOfWork</c>, <c>IHttpContextAccessor</c> and <c>IWebHostEnvironment</c> were
+        /// all injected and never used — the last of them presumably left from an abandoned
+        /// photo upload, which is also why the setup form still carries
+        /// <c>enctype="multipart/form-data"</c> with no file field.
+        /// </remarks>
+        public HeadsmenController(IHeadsmenService headsmenService, ILogger<HeadsmenController> logger)
         {
-            _unitOfWork = unitOfWork;
-            _contextAccessor = contextAccessor;
-            _logger = logger;
-            _headsmenService = headsmenService;
-            _hostEnvironment = hostEnvironment;
+            _headsmenService = headsmenService ?? throw new ArgumentNullException(nameof(headsmenService));
+            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
+        /// <summary>
+        /// Lists the headmen.
+        /// </summary>
+        /// <returns>The list view.</returns>
+        /// <remarks>
+        /// There was no way to see the headmen at all: the controller had a single action, and
+        /// that one only created them.
+        /// </remarks>
+        [HttpGet]
+        public async Task<IActionResult> Index()
+        {
+            var headsmen = await _headsmenService.GetHeadsmenAsync();
+            return View("Index", headsmen.ToList());
+        }
+
+        /// <summary>
+        /// Registers a new headman.
+        /// </summary>
+        /// <param name="headsmenViewModel">The headman's details.</param>
+        /// <returns>A redirect back to the initial setup screen.</returns>
+        /// <remarks>
+        /// <c>[HttpPost]</c> was absent, so this state-changing action also answered GET —
+        /// and antiforgery does not apply to GET, so a headman could be created by following
+        /// a crafted link. It also had no <c>ModelState</c> check at all.
+        /// </remarks>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> AddHeadsmen(HeadsmenViewModel headsmenViewModel)
         {
-            if(headsmenViewModel == null)
+            if (headsmenViewModel == null)
             {
-                throw new ArgumentException(nameof(headsmenViewModel));
+                // Threw ArgumentException, surfacing an empty form post as a 500.
+                _logger.LogWarning("{Action} received a null model.", nameof(AddHeadsmen));
+                TempData["error"] = "No headman details were submitted.";
+                return BackToSetup();
             }
 
-            var validationResponse = await _headsmenService.AddHeadsmenAsync(headsmenViewModel);
-
-            if (validationResponse.IsError)
+            if (!ModelState.IsValid)
             {
-                TempData["error"] = validationResponse.Message;
-                ModelState.AddModelError(string.Empty, validationResponse.ErrorDescription ?? "An error occurred while creating the headsmen.");
-                return View(validationResponse);
+                var errors = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage);
+                _logger.LogWarning("Validation failed adding a headman: {Errors}", string.Join(" | ", errors));
+                TempData["error"] = string.Join(" ", errors.Take(3));
+                return BackToSetup();
             }
 
-            TempData["success"] = "Headsmen added successfully";
+            var response = await _headsmenService.AddHeadsmenAsync(headsmenViewModel);
 
-            return RedirectToAction("InitialSetup", "Configurations");
+            if (response.IsError)
+            {
+                // Reported response.Message, which the service leaves null.
+                _logger.LogInformation("Could not add headman: {Error}", response.ErrorDescription);
+                TempData["error"] = response.ErrorDescription ?? "An error occurred while adding the headman.";
+                return BackToSetup();
+            }
+
+            TempData["success"] = "Headman added successfully.";
+            return BackToSetup();
         }
+
+        /// <summary>
+        /// Updates an existing headman.
+        /// </summary>
+        /// <param name="headsmenViewModel">The updated details.</param>
+        /// <returns>A redirect back to the list.</returns>
+        /// <remarks>
+        /// The service method behind this used to throw <see cref="NotImplementedException"/>,
+        /// so a headman could be created but never corrected.
+        /// </remarks>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateHeadsmen(HeadsmenViewModel headsmenViewModel)
+        {
+            if (headsmenViewModel == null || headsmenViewModel.Id == Guid.Empty)
+            {
+                TempData["error"] = "No headman was specified.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (!ModelState.IsValid)
+            {
+                var errors = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage);
+                TempData["error"] = string.Join(" ", errors.Take(3));
+                return RedirectToAction(nameof(Index));
+            }
+
+            var response = await _headsmenService.UpdateHeadsmen(headsmenViewModel);
+
+            TempData[response.IsError ? "error" : "success"] =
+                response.IsError
+                    ? response.ErrorDescription ?? "Unable to update the headman."
+                    : "Headman updated.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        #region Private
+
+        /// <summary>Returns to the initial setup screen, where headmen are captured.</summary>
+        private IActionResult BackToSetup() => RedirectToAction("InitialSetup", "Configurations");
+
+        #endregion
     }
 }

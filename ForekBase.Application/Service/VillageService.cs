@@ -7,6 +7,7 @@
 
 #region Usings
 using AutoMapper;
+using ForekBase.Application.Common.Utility;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
@@ -43,6 +44,10 @@ namespace ForekBase.Application.Service
         /// Auto-Mapper instance for for mapping.
         /// </summary
         private readonly IMapper _mapper;
+        private readonly ICurrentUserContext _currentUser;
+
+        /// <summary>Audit actor used when no user is attached to the request.</summary>
+        private const string SystemActor = "System";
         #endregion
 
         /// <summary>
@@ -50,11 +55,16 @@ namespace ForekBase.Application.Service
         /// </summary>
         /// <param name="context">The unit of work for data access and persistence.</param>
         /// <param name="logger">The logger used for logging operations.</param>
-        public VillageService(IUnitOfWork context, ILogger<VillageService> logger, IMapper mapper)
+        public VillageService(
+            IUnitOfWork context,
+            ILogger<VillageService> logger,
+            IMapper mapper,
+            ICurrentUserContext currentUser)
         {
-            _context = context;
-            _logger = logger;
+            _context = context ?? throw new ArgumentNullException(nameof(context));
+            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
+            _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         }
 
         /// <summary>
@@ -69,16 +79,40 @@ namespace ForekBase.Application.Service
                 return new ValidationResponse("Input data is null");
             }
 
-            var exists = await _context.Village.DoesEntityExistAsync<Village>(v => v.Name == createVillageViewModel.Name);
+            if (string.IsNullOrWhiteSpace(createVillageViewModel.Name))
+            {
+                return new ValidationResponse("A village name is required.");
+            }
+
+            var name = createVillageViewModel.Name.Trim();
+
+            var exists = await _context.Village.DoesEntityExistAsync<Village>(v => v.Name == name);
 
             if (exists)
             {
-                return new ValidationResponse("Village with this name already exists");
+                return new ValidationResponse("A village with this name already exists.");
             }
 
             try
             {
-                createVillageViewModel.Code = $"VIL{new Random().Next(100, 900001)}";
+                createVillageViewModel.Name = name;
+
+                // The code the user typed used to be overwritten unconditionally with
+                // $"VIL{new Random().Next(100, 900001)}" -- a random number, never checked
+                // for uniqueness. Their code is kept; one is generated only when none was
+                // supplied, and either way it has to be free.
+                var code = string.IsNullOrWhiteSpace(createVillageViewModel.Code)
+                    ? await GenerateVillageCodeAsync(name)
+                    : createVillageViewModel.Code.Trim().ToUpperInvariant();
+
+                var codeTaken = await _context.Village.DoesEntityExistAsync<Village>(v => v.Code == code);
+
+                if (codeTaken)
+                {
+                    return new ValidationResponse($"Village code '{code}' is already in use.");
+                }
+
+                createVillageViewModel.Code = code;
 
                 var village = _mapper.Map<Village>(createVillageViewModel);
 
@@ -95,7 +129,9 @@ namespace ForekBase.Application.Service
             }
             catch (Exception ex)
             {
-                throw new Exception(ex.Message);
+                // Rethrowing new Exception(ex.Message) discarded the type and the stack.
+                _logger.LogError(ex, "Failed to create village {VillageName}.", createVillageViewModel.Name);
+                return new ValidationResponse("An unexpected error occurred while creating the village.");
             }
         }
 
@@ -108,16 +144,34 @@ namespace ForekBase.Application.Service
         {
             try
             {
-                var village = await _context.Village.GetEntityAsync<Village>(v => v.Id == id);
+                var village = await _context.Village.GetEntityAsync<Village>(
+                    v => v.Id == id, asNoTracking: false);
 
                 if (village == null)
                 {
-                    return new ValidationResponse("Village not found");
+                    return new ValidationResponse("Village not found.");
                 }
 
-                await _context.Village.DeleteEntityAsync(village);
+                if (!village.IsActive)
+                {
+                    return new ValidationResponse { Message = "That village is already inactive." };
+                }
 
-                return new ValidationResponse();
+                // Deactivated rather than removed: community members, plots and burials all
+                // reference a village, so deleting the row would break them.
+                //
+                // This previously called the repository soft delete, whose only mutation is
+                // commented out, and then never called SaveChanges either -- so it reported
+                // success and changed nothing, twice over.
+                village.IsActive = false;
+                village.ModifiedBy = GetActor();
+                village.ModifiedOn = DateTime.UtcNow;
+
+                await _context.SaveChangesAsync();
+
+                _logger.LogInformation("Deactivated village {VillageId}.", id);
+
+                return new ValidationResponse { Message = "Village deactivated." };
             }
             catch (Exception ex)
             {
@@ -136,15 +190,25 @@ namespace ForekBase.Application.Service
 
             try
             {
-                var villages = await _context.Village.GetAllAsync<Village>(includes: "Headsmen,TraditionalCouncil");
+                // TraditionalCouncil.Chief is included so the chief name comes back with the
+                // villages. The list screen used to resolve it with a blocking async call per
+                // village instead.
+                // Deactivated villages are excluded. Without this a village that had been
+                // deactivated still appeared in every dropdown built from this method -- the
+                // community member registration form among them -- so deactivation had no
+                // visible effect.
+                var villages = await _context.Village.GetAllAsync<Village>(
+                    filter: v => v.IsActive,
+                    sort: q => q.OrderBy(v => v.Name),
+                    includes: "Headsmen,TraditionalCouncil,TraditionalCouncil.Chief");
 
-                if (villages == null || !villages.Any())
+                if (villages == null || villages.Count == 0)
                 {
-                    _logger.LogWarning("No villages were found in the database.");
+                    _logger.LogInformation("No villages were found.");
                     return Enumerable.Empty<VillageViewModel>();
                 }
 
-                var mappedVillages = _mapper.Map<IEnumerable<VillageViewModel>>(villages);
+                var mappedVillages = villages.Select(ToViewModel).ToList();
 
                 _logger.LogInformation("{Count} villages successfully retrieved.", mappedVillages.Count());
 
@@ -168,7 +232,9 @@ namespace ForekBase.Application.Service
 
             try
             {
-                var village = await _context.Village.GetEntityAsync<Village>(v => v.Id == id, includes: "TraditionalCouncil,Headsmen");
+                var village = await _context.Village.GetEntityAsync<Village>(
+                    v => v.Id == id,
+                    includes: "TraditionalCouncil,TraditionalCouncil.Chief,Headsmen");
 
                 if (village == null)
                 {
@@ -176,7 +242,7 @@ namespace ForekBase.Application.Service
                     return null;
                 }
 
-                var viewModel = _mapper.Map<VillageViewModel>(village);
+                var viewModel = ToViewModel(village);
 
                 _logger.LogInformation("Successfully retrieved village with ID: {VillageId}", id);
 
@@ -201,17 +267,23 @@ namespace ForekBase.Application.Service
 
             try
             {
-                var village = await _context.Village.GetEntityAsync<Village>(v => v.Id == id);
+                var village = await _context.Village.GetEntityAsync<Village>(
+                    v => v.Id == id, asNoTracking: false);
 
                 if (village == null)
                 {
-                    _logger.LogWarning("Village with ID: {VillageId} was not found for update.", id);
-                    return new ValidationResponse("Village not found");
+                    _logger.LogWarning("Village {VillageId} was not found for update.", id);
+                    return new ValidationResponse("Village not found.");
                 }
 
                 _mapper.Map(updateVillageViewModel, village);
 
-                await _context.Village.Update(village);
+                village.ModifiedBy = GetActor();
+                village.ModifiedOn = DateTime.UtcNow;
+
+                // Committed through the unit of work. The repository Update commits on its
+                // own, outside any surrounding transaction.
+                await _context.SaveChangesAsync();
 
                 _logger.LogInformation("Successfully updated village with ID: {VillageId}", id);
 
@@ -237,25 +309,30 @@ namespace ForekBase.Application.Service
 
             try
             {
-                if (id == Guid.Empty)
+                // id is Guid?, so a null never equalled Guid.Empty and fell through to a
+                // query that matched nothing.
+                if (!id.HasValue || id.Value == Guid.Empty)
                 {
-                    _logger.LogWarning("Invalid chief ID provided: {VillageId}", id);
-                    throw new ArgumentException("chief ID cannot be empty.", nameof(id));
+                    return null;
                 }
 
-                var chief = await _context.Chief.GetEntityAsync<Chief>(c => c.Id == id);
+                var chief = await _context.Chief.GetEntityAsync<Chief>(c => c.Id == id.Value);
 
                 if (chief == null)
                 {
-                    _logger.LogWarning("Chief with ID: {VillageId} was not found.", id);
+                    // Logged a warning and then dereferenced the null anyway.
+                    _logger.LogInformation("Chief {ChiefId} was not found.", id);
+                    return null;
                 }
 
-                return $"{chief.Name} {chief.LastName}";
+                // Chief.Name is the record label; the given name is FullName. Reading Name
+                // here rendered the surname twice.
+                return PersonValidation.ToDisplayName(chief);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An error occurred while retrieving chief name for ID: {VillageId}", id);
-                throw;
+                _logger.LogError(ex, "Failed to retrieve the chief name for {ChiefId}.", id);
+                return null;
             }
         }
 
@@ -268,7 +345,11 @@ namespace ForekBase.Application.Service
         /// </returns>
         public async Task<IEnumerable<SelectViewModel>> GetVillagesForSelectAsync(CancellationToken cancellationToken = default)
         {
-            return await _context.Village.GetAllByAsync<Village, SelectViewModel>(selector: m => new SelectViewModel
+            return await _context.Village.GetAllByAsync<Village, SelectViewModel>(
+                filter: m => m.IsActive,
+                sort: q => q.OrderBy(m => m.Name),
+                cancellationToken: cancellationToken,
+                selector: m => new SelectViewModel
             {
                 Id = m.Id,
                 DisplayText = $"({m.Code}) {m.Name}"
@@ -281,15 +362,18 @@ namespace ForekBase.Application.Service
 
             try
             {
-                var villages = await _context.Village.GetAllAsync<Village>(v => v.HeadsmenId == headsmanId, includes: "Headsmen");
+                var villages = await _context.Village.GetAllAsync<Village>(
+                    filter: v => v.HeadsmenId == headsmanId,
+                    sort: q => q.OrderBy(v => v.Name),
+                    includes: "Headsmen,TraditionalCouncil,TraditionalCouncil.Chief");
 
-                if (villages == null || !villages.Any())
+                if (villages == null || villages.Count == 0)
                 {
-                    _logger.LogWarning("No villages were found in the database.");
+                    _logger.LogInformation("No villages found for headman {HeadsmanId}.", headsmanId);
                     return Enumerable.Empty<VillageViewModel>();
                 }
 
-                var mappedVillages = _mapper.Map<IEnumerable<VillageViewModel>>(villages);
+                var mappedVillages = villages.Select(ToViewModel).ToList();
 
                 _logger.LogInformation("{Count} villages successfully retrieved.", mappedVillages.Count());
 
@@ -301,5 +385,79 @@ namespace ForekBase.Application.Service
                 throw;
             }
         }
+
+        #region Private Methods
+
+        /// <summary>
+        /// Maps a village and fills the chief name from its loaded council.
+        /// </summary>
+        /// <param name="village">The village to map.</param>
+        /// <remarks>
+        /// <c>VillageViewModel.ChiefNames</c> existed but nothing ever populated it through
+        /// the mapper, so the one screen that shows it resolved it with a separate, blocking
+        /// query per village.
+        /// </remarks>
+        private VillageViewModel ToViewModel(Village village)
+        {
+            var model = _mapper.Map<VillageViewModel>(village);
+
+            var chief = village.TraditionalCouncil?.Chief;
+            if (chief != null)
+            {
+                model.ChiefNames = PersonValidation.ToDisplayName(chief);
+            }
+
+            return model;
+        }
+
+        /// <summary>
+        /// Builds an unused village code from the village name.
+        /// </summary>
+        /// <param name="name">The village name.</param>
+        /// <returns>A short, readable, unused code.</returns>
+        /// <remarks>
+        /// Only used when the caller supplied none. Derived from the name so it means
+        /// something, with a numeric suffix only where it has to disambiguate, rather than
+        /// the previous random number.
+        /// </remarks>
+        private async Task<string> GenerateVillageCodeAsync(string name)
+        {
+            var letters = new string((name ?? string.Empty)
+                .Where(char.IsLetter)
+                .Take(3)
+                .ToArray())
+                .ToUpperInvariant();
+
+            if (letters.Length == 0)
+            {
+                letters = "VIL";
+            }
+
+            if (!await _context.Village.DoesEntityExistAsync<Village>(v => v.Code == letters))
+            {
+                return letters;
+            }
+
+            for (var suffix = 2; suffix < 1000; suffix++)
+            {
+                var candidate = letters + suffix;
+
+                if (!await _context.Village.DoesEntityExistAsync<Village>(v => v.Code == candidate))
+                {
+                    return candidate;
+                }
+            }
+
+            throw new InvalidOperationException($"Could not generate an unused village code from '{name}'.");
+        }
+
+        /// <summary>Returns the acting user for audit fields.</summary>
+        private string GetActor()
+        {
+            var name = _currentUser.Principal?.Identity?.Name;
+            return string.IsNullOrWhiteSpace(name) ? SystemActor : name;
+        }
+
+        #endregion
     }
 }

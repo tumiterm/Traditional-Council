@@ -7,6 +7,8 @@
 
 #region Usings
 using AutoMapper;
+using ForekBase.Domain.Entities.Enums;
+using ForekBase.Application.Common.Utility;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
@@ -40,6 +42,10 @@ namespace ForekBase.Application.Service.TraditionalLeaders
         /// Auto-Mapper instance for for mapping.
         /// </summary
         private readonly IMapper _mapper;
+        private readonly ICurrentUserContext _currentUser;
+
+        /// <summary>Audit actor used when no user is attached to the request.</summary>
+        private const string SystemActor = "System";
         #endregion
 
         /// <summary>
@@ -47,11 +53,16 @@ namespace ForekBase.Application.Service.TraditionalLeaders
         /// </summary>
         /// <param name="context">The unit of work for data access and persistence.</param>
         /// <param name="logger">The logger used for logging operations.</param>
-        public HeadsmenService(IUnitOfWork context, ILogger<HeadsmenService> logger, IMapper mapper)
+        public HeadsmenService(
+            IUnitOfWork context,
+            ILogger<HeadsmenService> logger,
+            IMapper mapper,
+            ICurrentUserContext currentUser)
         {
-            _context = context;
-            _logger = logger;
+            _context = context ?? throw new ArgumentNullException(nameof(context));
+            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
+            _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         }
 
         /// <summary>
@@ -71,33 +82,73 @@ namespace ForekBase.Application.Service.TraditionalLeaders
                 return new ValidationResponse("Input data is null");
             }
 
-            var exists = await _context.Headsmen.DoesEntityExistAsync<Headsman>(v => v.FullName == headsmenViewModel.FullName && v.LastName == headsmenViewModel.LastName);
+            // Shares the rules with every other person record; nothing validated a headman
+            // before, so a blank name or an invented ID number was accepted.
+            PersonValidation.Normalize(headsmenViewModel);
+            var validation = PersonValidation.Validate(headsmenViewModel, requireIdNumber: false);
 
-            if (exists)
+            if (validation.IsError)
             {
-                return new ValidationResponse("Headsmen with this name already exists");
+                _logger.LogInformation("Rejected headman: {Reason}", validation.ErrorDescription);
+                return validation;
+            }
+
+            if (headsmenViewModel.ChiefId == Guid.Empty)
+            {
+                return new ValidationResponse("A senior traditional leader must be selected.");
+            }
+
+            if (headsmenViewModel.AppointedDate == default)
+            {
+                return new ValidationResponse("An appointment date is required.");
+            }
+
+            if (headsmenViewModel.AppointedDate.Date > DateTime.UtcNow.Date)
+            {
+                return new ValidationResponse("The appointment date cannot be in the future.");
+            }
+
+            // Identity first where one was supplied. The only check used to be on
+            // FullName + LastName, so two different people who happen to share a name could
+            // never both be headmen, while the same person could be added twice under a
+            // slightly different spelling.
+            if (!string.IsNullOrWhiteSpace(headsmenViewModel.IDNumber))
+            {
+                var idNumber = headsmenViewModel.IDNumber;
+                var idTaken = await _context.Headsmen.DoesEntityExistAsync<Headsman>(h => h.IDNumber == idNumber);
+
+                if (idTaken)
+                {
+                    return new ValidationResponse($"A headman with ID number '{idNumber}' already exists.");
+                }
             }
 
             try
             {
-                var headsman = new Headsman()
+                var actor = GetActor();
+                var timestamp = DateTime.UtcNow;
+
+                var headsman = new Headsman
                 {
                     Id = Guid.NewGuid(),
-                    AppointmentStatus = headsmenViewModel.AppointmentStatus,
+                    Title = headsmenViewModel.Title,
+                    FullName = headsmenViewModel.FullName,
+                    LastName = headsmenViewModel.LastName,
+                    IDNumber = headsmenViewModel.IDNumber,
                     AppointedDate = headsmenViewModel.AppointedDate,
+                    AppointmentStatus = headsmenViewModel.AppointmentStatus,
+
+                    // Only the foreign key. Assigning the view model's Chief and Villages
+                    // entities attached detached graphs to the context, so saving a headman
+                    // could try to re-insert the chief and rewrite villages from stale
+                    // copies. Villages are linked from the village side, via Village.HeadsmenId.
                     ChiefId = headsmenViewModel.ChiefId,
-                    Chief = headsmenViewModel.Chief,
-                    FullName = headsmenViewModel.FullName,  
-                    LastName = headsmenViewModel.LastName,  
-                    Title = headsmenViewModel.Title,    
-                    Villages = headsmenViewModel.Villages,
-                    CreatedBy = "System", 
-                    CreatedOn = DateTime.UtcNow,
+
+                    CreatedBy = actor,
+                    CreatedOn = timestamp,
+                    ModifiedBy = actor,
+                    ModifiedOn = timestamp,
                     IsActive = true,
-                    ModifiedBy = "System",
-                    ModifiedOn = DateTime.UtcNow,
-                    Version = "1.0.0",
-                    
                 };
 
                 var result = await _context.Headsmen.CreateEntityAsync(headsman);
@@ -113,7 +164,10 @@ namespace ForekBase.Application.Service.TraditionalLeaders
             }
             catch (Exception ex)
             {
-                throw new Exception(ex.Message);
+                // Rethrowing new Exception(ex.Message) discarded the exception type and the
+                // whole stack trace.
+                _logger.LogError(ex, "Failed to add a headman.");
+                return new ValidationResponse("An unexpected error occurred while adding the headman.");
             }
         }
 
@@ -126,22 +180,38 @@ namespace ForekBase.Application.Service.TraditionalLeaders
         /// </returns>
         public async Task<IEnumerable<HeadsmenViewModel>> GetHeadsmenAsync()
         {
-            var headsmen = await _context.Headsmen.GetAllAsync<Headsman>(includes:"Chief");
-
-            var list = headsmen.Select(hm => new HeadsmenViewModel
+            try
             {
-                Id = hm.Id,
-                FullName = hm.FullName,
-                LastName = hm.LastName,
-                AppointmentStatus = hm.AppointmentStatus,
-                Chief = hm.Chief,
-                ChiefId = hm.ChiefId,
-                Title = hm.Title,
-                Villages = hm.Villages,
-                AppointedDate = DateTime.Now, 
-            });
+                var headsmen = await _context.Headsmen.GetAllAsync<Headsman>(
+                    sort: q => q.OrderBy(h => h.LastName).ThenBy(h => h.FullName),
+                    includes: "Chief,Villages");
 
-            return list;
+                if (headsmen == null || headsmen.Count == 0)
+                {
+                    return Enumerable.Empty<HeadsmenViewModel>();
+                }
+
+                return headsmen.Select(hm => new HeadsmenViewModel
+                {
+                    Id = hm.Id,
+                    Title = hm.Title,
+                    FullName = hm.FullName,
+                    LastName = hm.LastName,
+                    IDNumber = hm.IDNumber,
+                    AppointmentStatus = hm.AppointmentStatus,
+                    Chief = hm.Chief,
+                    ChiefId = hm.ChiefId,
+                    Villages = hm.Villages,
+                    // Was hardcoded to DateTime.Now, so every headman in the list showed
+                    // today as their appointment date.
+                    AppointedDate = hm.AppointedDate,
+                }).ToList();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to retrieve headsmen.");
+                return Enumerable.Empty<HeadsmenViewModel>();
+            }
         }
 
         /// <summary>
@@ -176,15 +246,143 @@ namespace ForekBase.Application.Service.TraditionalLeaders
         /// </returns>
         public async Task<IEnumerable<SelectViewModel>> GetHeadsmanForSelectAsync(CancellationToken cancellationToken = default)
         {
-            return await _context.Ward.GetAllByAsync<Headsman, SelectViewModel>(includes: "Chief,Villages", selector: hm => new SelectViewModel
+            try
             {
-                Id = hm.Id,
-                DisplayText = $"{hm.Title} - {hm.FullName} {hm.LastName}"
-            });
+                // Was routed through _context.Ward -- the ward repository -- and only worked
+                // because the generic methods resolve the set from their own type parameter.
+                // The includes were pointless alongside a projection, too.
+                var headsmen = await _context.Headsmen.GetAllByAsync<Headsman, HeadsmanNameProjection>(
+                    filter: hm => hm.IsActive,
+                    selector: hm => new HeadsmanNameProjection
+                    {
+                        Id = hm.Id,
+                        Title = hm.Title,
+                        FullName = hm.FullName,
+                        LastName = hm.LastName,
+                    },
+                    sort: q => q.OrderBy(hm => hm.LastName).ThenBy(hm => hm.FullName),
+                    cancellationToken: cancellationToken);
+
+                if (headsmen == null || headsmen.Count == 0)
+                {
+                    return Enumerable.Empty<SelectViewModel>();
+                }
+
+                // Composed in memory. Interpolating hm.Title inside the projection made it
+                // part of the SQL, where the enum is its underlying integer, so dropdowns
+                // read "3 - Tumelo Dlamini".
+                return headsmen
+                    .Select(hm => new SelectViewModel
+                    {
+                        Id = hm.Id,
+                        DisplayText = PersonValidation.ToDisplayName(hm),
+                    })
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to retrieve headsmen for selection.");
+                return Enumerable.Empty<SelectViewModel>();
+            }
         }
-        public Task<ValidationResponse> UpdateHeadsmen(HeadsmenViewModel headsmenViewModel)
+
+        /// <summary>
+        /// Updates an existing headman.
+        /// </summary>
+        /// <param name="headsmenViewModel">The updated details.</param>
+        /// <returns>A <see cref="ValidationResponse"/> describing the outcome.</returns>
+        /// <remarks>Previously threw <see cref="NotImplementedException"/>.</remarks>
+        public async Task<ValidationResponse> UpdateHeadsmen(HeadsmenViewModel headsmenViewModel)
         {
-            throw new NotImplementedException();
+            if (headsmenViewModel == null || headsmenViewModel.Id == Guid.Empty)
+            {
+                return new ValidationResponse("A headman must be identified.");
+            }
+
+            PersonValidation.Normalize(headsmenViewModel);
+            var validation = PersonValidation.Validate(headsmenViewModel, requireIdNumber: false);
+
+            if (validation.IsError)
+            {
+                return validation;
+            }
+
+            try
+            {
+                var headsman = await _context.Headsmen.GetEntityAsync<Headsman>(
+                    hm => hm.Id == headsmenViewModel.Id, asNoTracking: false);
+
+                if (headsman == null)
+                {
+                    return new ValidationResponse("Headman not found.");
+                }
+
+                if (!string.IsNullOrWhiteSpace(headsmenViewModel.IDNumber))
+                {
+                    var idNumber = headsmenViewModel.IDNumber;
+                    var taken = await _context.Headsmen.DoesEntityExistAsync<Headsman>(
+                        h => h.IDNumber == idNumber && h.Id != headsman.Id);
+
+                    if (taken)
+                    {
+                        return new ValidationResponse("Another headman already has that ID number.");
+                    }
+                }
+
+                var actor = GetActor();
+
+                headsman.Title = headsmenViewModel.Title;
+                headsman.FullName = headsmenViewModel.FullName;
+                headsman.LastName = headsmenViewModel.LastName;
+                headsman.IDNumber = headsmenViewModel.IDNumber;
+                headsman.AppointedDate = headsmenViewModel.AppointedDate;
+                headsman.AppointmentStatus = headsmenViewModel.AppointmentStatus;
+                headsman.ModifiedBy = actor;
+                headsman.ModifiedOn = DateTime.UtcNow;
+
+                // Only the foreign key, never the Chief entity carried on the view model.
+                if (headsmenViewModel.ChiefId != Guid.Empty)
+                {
+                    headsman.ChiefId = headsmenViewModel.ChiefId;
+                }
+
+                await _context.SaveChangesAsync();
+
+                _logger.LogInformation("Updated headman {HeadsmanId}.", headsman.Id);
+
+                return new ValidationResponse { Message = "Headman updated." };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to update headman {HeadsmanId}.", headsmenViewModel.Id);
+                return new ValidationResponse("An error occurred while updating the headman.");
+            }
+        }
+
+        /// <summary>Returns the acting user for audit fields.</summary>
+        private string GetActor()
+        {
+            var name = _currentUser.Principal?.Identity?.Name;
+            return string.IsNullOrWhiteSpace(name) ? SystemActor : name;
+        }
+
+        /// <summary>Narrow projection used to build selection lists.</summary>
+        public sealed class HeadsmanNameProjection : Domain.Entities.Common.IPerson
+        {
+            /// <summary>Gets or sets the headman identifier.</summary>
+            public Guid Id { get; set; }
+
+            /// <inheritdoc />
+            public eTitle Title { get; set; }
+
+            /// <inheritdoc />
+            public string FullName { get; set; }
+
+            /// <inheritdoc />
+            public string LastName { get; set; }
+
+            /// <inheritdoc />
+            public string IDNumber { get; set; }
         }
     }
 }

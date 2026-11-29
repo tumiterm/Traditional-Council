@@ -337,7 +337,7 @@ namespace ForekBase.Web.Controllers.Handlers.Community
                 Position = primaryOpp.Role ?? "N/A",
                 StartDate = primaryOpp.Opportunity.StartDate,
                 EndDate = primaryOpp.Opportunity.EndDate,
-                SignedBy = $"{traditionalCouncil.Chief.Title} {traditionalCouncil.Chief.Name} {traditionalCouncil.Chief.LastName}",
+                SignedBy = $"{traditionalCouncil.Chief.Title} {traditionalCouncil.Chief.FullName} {traditionalCouncil.Chief.LastName}",
                 PositionTitle = "Traditional Leader",
                 TraditionalCouncil = village.TraditionalCouncil.Name.Replace("Traditional Council",""),
                 Headsmen = $"{village.Headsmen.Title} {village.Headsmen.FullName} {village.Headsmen.LastName}",

@@ -721,6 +721,15 @@
 <div class="modal fade" id="HeadsmenBackdrop" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
         <form role="form" asp-action="AddHeadsmen" asp-controller="Headsmen" enctype="multipart/form-data">
+            @* The entity has carried an ID number since the Chief slice, but nothing
+               collected it, so every headman was stored without one and could not be
+               identified or matched to a community member. *@
+            <div class="row g-2 mb-2">
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold text-uppercase" for="HeadsmenIDNumber">ID number</label>
+                    <input id="HeadsmenIDNumber" name="IDNumber" class="form-control form-control-sm" maxlength="32" autocomplete="off" />
+                </div>
+            </div>
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title font-weight-normal" id="exampleModalLabel">Add Village Headsmen</h5>
