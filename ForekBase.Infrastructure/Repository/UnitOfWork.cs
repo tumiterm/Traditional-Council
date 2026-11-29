@@ -141,6 +141,16 @@ namespace ForekBase.Infrastructure.Repository
         public IHeadsmenRepository Headsmen { get; private set; }
 
         /// <summary>
+        /// Gets the repository for village subdivisions.
+        /// </summary>
+        public IVillageSectionRepository VillageSection { get; private set; }
+
+        /// <summary>
+        /// Gets the repository for headman jurisdictions.
+        /// </summary>
+        public IHeadmanJurisdictionRepository HeadmanJurisdiction { get; private set; }
+
+        /// <summary>
         /// Gets the repository for Initiation-School entities.
         /// </summary>
         public IInitiationSchoolRepository InitiationSchool { get; private set; }
@@ -304,6 +314,8 @@ namespace ForekBase.Infrastructure.Repository
             Councillor = new CouncillorRepository(_db);
             Ward = new WardRepository(_db);
             Headsmen = new HeadsmenRepository(db);
+            VillageSection = new VillageSectionRepository(db);
+            HeadmanJurisdiction = new HeadmanJurisdictionRepository(db);
             UserAccount = new UserAccountRepository(_db);
             Project = new ProjectRepository(_db);
             Opportunity = new OpportunityRepository(_db);

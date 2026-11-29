@@ -119,6 +119,16 @@ namespace ForekBase.Application.Common.Interfaces
         IHeadsmenRepository Headsmen { get; }
 
         /// <summary>
+        /// Gets the repository for village subdivisions - sections and traditional wards.
+        /// </summary>
+        IVillageSectionRepository VillageSection { get; }
+
+        /// <summary>
+        /// Gets the repository for the areas each headman is responsible for.
+        /// </summary>
+        IHeadmanJurisdictionRepository HeadmanJurisdiction { get; }
+
+        /// <summary>
         /// Gets the repository for managing the Hearing-Related operations.
         /// </summary>
         IHearingRepository Hearing { get; }

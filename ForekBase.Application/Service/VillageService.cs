@@ -200,7 +200,7 @@ namespace ForekBase.Application.Service
                 var villages = await _context.Village.GetAllAsync<Village>(
                     filter: v => v.IsActive,
                     sort: q => q.OrderBy(v => v.Name),
-                    includes: "Headsmen,TraditionalCouncil,TraditionalCouncil.Chief");
+                    includes: "TraditionalCouncil,TraditionalCouncil.Chief");
 
                 if (villages == null || villages.Count == 0)
                 {
@@ -234,7 +234,7 @@ namespace ForekBase.Application.Service
             {
                 var village = await _context.Village.GetEntityAsync<Village>(
                     v => v.Id == id,
-                    includes: "TraditionalCouncil,TraditionalCouncil.Chief,Headsmen");
+                    includes: "TraditionalCouncil,TraditionalCouncil.Chief");
 
                 if (village == null)
                 {
@@ -365,7 +365,7 @@ namespace ForekBase.Application.Service
                 var villages = await _context.Village.GetAllAsync<Village>(
                     filter: v => v.HeadsmenId == headsmanId,
                     sort: q => q.OrderBy(v => v.Name),
-                    includes: "Headsmen,TraditionalCouncil,TraditionalCouncil.Chief");
+                    includes: "TraditionalCouncil,TraditionalCouncil.Chief");
 
                 if (villages == null || villages.Count == 0)
                 {

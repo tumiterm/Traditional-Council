@@ -100,10 +100,33 @@ namespace ForekBase.Domain.Entities
         public Guid TraditionalCouncilId {  get; set; }
         public TraditionalCouncil TraditionalCouncil { get; set;}
 
+        /// <summary>
+        /// The village's subdivisions, where the council uses them.
+        /// </summary>
+
+        /// <summary>
+        /// The single headman this village was limited to. <b>Superseded</b> by
+        /// <see cref="HeadmanJurisdictions"/>, which can express a village with several
+        /// headmen and a headman over one section. Still here only so the readers that have
+        /// not been moved across yet keep compiling; the migration that drops it will backfill
+        /// whatever it holds as a whole-village jurisdiction.
+        /// </summary>
         public Guid? HeadsmenId { get; set; }
-        // HeadsmenId is nullable, so this is too. It was declared non-nullable, which
-        // misrepresented a village with no headman appointed yet.
+
         public Headsman? Headsmen { get; set; }
+        public ICollection<VillageSection> Sections { get; set; } = new List<VillageSection>();
+
+        /// <summary>
+        /// Every headman jurisdiction that falls in this village, whether over the whole
+        /// village or over one of its sections.
+        /// </summary>
+        /// <remarks>
+        /// Replaces <c>HeadsmenId</c>, which held exactly one headman per village and so could
+        /// not express a village governed in sections, or one with more than one headman. The
+        /// column is dropped by the HeadmanJurisdiction migration, which backfills whatever it
+        /// held as a whole-village jurisdiction.
+        /// </remarks>
+        public ICollection<HeadmanJurisdiction> HeadmanJurisdictions { get; set; } = new List<HeadmanJurisdiction>();
 
         /// <summary>
         /// Helper property for navigating to the respective location.

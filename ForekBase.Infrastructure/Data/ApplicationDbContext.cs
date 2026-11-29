@@ -142,6 +142,17 @@ namespace ForekBase.Infrastructure.Data
         public DbSet<Village> Villages { get; set; }
 
         /// <summary>
+        /// Represents the subdivisions of villages - sections, traditional wards, zones.
+        /// Not municipal wards, which are Wards.
+        /// </summary>
+        public DbSet<VillageSection> VillageSections { get; set; }
+
+        /// <summary>
+        /// Represents the areas each headman is responsible for.
+        /// </summary>
+        public DbSet<HeadmanJurisdiction> HeadmanJurisdictions { get; set; }
+
+        /// <summary>
         /// Represents the collection of dispute records.
         /// </summary>
         public DbSet<Dispute> Disputes { get; set; }

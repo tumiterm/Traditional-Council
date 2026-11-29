@@ -745,4 +745,29 @@ namespace ForekBase.Domain.Entities.Enums
     }
 
     #endregion
+
+    #region Village Section Type
+
+    /// <summary>
+    /// What a council calls a subdivision of a village. The label varies by customary
+    /// governance structure, so it is recorded rather than assumed.
+    /// </summary>
+    /// <remarks>
+    /// <c>TraditionalWard</c> is <b>not</b> a municipal electoral ward. Municipal wards are the
+    /// <c>Ward</c> entity, drawn by the municipality; a traditional ward is a subdivision of a
+    /// village and the two do not necessarily share boundaries.
+    /// </remarks>
+    public enum eVillageSectionType
+    {
+        Section,
+
+        [Display(Name = "Traditional Ward")]
+        TraditionalWard,
+
+        Zone,
+
+        Other
+    }
+
+    #endregion
 }

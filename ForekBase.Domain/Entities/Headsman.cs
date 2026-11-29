@@ -66,7 +66,13 @@ namespace ForekBase.Domain.Entities
         public eAppointmentStatus AppointmentStatus { get; set; }
 
         /// <summary>
-        /// Gets or sets the list of villages the headsman is responsible for.
+        /// Gets or sets the areas this headman is responsible for: whole villages, sections,
+        /// or a mixture of the two.
+        /// </summary>
+        public ICollection<HeadmanJurisdiction> Jurisdictions { get; set; } = new List<HeadmanJurisdiction>();
+
+        /// <summary>
+        /// Superseded by <see cref="Jurisdictions"/>. Kept until every reader has moved.
         /// </summary>
         public List<Village> Villages { get; set; }
 
