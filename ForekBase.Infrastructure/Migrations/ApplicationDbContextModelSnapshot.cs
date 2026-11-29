@@ -1478,6 +1478,71 @@ namespace ForekBase.Infrastructure.Migrations
                     b.ToTable("Payment", "Finance");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.HeadmanJurisdiction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AssignedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("HeadsmanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Version")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("VillageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("VillageSectionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("VillageSectionId");
+
+                    b.HasIndex("VillageId", "VillageSectionId");
+
+                    b.HasIndex("HeadsmanId", "VillageId", "VillageSectionId")
+                        .IsUnique()
+                        .HasFilter("[VillageSectionId] IS NOT NULL");
+
+                    b.ToTable("HeadmanJurisdiction", "MasterData");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.Headsman", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3333,6 +3398,70 @@ namespace ForekBase.Infrastructure.Migrations
                     b.ToTable("Villages", "MasterData");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.VillageSection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("SectionName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("SectionType")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Version")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("VillageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("VillageId", "Name")
+                        .IsUnique()
+                        .HasFilter("[Name] IS NOT NULL");
+
+                    b.ToTable("VillageSection", "MasterData");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.Ward", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3823,6 +3952,32 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("Levy");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.HeadmanJurisdiction", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.Headsman", "Headsman")
+                        .WithMany("Jurisdictions")
+                        .HasForeignKey("HeadsmanId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("ForekBase.Domain.Entities.Village", "Village")
+                        .WithMany("HeadmanJurisdictions")
+                        .HasForeignKey("VillageId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("ForekBase.Domain.Entities.VillageSection", "VillageSection")
+                        .WithMany("Jurisdictions")
+                        .HasForeignKey("VillageSectionId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Headsman");
+
+                    b.Navigation("Village");
+
+                    b.Navigation("VillageSection");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.Headsman", b =>
                 {
                     b.HasOne("ForekBase.Domain.Entities.Chief", "Chief")
@@ -4264,6 +4419,17 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("TraditionalCouncil");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.VillageSection", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.Village", "Village")
+                        .WithMany("Sections")
+                        .HasForeignKey("VillageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Village");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.Ward", b =>
                 {
                     b.HasOne("ForekBase.Domain.Entities.Municipality", "Municipality")
@@ -4353,6 +4519,8 @@ namespace ForekBase.Infrastructure.Migrations
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Headsman", b =>
                 {
+                    b.Navigation("Jurisdictions");
+
                     b.Navigation("Villages");
                 });
 
@@ -4444,6 +4612,18 @@ namespace ForekBase.Infrastructure.Migrations
             modelBuilder.Entity("ForekBase.Domain.Entities.User", b =>
                 {
                     b.Navigation("SurveyResponses");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.Village", b =>
+                {
+                    b.Navigation("HeadmanJurisdictions");
+
+                    b.Navigation("Sections");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.VillageSection", b =>
+                {
+                    b.Navigation("Jurisdictions");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.InitiationSchool", b =>

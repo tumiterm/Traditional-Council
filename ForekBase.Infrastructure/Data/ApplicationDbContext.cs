@@ -404,6 +404,34 @@ namespace ForekBase.Infrastructure.Data
                 e.Property(t => t.ContactEmail).HasMaxLength(256);
             });
 
+
+            modelBuilder.Entity<HeadmanJurisdiction>(e =>
+            {
+                // All three relationships are NoAction on delete, for two reasons.
+                //
+                // SQL Server refuses the default: a village reaches HeadmanJurisdiction twice,
+                // directly through VillageId and again through its sections, which is the
+                // "may cause cycles or multiple cascade paths" error.
+                //
+                // And cascading would be wrong anyway. A jurisdiction records who was
+                // responsible for an area and from when; deleting a village should not silently
+                // erase that. Everything in this application deactivates rather than deletes,
+                // so a delete that reaches one of these parents is a mistake worth blocking.
+                e.HasOne(j => j.Village)
+                    .WithMany(v => v.HeadmanJurisdictions)
+                    .HasForeignKey(j => j.VillageId)
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                e.HasOne(j => j.VillageSection)
+                    .WithMany(s => s.Jurisdictions)
+                    .HasForeignKey(j => j.VillageSectionId)
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                e.HasOne(j => j.Headsman)
+                    .WithMany(h => h.Jurisdictions)
+                    .HasForeignKey(j => j.HeadsmanId)
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
             modelBuilder.Entity<PlotOccupant>(e =>
             {
                 // At most one active primary occupant per plot. Nothing enforced this: the

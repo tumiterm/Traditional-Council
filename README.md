@@ -55,6 +55,56 @@ Review what is currently set:
 dotnet user-secrets list --project ForekBase.Web
 ```
 
+
+### Running against a local database
+
+**Do not point `ConnectionStrings:DefaultConnection` at the hosted database.**
+`Database:MigrateOnStartup` is `true`, so the first local run applies every pending
+migration to whatever that connection string names — and some of those migrations
+rewrite or delete rows. If you need the hosted string on your machine, keep it under a
+different key and switch deliberately.
+
+Local development uses SQL Server LocalDB, which ships with Visual Studio:
+
+```powershell
+cd ForekBase.Web
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=(localdb)\MSSQLLocalDB;Database=tms_local;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True"
+```
+
+The database is created and migrated on first run, and **persists between runs** — it is
+development data, not a throwaway.
+
+Two more settings make a local run usable:
+
+```powershell
+dotnet user-secrets set "Seed:AdminPassword" "<a password you choose>"
+dotnet user-secrets set "License:SkipValidation" "true"
+```
+
+`Seed:AdminPassword` fixes the bootstrap administrator's password. Left empty, the seeder
+generates one and writes it to the log on first run only — fine for a server, awkward
+locally.
+
+`License:SkipValidation` turns off the product-key gate. Without it every page redirects
+to `/License/Activate`, because a freshly seeded tenant is unlicensed. **This is a
+development convenience and belongs only in user secrets** — never in `appsettings.json`,
+and never on a hosted environment. To exercise licensing properly instead, leave it unset
+and use `/License/Generate` followed by `/License/Activate`.
+
+Then run it:
+
+```powershell
+dotnet run --project ForekBase.Web
+```
+
+The launch profile serves `https://localhost:7006` and `http://localhost:5042`. Sign in at
+`/Auth/SignIn` with `admin@forek.co.za` and the password you set above.
+
+To start over, drop the database and run again:
+
+```powershell
+sqlcmd -S "(localdb)\MSSQLLocalDB" -Q "ALTER DATABASE tms_local SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE tms_local;"
+```
 ### Hosting — environment variables
 
 Use the same configuration keys with `:` replaced by `__`:
