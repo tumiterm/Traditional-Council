@@ -826,3 +826,97 @@ slice 3.
 - **`IdNumber` is a third spelling** of the same concept, after `IDNumber` and Councillor's
   `IdNumber`.
 - The entity has no `Title`, so a beneficiary cannot be addressed formally on a letter.
+
+---
+
+## 2026-11-28 — Feature slice 5: Headsmen / Village
+
+Verified against a throwaway LocalDB, then dropped. **Nothing was run against the hosted
+production database.**
+
+### A regression from the Chief slice, fixed here
+
+The Chief slice gave `Chief` a real `FullName` and repurposed `IEntity.Name` into a display
+label — but **three callers still read `Name` as the given name**, so after that migration
+they would each have rendered the surname twice:
+
+| Site | What it produces |
+| --- | --- |
+| `VillageService.GetChiefNameByIdAsync` | the chief column on the village list |
+| `CommunityMemberController` | the signatory on the employment confirmation letter |
+| `TraditionalCouncilDetail.cshtml` | the chief on the council detail page |
+
+All three now read `FullName`, via `PersonValidation.ToDisplayName` where a title is wanted.
+*Verified by setting `Name` to the migrated display label and confirming the village list
+renders "ChiefA Surname" three times with **zero** occurrences of "ChiefA Surname Surname",
+and the council detail page likewise.*
+
+### Headsmen — broken behaviour fixed
+
+| Issue | Detail |
+| --- | --- |
+| **A state-changing action answered GET** | `AddHeadsmen` had no `[HttpPost]`, so a headman could be created by following a crafted link — and antiforgery does not apply to GET, so the global token check did not cover it. *Verified: GET now returns 405 and creates nothing.* |
+| **Every error path ended in a view that does not exist** | `return View(validationResponse)` — passing a `ValidationResponse` as the model, into a `Views/Headsmen` folder that was not there. Now redirects to the setup screen it is reached from. |
+| **No validation at all** | No `ModelState` check, and the service validated nothing. Now on the shared `PersonValidation`, plus checks on the chief and the appointment date. |
+| **The list showed today's date for every headman** | `GetHeadsmenAsync` hardcoded `AppointedDate = DateTime.Now` in its projection, discarding the real date. |
+| **Saving a headman could rewrite a chief and villages** | `Chief = headsmenViewModel.Chief` and `Villages = headsmenViewModel.Villages` attached detached graphs to the context, so a save could try to re-insert the chief or rewrite villages from stale copies. Only the foreign key is set now; villages are linked from the village side. |
+| **`UpdateHeadsmen` threw `NotImplementedException`** | A headman could be created but never corrected. Implemented, with an ID-number conflict check. |
+| **The select list used the wrong repository and rendered a number** | `_context.Ward.GetAllByAsync<Headsman, …>` — the ward repository — and interpolated `hm.Title` inside the projection, so the enum went into SQL as its integer and dropdowns read "3 - Tumelo Dlamini". |
+| **The duplicate check was on name only** | So two different people sharing a name could never both be headmen, while the same person could be added twice under a different spelling. Now on ID number where one is supplied. |
+| **The ID number was never collected** | The entity gained the column in the Chief slice but no form field existed, so every headman was stored without one. Added to the setup form. |
+| **There was no way to see the headmen** | The controller had one action, and it only created them. Added an `Index` action and view. *Verified: 200, listing name, ID number, chief, appointment date and village count.* |
+| `throw new Exception(ex.Message)` | Discarded the exception type and the whole stack. |
+| Three unused dependencies | `IUnitOfWork`, `IHttpContextAccessor` and `IWebHostEnvironment` were all injected and never used — the last presumably from an abandoned photo upload, which is also why the form still carries `enctype="multipart/form-data"` with no file field. |
+| Audit fields hardcoded | Now the signed-in user. |
+
+### Village — broken behaviour fixed
+
+| Issue | Detail |
+| --- | --- |
+| **Creating a village without a logo always failed** | `LogoUploader` dereferenced `village.LogoFile.FileName` with no null check, so the request 500'd. The logo is optional, so **every** village created without one failed. *Verified: now 302 on success.* |
+| **The village code was a random number that overwrote the user's** | `Code = $"VIL{new Random().Next(100, 900001)}"`, applied unconditionally and never checked for uniqueness. The supplied code is now kept, one is derived from the name only when none was given, and either way it must be free. *Verified: "MAH" kept, a second "MAH" refused, "Tshiame" → "TSH".* |
+| **Deleting a village did nothing, twice over** | It called the repository soft delete — whose only mutation is commented out — and then never called `SaveChanges` either, while reporting success. Now a real deactivation. |
+| **Deactivation had no visible effect** | Even once it worked, `GetAllVillagesAsync` did not filter on `IsActive`, so a deactivated village still appeared in every dropdown built from it. *Verified: a village disappears from the community member registration dropdown once deactivated.* |
+| **`GetChiefNameByIdAsync` dereferenced a null chief** | It logged a warning that the chief was not found and then read `chief.Name` anyway. Its `id == Guid.Empty` check also never fired, because `id` is `Guid?` and a null does not equal `Guid.Empty`. |
+| **A blocking async call per village** | The list resolved the chief name with `GetChiefNameByIdAsync(...).GetAwaiter().GetResult()` inside a LINQ projection — a thread-starvation and deadlock risk as well as a query per row. The council and its chief are now eagerly loaded, and `VillageViewModel.ChiefNames`, which existed but was never populated by the mapper, is filled from them. |
+| Unsized text columns, no unique code | `Description`, `Code`, `Region`, `LogoUrl`, `Moto` and `Name` sized; `Code` made uniquely indexed. |
+| `Headsman` navigation declared non-nullable | While `HeadsmenId` is nullable, misrepresenting a village with no headman appointed. |
+| `throw new Exception(ex.Message)`, no audit actor | Both fixed. |
+
+### Upload hardening (partial)
+
+`LogoUploader` is the upload path flagged in Phase 2, and the tenant-logo feature would
+build straight on top of it. Added `ImageUpload`, shared, which treats a missing file as the
+normal case and checks the size (2MB), an extension allowlist (PNG/JPG/WEBP — deliberately
+**not** SVG, which is XML and can carry script) and the file's actual leading bytes, stores
+under a fresh GUID rather than the caller's own file name, and creates the folder.
+
+**Still partial:** files land under `wwwroot`, which `UseStaticFiles` serves directly. The
+allowlist and content sniff mean an uploaded `.html` or `.svg` can no longer be served back
+as script, but moving uploads outside the web root and serving them through a controller
+remains the right destination.
+
+### An operational consequence worth knowing
+
+The unique index on `Villages.Code` is **filtered** (`WHERE [Code] IS NOT NULL`, which EF
+generates automatically so villages with no code do not collide). SQL Server requires
+`QUOTED_IDENTIFIER ON` for any insert into a table with a filtered index. EF Core always
+runs with it ON, so the application is unaffected — but **classic `sqlcmd` defaults it OFF**,
+so scripts or legacy tooling that insert villages will now fail with Msg 1934 until they set
+it. This was hit while seeding test data.
+
+The migration also de-duplicates existing codes before creating the index, since the old
+random generator never checked for collisions, and carries a review query.
+
+### Still open
+
+- **No delete action on `VillageController`**, so `DeleteVillageAsync` is unreachable from
+  the UI. Same for `RemoveBeneficiary`'s counterpart on headmen: there is no way to retire a
+  headman.
+- **No edit UI for headmen**, although `UpdateHeadsmen` now works.
+- **`Headsman` has no `IEntity.Name`**, unlike every other entity, so it cannot carry a
+  display label — the one place the inconsistency shows.
+- **Existing headmen have no ID number** and nothing backfills it; it has to be captured.
+- **`Village.FoundedDate`, latitude and longitude are unvalidated** — a founding date in the
+  future or coordinates outside South Africa are accepted.
+- The headmen setup form still declares `enctype="multipart/form-data"` with no file field.
