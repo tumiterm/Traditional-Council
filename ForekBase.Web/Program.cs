@@ -152,8 +152,33 @@ builder.Services.AddRateLimiter(options =>
         }));
 });
 
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-                                                    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+// The connection string is checked here rather than left to fail on first use. Registered
+// empty, the DbContext builds fine and every request then dies deep inside middleware with
+// "The ConnectionString property has not been initialized" and a stack trace through
+// ProductKeyValidationMiddleware - which says nothing about what is actually wrong or how to
+// fix it.
+//
+// It goes missing most often because user secrets only load when the environment is
+// Development. Run the published output, or launch with ASPNETCORE_ENVIRONMENT unset, and
+// appsettings.json supplies the empty string it ships with.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException(
+        $"No database connection string. ConnectionStrings:DefaultConnection is empty, and the "
+        + $"hosting environment is '{builder.Environment.EnvironmentName}'.{Environment.NewLine}"
+        + $"{Environment.NewLine}"
+        + $"User secrets are only read when the environment is Development. If you meant to run "
+        + $"locally, set ASPNETCORE_ENVIRONMENT=Development and set the secret:"
+        + $"{Environment.NewLine}"
+        + $"    dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" \"<connection string>\" --project ForekBase.Web"
+        + $"{Environment.NewLine}{Environment.NewLine}"
+        + $"On a hosted environment, set ConnectionStrings__DefaultConnection instead. "
+        + $"See the Configuration section of README.md.");
+}
+
+builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<IVillageService, VillageService>();
 builder.Services.AddScoped<ITraditionalCouncilOfficeService, TraditionalCouncilOfficeService>();
