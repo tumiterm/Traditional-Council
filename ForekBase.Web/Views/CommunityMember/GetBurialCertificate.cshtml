@@ -1,33 +1,59 @@
 ﻿@model ForekBase.Domain.Entities.ViewModels.BurialCertificateViewModel
+@{
+    // The PDF service finds this view with isMainPage: false, so _ViewStart never runs and the
+    // layout is not applied there. Opened in a browser through the GetBurialCertificate action
+    // it is a main page, so it used to come out wrapped in the site navigation while the PDF
+    // did not. Set explicitly so both paths produce the same document.
+    Layout = null;
 
+    var hasPlot = !string.IsNullOrWhiteSpace(Model.PlotNumber)
+                  || !string.IsNullOrWhiteSpace(Model.CemeteryName);
+}
+<!DOCTYPE html>
+<html lang="en">
 <head>
-    <title>Download</title>
+    <meta charset="utf-8" />
+    <title>Burial Certificate</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; font-size: 14px; color: #333; }
+        .cert-shell { max-width: 800px; background: #fff; border: 1px solid #ccc; border-radius: 10px; }
+        .cert-shell th { width: 40%; font-weight: 600; }
+    </style>
 </head>
 <body>
-    <div class="container py-5" style="max-width: 800px; background: white; border: 1px solid #ccc; border-radius: 10px;">
+    <div class="container py-5 cert-shell">
         <!-- Header with logo and title -->
         <div class="d-flex justify-content-between align-items-center mb-4">
             <div>
-                <img src="~/Logos/@(string.IsNullOrEmpty(Model.TribalLogo) ? "tribalLogo.png" : Model.TribalLogo)" alt="Tribal Logo" height="70">
+                <img src="~/Logos/@(string.IsNullOrWhiteSpace(Model.TribalLogo) ? "tribalLogo.png" : Model.TribalLogo)"
+                     alt="Tribal Logo" height="70">
             </div>
             <div class="text-center flex-grow-1">
                 <h2 class="fw-bold mb-0">Burial Certificate</h2>
-                <small class="text-muted">Issued by the @Model.TribalAuthority Tribal Authority</small>
+                @if (!string.IsNullOrWhiteSpace(Model.TribalAuthority))
+                {
+                    <small class="text-muted">Issued by the @Model.TribalAuthority Tribal Authority</small>
+                }
             </div>
             <div>
-                <img src="~/Logos/@(string.IsNullOrEmpty(Model.MunicipalityLogo) ? "tshwane3.png" : Model.MunicipalityLogo)" alt="Municipal Logo" height="70">
+                <img src="~/Logos/@(string.IsNullOrWhiteSpace(Model.MunicipalityLogo) ? "tshwane3.png" : Model.MunicipalityLogo)"
+                     alt="Municipal Logo" height="70">
             </div>
         </div>
 
         <!-- Certificate Body -->
         <div class="mb-4">
-            <p>This certifies that the following individual has been officially registered and buried under the jurisdiction of the tribal council.</p>
+            <p>
+                This certifies that the following individual has been officially registered and
+                buried under the jurisdiction of the tribal council.
+            </p>
         </div>
 
         <table class="table table-borderless mb-4">
             <tbody>
                 <tr>
-                    <th scope="row" style="width: 40%;">Full Name of Deceased:</th>
+                    <th scope="row">Full Name of Deceased:</th>
                     <td><strong>@Model.DeceasedName</strong></td>
                 </tr>
                 <tr>
@@ -35,28 +61,55 @@
                     <td>@Model.IDNumber</td>
                 </tr>
                 <tr>
+                    @* Printed with a date format. These are DateTime values, so writing them
+                       raw put "00:00:00" on every certificate. *@
                     <th scope="row">Date of Death:</th>
-                    <td>@Model.DateOfDeath</td>
+                    <td>@Model.DateOfDeath.ToString("dd MMMM yyyy")</td>
                 </tr>
                 <tr>
                     <th scope="row">Burial Date:</th>
-                    <td>@Model.BurialDate</td>
+                    <td>@Model.BurialDate.ToString("dd MMMM yyyy")</td>
                 </tr>
                 <tr>
-                    <th scope="row">Cemetery:</th>
-                    <td>@Model.CemeteryName (Village: @Model.VillageName)</td>
+                    <th scope="row">Village:</th>
+                    <td>@(string.IsNullOrWhiteSpace(Model.VillageName) ? "Not recorded" : Model.VillageName)</td>
                 </tr>
-                <tr>
-                    <th scope="row">Burial Plot Number:</th>
-                    <td>@Model.PlotNumber</td>
-                </tr>
+                @* A home or private-farm burial has no cemetery and no plot. The cemetery row
+                   used to print unconditionally, so those certificates read
+                   " (Village: Maholeng)" with nothing before the bracket. *@
+                @if (hasPlot)
+                {
+                    <tr>
+                        <th scope="row">Cemetery:</th>
+                        <td>@(string.IsNullOrWhiteSpace(Model.CemeteryName) ? "Not recorded" : Model.CemeteryName)</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Burial Plot Number:</th>
+                        <td>@(string.IsNullOrWhiteSpace(Model.PlotNumber) ? "Not recorded" : Model.PlotNumber)</td>
+                    </tr>
+                }
+                else
+                {
+                    <tr>
+                        <th scope="row">Place of Burial:</th>
+                        <td>
+                            @(string.IsNullOrWhiteSpace(Model.BurialPreference)
+                                ? "Outside a council cemetery"
+                                : Model.BurialPreference)
+                        </td>
+                    </tr>
+                }
                 <tr>
                     <th scope="row">Burial Type:</th>
-                    <td>@Model.BurialType</td>
+                    <td>@(string.IsNullOrWhiteSpace(Model.BurialType) ? "Not recorded" : Model.BurialType)</td>
                 </tr>
                 <tr>
                     <th scope="row">Service Provider:</th>
-                    <td>@Model.FuneralServiceProvider</td>
+                    <td>
+                        @(string.IsNullOrWhiteSpace(Model.FuneralServiceProvider)
+                            ? "Family arrangements"
+                            : Model.FuneralServiceProvider)
+                    </td>
                 </tr>
             </tbody>
         </table>
@@ -71,14 +124,18 @@
             <div class="col-md-6 text-center mt-5">
                 <hr style="width: 60%;">
                 <p class="mb-0">Date</p>
-                <small class="text-muted">@DateTime.Now.ToShortDateString()</small>
+                <small class="text-muted">@DateTime.Today.ToString("dd MMMM yyyy")</small>
             </div>
         </div>
 
         <!-- Disclaimer -->
         <div class="mt-5 text-muted small text-center">
-            <em>This certificate is issued in accordance with the customs and regulations of the village council. For official or municipal purposes, additional verification may be required.</em>
+            <em>
+                This certificate is issued in accordance with the customs and regulations of the
+                village council. For official or municipal purposes, additional verification may
+                be required.
+            </em>
         </div>
     </div>
-
 </body>
+</html>

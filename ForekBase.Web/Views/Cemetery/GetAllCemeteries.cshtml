@@ -1,0 +1,155 @@
+@model IEnumerable<ForekBase.Domain.Entities.ViewModels.CemeteryViewModel>
+
+@*
+    CemeteryController had a single action, and that one only created cemeteries, so there was
+    no way to see what had been registered — and a successful registration redirected to
+    /Cemetery/cemeteryViewModel, a 404, because the redirect took nameof() of the action's own
+    parameter.
+*@
+@{
+    var cemeteries = Model?.ToList() ?? new List<ForekBase.Domain.Entities.ViewModels.CemeteryViewModel>();
+}
+
+<section class="container-fluid py-4">
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3 d-flex justify-content-between align-items-center px-3">
+                <div>
+                    <h6 class="text-white text-capitalize mb-0">Cemeteries</h6>
+                    <p class="text-white text-xs opacity-8 mb-0">
+                        @cemeteries.Count active @(cemeteries.Count == 1 ? "cemetery" : "cemeteries")
+                    </p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a asp-action="GetAllBurialSites" asp-controller="BurialSite" class="btn btn-sm btn-outline-light mb-0">
+                        <i class="fa-solid fa-map-location-dot me-1"></i> Plots
+                    </a>
+                    <a asp-action="ConfigureVillageBurials" asp-controller="Cemetery" class="btn btn-sm btn-outline-light mb-0">
+                        <i class="fa-solid fa-plus me-1"></i> Register
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Cemetery</th>
+                            <th>Village</th>
+                            <th>Type</th>
+                            <th>Plots</th>
+                            <th>Size</th>
+                            <th>Burial fee</th>
+                            <th>Contact</th>
+                            <th>Municipality</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (cemeteries.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="9" class="text-center py-5">
+                                    <p class="fw-semibold mb-1">No cemeteries registered yet.</p>
+                                    <p class="small text-muted mb-0">
+                                        Register one on the burial configuration screen before capturing plots.
+                                    </p>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var cemetery in cemeteries)
+                            {
+                                var full = cemetery.TotalCapacity > 0
+                                           && cemetery.PlotsCreated >= cemetery.TotalCapacity;
+
+                                <tr>
+                                    <td>
+                                        <span class="fw-semibold small d-block">@cemetery.Name</span>
+                                        @if (!string.IsNullOrWhiteSpace(cemetery.LocationDescription))
+                                        {
+                                            <span class="small text-muted">@cemetery.LocationDescription</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="small">
+                                            @(string.IsNullOrWhiteSpace(cemetery.VillageName) ? "—" : cemetery.VillageName)
+                                        </span>
+                                    </td>
+                                    <td><span class="small">@cemetery.CemeteryType</span></td>
+                                    <td>
+                                        @* PlotsCreated and PlotsAvailable are counted from the plot rows.
+                                           PlotsAllocated on the row itself is a denormalised counter that
+                                           nothing used to maintain, so it held whatever was typed on the
+                                           registration form. *@
+                                        <span class="small d-block">
+                                            @cemetery.PlotsAvailable free of @cemetery.PlotsCreated
+                                        </span>
+                                        @if (cemetery.TotalCapacity > 0)
+                                        {
+                                            <span class="small @(full ? "text-danger fw-semibold" : "text-muted")">
+                                                capacity @cemetery.TotalCapacity@(full ? " - full" : string.Empty)
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="small text-muted">no capacity set</span>
+                                        }
+                                    </td>
+                                    <td><span class="small">@cemetery.SizeSqMeters.ToString("N0") m²</span></td>
+                                    <td>
+                                        <span class="small">
+                                            @(cemetery.BurialFee.HasValue
+                                                ? $"R{cemetery.BurialFee.Value:N2}"
+                                                : "—")
+                                        </span>
+                                    </td>
+                                    <td>
+                                        @if (string.IsNullOrWhiteSpace(cemetery.ContactPerson)
+                                             && string.IsNullOrWhiteSpace(cemetery.ContactNumber))
+                                        {
+                                            <span class="small text-muted">—</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="small d-block">@cemetery.ContactPerson</span>
+                                            <span class="small text-muted">@cemetery.ContactNumber</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (cemetery.IsRegisteredWithMunicipality)
+                                        {
+                                            <span class="badge bg-gradient-success">Registered</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-gradient-secondary">Not registered</span>
+                                        }
+                                    </td>
+                                    <td class="text-end">
+                                        @* Deactivation, not deletion: the row is the parent of its plots,
+                                           which cascade, and those plots carry burial records. *@
+                                        <form asp-action="DeactivateCemetery"
+                                              asp-controller="Cemetery"
+                                              method="post"
+                                              class="d-inline"
+                                              onsubmit="return confirm('Deactivate this cemetery? It will no longer be offered for burials. Existing plots and burials are kept.');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@cemetery.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger mb-0">
+                                                <i class="fa-solid fa-ban me-1"></i> Deactivate
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>

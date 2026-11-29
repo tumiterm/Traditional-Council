@@ -56,11 +56,22 @@ namespace ForekBase.Application.Service.Burial
         Task<IEnumerable<BurialSiteViewModel>> GetAllBurialSitesAsync();
 
         /// <summary>
+        /// Retrieves the plots that can still take a burial, optionally in one cemetery.
+        /// </summary>
+        /// <param name="cemeteryId">The cemetery to look in, or null for every active cemetery.</param>
+        /// <returns>
+        /// A task that represents the asynchronous operation. The task result contains the
+        /// available <see cref="BurialSiteViewModel"/> plots.
+        /// </returns>
+        Task<IEnumerable<BurialSiteViewModel>> GetAvailableBurialSitesAsync(Guid? cemeteryId = null);
+
+        /// <summary>
         /// Retrieves a specific BurialSite by its unique identifier asynchronously.
         /// </summary>
         /// <param name="Id">The unique identifier of the BurialSite.</param>
         /// <returns>
-        /// A task that represents the asynchronous operation. The task result contains the matching <see cref="BurialSiteViewModel"/>, if found.
+        /// A task that represents the asynchronous operation. The task result contains the
+        /// matching <see cref="BurialSiteViewModel"/>, or null when there is no such plot.
         /// </returns>
         Task<BurialSiteViewModel> GetBurialSiteByIdAsync(Guid Id);
 
@@ -68,8 +79,20 @@ namespace ForekBase.Application.Service.Burial
         /// Marks the specified burial plot as sold and records the user who performed the action.
         /// </summary>
         /// <param name="burialSiteId">The unique identifier of the burial site to mark as sold.</param>
-        /// <param name="user">The name or identifier of the user performing the operation. Cannot be null or empty.</param>
-        /// <returns>A task that represents the asynchronous operation.</returns>
-        Task MarkPlotSoldAsync(Guid burialSiteId, string user);
+        /// <param name="user">
+        /// The user performing the operation, or null to use the signed-in user.
+        /// </param>
+        /// <returns>
+        /// A task that represents the asynchronous operation, carrying the outcome. It used to
+        /// return a bare task and throw through its guards, so a caller could not tell a plot
+        /// that was already sold from one that was not there.
+        /// </returns>
+        Task<ValidationResponse> MarkPlotSoldAsync(Guid burialSiteId, string user);
+
+        /// <summary>
+        /// Counts the active burial plots, for the metric tiles on the configuration screen.
+        /// </summary>
+        /// <returns>A task carrying the number of active plots.</returns>
+        Task<int> GetBurialSiteCountAsync();
     }
 }

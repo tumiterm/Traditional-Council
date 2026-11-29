@@ -62,13 +62,9 @@ namespace ForekBase.Web.Mappings
 
             CreateMap<WardViewModel, Ward>().ReverseMap();
 
-            CreateMap<CemeteryViewModel, Cemetery>().ReverseMap();
-
-            CreateMap<BurialSiteViewModel, BurialSite>().ReverseMap();
-
-            CreateMap<DeathReportViewModel, DeathReport>().ReverseMap();
-
-            CreateMap<BurialRecordViewModel, BurialRecord>().ReverseMap();
+            // Cemetery, BurialSite, DeathReport and BurialRecord are mapped in BurialProfile.
+            // Each used to be a bare ReverseMap() here, which mapped the entity navigations in
+            // both directions and left the views walking the entity graph for themselves.
 
             CreateMap<InitiationSchoolViewModel, InitiationSchool>().ReverseMap();
 

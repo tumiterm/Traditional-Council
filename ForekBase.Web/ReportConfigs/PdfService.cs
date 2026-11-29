@@ -60,7 +60,10 @@ namespace ForekBase.Web.ReportConfigs
                     <p>Tribal System &copy; 2025 - Page {page} of {total-pages}</p>
                 </div>";
             // Set header and footer using HTML (since ChromePdfRenderer uses full HTML control)
-            var pdfDocument = renderer.RenderHtmlAsPdf(htmlContent);
+            // The options have to be set before the render, not after. This line used to be a
+            // first RenderHtmlAsPdf whose result was assigned and then thrown away, so every
+            // PDF was rendered twice - two headless Chrome passes, and two charges against the
+            // IronPDF licence - and the discarded one was the only one without the footer.
 
             renderer.RenderingOptions.HtmlFooter = new HtmlHeaderFooter()
             {

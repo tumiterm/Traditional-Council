@@ -383,3 +383,8 @@ secrets.json
 
 # Old-style packages.config restore folder (legacy ForekBase.Test)
 packages/
+
+# Generated documents must never be served from wwwroot. A burial certificate PDF for a
+# named deceased person was committed here and served publicly by UseStaticFiles, before any
+# authorization ran. See PROJECT-AUDIT.md.
+ForekBase.Web/wwwroot/**/*BurialCertificate*

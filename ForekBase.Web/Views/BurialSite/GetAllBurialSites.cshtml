@@ -1,16 +1,25 @@
-﻿@model IEnumerable<ForekBase.Domain.Entities.ViewModels.BurialSiteViewModel>
+@model IEnumerable<ForekBase.Domain.Entities.ViewModels.BurialSiteViewModel>
 @using System.Globalization
 
 @{
     var sites = Model?.ToList() ?? new List<ForekBase.Domain.Entities.ViewModels.BurialSiteViewModel>();
-    var cemeteryName = sites.FirstOrDefault()?.Cemetery?.Name ?? "Cemetery";
-    // Section inference by PlotNumber prefix (A=Children, B=Adult, C=VIP, else Other)
-    string GetSection(string plot) => string.IsNullOrWhiteSpace(plot)
-        ? "Other"
-        : plot.StartsWith("A", StringComparison.OrdinalIgnoreCase) ? "Children"
-        : plot.StartsWith("B", StringComparison.OrdinalIgnoreCase) ? "Adult"
-        : plot.StartsWith("C", StringComparison.OrdinalIgnoreCase) ? "VIP"
-        : "Other";
+
+    // The heading used to be the name of whichever cemetery happened to come first, while the
+    // list holds plots from every cemetery in the council - so a page covering four cemeteries
+    // was titled after one of them.
+    var cemeteryNames = sites
+        .Select(s => s.CemeteryName)
+        .Where(n => !string.IsNullOrWhiteSpace(n))
+        .Distinct()
+        .OrderBy(n => n)
+        .ToList();
+
+    var heading = cemeteryNames.Count switch
+    {
+        0 => "Burial Sites",
+        1 => $"{cemeteryNames[0]} Burial Sites",
+        _ => $"Burial Sites - {cemeteryNames.Count} cemeteries",
+    };
 
     var enriched = sites.Select(s =>
      {
@@ -25,7 +34,12 @@
          return new
          {
              Site = s,
-             Section = GetSection(s.PlotNumber ?? string.Empty),
+             // The section is a stored column that the capture form collects. This used to be
+             // guessed from the first letter of the plot number - A meant children, B adult,
+             // C VIP - so the page showed an inference and ignored what was actually recorded:
+             // plot "A12" in the VIP section was listed under Children.
+             Section = s.Section.ToString(),
+             Cemetery = string.IsNullOrWhiteSpace(s.CemeteryName) ? "Unassigned" : s.CemeteryName,
              Status = status,
              HasRecord = hasRecord
          };
@@ -50,6 +64,8 @@
         _           => "status-other"
     };
 }
+    };
+}
 
 <section class="burial-sites-wrapper container-fluid py-4">
     <div class="card border-0 shadow-sm bs-hero mb-4">
@@ -57,7 +73,7 @@
         <div class="card-body p-4 d-flex flex-column flex-lg-row gap-4 align-items-lg-center">
             <div class="flex-grow-1">
                 <h1 class="h5 fw-semibold text-white mb-2">
-                    <i class="fa-solid fa-cross me-2"></i> @cemeteryName Burial Sites
+                    <i class="fa-solid fa-cross me-2"></i> @heading
                 </h1>
                 <p class="small text-white-50 mb-0">
                     Visual map of plot availability. Filter by section, status or text. Toggle between grid and table for detailed review.

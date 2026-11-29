@@ -72,5 +72,11 @@ namespace ForekBase.Application.Service.Burial
         /// A task that represents the asynchronous operation. The task result contains the matching <see cref="DeathReportViewModel"/>, if found.
         /// </returns>
         Task<DeathReportViewModel> GetDeathReportByCommunityMemberIdAsync(Guid CommunityMemberId);
+
+        /// <summary>
+        /// Counts the active death reports, for the metric tiles on the configuration screen.
+        /// </summary>
+        /// <returns>A task carrying the number of active death reports.</returns>
+        Task<int> GetDeathReportCountAsync();
     }
 }

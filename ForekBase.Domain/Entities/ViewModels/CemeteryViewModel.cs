@@ -1,96 +1,90 @@
-﻿// <copyright>
+// <copyright>
 //     Copyright © Forek ICT.
 // </copyright>
-// Created By:      IF Oliphant (on IFOliphantPC)
-// Created Date:    15/12/2025 14:13 PM
-// Purpose:         Defines the Cemetery DTO Class
+// Purpose:         Defines the CemeteryViewModel
 
 #region Usings
 using ForekBase.Domain.Entities.Enums;
 using System;
-using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 #endregion
 
 namespace ForekBase.Domain.Entities.ViewModels
 {
     /// <summary>
-    /// Defines the Cemetery DTO Class
+    /// Carries a cemetery to and from the burial configuration screen.
     /// </summary>
+    /// <remarks>
+    /// The Village entity and the BurialSites collection used to be exposed here, which made
+    /// them bindable from a posted form and so writable by a crafted request. Nothing read
+    /// them, so they are replaced by the flat, read-only figures the screen actually shows.
+    /// </remarks>
     public record CemeteryViewModel
     {
         public Guid Id { get; set; }
 
-        /// <summary>
-        /// Name of the cemetery.
-        /// </summary>
+        [Required(ErrorMessage = "A cemetery name is required.")]
+        [StringLength(200, ErrorMessage = "A cemetery name cannot be longer than 200 characters.")]
+        [Display(Name = "Cemetery Name")]
         public string Name { get; set; }
 
         public bool IsActive { get; set; } = true;
 
-        /// <summary>
-        /// Location or physical address description of the cemetery.
-        /// </summary>
+        [StringLength(500, ErrorMessage = "The location description cannot be longer than 500 characters.")]
+        [Display(Name = "Location")]
         public string LocationDescription { get; set; }
 
-        /// <summary>
-        /// Size of the cemetery in square meters.
-        /// </summary>
+        [Range(0, 999999999, ErrorMessage = "The size must be zero or more.")]
+        [Display(Name = "Size (square metres)")]
         public decimal SizeSqMeters { get; set; }
 
-        /// <summary>
-        /// Number of plots currently allocated or occupied.
-        /// </summary>
+        [Range(0, int.MaxValue, ErrorMessage = "Plots allocated must be zero or more.")]
+        [Display(Name = "Plots Allocated")]
         public int PlotsAllocated { get; set; }
 
-        /// <summary>
-        /// Type of cemetery: Public, Private, Tribal, Faith-based, etc.
-        /// </summary>
+        [Display(Name = "Cemetery Type")]
         public eCemeteryType CemeteryType { get; set; }
 
-        /// <summary>
-        /// Date the cemetery was established or registered.
-        /// </summary>
+        [DataType(DataType.Date)]
+        [Display(Name = "Established Date")]
         public DateTime EstablishedDate { get; set; }
 
-        /// <summary>
-        /// Indicates if cemetery has been registered with the local authority.
-        /// </summary>
+        [Display(Name = "Registered With Municipality")]
         public bool IsRegisteredWithMunicipality { get; set; }
 
-        /// <summary>
-        /// Contact person or manager responsible for the cemetery.
-        /// </summary>
+        [StringLength(150, ErrorMessage = "The contact person cannot be longer than 150 characters.")]
+        [Display(Name = "Contact Person")]
         public string ContactPerson { get; set; }
 
-        /// <summary>
-        /// Contact number for the cemetery.
-        /// </summary>
+        [StringLength(20, ErrorMessage = "A contact number cannot be longer than 20 characters.")]
+        [Display(Name = "Contact Number")]
         public string ContactNumber { get; set; }
 
-        /// <summary>
-        /// Any fees required for burial allocation.
-        /// </summary>
+        [Range(0, 9999999, ErrorMessage = "The burial fee must be zero or more.")]
+        [Display(Name = "Burial Fee")]
         public decimal? BurialFee { get; set; }
 
-        /// <summary>
-        /// Remarks or additional notes.
-        /// </summary>
+        [StringLength(800, ErrorMessage = "Remarks cannot be longer than 800 characters.")]
         public string Remarks { get; set; }
 
-        /// <summary>
-        /// Total capacity of burial plots.
-        /// </summary>
+        [Range(0, int.MaxValue, ErrorMessage = "Total capacity must be zero or more.")]
+        [Display(Name = "Total Capacity")]
         public int TotalCapacity { get; set; }
 
-        /// <summary>
-        /// Village Id.
-        /// </summary>
+        [Required(ErrorMessage = "A village is required.")]
+        [Display(Name = "Village")]
         public Guid VillageId { get; set; }
 
-        /// <summary>
-        /// Navigation property.
-        /// </summary>
-        public Entities.Village Village { get; set; }
-        public ICollection<BurialSite> BurialSites { get; set; }
+        /// <summary>The village this cemetery serves, for display only.</summary>
+        [Display(Name = "Village")]
+        public string VillageName { get; set; }
+
+        /// <summary>How many plots have actually been created, for display only.</summary>
+        [Display(Name = "Plots Created")]
+        public int PlotsCreated { get; set; }
+
+        /// <summary>How many of those plots are still available, for display only.</summary>
+        [Display(Name = "Plots Available")]
+        public int PlotsAvailable { get; set; }
     }
 }

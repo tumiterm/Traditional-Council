@@ -151,6 +151,24 @@ namespace ForekBase.Application.Common.Interfaces
         /// </returns>
         Task<bool> DoesEntityExistAsync<TEntity>(Expression<Func<TEntity, bool>> predicate = null) where TEntity : class;
 
+        /// <summary>
+        /// Counts the entities matching the specified predicate.
+        /// </summary>
+        /// <typeparam name="TEntity">The type of the entity to count.</typeparam>
+        /// <param name="predicate">
+        /// Optional. A filter expression. If null, every entity of the type is counted.
+        /// </param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>
+        /// A task representing the asynchronous operation, returning the number of matches.
+        /// </returns>
+        /// <remarks>
+        /// Added for the burial screens, which need the number of plots in a cemetery to decide
+        /// whether it is full. Without this the only way to count was to materialise every row
+        /// through GetAllAsync and count the list in memory.
+        /// </remarks>
+        Task<int> CountAsync<TEntity>(Expression<Func<TEntity, bool>> predicate = null, CancellationToken cancellationToken = default) where TEntity : class;
+
 
         /// <summary>
         /// Retrieves the underlying provider for the repository.

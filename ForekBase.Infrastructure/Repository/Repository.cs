@@ -345,6 +345,22 @@ namespace ForekBase.Infrastructure.Repository
         }
 
         /// <summary>
+        /// Counts the entities matching the specified predicate.
+        /// </summary>
+        /// <typeparam name="TEntity">The type of the entity to count.</typeparam>
+        /// <param name="predicate">Optional filter; null counts every entity of the type.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>The number of matching entities.</returns>
+        public async Task<int> CountAsync<TEntity>(Expression<Func<TEntity, bool>> predicate = null, CancellationToken cancellationToken = default) where TEntity : class
+        {
+            IQueryable<TEntity> data = _db.Set<TEntity>().AsNoTracking();
+
+            return predicate != null
+                ? await data.CountAsync(predicate, cancellationToken)
+                : await data.CountAsync(cancellationToken);
+        }
+
+        /// <summary>
         /// Retrieves the underlying provider for the repository.
         /// </summary>
         /// <returns>An object representing the repository's data provider.</returns>

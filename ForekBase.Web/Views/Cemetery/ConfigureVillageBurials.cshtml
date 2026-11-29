@@ -2,6 +2,31 @@
 @using ForekBase.Domain.Entities.Enums
 
 @{
+    // Computed here rather than inline in the max attribute: a Razor expression with its own
+    // double-quoted argument inside a double-quoted attribute does not parse.
+    var todayIso = DateTime.Today.ToString("yyyy-MM-dd");
+}
+
+@* The three forms on this page post three different view models, so the usual
+   asp-validation-for spans cannot be used for two of them. Server-side refusals and
+   model-state errors arrive in TempData, which the layout renders, and the summary below
+   covers the cemetery form the page is typed to. *@
+@if (!ViewData.ModelState.IsValid)
+{
+    <div class="alert alert-danger mx-3 mt-3" role="alert">
+        <div asp-validation-summary="All" class="mb-0"></div>
+    </div>
+}
+@if (ViewBag.HasAvailablePlots != null && !(bool)ViewBag.HasAvailablePlots)
+{
+    <div class="alert alert-warning mx-3 mt-3" role="alert">
+        <i class="fa-solid fa-triangle-exclamation me-1"></i>
+        There are no free burial plots. A cemetery burial cannot be logged until a plot is
+        captured; a home or private-farm burial can.
+    </div>
+}
+
+@{
     ViewData["Title"] = "Cemetery & Burial Management";
     var cemCount = ViewBag.CemeteryCount ?? "--";
     var siteCount = ViewBag.BurialSiteCount ?? "--";
@@ -35,6 +60,17 @@
                 <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#yardBurialModal">
                     <i class="fa-solid fa-home me-1"></i> Yard Burial
                 </button>
+                @* None of these three had a way in: the plot list existed but nothing linked to
+                   it, and the cemetery and death report lists did not exist at all. *@
+                <a asp-action="GetAllCemeteries" asp-controller="Cemetery" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-list me-1"></i> Cemeteries
+                </a>
+                <a asp-action="GetAllBurialSites" asp-controller="BurialSite" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-map-location-dot me-1"></i> Plot map
+                </a>
+                <a asp-action="GetAllDeathReports" asp-controller="DeathReport" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-table-list me-1"></i> Death reports
+                </a>
             </div>
         </div>
     </div>
@@ -351,18 +387,21 @@
                             </div>
                             <div class="col-md-12">
                                 <label class="form-label small fw-semibold text-uppercase">Funeral Parlour</label>
-                                <select name="ServiceProvidersId" required class="form-select form-select-sm" asp-items="@ViewBag.ServiceProvidersId">
-                                    <option value="">Select Funeral Parlour</option>
+                                @* Optional: a family may make its own arrangements, which is why BurialRecord.ServiceProvidersId is nullable. The field was marked required anyway. *@
+                                <select name="ServiceProvidersId" class="form-select form-select-sm" asp-items="@ViewBag.ServiceProvidersId">
+                                    <option value="">Not using a funeral parlour</option>
                                 </select>
                                 <div class="invalid-feedback">Required</div>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label small fw-semibold text-uppercase">Date of Death</label>
-                                <input name="DateOfDeath" id="dateOfDeathField" type="date" class="form-control form-control-sm" />
+                                <input name="DateOfDeath" id="dateOfDeathField" type="date" required max="@todayIso" class="form-control form-control-sm" />
+                                <div class="invalid-feedback">A date of death is required, and it cannot be in the future.</div>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label small fw-semibold text-uppercase">Burial Date</label>
-                                <input name="BurialDate" id="burialDateField" type="date" class="form-control form-control-sm" />
+                                <input name="BurialDate" id="burialDateField" type="date" required class="form-control form-control-sm" />
+                                <div class="invalid-feedback">A burial date is required.</div>
                                 <div id="deathDateHint" class="form-text tiny text-muted"></div>
                             </div>
                         </div>
@@ -386,10 +425,11 @@
                             </div>
                             <div class="col-md-12">
                                 <label class="form-label small fw-semibold text-uppercase">Burial Site</label>
-                                <select name="BurialSiteId" required class="form-select form-select-sm" asp-items="@ViewBag.BurialSiteId">
+                                <select name="BurialSiteId" id="burialSiteField" class="form-select form-select-sm" asp-items="@ViewBag.BurialSiteId">
                                     <option value="">Select Burial Site</option>
                                 </select>
-                                <div class="invalid-feedback">Required</div>
+                                <div id="burialSiteFeedback" class="invalid-feedback">A plot is required for a cemetery burial.</div>
+                                <div class="form-text tiny text-muted">Only free plots are listed. A home or private-farm burial needs no plot.</div>
                             </div>
                             <div class="col-md-12">
                                 <label class="form-label small fw-semibold text-uppercase">Notes</label>
@@ -597,12 +637,16 @@
     const ceremonyCount=document.getElementById('ceremonyCount');
     const deathDraftKey='deathReportDraft_v1';
 
+    // The progress bar counts only what the server actually insists on. ServiceProvidersId
+    // and BurialSiteId are both out: a family may make its own arrangements, and a plot only
+    // applies to a cemetery burial (syncBurialSiteRequirement below turns it on and off with
+    // the preference). Both were counted as required before.
     const deathRequired=[
         'select[name="CommunityMemberId"]',
-        'select[name="ServiceProvidersId"]',
+        'input[name="DateOfDeath"]',
+        'input[name="BurialDate"]',
         'select[name="BurialPreference"]',
-        'select[name="BurialType"]',
-        'select[name="BurialSiteId"]'
+        'select[name="BurialType"]'
     ];
 
     function updateDeathProgress(){
@@ -656,6 +700,34 @@
     deathForm?.addEventListener('change',()=>{
         updateDeathProgress(); updateDateHint(); buildDeathSummary();
     });
+    // A plot only applies to a cemetery burial. The select was marked required for every
+    // preference, so a home or private-farm burial could not be submitted at all -- while
+    // BurialRecord.BurialSiteId is nullable precisely so that it can be. The server applies
+    // the same rule, in DeathReportService.ResolvePlotAsync.
+    const burialSiteField=document.getElementById('burialSiteField');
+    const burialPrefField=deathForm?.querySelector('select[name="BurialPreference"]');
+    const burialSiteFeedback=document.getElementById('burialSiteFeedback');
+
+    function cemeteryBurialSelected(){
+        const text=burialPrefField?.options[burialPrefField.selectedIndex]?.text || '';
+        return text.trim().toLowerCase()==='cemetery';
+    }
+
+    function syncBurialSiteRequirement(){
+        if(!burialSiteField) return;
+        const needsPlot=cemeteryBurialSelected();
+        burialSiteField.required=needsPlot;
+        burialSiteField.disabled=!needsPlot && !!burialPrefField?.value;
+        if(burialSiteField.disabled){ burialSiteField.value=''; }
+        if(burialSiteFeedback){
+            burialSiteFeedback.textContent=needsPlot
+                ? 'A plot is required for a cemetery burial.'
+                : 'Not applicable outside a cemetery.';
+        }
+    }
+
+    burialPrefField?.addEventListener('change',()=>{ syncBurialSiteRequirement(); buildDeathSummary(); });
+    syncBurialSiteRequirement();
     deathForm?.addEventListener('submit',e=>{
         if(!deathForm.checkValidity()){ e.preventDefault(); e.stopPropagation(); }
         deathForm.classList.add('was-validated');

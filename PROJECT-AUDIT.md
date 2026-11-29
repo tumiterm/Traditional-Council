@@ -920,3 +920,191 @@ random generator never checked for collisions, and carries a review query.
 - **`Village.FoundedDate`, latitude and longitude are unvalidated** — a founding date in the
   future or coordinates outside South Africa are accepted.
 - The headmen setup form still declares `enctype="multipart/form-data"` with no file field.
+
+---
+
+## 2026-11-29 — Feature slice 6: BurialSite / Cemetery / DeathReport
+
+Verified over HTTP against a throwaway LocalDB, then dropped. **Nothing was run against the
+hosted production database.**
+
+This slice covers five entities — `Cemetery`, `BurialSite`, `DeathReport`, `BurialRecord` and
+`YardBurialApproval` — four services, three controllers and four views.
+
+### A privacy leak, first
+
+`ForekBase.Web/wwwroot/Logos/Miss Mmabatho JacobsBurialCertificate6c28a65b-….pdf` was **tracked
+in git and served publicly**. `UseStaticFiles` runs before authentication, so anyone who knew or
+guessed the path could download a named person's burial certificate without signing in — a death
+record, with an identity number on it.
+
+Removed from the working tree and untracked, and `.gitignore` now blocks
+`ForekBase.Web/wwwroot/**/*BurialCertificate*`. `wwwroot/Logos` was already ignored, which is why
+nothing flagged it: the file predates that rule, so the rule never applied to it.
+
+**It is still in git history**, in whatever commit added it. Unlike a credential this cannot be
+rotated — the only remedies are rewriting history or accepting it, and that is a decision to
+take, not something to do quietly. Thirteen other tracked files sit in the same folder; they are
+logos, which is what the folder is for.
+
+### The certificate itself could never be produced
+
+| Issue | Detail |
+| --- | --- |
+| **`GetBurialSiteByIdAsync` threw on every call** | Its include string was `"Cemetery,BurialRecord, BurialRecord.DeathReport,…"` — note the space. `Repository` splits includes on commas and does **not** trim, so EF was handed the path `" BurialRecord.DeathReport"` and rejected it. `DownloadBurialCertificate` is the only caller, so the certificate download was broken outright. Both read methods now share one `PlotIncludes` constant. *Verified: the plot detail page returns 200, and the certificate path now assembles its whole graph in a single query.* |
+| **A home burial could never get a certificate** | The action ran `Guard.AgainstEmptyGuid(burialSiteId)`, which throws — and `BurialRecord.BurialSiteId` is nullable precisely because a yard or private-farm burial has no plot. *Verified: a home burial now reaches the renderer; the certificate prints "Place of Burial: Home" in place of the cemetery and plot rows.* |
+| **Seven guards, each an unhandled exception** | No death report, no funeral parlour on file, a village with no council — every one produced a 500 error page rather than a message, and the clerk could not tell which piece was missing. Each is now either optional or a specific message. *Verified: a member with no death report gets "There is no death report for this member, so no certificate can be issued."* |
+| The deceased's name went into the download filename unsanitised | Now stripped of path and header-unsafe characters. |
+| `Layout` was not suppressed | `PdfService` finds the view with `isMainPage: false`, so `_ViewStart` never runs there — but the `GetBurialCertificate` action renders it as a main page, so the same document came out wrapped in the site navigation in a browser and bare in the PDF. `Layout = null` now, so both agree. |
+| Dates printed `00:00:00` | They are `DateTime`, written raw. Formatted now. |
+| The cemetery row printed unconditionally | A burial with no cemetery read " (Village: Mahlakeng)" — a bracket with nothing before it. |
+
+`PdfService` also **rendered every PDF twice**: `var pdfDocument = renderer.RenderHtmlAsPdf(…)`
+was assigned, discarded, and then the same render repeated on the `return`. Two headless Chrome
+passes and two charges against the IronPDF licence per document, and the discarded one was the
+only one without the footer, because the footer options were set between them.
+
+**IronPDF still blocks the download.** The trial key has expired, so the renderer throws
+`LicensingException` — pre-existing and a buy-or-replace decision. The difference is that the
+failure is now caught, logged with the real exception and redirected with a message rather than
+surfacing as a 500.
+
+### Death reports — the aggregate was written in three places
+
+`AddDeathReportAsync` saved the report, then `MarkPlotSoldAsync` saved the plot in its own
+`SaveChanges`, then **the controller** fetched the member, set `IsDeceased` and saved a third
+time — discarding the result without checking it. A failure anywhere after the first save left a
+death report for a member still recorded as living, with the plot still on offer, and the screen
+still said "Successfully Logged".
+
+The report, its burial record, the deceased flag and the plot status are now one `SaveChanges`.
+*Verified: one report, one burial record, `IsDeceased = 1`, plot status `Sold`, every audit
+column stamped with the signed-in user.*
+
+| Issue | Detail |
+| --- | --- |
+| **The entity graph was built from posted entities** | `CreateDeathReportEntity` assigned `CommunityMember = viewModel.CommunityMember`, `BurialSite = viewModel.BurialSite`, `ServiceProviders = viewModel.ServiceProviders` and — on the nested burial record — `DeathReport = viewModel.DeathReport`, a second death report. All four were public settable properties on the view model, so a request could hand the change tracker its own rows under those names. Only foreign keys are set now, and the two navigations the screens genuinely read are `[BindNever]`. *Verified: a post carrying `CommunityMember.Id`, `CommunityMember.FullName=HACKED`, `BurialSite.PlotNumber=HACKED-PLOT` and `BurialRecord.Name=HACKED-RECORD` alongside a valid report left the member count at 4, changed no name and no plot number, and still logged the legitimate report.* |
+| **`UpdateDeathReportAsync` operated on a `BurialSite`** | It loaded `_context.BurialSite.GetEntityAsync<BurialSite>(c => c.Id == deathReportViewModel.Id)` — a plot whose identifier equals the *death report's* — mapped a `DeathReportViewModel` onto it and saved that. No such plot exists, so the guard threw and every attempt came back as a generic error: the method had never worked. Rewritten against `DeathReport`, including freeing the old plot and taking the new one when a burial moves. |
+| **The duplicate check disagreed with the database** | The service looked for member **and** date; the table has a unique index on the member alone. A second report for the same person on a different date passed the application check and then came back as a raw constraint violation. *Verified: refused with "That community member is already recorded as deceased."* |
+| **Nothing validated anything** | `ValidateDeathReportViewModel` existed and was **never called**, and `GetBurialSiteAsync` was a second unused private method. Both dates were optional on the form, so an unset date reached `datetime2` as 0001-01-01. *Verified refusals: burial before death; a date of death in the future; a date of death before the date of birth; a plot that already holds a burial.* |
+| **A plot was required for every preference** | The form marked `BurialSiteId` `required`, so a Home or PrivateFarm burial could not be submitted at all. The select is now toggled by the preference in the browser, and `ResolvePlotAsync` applies the same rule on the server — and **ignores** a plot posted for a non-cemetery burial rather than storing it. *Verified: a Home burial and a PrivateFarm burial both save with `BurialSiteId = NULL`, and the plot posted with the farm burial stayed Available.* |
+| **`GetAllDeathReportsAsync` loaded bare rows** | No includes, so every report came back with no deceased, no plot and no parlour — a list of dates — in no particular order. Now eagerly loaded and sorted most recent death first. |
+| **`GetDeathReportByCommunityMemberIdAsync` threw when there was no report** | `Guard.AgainstNull` on the normal state of a living member. Returns null now. |
+| `Delete` reported success and changed nothing | The repository soft delete, whose only mutation is commented out — the same defect as Village and Beneficiary. Replaced by a real **withdrawal**: it deactivates the report and its burial record, lifts the deceased flag and frees the plot, since the point of withdrawing is that the person is not dead. *Verified: all four, in one save.* |
+| Success was logged before the result was checked | `LogInformation("Successfully created…")` ran above the `IsError` test. |
+
+### Death reports could not be seen at all
+
+`GetAllDeathReports` returned `View(deathReports)` into a `Views/DeathReport` folder that **did
+not exist**, so the only action that could list them threw on every request. Once a death was
+logged there was no way to see it again anywhere in the application. `GetDeathReportById` fetched
+a report, threw it away and redirected.
+
+Added `Views/DeathReport/GetAllDeathReports.cshtml` — deceased, ID number, village, both dates,
+place of burial, type, parlour, a certificate link and a withdraw button. *Verified: 200, four
+reports listed with names and ID numbers, ordered 04 → 01 November, and three after a
+withdrawal.*
+
+### Cemeteries
+
+| Issue | Detail |
+| --- | --- |
+| **Every successful registration ended in a 404** | `return RedirectToAction(nameof(cemeteryViewModel))`. `nameof` on a *parameter* yields the string `"cemeteryViewModel"`, so the clerk was sent to `/Cemetery/cemeteryViewModel` with no indication the cemetery had in fact been saved. *Verified: that URL returns 404; the action now redirects to the cemetery list.* |
+| **The failure path had no view either** | `return View(cemeteryViewModel)` looks for `Views/Cemetery/CreateCemetery.cshtml`, which does not exist. And the reason was replaced by a fixed "Error: Registration failed.", so the clerk was never told the name was taken. |
+| **A cemetery name was unique across every village** | So two villages in one council could not each have a "Community Cemetery": whichever came second was rejected as a duplicate. Scoped to the village, which is what the new unique index covers. *Verified: the same name is accepted in a second village and refused in the same one.* |
+| **The update path skipped validation entirely** | A rename onto a name already in use reached the index as a raw error. |
+| **`IsActive` had no default** | It defaulted to `false` while every sibling entity defaulted to `true`, so a cemetery created by any path that did not set the flag was born inactive and invisible. |
+| **Nothing checked capacity, dates or the village** | A cemetery could be established in the future, carry a negative size or fee, or point at a village that does not exist. *Verified: "A cemetery cannot be established in the future."* |
+| **`PlotsAllocated` was never maintained** | A denormalised counter holding whatever was typed on the form. `BurialSiteService` keeps it in step now, and the screens show counts derived from the plot rows instead. *Verified: 3 after three plots, 2 after one was deactivated.* |
+| **Four of the five service methods were unreachable** | The controller had one action, and it only created cemeteries. Added a list screen and a deactivate action. |
+| Delete reported success and changed nothing | Now a real deactivation, which is the only safe answer: the row is the parent of its plots, which cascade, and those plots carry the burial records. *Verified: deactivated, gone from the cemetery dropdown, and idempotent.* |
+
+### Burial plots
+
+| Issue | Detail |
+| --- | --- |
+| **The configuration screen offered sold plots** | Every plot in the council, sold ones included, ordered by plot number *descending*. A clerk could pick an occupied plot and only learn of it when the unique index refused the save. `GetAvailableBurialSitesAsync` now lists free plots only, ascending, labelled with cemetery, section and price. *Verified: a sold plot disappears from the dropdown.* |
+| **The plot list showed a guessed section** | The view inferred it from the first letter of the plot number — A meant children, B adult, C VIP — while `BurialSite.Section` is a stored column the capture form collects. Plot "A-001" recorded as VIP was listed under Children. *Verified: A-001 now groups under VIP, A-002 under Adult, B-001 under Child.* |
+| **The page was titled after one cemetery** | `sites.FirstOrDefault()?.Cemetery?.Name`, while the list holds plots from every cemetery. Now named when there is one, counted when there are several. |
+| **Nothing validated the plot number or the cemetery** | A blank plot number reached a non-nullable column; a stale cemetery identifier surfaced as a foreign key violation — both under the same generic message. |
+| **Capacity was never enforced** | Plots could be created indefinitely past `TotalCapacity`. *Verified: the fourth plot in a cemetery of capacity 3 is refused with "is full: all 3 plots have been created."* |
+| **The update path skipped the duplicate check** | *Verified on the add path: "Community Cemetery already has a plot A-001."* |
+| **Deleting an occupied plot failed on the foreign key** | `BurialRecord.BurialSiteId` has no cascade, so a real delete threw and surfaced as a generic error. Refused with a reason now, and there was no action reaching the method at all. *Verified: an occupied plot is refused, a free one is deactivated and the cemetery counter decremented.* |
+| `MarkPlotSoldAsync` returned a bare task and threw through its guards | A caller could not tell a plot that was already sold from one that was not there. It returns an outcome now, and the plot a burial uses is marked inside the death report's own save instead. |
+
+### Schema
+
+`BurialFieldLengthsAndIndexes` sizes 28 `nvarchar(max)` columns across the five tables, drops
+`BurialSite.PlotNumber` from the `nvarchar(450)` SQL Server falls back to for an unsized indexed
+column to `nvarchar(40)`, makes `Cemetery.Name` required, and adds four indexes.
+
+Two things worth knowing:
+
+- **EF scaffolded a migration that would have failed.** `PlotNumber` is the second column of
+  `IX_BurialSite_CemeteryId_PlotNumber`, and SQL Server refuses to alter a column an index
+  depends on. EF did not scaffold the drop, because the index definition itself is unchanged, so
+  the migration would have stopped on the alter. Hand-edited to drop and recreate it, in both
+  `Up` and `Down`.
+- **`YardBurialApproval.DeathReportId` is now uniquely indexed.** The inverse navigation on
+  `DeathReport` was commented out, which made the relationship one-to-many: one death could carry
+  any number of contradictory approval decisions. The navigation is restored.
+
+The migration prepares its own data before each constraint — filling missing cemetery names from
+the village, trimming and de-duplicating names within a village, truncating and de-duplicating
+over-long plot numbers — and carries five review queries in its class remarks. `Cemetery.IsActive`
+is deliberately **not** backfilled: whether a given cemetery is closed is a question for the
+council.
+
+### Smaller things
+
+- `MappingProfiles` had four bare `ReverseMap()` registrations for this aggregate, mapping every
+  like-named member in both directions, so a view model carried the entity navigations back onto
+  a tracked entity and the views walked the graph themselves. Replaced by `BurialProfile`, which
+  flattens the read direction and ignores identifiers, audit columns, status and navigations on
+  the write direction.
+- The view models exposed whole entities as bindable properties: `DeathReportViewModel` held
+  five. The two the screens read are `[BindNever]`; the rest are gone, along with the unused
+  `BurialRecordId` and `DeathReportId`.
+- `ValidationResponse.Message` is set by **neither** constructor, so every
+  `_logger.LogError("…: {ErrorMessage}", response.Message)` in this slice logged null. All read
+  `ErrorDescription` now.
+- The three metric tiles on the configuration screen read `ViewBag.CemeteryCount`,
+  `ViewBag.BurialSiteCount` and `ViewBag.DeathReportCount`, none of which anything set, so all
+  three read "--" on every visit. *Verified: 2 / 3 / 3.* The fourth tile is the yard-burial count
+  and still reads "--", because that workflow does not exist.
+- The member dropdown came from `GetAllCommunityMembersAsync`, which loads every member with
+  their address, qualification and contact rows to build one list. It uses the projection built
+  for selection instead.
+- `IRepository` gained `CountAsync<TEntity>`. There was no way to count without materialising
+  every row through `GetAllAsync`.
+- No controller in this slice checked `ModelState`, so the view-model annotations were enforced
+  only in the browser. All three do now, and the first message survives the redirect.
+- The seeded bootstrap administrator's `Name` was "System", which is also the fallback used when
+  nobody is signed in — so audit rows could not tell the bootstrap administrator apart from an
+  unattended write. Now "Bootstrap". This is in my own Phase 1 seeder; it only affects new
+  deployments, since the seeder is idempotent.
+
+### Still open
+
+- **`YardBurialApproval` has no workflow.** Entity, table, repository and unit-of-work property
+  exist; there is no service, no controller and no view, and the modal on the configuration
+  screen says so in as many words. Meanwhile `eBurialPreference.Home` is offered and a home
+  burial is now recordable — with no approval step behind it. This is the one substantial
+  unbuilt piece of the burial module.
+- **IronPDF blocks every certificate.** Buy a key or replace the renderer.
+- **`eBurialPlotStatus` has no "Occupied".** A plot holding a burial is marked `Sold`, which is
+  the closest of the three values but conflates a sale with an interment.
+- **No edit UI** for a cemetery, a plot or a death report, although `UpdateCemeteryAsync`,
+  `UpdateBurialSiteAsync` and `UpdateDeathReportAsync` all work now.
+- **An unset date gives a binder message, not the annotation's.** `DateOfDeath` and `BurialDate`
+  are non-nullable `DateTime`, so an empty field is rejected by the model binder as "The value ''
+  is invalid." before `[Required]` runs. Refused either way, but the wording is poor; making them
+  nullable on the view model is the fix.
+- **A burial is not restricted to the deceased's own village.** Deliberate — families do bury
+  across villages within a council — but it means nothing stops a clerk choosing a plot in an
+  unrelated village.
+- **`GetAllBurialSitesAsync` and `GetAllDeathReportsAsync` are unpaged.** Fine at a council's
+  scale, not at a province's.
+- The burial certificate's logos are referenced as `~/Logos/…`. IronPDF renders the HTML with no
+  base URL, so they almost certainly do not resolve in the PDF — unverifiable while the licence
+  blocks rendering.

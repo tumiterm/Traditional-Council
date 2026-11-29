@@ -1,60 +1,55 @@
-﻿// <copyright>
+// <copyright>
 //     Copyright © Forek ICT.
 // </copyright>
-// Created By:      IF Oliphant (on IFOliphantPC)
-// Created Date:    15/12/2025 12:06 PM
-// Purpose:         Defines the BurialSiteViewModel DTO.
+// Purpose:         Defines the BurialSiteViewModel
 
 #region Usings
 using ForekBase.Domain.Entities.Enums;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using System;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.ComponentModel.DataAnnotations;
 #endregion
 
 namespace ForekBase.Domain.Entities.ViewModels
 {
     /// <summary>
-    /// Represents a burial plot within a cemetery dto.
+    /// Carries a burial plot to and from the burial screens.
     /// </summary>
+    /// <remarks>
+    /// Cemetery and BurialRecord are filled by the mapper for the plot list to read, and are
+    /// marked BindNever so a crafted post cannot send an entity graph through them. Without
+    /// that, a request could reach the change tracker with its own Cemetery or BurialRecord.
+    /// </remarks>
     public record BurialSiteViewModel
     {
         [Key]
         public Guid Id { get; set; }
 
-        /// <summary>
-        /// The cemetery to which this plot belongs.
-        /// </summary>
-        [Required]
+        [Required(ErrorMessage = "A cemetery is required.")]
+        [Display(Name = "Cemetery")]
         public Guid CemeteryId { get; set; }
 
-        /// <summary>
-        /// Navigation property for the cemetery.
-        /// </summary>
+        [BindNever]
         public Cemetery Cemetery { get; set; }
 
-        /// <summary>
-        /// Unique plot identifier within a cemetery.
-        /// </summary>
-        [Required]
+        [Required(ErrorMessage = "A plot number is required.")]
+        [StringLength(40, ErrorMessage = "A plot number cannot be longer than 40 characters.")]
+        [Display(Name = "Plot Number")]
         public string PlotNumber { get; set; }
 
-        /// <summary>
-        /// Indicates whether the plot is available, reserved, or sold.
-        /// </summary>
+        [Display(Name = "Status")]
         public eBurialPlotStatus BurialPlotStatus { get; set; } = eBurialPlotStatus.Available;
 
-        /// <summary>
-        /// Optional price of the burial plot.
-        /// </summary>
-        [Column(TypeName = "decimal(18,2)")]
+        [Range(0, 9999999, ErrorMessage = "A plot price must be zero or more.")]
         public decimal? Price { get; set; }
 
-        /// <summary>
-        /// Notes or section information (e.g., adult, child, VIP).
-        /// </summary>
         public eBurialSection Section { get; set; }
 
+        [BindNever]
         public BurialRecord BurialRecord { get; set; }
+
+        /// <summary>The cemetery this plot belongs to, for display only.</summary>
+        [Display(Name = "Cemetery")]
+        public string CemeteryName { get; set; }
     }
 }

@@ -7,6 +7,7 @@
 
 #region Usings
 using AutoMapper.Execution;
+using ForekBase.Application.Common.Utility;
 using ForekBase.Application.Common.GuardClauses;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Service;
@@ -175,63 +176,148 @@ namespace ForekBase.Web.Controllers.Handlers.Community
 
             return View(members);
         }
-
         /// <summary>
         /// Downloads the burial certificate for a given community member ID.
         /// </summary>
         /// <param name="id">The unique identifier of the community member.</param>
-        /// <returns>An <see cref="IActionResult"/> rendering the burial certificate view.</returns>
-        /// <exception cref="ArgumentException">Thrown when the ID is empty or data retrieval fails.</exception>
+        /// <returns>
+        /// The certificate as a PDF, or a redirect back to the member with the reason it could
+        /// not be produced.
+        /// </returns>
+        /// <remarks>
+        /// <para>
+        /// This was a chain of seven guards, each of which threw an unhandled exception. Any
+        /// missing piece - no death report, no funeral parlour on file, a village with no
+        /// council - produced a 500 error page rather than a message, and the clerk had no way
+        /// to tell which piece was missing.
+        /// </para>
+        /// <para>
+        /// A burial that is not in a cemetery had no certificate at all: the guard on the plot
+        /// identifier threw for every home or farm burial, which is exactly the case
+        /// <c>BurialRecord.BurialSiteId</c> is nullable for. The plot and cemetery lines are now
+        /// omitted from the certificate instead, and the burial preference is shown in their
+        /// place.
+        /// </para>
+        /// </remarks>
         [HttpGet]
         public async Task<IActionResult> DownloadBurialCertificate(Guid id)
         {
-            Guard.AgainstEmptyGuid(id, nameof(id));
-
-            var deathReport = await _deathReportService.GetDeathReportByCommunityMemberIdAsync(id);
-            Guard.AgainstNull(deathReport, nameof(deathReport));
-
-            var burialSiteId = deathReport.BurialRecord?.BurialSiteId ?? Guid.Empty;
-            Guard.AgainstEmptyGuid(burialSiteId, nameof(burialSiteId));
-
-            var burialSite = await _burialSiteService.GetBurialSiteByIdAsync(burialSiteId);
-            Guard.AgainstNull(burialSite, nameof(burialSite));
-
-            var traditionalCouncil = await _traditionalCouncilService.GetTraditionalCouncilByVillageIdAsync(deathReport.CommunityMember.VillageId);
-            Guard.AgainstNull(traditionalCouncil, nameof(traditionalCouncil));
-
-            var village = traditionalCouncil.Villages
-                .FirstOrDefault(v => v.Id == deathReport.CommunityMember.VillageId);
-            Guard.AgainstNull(village, nameof(village));
-
-            var serviceProviderId = burialSite.BurialRecord?.ServiceProvidersId ?? Guid.Empty;
-            Guard.AgainstEmptyGuid(serviceProviderId, nameof(serviceProviderId));
-
-            var funeralServices = await _serviceProviderService.GetServiceProviderByIdAsync(serviceProviderId);
-            Guard.AgainstNull(funeralServices, nameof(funeralServices));
-
-            var certificate = new BurialCertificateViewModel
+            if (id == Guid.Empty)
             {
-                DateOfDeath = deathReport.DateOfDeath,
-                DeceasedName = $"{deathReport.CommunityMember.Title} {deathReport.CommunityMember.FullName} {deathReport.CommunityMember.LastName}",
-                BurialDate = deathReport.BurialDate,
-                IDNumber = deathReport.CommunityMember.IDNumber,
-                // Guarded like the BurialSiteId read above, which already used ?.
-                BurialType = deathReport.BurialRecord?.BurialType.ToString(),
-                CemeteryName = burialSite.Cemetery?.Name,
-                FuneralServiceProvider = funeralServices.Name,
-                PlotNumber = burialSite.PlotNumber,
-                TribalAuthority = village.TraditionalCouncil?.Name,
-                VillageName = village.Name,
-                TribalLogo = village.TraditionalCouncil?.Logo,
-                //MunicipalityLogo = village?.TraditionalCouncil.Municipality.Logo
-            };
+                TempData["error"] = "A community member is required.";
+                return RedirectToAction(nameof(GetCommunityMembers));
+            }
 
-            //RenderHtmlAsPdfUA
+            try
+            {
+                var deathReport = await _deathReportService.GetDeathReportByCommunityMemberIdAsync(id);
 
-            var pdf = await _pdfService.RenderViewToPdfAsync(nameof(GetBurialCertificate), certificate);
-            return File(pdf, "application/pdf", $"{certificate.DeceasedName}BurialCertificate.pdf");
+                if (deathReport == null)
+                {
+                    TempData["error"] = "There is no death report for this member, so no certificate can be issued.";
+                    return RedirectToAction(nameof(GetCommunityMember), new { id });
+                }
+
+                if (deathReport.CommunityMember == null)
+                {
+                    _logger.LogError(
+                        "Death report {DeathReportId} came back without its community member.",
+                        deathReport.Id);
+
+                    TempData["error"] = "The deceased could not be read. Please contact support.";
+                    return RedirectToAction(nameof(GetCommunityMember), new { id });
+                }
+
+                var member = deathReport.CommunityMember;
+
+                // The plot is optional: a home or private-farm burial has none.
+                BurialSiteViewModel burialSite = null;
+
+                if (deathReport.BurialSiteId.HasValue && deathReport.BurialSiteId.Value != Guid.Empty)
+                {
+                    burialSite = await _burialSiteService.GetBurialSiteByIdAsync(deathReport.BurialSiteId.Value);
+
+                    if (burialSite == null)
+                    {
+                        _logger.LogWarning(
+                            "Death report {DeathReportId} points at burial plot {BurialSiteId}, which was not found.",
+                            deathReport.Id,
+                            deathReport.BurialSiteId);
+                    }
+                }
+
+                var traditionalCouncil = await _traditionalCouncilService
+                    .GetTraditionalCouncilByVillageIdAsync(member.VillageId);
+
+                var village = traditionalCouncil?.Villages?
+                    .FirstOrDefault(v => v.Id == member.VillageId);
+
+                // The funeral parlour is optional too: a family may make its own arrangements.
+                string funeralServiceProvider = null;
+
+                if (deathReport.ServiceProvidersId.HasValue
+                    && deathReport.ServiceProvidersId.Value != Guid.Empty)
+                {
+                    var parlour = await _serviceProviderService
+                        .GetServiceProviderByIdAsync(deathReport.ServiceProvidersId.Value);
+
+                    funeralServiceProvider = parlour?.Name;
+                }
+
+                var certificate = new BurialCertificateViewModel
+                {
+                    DateOfDeath = deathReport.DateOfDeath,
+                    DeceasedName = PersonValidation.ToDisplayName(member),
+                    BurialDate = deathReport.BurialDate,
+                    IDNumber = member.IDNumber,
+                    BurialType = deathReport.BurialType.ToString(),
+                    BurialPreference = deathReport.BurialPreference.ToString(),
+                    CemeteryName = burialSite?.CemeteryName,
+                    PlotNumber = burialSite?.PlotNumber,
+                    FuneralServiceProvider = funeralServiceProvider,
+                    TribalAuthority = traditionalCouncil?.Name,
+                    VillageName = village?.Name ?? deathReport.VillageName,
+                    TribalLogo = traditionalCouncil?.Logo,
+                };
+
+                var pdf = await _pdfService.RenderViewToPdfAsync(nameof(GetBurialCertificate), certificate);
+
+                // The deceased name goes in the download name, so it is stripped of anything
+                // that is not safe in a file name or a Content-Disposition header.
+                var fileName = $"{SanitiseFileName(certificate.DeceasedName)}-BurialCertificate.pdf";
+
+                return File(pdf, "application/pdf", fileName);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to produce the burial certificate for member {MemberId}.", id);
+
+                TempData["error"] = "The burial certificate could not be produced. Please try again.";
+                return RedirectToAction(nameof(GetCommunityMember), new { id });
+            }
         }
 
+        /// <summary>
+        /// Strips a name down to what is safe in a file name.
+        /// </summary>
+        /// <param name="value">The name to clean.</param>
+        /// <returns>The cleaned name, or "Certificate" when nothing usable is left.</returns>
+        private static string SanitiseFileName(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return "Certificate";
+            }
+
+            var invalid = System.IO.Path.GetInvalidFileNameChars();
+
+            var cleaned = new string(value
+                .Where(c => !invalid.Contains(c) && c != '"' && c != ',' && c != ';' && !char.IsControl(c))
+                .ToArray())
+                .Trim();
+
+            return string.IsNullOrWhiteSpace(cleaned) ? "Certificate" : cleaned;
+        }
         /// <summary>
         /// Retrieves the burial certificate view.
         /// </summary>

@@ -50,6 +50,12 @@ namespace ForekBase.Domain.Entities.ViewModels
         public string BurialType { get; set; }
 
         /// <summary>
+        /// Where the burial took place - cemetery, home, private farm or other. Shown in place
+        /// of the cemetery and plot lines for a burial that did not use a cemetery plot.
+        /// </summary>
+        public string BurialPreference { get; set; }
+
+        /// <summary>
         /// Gets or sets the name of the funeral service provider handling the burial.
         /// </summary>
         public string FuneralServiceProvider { get; set; }

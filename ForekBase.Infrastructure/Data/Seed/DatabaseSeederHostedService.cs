@@ -298,7 +298,11 @@ namespace ForekBase.Infrastructure.Data.Seed
             {
                 Id = Guid.NewGuid(),
                 Username = username,
-                Name = "System",
+                // Goes into the ClaimTypes.Name claim at sign-in, which is what every service
+                // writes to CreatedBy and ModifiedBy. It read "System" before, which is also the
+                // fallback used when nobody is signed in at all - so audit rows could not tell
+                // the bootstrap administrator apart from an unattended background write.
+                Name = "Bootstrap",
                 LastName = "Administrator",
                 Role = eRole.SuperAdmin,
                 TenantId = LicensingConstants.DefaultUnlicensedTenantId,
