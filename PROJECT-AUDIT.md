@@ -1550,3 +1550,112 @@ every council's money would go to one merchant account.
 Three requirements I recommended against building as written — a general approval-workflow
 engine, editable document templates, and Excel export pending a library decision — with a
 narrower alternative proposed for the first two.
+
+---
+
+## 2026-11-29 — Headman jurisdictions: a village may have several headmen
+
+Verified over HTTP against the persistent local database, and the backfill verified separately
+on a throwaway that was dropped afterwards. **Nothing was run against the hosted database.**
+
+Closes Module 02 requirements 9 and 22, and unblocks Module 01's 3, 25, 85, 88 and 91.
+
+### What the council told me, and what it changed
+
+I had this wrong twice. The assessment said `Plot` needed its own `HeadmanId`; then, reading
+`Village.HeadsmenId` as a single foreign key, I reversed myself mid-build and decided a village
+has exactly one headman. Both were wrong:
+
+1. **A village can have more than one headman**, by size and subdivision.
+2. **A plot does not need one of its own.** It falls under a jurisdiction, and the jurisdiction
+   is structural.
+
+And then, precisely:
+
+> A headman's jurisdiction can be an entire village, ward or section. Allow a headman to be
+> assigned directly to a village; to a specific ward or section within a village; and to oversee
+> multiple villages or sections. Do not make a section or ward mandatory. Also distinguish
+> traditional wards from municipal electoral wards, as they do not necessarily share the same
+> boundaries.
+
+### The model
+
+**`VillageSection`** — a subdivision of a village, with `eVillageSectionType` recording what the
+council calls it: Section, Traditional Ward, Zone, Other. **This is not `Ward`.** That one hangs
+off `Municipality`, its boundaries are drawn by the municipality, and the two need not agree. The
+screen says so in as many words, because the application now has both.
+
+**`HeadmanJurisdiction`** — one area a headman covers:
+
+| `VillageSectionId` | Means |
+| --- | --- |
+| null | the whole village — the ordinary case for a village governed as one |
+| set | that section only, and the village may have other headmen over other sections |
+
+`VillageId` is always set, even for a section, so "which villages does this headman cover" stays
+one query. Several rows per headman gives oversight of many villages or sections. Nothing limits
+how many headmen cover one area — the specification asked for flexibility there, not a rule.
+Unique on `(HeadsmanId, VillageId, VillageSectionId)`; SQL Server treats nulls as equal in a
+unique index, so it catches a repeated whole-village assignment as well as a repeated section.
+
+*Verified over HTTP:* whole village assigned; the same again refused by name; a second headman
+over a section of the same village accepted; a section of the wrong village refused —
+"Section B is not a section of Tshiame"; the first headman also given a second village. The
+result is two headmen on one village, which the old model could not express at all.
+
+### `Village.HeadsmenId` is gone
+
+One source of truth. Thirteen readers moved across:
+
+| Where | Was | Now |
+| --- | --- | --- |
+| `VillageService` | `filter: v => v.HeadsmenId == headsmanId` | villages reached through the headman's jurisdictions |
+| `VillageService.AddVillageAsync` | mapped the column | creates a whole-village jurisdiction where the form named a headman, in the same save |
+| `VillageViewModel` | `HeadsmenId` + a `Headsman` entity | `HeadmanNames`, a list |
+| `HeadsmenViewModel` | `List<Village> Villages` | `Jurisdictions`, named areas |
+| `Headsmen/Index` | a bare village count | the areas named, "Section B, Mahlakeng" |
+| `PlotProfile` | one name off `Village.Headsmen` | every active jurisdiction, section named |
+| `CommunityMemberController`, `ProjectController`, `VillageController`, `VillageInformation` | the single headman | the list |
+
+The migration **backfills before it drops**. Every village that named a headman becomes a
+whole-village jurisdiction, carrying the headman's appointment date rather than today's, with the
+village's tenant copied across. *Verified on a throwaway database migrated to the step before:
+the assignment came through as `WHOLE VILLAGE`, dated 2019-03-01 from the headman's appointment,
+tenant matching, and the column then dropped.* A dangling reference is impossible — the column
+has a foreign key — so no assignment is lost.
+
+### Three defects fixed in passing
+
+- **`ProjectController` and the employment-confirmation letter both dereferenced
+  `village.Headsmen` unguarded** on a nullable foreign key, so a village with no headman threw.
+  Found while mapping the readers; both now read the list.
+- **`VillageController.VillageInformation` had its null check below the dereference** — it parsed
+  `village.Latitude` first, so a village that was not found threw a `NullReferenceException`
+  instead of returning the 404 the check was written to return. *Verified: 200 for a real
+  village, 404 for a missing one.*
+- **The first attempt at the migration failed** on SQL Server's "may cause cycles or multiple
+  cascade paths": a village reaches `HeadmanJurisdiction` twice, directly and again through its
+  sections. All three of the jurisdiction's relationships are `NoAction` on delete now, which is
+  right anyway — a jurisdiction records who was responsible for an area and from when, and
+  deleting a village should not erase that.
+
+### The screen
+
+`/Jurisdiction` — one controller over two services. Sections and jurisdictions are separate
+concerns in the domain, each with its own service and rules, but to a clerk they are one job:
+divide the village, then say who covers each part. The section dropdown follows the village
+dropdown, and the server refuses a mismatch regardless.
+
+*Verified:* a section added; a duplicate name in the same village refused; a nameless section
+refused; and deactivating a section still covered by a headman refused — "Section B still has 1
+headman assigned to it. End those first."
+
+### Still open
+
+- **`Plot` does not record which section it sits in**, so where a village has several headmen the
+  plot screens list all of them rather than the one responsible. That is honest — the data to
+  narrow it does not exist — but requirement 91, jurisdictional access control, will need it.
+- **`Village.Sections` has no screen of its own**; sections are managed from the jurisdiction
+  screen, filtered by village.
+- Nothing yet uses a jurisdiction for **authorisation**. The structure is in place; the row-level
+  check is Module 02 Phase C.

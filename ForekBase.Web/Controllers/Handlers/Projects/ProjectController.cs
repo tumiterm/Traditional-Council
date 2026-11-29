@@ -121,7 +121,9 @@ namespace ForekBase.Web.Controllers.Handlers.Projects
 
                 var filterVillages = villages.Select(v => new SelectListItem()
                 {
-                    Text = $"({v.Code}){v.Name} | {v.TraditionalCouncil.Name} | Headsmen: <<{v.Headsmen.FullName} {v.Headsmen.LastName}>>",
+                    // v.Headsmen was dereferenced unguarded on a nullable foreign key, so a
+                    // village with no headman threw here. A village may also have several now.
+                    Text = $"({v.Code}){v.Name} | {v.TraditionalCouncil?.Name} | Headmen: {(v.HeadmanNames.Count == 0 ? "none assigned" : string.Join(", ", v.HeadmanNames))}",
                     Value = v.Id.ToString(),
                 });
 

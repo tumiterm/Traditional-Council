@@ -60,12 +60,18 @@ namespace ForekBase.Web.Mappings
                 .ForMember(d => d.BoundaryPointCount,
                     o => o.MapFrom(s => s.BoundaryPoints != null ? s.BoundaryPoints.Count : 0))
                 // A plot has no headman of its own: the jurisdiction comes from its village.
-                // A list, because a village may have several headmen by section - even though
-                // Village.HeadsmenId can only express one today.
+                // A list, because a village may have several headmen - one over the whole
+                // village, others over its sections.
                 .ForMember(d => d.HeadmanNames,
-                    o => o.MapFrom(s => s.Village != null && s.Village.Headsmen != null
-                        ? new List<string> { PersonValidation.ToDisplayName(s.Village.Headsmen) }
-                        : new List<string>()))
+                    o => o.MapFrom(s => s.Village == null || s.Village.HeadmanJurisdictions == null
+                        ? new List<string>()
+                        : s.Village.HeadmanJurisdictions
+                            .Where(j => j.IsActive && j.Headsman != null)
+                            .Select(j => j.VillageSection == null
+                                ? PersonValidation.ToDisplayName(j.Headsman)
+                                : PersonValidation.ToDisplayName(j.Headsman) + " (" + j.VillageSection.SectionName + ")")
+                            .Distinct()
+                            .ToList()))
                 // Occupied is not a stored status: a plot can be allocated to a rights holder
                 // who does not live on it, and two fields that can disagree is the drift
                 // slice 8 had to fix.

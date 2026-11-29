@@ -50,8 +50,12 @@ namespace ForekBase.Domain.Entities.ViewModels.Village
         /// <summary>
         /// Gets or sets the Headsman appointed to the Village.
         /// </summary>
-        public Headsman Headsman { get; set; } = new();
-        public Guid HeadsmenId { get; set; }
+        /// <remarks>
+        /// Optional. Where one is chosen, the village is created and the headman is given a
+        /// whole-village jurisdiction in the same save. A village may later have several
+        /// headmen, assigned per section from the jurisdiction screen.
+        /// </remarks>
+        public Guid? HeadsmenId { get; set; }
 
         /// <summary>
         /// Gets or sets the Traditional Council appointed to the Village.

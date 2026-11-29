@@ -39,7 +39,8 @@ namespace ForekBase.Application.Service.VillagePlot
         /// and nothing on the list shows them.
         /// </summary>
         private const string PlotIncludes =
-            "Village,Village.Headsmen,Ward,CommunityMember,ReservedForCommunityMember,"
+            "Village,Village.HeadmanJurisdictions,Village.HeadmanJurisdictions.Headsman,"
+            + "Village.HeadmanJurisdictions.VillageSection,Ward,CommunityMember,ReservedForCommunityMember,"
             + "Occupants,BoundaryPoints";
 
         private readonly IUnitOfWork _context;

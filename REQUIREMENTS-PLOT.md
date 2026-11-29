@@ -7,12 +7,12 @@ Specification received 2026-11-29. Assessed against the code as at commit `4b1f3
 there but the requirement is not met as written; the gap is stated. `Missing`: nothing in the
 codebase serves it.
 
-**Last updated** after Phase A. It closed requirements 4, 6, 8, 12 and 13, and moved 3 and 11 forward without closing them.
+**Last updated** after the headman jurisdiction work, which closed requirement 3. Before that, Phase A. It closed requirements 4, 6, 8, 12 and 13, and moved 3 and 11 forward without closing them.
 
 | | Count | Share |
 | --- | --- | --- |
-| Done | 22 | 22% |
-| Partial | 18 | 18% |
+| Done | 23 | 23% |
+| Partial | 17 | 17% |
 | Missing | 60 | 60% |
 
 Read that honestly: the plot module as it stands is a **plot register with an occupancy list**.
@@ -29,7 +29,7 @@ they did not make it complete, and the specification is mostly about the parts t
 | --- | --- | --- | --- |
 | 1 | Register a new plot | **Done** | `PlotService.AddPlotAsync`, `/Plot/Manage`. |
 | 2 | Assign a unique plot number or reference | **Done** | Typed number kept, or derived from the village code; unique within the village by index. |
-| 3 | Associate a plot with a village, ward **and responsible headman** | **Partial** | Village required, ward optional. The headman is **derived from the village**, not stored on the plot: a plot falls under a jurisdiction rather than having a headman of its own. It is surfaced on the plot screens as a list. **Still blocked:** `Village.HeadsmenId` models one headman per village, and a village may have several by section, so the list can only ever hold one. Fixing that is a Village-module change — the relationship has to become a join — and requirements 25, 85, 88 and 91 wait on it. |
+| 3 | Associate a plot with a village, ward **and responsible headman** | **Done** | Village required, ward optional. The headman is derived from the village through `HeadmanJurisdiction`, and is a list because a village may have several - one over the whole village, others over its sections. `Village.HeadsmenId` is gone. **One caveat:** `Plot` does not record which section it sits in, so where a village has several headmen the plot screens name all of them rather than the one responsible. Narrowing that is what requirement 91 will need.
 | 4 | Capture plot size, **dimensions**, **location** and description | **Done** | `Size`, `LengthMetres`, `WidthMetres`, `LocationDescription` and `Description`, all editable. Location is kept separate from description: one is how to find the plot, the other is about the plot. |
 | 5 | Specify the plot type | **Done** | `ePlotType`: Residential, Agricultural, Communal, Commercial, Other. |
 | 6 | Capture geographical coordinates and boundaries | **Done** | `Latitude` and `Longitude` on the plot, refused unless captured as a pair, with a map link derived the same way `Village.GoogleMapsUrl` is. The boundary is an ordered list of beacons in `PlotBoundaryPoint` — a surveyor hands over numbered beacons, which is what a council records, and a `geography` polygon would have meant NetTopologySuite in every project. Three beacons minimum, fifty maximum, renumbered from one on save. |

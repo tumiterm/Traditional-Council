@@ -184,7 +184,7 @@ namespace ForekBase.Application.Service.TraditionalLeaders
             {
                 var headsmen = await _context.Headsmen.GetAllAsync<Headsman>(
                     sort: q => q.OrderBy(h => h.LastName).ThenBy(h => h.FullName),
-                    includes: "Chief,Villages");
+                    includes: "Chief,Jurisdictions,Jurisdictions.Village,Jurisdictions.VillageSection");
 
                 if (headsmen == null || headsmen.Count == 0)
                 {
@@ -201,7 +201,18 @@ namespace ForekBase.Application.Service.TraditionalLeaders
                     AppointmentStatus = hm.AppointmentStatus,
                     Chief = hm.Chief,
                     ChiefId = hm.ChiefId,
-                    Villages = hm.Villages,
+                    // The areas this headman covers, read off the jurisdiction rows rather
+                    // than a Villages collection: a jurisdiction may be a whole village or one
+                    // section within it.
+                    Jurisdictions = hm.Jurisdictions == null
+                        ? new List<string>()
+                        : hm.Jurisdictions
+                            .Where(j => j.IsActive && j.Village != null)
+                            .Select(j => j.VillageSection == null
+                                ? j.Village.Name
+                                : $"{j.VillageSection.SectionName}, {j.Village.Name}")
+                            .OrderBy(s => s)
+                            .ToList(),
                     // Was hardcoded to DateTime.Now, so every headman in the list showed
                     // today as their appointment date.
                     AppointedDate = hm.AppointedDate,

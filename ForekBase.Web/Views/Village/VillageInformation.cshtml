@@ -11,7 +11,8 @@
     var hectares = village?.LandHectares ?? 0;
     var density = hectares <= 0 ? 0 : Math.Round(population / (double)hectares, 2);
     var chiefNames = (ViewBag.ChiefNames as string) ?? "—";
-    var headsman = village?.Headsmen?.FullName ?? "—";
+    @* A village may have several headmen now, by section. *@
+    var headsman = village == null || village.HeadmanNames.Count == 0 ? "—" : string.Join(", ", village.HeadmanNames);
     var councilName = village?.TraditionalCouncil?.Name ?? "—";
     var province = village?.Province.ToString() ?? "—";
     var logo = string.IsNullOrWhiteSpace(village?.LogoUrl)

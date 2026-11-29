@@ -71,10 +71,6 @@ namespace ForekBase.Domain.Entities
         /// </summary>
         public ICollection<HeadmanJurisdiction> Jurisdictions { get; set; } = new List<HeadmanJurisdiction>();
 
-        /// <summary>
-        /// Superseded by <see cref="Jurisdictions"/>. Kept until every reader has moved.
-        /// </summary>
-        public List<Village> Villages { get; set; }
 
         /// <summary>
         /// Gets or sets the unique identifier of the chief who appointed the headsman.

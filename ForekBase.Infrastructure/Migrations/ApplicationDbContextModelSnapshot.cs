@@ -3328,9 +3328,6 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<DateTime>("FoundedDate")
                         .HasColumnType("datetime2");
 
-                    b.Property<Guid?>("HeadsmenId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -3388,8 +3385,6 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasIndex("Code")
                         .IsUnique()
                         .HasFilter("[Code] IS NOT NULL");
-
-                    b.HasIndex("HeadsmenId");
 
                     b.HasIndex("TenantId");
 
@@ -4404,17 +4399,11 @@ namespace ForekBase.Infrastructure.Migrations
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Village", b =>
                 {
-                    b.HasOne("ForekBase.Domain.Entities.Headsman", "Headsmen")
-                        .WithMany("Villages")
-                        .HasForeignKey("HeadsmenId");
-
                     b.HasOne("ForekBase.Domain.Entities.TraditionalCouncil", "TraditionalCouncil")
                         .WithMany("Villages")
                         .HasForeignKey("TraditionalCouncilId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("Headsmen");
 
                     b.Navigation("TraditionalCouncil");
                 });
@@ -4520,8 +4509,6 @@ namespace ForekBase.Infrastructure.Migrations
             modelBuilder.Entity("ForekBase.Domain.Entities.Headsman", b =>
                 {
                     b.Navigation("Jurisdictions");
-
-                    b.Navigation("Villages");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Hearing", b =>

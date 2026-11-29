@@ -1,0 +1,308 @@
+@using Microsoft.AspNetCore.Mvc.Rendering
+@model List<ForekBase.Domain.Entities.ViewModels.TraditionalLeaders.HeadmanJurisdictionViewModel>
+
+@*
+    This screen did not exist, and nor did the structure behind it. A village held exactly one
+    headman in Village.HeadsmenId, so a village governed in sections — or one with more than one
+    headman — could not be recorded at all.
+*@
+@{
+    var sections = ViewData["Sections"] as List<ForekBase.Domain.Entities.ViewModels.TraditionalLeaders.VillageSectionViewModel>
+                   ?? new List<ForekBase.Domain.Entities.ViewModels.TraditionalLeaders.VillageSectionViewModel>();
+    var villageFilter = ViewData["VillageFilter"] as Guid?;
+    var villages = ViewBag.Villages as List<SelectListItem> ?? new List<SelectListItem>();
+    var headsmen = ViewBag.Headsmen as List<SelectListItem> ?? new List<SelectListItem>();
+    var sectionTypes = ViewBag.SectionTypes as List<SelectListItem> ?? new List<SelectListItem>();
+    var sectionOptions = ViewBag.Sections as List<SelectListItem> ?? new List<SelectListItem>();
+}
+
+<section class="container-fluid py-4">
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3 d-flex justify-content-between align-items-center px-3">
+                <div>
+                    <h6 class="text-white text-capitalize mb-0">Headman Jurisdictions</h6>
+                    <p class="text-white text-xs opacity-8 mb-0">
+                        A headman may cover a whole village, a section within one, or several of either.
+                    </p>
+                </div>
+                <a asp-action="Index" asp-controller="Headsmen" class="btn btn-sm btn-outline-light mb-0">
+                    <i class="fa-solid fa-user-tie me-1"></i> Headmen
+                </a>
+            </div>
+        </div>
+
+        <div class="card-body pb-0">
+            <form asp-action="Index" method="get" class="row g-2 align-items-end mb-3">
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold text-uppercase">Village</label>
+                    <select name="villageId" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">All villages</option>
+                        @foreach (var v in villages)
+                        {
+                            <option value="@v.Value" selected="@(villageFilter?.ToString() == v.Value)">@v.Text</option>
+                        }
+                    </select>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- SECTIONS -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h6 class="fw-bold text-uppercase small mb-0">
+                        <i class="fa-solid fa-map me-1"></i> Village subdivisions
+                    </h6>
+                    @* Worth saying on screen, because the application has both and they are
+                       not the same thing. *@
+                    <p class="small text-muted mb-0">
+                        Sections, traditional wards or zones &mdash; <strong>not</strong> municipal
+                        electoral wards, which are drawn by the municipality and need not share
+                        these boundaries.
+                    </p>
+                </div>
+                @if (villageFilter.HasValue)
+                {
+                    <button type="button" class="btn btn-outline-dark btn-sm mb-0"
+                            data-bs-toggle="collapse" data-bs-target="#addSectionForm">
+                        <i class="fa-solid fa-plus me-1"></i> Add section
+                    </button>
+                }
+            </div>
+
+            @if (villageFilter.HasValue)
+            {
+                <div class="collapse mb-3" id="addSectionForm">
+                    <form asp-action="AddSection" method="post" class="row g-2 align-items-end border rounded p-3">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="VillageId" value="@villageFilter" />
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-uppercase">Name</label>
+                            <input name="SectionName" required maxlength="100" class="form-control form-control-sm"
+                                   placeholder="Section B, Ward 3, Emfuleni" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold text-uppercase">Type</label>
+                            <select name="SectionType" class="form-select form-select-sm" asp-items="sectionTypes"></select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold text-uppercase">Code</label>
+                            <input name="Code" maxlength="20" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-uppercase">Description</label>
+                            <input name="Description" maxlength="300" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-md-2">
+                            <button type="submit" class="btn btn-dark btn-sm w-100 mb-0">Add</button>
+                        </div>
+                    </form>
+                </div>
+            }
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Section</th>
+                            <th>Type</th>
+                            <th>Village</th>
+                            <th>Code</th>
+                            <th>Headmen</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (sections.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="6" class="text-center py-4">
+                                    <p class="fw-semibold mb-1">No subdivisions recorded.</p>
+                                    <p class="small text-muted mb-0">
+                                        A village small enough to be governed as one needs none &mdash;
+                                        assign its headman to the whole village below.
+                                    </p>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var s in sections)
+                            {
+                                <tr>
+                                    <td><span class="fw-semibold small">@s.SectionName</span></td>
+                                    <td><span class="badge bg-gradient-secondary">@s.SectionType</span></td>
+                                    <td><span class="small">@s.VillageName</span></td>
+                                    <td><span class="small">@(string.IsNullOrWhiteSpace(s.Code) ? "—" : s.Code)</span></td>
+                                    <td><span class="small">@s.HeadmanCount</span></td>
+                                    <td class="text-end">
+                                        <form asp-action="DeactivateSection" method="post" class="d-inline"
+                                              onsubmit="return confirm('Deactivate this section?');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@s.Id" />
+                                            <input type="hidden" name="villageId" value="@villageFilter" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger mb-0">
+                                                <i class="fa-solid fa-ban"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- JURISDICTIONS -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <h6 class="fw-bold text-uppercase small mb-3">
+                <i class="fa-solid fa-user-shield me-1"></i> Who covers what
+            </h6>
+
+            <form asp-action="Assign" method="post" class="row g-2 align-items-end border rounded p-3 mb-3">
+                @Html.AntiForgeryToken()
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold text-uppercase">Headman</label>
+                    <select name="HeadsmanId" required class="form-select form-select-sm" asp-items="headsmen">
+                        <option value="">Select headman</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold text-uppercase">Village</label>
+                    <select name="VillageId" id="assignVillage" required class="form-select form-select-sm" asp-items="villages">
+                        <option value="">Select village</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold text-uppercase">Section</label>
+                    @* Never required. Left blank, the headman covers the whole village, which
+                       is the ordinary case and what the specification asks for. *@
+                    <select name="VillageSectionId" id="assignSection" class="form-select form-select-sm">
+                        <option value="">Whole village</option>
+                        @foreach (var s in sectionOptions)
+                        {
+                            <option value="@s.Value">@s.Text</option>
+                        }
+                    </select>
+                    <div class="form-text tiny text-muted">Leave blank for the whole village.</div>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold text-uppercase">From</label>
+                    <input name="AssignedOn" type="date" class="form-control form-control-sm"
+                           value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+                </div>
+                <div class="col-md-1">
+                    <button type="submit" class="btn btn-dark btn-sm w-100 mb-0">Assign</button>
+                </div>
+            </form>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Headman</th>
+                            <th>ID number</th>
+                            <th>Responsible for</th>
+                            <th>From</th>
+                            <th>Notes</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="6" class="text-center py-4">
+                                    <p class="fw-semibold mb-1">No jurisdictions recorded.</p>
+                                    <p class="small text-muted mb-0">Assign a headman above.</p>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var j in Model)
+                            {
+                                <tr>
+                                    <td>
+                                        <span class="fw-semibold small">
+                                            @(string.IsNullOrWhiteSpace(j.HeadmanName) ? "Not recorded" : j.HeadmanName)
+                                        </span>
+                                    </td>
+                                    <td><span class="small">@(string.IsNullOrWhiteSpace(j.IDNumber) ? "—" : j.IDNumber)</span></td>
+                                    <td>
+                                        @if (string.IsNullOrWhiteSpace(j.SectionName))
+                                        {
+                                            <span class="badge bg-gradient-dark">@j.VillageName</span>
+                                            <span class="small text-muted d-block">whole village</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-gradient-info">@j.SectionName</span>
+                                            <span class="small text-muted d-block">@j.SectionTypeName in @j.VillageName</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="small">
+                                            @(j.AssignedOn == default ? "—" : j.AssignedOn.ToString("dd MMM yyyy"))
+                                        </span>
+                                    </td>
+                                    <td style="max-width: 220px;">
+                                        <span class="small">@(string.IsNullOrWhiteSpace(j.Notes) ? "—" : j.Notes)</span>
+                                    </td>
+                                    <td class="text-end">
+                                        <form asp-action="EndJurisdiction" method="post" class="d-inline"
+                                              onsubmit="return confirm('End this jurisdiction? The record is kept.');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@j.Id" />
+                                            <input type="hidden" name="villageId" value="@villageFilter" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger mb-0">
+                                                <i class="fa-solid fa-xmark"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+@* Inline, not an @@section: the shared layout renders no "Scripts" section. *@
+<script>
+    (function () {
+        // The section list follows the village chosen in the assign form, so a clerk cannot
+        // pick a section belonging to a different village. The server refuses that too.
+        const village = document.getElementById('assignVillage');
+        const section = document.getElementById('assignSection');
+
+        village?.addEventListener('change', async () => {
+            section.innerHTML = '<option value="">Whole village</option>';
+
+            if (!village.value) { return; }
+
+            try {
+                const res = await fetch('@Url.Action("SectionsForVillage")?villageId=' + encodeURIComponent(village.value));
+                if (!res.ok) { return; }
+
+                for (const s of await res.json()) {
+                    const opt = document.createElement('option');
+                    opt.value = s.id;
+                    opt.textContent = s.text;
+                    section.appendChild(opt);
+                }
+            } catch {
+                // Leaving the list as "Whole village" is a safe fallback: that is a valid
+                // assignment, and the server validates whatever is submitted.
+            }
+        });
+    })();
+</script>

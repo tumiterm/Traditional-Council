@@ -44,8 +44,12 @@ namespace ForekBase.Domain.Entities.ViewModels.Village
 
         public Guid TraditionalCouncilId { get; set; }
         public TraditionalCouncil TraditionalCouncil { get; set; }
-
-        public Guid? HeadsmenId { get; set; }
+        /// <summary>
+        /// The headmen whose jurisdiction covers this village, whether over the whole village
+        /// or over one of its sections. Replaces the single <c>HeadsmenId</c>, which could not
+        /// express a village with more than one headman.
+        /// </summary>
+        public IReadOnlyList<string> HeadmanNames { get; set; } = new List<string>();
 
         /// <summary>
         /// Gets or sets the Description.
@@ -114,7 +118,6 @@ namespace ForekBase.Domain.Entities.ViewModels.Village
 
         public string? LogoUrl { get; set; }
         public string? Moto { get; set; }
-        public Headsman Headsmen { get; set; }
 
         public string PlaceName { get; set;}
         public IFormFile FileUrl { get; set; }

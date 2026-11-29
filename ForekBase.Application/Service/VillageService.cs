@@ -122,6 +122,38 @@ namespace ForekBase.Application.Service
                 {
                     return new ValidationResponse("Something went wrong while creating the village");
                 }
+
+                // Where a headman was chosen on the form, they are given the whole village.
+                // The village used to carry a single HeadsmenId; a jurisdiction row says the
+                // same thing while leaving room for a second headman over a section later.
+                if (createVillageViewModel.HeadsmenId.HasValue
+                    && createVillageViewModel.HeadsmenId.Value != Guid.Empty)
+                {
+                    var headmanExists = await _context.Headsmen.DoesEntityExistAsync<Headsman>(
+                        h => h.Id == createVillageViewModel.HeadsmenId.Value && h.IsActive);
+
+                    if (!headmanExists)
+                    {
+                        return new ValidationResponse("That headman could not be found.");
+                    }
+
+                    var now = DateTime.UtcNow;
+
+                    await _context.HeadmanJurisdiction.CreateEntityAsync(new HeadmanJurisdiction
+                    {
+                        Id = Guid.NewGuid(),
+                        HeadsmanId = createVillageViewModel.HeadsmenId.Value,
+                        VillageId = village.Id,
+                        VillageSectionId = null,
+                        AssignedOn = now.Date,
+                        Name = village.Name?.Length > 100 ? village.Name.Substring(0, 100) : village.Name,
+                        IsActive = true,
+                        CreatedBy = village.CreatedBy,
+                        CreatedOn = now,
+                        ModifiedBy = village.CreatedBy,
+                        ModifiedOn = now,
+                    });
+                }
                 var finalResults = await _context.SaveChangesAsync();
 
                 return new ValidationResponse();
@@ -200,7 +232,9 @@ namespace ForekBase.Application.Service
                 var villages = await _context.Village.GetAllAsync<Village>(
                     filter: v => v.IsActive,
                     sort: q => q.OrderBy(v => v.Name),
-                    includes: "TraditionalCouncil,TraditionalCouncil.Chief");
+                    includes: "TraditionalCouncil,TraditionalCouncil.Chief,"
+                        + "HeadmanJurisdictions,HeadmanJurisdictions.Headsman,"
+                        + "HeadmanJurisdictions.VillageSection");
 
                 if (villages == null || villages.Count == 0)
                 {
@@ -234,7 +268,9 @@ namespace ForekBase.Application.Service
             {
                 var village = await _context.Village.GetEntityAsync<Village>(
                     v => v.Id == id,
-                    includes: "TraditionalCouncil,TraditionalCouncil.Chief");
+                    includes: "TraditionalCouncil,TraditionalCouncil.Chief,"
+                        + "HeadmanJurisdictions,HeadmanJurisdictions.Headsman,"
+                        + "HeadmanJurisdictions.VillageSection");
 
                 if (village == null)
                 {
@@ -363,9 +399,16 @@ namespace ForekBase.Application.Service
             try
             {
                 var villages = await _context.Village.GetAllAsync<Village>(
-                    filter: v => v.HeadsmenId == headsmanId,
+                    // Villages reached through the headman's jurisdictions, whether over the
+                    // whole village or over one of its sections. Replaces a filter on
+                    // Village.HeadsmenId, which could only find villages whose single headman
+                    // slot held this person.
+                    filter: v => v.HeadmanJurisdictions.Any(
+                        j => j.HeadsmanId == headsmanId && j.IsActive),
                     sort: q => q.OrderBy(v => v.Name),
-                    includes: "TraditionalCouncil,TraditionalCouncil.Chief");
+                    includes: "TraditionalCouncil,TraditionalCouncil.Chief,"
+                        + "HeadmanJurisdictions,HeadmanJurisdictions.Headsman,"
+                        + "HeadmanJurisdictions.VillageSection");
 
                 if (villages == null || villages.Count == 0)
                 {
@@ -405,6 +448,19 @@ namespace ForekBase.Application.Service
             if (chief != null)
             {
                 model.ChiefNames = PersonValidation.ToDisplayName(chief);
+            }
+
+            // A village may have several headmen, by section, so this is a list. It is only
+            // populated where the caller included the jurisdictions.
+            if (village.HeadmanJurisdictions != null)
+            {
+                model.HeadmanNames = village.HeadmanJurisdictions
+                    .Where(j => j.IsActive && j.Headsman != null)
+                    .Select(j => j.VillageSection == null
+                        ? PersonValidation.ToDisplayName(j.Headsman)
+                        : $"{PersonValidation.ToDisplayName(j.Headsman)} ({j.VillageSection.SectionName})")
+                    .Distinct()
+                    .ToList();
             }
 
             return model;

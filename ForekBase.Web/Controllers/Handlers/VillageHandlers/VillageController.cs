@@ -194,8 +194,6 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
                 Region = v.Region,
                 Tribe = v.Tribe,
                 LogoUrl = v.LogoUrl,
-                HeadsmenId = v.HeadsmenId,
-                Headsmen = v.Headsmen,
                 TraditionalCouncil = v.TraditionalCouncil,
                 TraditionalCouncilId = v.TraditionalCouncilId,
 
@@ -214,17 +212,20 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
         {
             var village = await _villageService.GetVillageAsync(id);
 
-            var rawLat = village.Latitude.ToString();
-            var rawLong = village.Longitude.ToString();
-
-            var latitude = double.Parse(rawLat.Replace(',', '.'), CultureInfo.InvariantCulture);
-            var longitude = double.Parse(rawLong.Replace(',', '.'), CultureInfo.InvariantCulture);
-
+            // The null check used to sit below the coordinate parsing, which dereferenced
+            // village first - so a village that was not found threw a NullReferenceException
+            // instead of returning the 404 the check was written to return.
             if (village == null)
             {
                 _logger.LogWarning("Village with ID {VillageId} not found.", id);
                 return NotFound("The requested village could not be found.");
             }
+
+            var rawLat = village.Latitude.ToString();
+            var rawLong = village.Longitude.ToString();
+
+            var latitude = double.Parse(rawLat.Replace(',', '.'), CultureInfo.InvariantCulture);
+            var longitude = double.Parse(rawLong.Replace(',', '.'), CultureInfo.InvariantCulture);
 
             ViewBag.ChiefNames = await _villageService.GetChiefNameByIdAsync(village.TraditionalCouncil.ChiefId);
 
@@ -250,8 +251,6 @@ namespace ForekBase.Web.Controllers.Handlers.VillageHandlers
                 Province = village.Province,
                 Tribe = village.Tribe,
                 Region = village.Region,
-                Headsmen = village.Headsmen,    
-                HeadsmenId = village.HeadsmenId,
                 TraditionalCouncil = village.TraditionalCouncil,
                 TraditionalCouncilId = village.TraditionalCouncilId,
                 FileUrl = village.FileUrl

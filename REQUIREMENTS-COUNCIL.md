@@ -7,11 +7,13 @@ Specification received 2026-11-29. Assessed against the code as at commit `143a3
 `Partial`: something real is there but the requirement is not met as written; the gap is stated.
 `Missing`: nothing in the codebase serves it.
 
+**Last updated** after the jurisdiction work, which closed requirements 9 and 22.
+
 | | Count | Share |
 | --- | --- | --- |
-| Done | 8 | 16% |
-| Partial | 20 | 40% |
-| Missing | 22 | 44% |
+| Done | 10 | 20% |
+| Partial | 19 | 38% |
+| Missing | 21 | 42% |
 
 More is half-built here than in Module 01, and less is finished. The council record, its members,
 its office, its chief and its villages all exist with services, controllers and views. What is
@@ -60,7 +62,7 @@ constraint enforcing it. I would not guess which; it is a question about how the
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
 | 8 | Register multiple villages under its jurisdiction | **Done** | |
-| 9 | Register multiple **sections or wards within a village** | **Missing** | **This is the missing level.** `Ward` exists but is *municipal* — it hangs off `Municipality`, not off a village. A village subdivision does not exist, which is why a village cannot have more than one headman. |
+| 9 | Register multiple **sections or wards within a village** | **Done** | `VillageSection`, with `eVillageSectionType` recording whether the council calls it a section, a traditional ward or a zone. Deliberately separate from `Ward`, the municipal electoral ward, whose boundaries are drawn by the municipality and need not agree. |
 | 10 | Register and manage multiple council offices | **Partial** | The model contradicts itself: `TraditionalCouncilOffice.TraditionalCouncilId` allows many, while `TraditionalCouncil.Office` is a **single** navigation. One of the two is wrong. |
 | 11 | Designate a primary administrative office | **Missing** | No flag. Once 10 is fixed this is the same filtered-unique-index shape as the primary plot occupant. |
 
@@ -83,7 +85,7 @@ constraint enforcing it. I would not guess which; it is a question about how the
 | 19 | Establish committees and subcommittees | **Missing** | |
 | 20 | Assign responsibilities to committees | **Missing** | |
 | 21 | Register and manage headmen and headwomen | **Done** | Built in slice 5. |
-| 22 | Assign headmen to their **villages, sections or wards** | **Partial** | `Village.HeadsmenId` holds exactly one headman per village and there are no sections to assign to. Paired with requirement 9, this is the single highest-value gap in the module — see the build order. |
+| 22 | Assign headmen to their **villages, sections or wards** | **Done** | `HeadmanJurisdiction`: village always set, section optional and null meaning the whole village, several rows per headman. A village may have any number of headmen, and a headman any number of villages or sections. `Village.HeadsmenId` is gone, backfilled into jurisdictions. |
 
 ## 5. Views across the jurisdiction
 

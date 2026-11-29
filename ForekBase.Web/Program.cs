@@ -164,6 +164,8 @@ builder.Services.AddScoped<ITraditionalCouncilService, TraditionalCouncilService
 builder.Services.AddScoped<ICommunityMembersService, CommunityMembersService>();
 builder.Services.AddScoped<IMunicipalityService, MunicipalityService>();
 builder.Services.AddScoped<IHeadsmenService, HeadsmenService>();
+builder.Services.AddScoped<IVillageSectionService, VillageSectionService>();
+builder.Services.AddScoped<IHeadmanJurisdictionService, HeadmanJurisdictionService>();
 builder.Services.AddScoped<IWardService, WardService>();
 builder.Services.AddScoped<IOpportunityService, OpportunityService>();
 builder.Services.AddScoped<ICommunityMemberOpportunityService, CommunityMemberOpportunityService>();

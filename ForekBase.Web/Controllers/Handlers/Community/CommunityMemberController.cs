@@ -426,7 +426,12 @@ namespace ForekBase.Web.Controllers.Handlers.Community
                 SignedBy = $"{traditionalCouncil.Chief.Title} {traditionalCouncil.Chief.FullName} {traditionalCouncil.Chief.LastName}",
                 PositionTitle = "Traditional Leader",
                 TraditionalCouncil = village.TraditionalCouncil.Name.Replace("Traditional Council",""),
-                Headsmen = $"{village.Headsmen.Title} {village.Headsmen.FullName} {village.Headsmen.LastName}",
+                // A village may have several headmen now, so this joins them. It also used to
+                // dereference village.Headsmen unguarded on a nullable foreign key, so a
+                // village with no headman threw while producing an employment letter.
+                Headsmen = village.HeadmanNames.Count == 0
+                    ? "the Traditional Council"
+                    : string.Join(", ", village.HeadmanNames),
                 PostalCode = member.PostalCode,
                 Province = member.Province.ToString(),
                 ProjectManagerContact = project.ProjectManagerCellphone,
@@ -578,9 +583,9 @@ namespace ForekBase.Web.Controllers.Handlers.Community
             // Previously rendered the surname twice ("Headsmen: Dlamini Dlamini").
             ViewBag.VillageId = CreateSelectList(villages,
                 v => v.Id.ToString(),
-                v => v.Headsmen == null
+                v => v.HeadmanNames.Count == 0
                     ? $"{v.Code} - {v.Name}"
-                    : $"{v.Code} - {v.Name} | Headsmen: {v.Headsmen.FullName} {v.Headsmen.LastName}");
+                    : $"{v.Code} - {v.Name} | Headmen: {string.Join(", ", v.HeadmanNames)}");
         }
 
         /// <summary>

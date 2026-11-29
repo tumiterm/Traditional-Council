@@ -103,17 +103,6 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// The village's subdivisions, where the council uses them.
         /// </summary>
-
-        /// <summary>
-        /// The single headman this village was limited to. <b>Superseded</b> by
-        /// <see cref="HeadmanJurisdictions"/>, which can express a village with several
-        /// headmen and a headman over one section. Still here only so the readers that have
-        /// not been moved across yet keep compiling; the migration that drops it will backfill
-        /// whatever it holds as a whole-village jurisdiction.
-        /// </summary>
-        public Guid? HeadsmenId { get; set; }
-
-        public Headsman? Headsmen { get; set; }
         public ICollection<VillageSection> Sections { get; set; } = new List<VillageSection>();
 
         /// <summary>

@@ -29,7 +29,7 @@
                             <th>ID number</th>
                             <th>Senior traditional leader</th>
                             <th>Appointed</th>
-                            <th>Villages</th>
+                            <th>Jurisdiction</th>
                             <th>Status</th>
                         </tr>
                     </thead>
@@ -72,10 +72,21 @@
                                                 : headsman.AppointedDate.ToString("dd MMM yyyy"))
                                         </span>
                                     </td>
-                                    <td>
-                                        <span class="badge bg-dark-subtle text-dark">
-                                            @(headsman.Villages?.Count ?? 0)
-                                        </span>
+                                    <td style="max-width: 280px;">
+                                        @* Was a bare village count. A jurisdiction may be a
+                                           whole village or one section within it, so the areas
+                                           are named rather than counted. *@
+                                        @if (headsman.Jurisdictions.Count == 0)
+                                        {
+                                            <span class="small text-muted">None assigned</span>
+                                        }
+                                        else
+                                        {
+                                            @foreach (var area in headsman.Jurisdictions)
+                                            {
+                                                <span class="badge bg-dark-subtle text-dark me-1">@area</span>
+                                            }
+                                        }
                                     </td>
                                     <td><span class="badge bg-secondary">@headsman.AppointmentStatus</span></td>
                                 </tr>

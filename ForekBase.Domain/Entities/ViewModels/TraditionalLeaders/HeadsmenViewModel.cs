@@ -39,7 +39,12 @@ namespace ForekBase.Domain.Entities.ViewModels.TraditionalLeaders
         [DataType(DataType.Date)]
         public DateTime AppointedDate { get; set; }
         public eAppointmentStatus AppointmentStatus { get; set; }
-        public List<Entities.Village> Villages { get; set; }
+        /// <summary>
+        /// The areas this headman is responsible for, each either a whole village or a
+        /// section within one. Replaces a list of Village entities, which could not say
+        /// whether the jurisdiction was the village or part of it.
+        /// </summary>
+        public IReadOnlyList<string> Jurisdictions { get; set; } = new List<string>();
         public Guid ChiefId { get; set; }
         public Chief Chief { get; set; }
     }
