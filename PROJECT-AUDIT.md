@@ -1371,3 +1371,31 @@ insert occupants will fail with Msg 1934 until they do.
 - **The plot and occupant lists are unpaged**, like the burial lists.
 - A bare `/Plot` returns 404 while `/Plot/Manage` returns 200 — the application's route template
   has no `action` default, so every controller behaves this way. Noted in slice 7.
+
+---
+
+## 2026-11-29 — Module 01 specification received
+
+The Plot Management specification arrived after slice 8 was committed: 100 requirements. They are
+assessed line by line against the code in **[REQUIREMENTS-PLOT.md](REQUIREMENTS-PLOT.md)**, with a
+phased build order.
+
+The short version: **17 done, 20 partial, 63 missing.** The eight slices so far made the plot
+register correct and safe; the specification is mostly about the things that are not there at all —
+applications, approvals, transfers, succession, disputes, certificates, plot-level finance,
+reporting, and jurisdictional access control.
+
+Two things in that document matter beyond the Plot module, because they are defects in code that
+is already live:
+
+- **`CommunityMemberLevy` cannot prevent a duplicate charge.** It has a `DueDate` and a
+  non-unique index on `(CommunityMemberId, LevyId)`, and no billing-period column, so the same
+  levy can be raised against the same member any number of times. That is requirement 62, and it
+  is a bug in the finance module I reviewed in slice 2 and did not catch.
+- **The notification pipeline is dead.** `SmtpEmailSender` and `WinSmsMessageSender` exist and are
+  registered, and no feature uses either. `SystemNotificationService` subscribes to a
+  `LandAssignedEvent` that nothing publishes, and its handler files the notification under the
+  title "Levy Payment" and drops the plot number, because it calls `string.Format` with a format
+  string containing no placeholder.
+
+Neither is fixed here. Both are recorded so they are not found twice.
