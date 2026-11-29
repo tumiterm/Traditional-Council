@@ -1513,3 +1513,40 @@ Both were mine, found by testing rather than by reading:
 - **The registration form does not yet collect the new fields** — only the edit screen does. The
   service accepts them on both paths and they are verified on both; the Manage modal has not been
   widened, because it is already three forms deep and belongs in the applications phase.
+
+---
+
+## 2026-11-29 — Module 02 specification received
+
+The Traditional Council specification: 50 requirements, assessed line by line in
+**[REQUIREMENTS-COUNCIL.md](REQUIREMENTS-COUNCIL.md)**. **8 done, 20 partial, 22 missing.**
+
+More is half-built here than in the Plot module and less is finished. The council record, its
+members, its office, its chief and its villages all exist with services, controllers and views.
+What is absent is everything that makes the council an administering body rather than a row:
+committees, meetings, resolutions, policies, configuration, leadership history, consolidated
+views and reporting.
+
+Three findings that reach beyond this module:
+
+- **A council exists twice and the two are not connected.** `Tenant` is the isolation boundary
+  and carries the status; `TraditionalCouncil` is the domain record. Nothing says they are the
+  same council, and nothing stops one tenant holding two `TraditionalCouncil` rows. Requirements
+  46 to 49 are about one, requirements 1 to 17 about the other.
+- **The missing level is a village section.** `Ward` exists but hangs off `Municipality` — it is
+  municipal, not a village subdivision. That is why a village cannot have more than one headman,
+  and it is what requirements 9 and 22 ask for. It also unblocks five Plot requirements.
+- **`DeleteTraditionalCouncilAsync` is the sixth no-op soft delete.** Same defect as Village,
+  Cemetery, BurialSite, DeathReport and Plot: it calls the repository delete whose only mutation
+  is commented out, reports success and changes nothing.
+
+Also recorded: `TraditionalCouncil` and `Family` do not implement `IEntity`, though
+`TraditionalCouncil` carries every one of its members; `eLevy` and `ePlotType` are compiled
+enums, so a council cannot configure its own fees or plot types without a deployment; `Levy` has
+no effective dates, so changing a fee rewrites history; two people can hold the same council
+position at once; and PayFast credentials are application-wide, so in a multi-council deployment
+every council's money would go to one merchant account.
+
+Three requirements I recommended against building as written — a general approval-workflow
+engine, editable document templates, and Excel export pending a library decision — with a
+narrower alternative proposed for the first two.
