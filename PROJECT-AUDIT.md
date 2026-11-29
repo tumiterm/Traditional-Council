@@ -1215,3 +1215,159 @@ whole run.
   default — so every controller behaves this way, `/Headsmen` included. The tag helpers emit the
   explicit path, so nothing in the UI is affected; changing the template would affect every
   controller and is not this slice's business.
+
+---
+
+## 2026-11-29 — Feature slice 8: Plot
+
+Verified over HTTP against a fresh throwaway LocalDB, then dropped. **Nothing was run against
+the hosted production database.**
+
+Six entities, five services, five repositories, two controllers and three views.
+
+### A hypothesis of mine that turned out to be wrong
+
+I expected `GetPlotsForSelectAsync` to be throwing, and with it the whole plot management
+screen. The projection composed its display text inside the `Select` that EF translates to SQL,
+and called `Status.GetDisplayName()` — an extension method over `Enum` that reads a display
+attribute by reflection, which EF cannot translate.
+
+**I restored the original expression, rebuilt, and hit the screen: it returns 200.** EF falls
+back to evaluating the untranslatable part of a projection on the client, so the query works —
+it just materialises each plot and its ward in full to build one string per row. The dropdown
+read `MAH-OLD-12 <<Ward 7>>: [Vacant]`, and for a plot with no ward captured, `<<Ward >>` with
+nothing in it, because reading `p.Ward.Number` through a null ward gives null rather than
+throwing.
+
+So the rewrite is a real improvement — five columns instead of two whole entities, readable text
+including the village, a missing ward handled, and deactivated plots excluded, which the old
+filter did not do — but it did not fix a crash, and I would have written that it did.
+
+### Two controllers on one route
+
+There were two classes named `PlotController`: the real one, and a thirteen-line stub in a
+`PlotHandler` folder whose single action rendered a static `PlotRegistration` view. MVC names a
+controller by its class, so both answered to `/Plot`.
+
+This did not break anything — route matching is per controller *and* action, and no action name
+was shared — but it meant a second registration screen nothing linked to, in a second folder,
+and any new action added to either one could silently collide with the other. The stub and its
+view are gone.
+
+### What could not work
+
+| Issue | Detail |
+| --- | --- |
+| **The plot number was thrown away** | `AddPlotAsync` checked `plotViewModel.PlotNumber` for duplicates and then overwrote it with `$"P-{yyMMdd}-{Random.Next(1000, 9999)}"` — so the duplicate check validated a value that never reached the database, and the number that did was never checked at all. A fresh `Random` seeds from the clock, so two plots created in the same tick got the same number, and there was no unique index to catch it. The form's own "Plot Number" field and its generate button had no effect whatever was typed in them. *Verified: a typed number is kept; a blank one derives `MAH-0001` from the village code; a duplicate in the same village is refused; the same number in another village is allowed.* |
+| **The duplicate check was scoped to the ward** | While a plot belongs to a village — `VillageId` is required and `WardId` is not. Two plots with the same number in one village but different wards both passed, and for ward-less plots the check compared `null == null` and grouped every one of them together. Now scoped to the village, which is what the new unique index covers. |
+| **`UpdatePlotAsync`'s null guard checked the wrong thing** | `Guard.AgainstNull(plotViewModel, nameof(existingPlot))` — it guarded the view model, which the line above had already established was not null, while naming the entity in the message. A plot that did not exist went straight into `_mapper.Map(viewModel, null)` and came back as a generic error. |
+| **Size was effectively unvalidated** | `plotViewModel.Size <= 0` is false when `Size` is null, so a plot with no size passed, and nothing capped it at the top end. *Verified: zero is refused, 2 000 hectares is refused, and no size at all is still accepted, because size is genuinely optional.* |
+| **Nothing checked the village or the ward existed** | A stale identifier surfaced as a foreign key violation under a generic message. *Verified: both are now named.* |
+| **A new plot could be born allocated** | The view model carries both a status and a member identifier and the mapper wrote both, so a plot could be created already assigned to a member while its status still read Vacant. |
+| **Delete reported success and changed nothing** | The repository soft delete, whose only mutation is commented out — the fifth slice in a row to hit this. Now a real deactivation that refuses a plot with occupants. *Verified both ways.* |
+
+### Assigning a plot was written in two saves
+
+`AddPlotOccupantAsync` wrote the occupant, a history snapshot and a transaction in one save, then
+updated the plot in a **second** save whose result nothing checked — so a failure there left an
+occupant on a plot still recorded as Vacant, with nobody allocated, and the screen said it had
+succeeded. The second save also went through `GetPlotByIdAsync` → whole view model →
+`UpdatePlotAsync`, a full round trip of every field to change two of them.
+
+All four now go in one `SaveChanges`. *Verified: the plot moves to Assigned with the member set,
+the occupant is primary, history reads "Allocated to Alice Mofokeng", and the transaction is an
+Assignment — every row stamped with the signed-in user.*
+
+**The hand-written rollback was worse than useless.** On a failed save it walked the three
+entities calling the repository soft delete, which marks each one `Modified` rather than deleting
+it, and then called `SaveChanges` — asking SQL Server to UPDATE rows that had never been
+inserted. That threw, was caught, and logged "Failed to save rollback changes". All three
+entities were in the same save as the failure, so there was nothing to roll back in the first
+place. One save needs no rollback, and it is gone.
+
+| Issue | Detail |
+| --- | --- |
+| **Nothing enforced one primary occupant per plot** | The only check was that the same member was not added twice, so a plot could carry any number of occupants all flagged primary, and `Plot.CommunityMemberId` ended up pointing at whichever was written last. Now enforced in the service *and* by a filtered unique index. *Verified: a second Owner is refused by name — "Plot MAH-0001 is already held by Alice Mofokeng" — while the same person as a Dependent is allowed.* |
+| **A primary occupancy could never be released** | `DeletePlotOccupantAsync` did nothing, so the plot stayed Assigned to a member who no longer occupied it and no new owner could be recorded. Ending it now frees the plot, records the release in history, and had no action reaching it either way. *Verified: the plot returns to Vacant with nobody allocated, history records "Occupancy ended; plot released", and a new owner can then be assigned.* |
+| **Nothing checked the plot or the member** | An occupancy could be recorded against a deactivated plot, or a deceased member. Both refused now. |
+| **The dates went unchecked** | *Verified: an occupancy cannot end before it starts.* |
+| **The occupant list did not exist** | Nothing reached `GetAllPlotOccupantsAsync`: an occupant could be recorded and never seen again. Added `GetAllOccupants` with a view. *Verified: 200, two occupancies, with the primary and the role marked.* |
+
+### Over-posting, again
+
+Every plot view model exposed entities as settable properties — `PlotViewModel` had six
+(`Village`, `Ward`, `CommunityMember` and three child collections), and the others had `Plot`,
+`Owner`, `FromOwner` and `ToOwner`. `AddPlotAsync` mapped the whole view model onto a new `Plot`,
+so a crafted post could hand the change tracker its own village, ward, member, transactions,
+documents and history.
+
+Worse, `AssignPlotToMember` took a `PlotOccupantAuditTrailViewModel` — a wrapper holding four
+nested view models, of which exactly one was read — and dereferenced `model.PlotOccupantViewModel`
+without checking it, so a post that omitted the prefix threw a `NullReferenceException`, while a
+crafted one could reach all four models at once. The action takes the occupant alone now, the
+form posts flat names, and the wrapper is deleted.
+
+The five bare `ReverseMap()` registrations are replaced by `PlotProfile`, which flattens the read
+direction and ignores identifiers, the plot number, the status, the allocated member, the audit
+columns and every navigation on the write direction.
+
+### Dead code removed
+
+- **`PlotAllocation`** — a 106-line entity with no `[Table]`, no `IEntity`, no `DbSet` and no
+  table. It duplicated what `PlotOccupant` and `PlotTransaction` do, with `Status` as a string
+  defaulting to `"Pending"` where every sibling uses an enum. Nothing referenced it.
+- **`PlotOccupantAuditTrailViewModel`** and the `PlotRegistration` view, as above.
+- **Four namespaces in one folder.** `ForekBase.Application.Service.VillagePlot`,
+  `.VillagePlotDocument`, `.VillagePlotOccupant` and `.VillagePlotTransaction` — with two
+  interfaces in the odd ones and their implementations in the main one, which is why `Program.cs`
+  carried a using for each. All `VillagePlot` now.
+- The plot form's `enctype="multipart/form-data"` with no file field, the same stale artifact the
+  headmen form had.
+- The generate-number button built `P-${plotVillage.value}-${plotWard.value}-${random}` from the
+  select *values*, which are GUIDs — a ninety-character string of two GUIDs and a random number,
+  which the service then discarded anyway. It clears the field now, so the server derives the
+  number.
+
+### Schema
+
+`PlotFieldLengthsAndIndexes` sizes 22 `nvarchar(max)` columns, makes `Plot.PlotNumber` and
+`PlotDocument.FilePath` required, gives `PlotTransaction.Amount` an explicit `decimal(18,2)` —
+EF had been warning that values would be silently truncated — and adds seven indexes, including:
+
+- `IX_Plot_VillageId_PlotNumber`, unique
+- `IX_PlotOccupant_PlotId_CommunityMemberId`, unique
+- `IX_PlotOccupant_PlotId_Primary`, unique and filtered on
+  `[IsPrimaryOccupant] = 1 AND [IsActive] = 1`
+
+The migration prepares its own data before each constraint — naming plots that have no number
+from the village code, trimming and de-duplicating numbers within a village, deactivating
+document rows whose path is missing, collapsing duplicate occupancies and demoting all but the
+earliest primary occupant — and carries five review queries in its class remarks.
+
+The filtered index brings the `QUOTED_IDENTIFIER ON` caveat with it, as the one on
+`Villages.Code` does: EF Core always sets it, classic `sqlcmd` does not, so seed scripts that
+insert occupants will fail with Msg 1934 until they do.
+
+### Still open
+
+- **`Plot.CommunityMemberId` duplicates `PlotOccupant.IsPrimaryOccupant`.** Both record who holds
+  a plot. They cannot drift now — `PlotOccupantService` is the only thing that writes either, and
+  it writes them together — but one of them should go, and the one to keep is the occupant row,
+  because it carries the dates.
+- **The `Inherited` occupant role is still refused.** Inheritance means moving a plot from a
+  deceased member to an heir, which is a transfer with its own rules the council has not
+  specified. The refusal now says what to do instead.
+- **`PlotDocument` has no upload path.** The service takes a `FilePath` string and nothing
+  produces one: there is no `IFormFile` anywhere in the plot code, no controller action, and no
+  view. The whole document surface is unreachable. `ImageUpload`, written in the Headsmen slice,
+  is the groundwork, but documents are PDFs rather than images, so it needs widening first.
+- **`PlotTransactionService` and `PlotHistoryService` are unreachable too.** Both are registered
+  and neither has an action behind it. History is only ever written by `PlotOccupantService`, and
+  transactions only as a side effect of an assignment — so a sale, transfer, dispute, merge or
+  subdivision cannot be recorded at all, although `ePlotTransactionType` names all five.
+- **No edit UI for a plot**, although `UpdatePlotAsync` works.
+- **`Plot.Size` is a `double`.** For land area a `decimal` would be right; changing it is a
+  schema change on a column that already holds data, so it is left alone and noted.
+- **The plot and occupant lists are unpaged**, like the burial lists.
+- A bare `/Plot` returns 404 while `/Plot/Manage` returns 200 — the application's route template
+  has no `action` default, so every controller behaves this way. Noted in slice 7.

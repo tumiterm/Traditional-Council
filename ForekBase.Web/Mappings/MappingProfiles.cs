@@ -80,15 +80,9 @@ namespace ForekBase.Web.Mappings
 
             CreateMap<CulturalEventViewModel, CulturalEvent>().ReverseMap();
 
-            CreateMap<PlotViewModel, Plot>().ReverseMap();
-
-            CreateMap<PlotDocumentViewModel, PlotDocument>().ReverseMap();
-
-            CreateMap<PlotOccupantViewModel, PlotOccupant>().ReverseMap();
-
-            CreateMap<PlotHistoryViewModel, PlotHistory>().ReverseMap();
-
-            CreateMap<PlotTransactionViewModel, PlotTransaction>().ReverseMap();
+            // Plot, PlotOccupant, PlotTransaction, PlotDocument and PlotHistory are mapped in
+            // PlotProfile. Each was a bare ReverseMap() here, which is how a posted view model
+            // could carry a whole village, ward, member or child collection onto an entity.
 
             // CommunityMember <-> CommunityMemberViewModel now lives in
             // CommunityMemberProfile, which flattens Address, ContactDetails and

@@ -1966,28 +1966,34 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("CreatedBy")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Description")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(600)
+                        .HasColumnType("nvarchar(600)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
                     b.Property<string>("ModifiedBy")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<DateTime>("ModifiedOn")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Name")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("PlotNumber")
-                        .HasColumnType("nvarchar(max)");
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
 
                     b.Property<double?>("Size")
                         .HasColumnType("float");
@@ -2002,7 +2008,8 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("Version")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<Guid>("VillageId")
                         .HasColumnType("uniqueidentifier");
@@ -2016,9 +2023,12 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("VillageId");
-
                     b.HasIndex("WardId");
+
+                    b.HasIndex("VillageId", "PlotNumber")
+                        .IsUnique();
+
+                    b.HasIndex("VillageId", "Status");
 
                     b.ToTable("Plot", "VillagePlot");
                 });
@@ -2030,7 +2040,8 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("CreatedBy")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
@@ -2039,19 +2050,23 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("FilePath")
-                        .HasColumnType("nvarchar(max)");
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
                     b.Property<string>("ModifiedBy")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<DateTime>("ModifiedOn")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Name")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<Guid>("PlotId")
                         .HasColumnType("uniqueidentifier");
@@ -2063,13 +2078,14 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Version")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PlotId");
-
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("PlotId", "DocumentType");
 
                     b.ToTable("PlotDocument", "VillagePlot");
                 });
@@ -2081,10 +2097,12 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("ChangeReason")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(600)
+                        .HasColumnType("nvarchar(600)");
 
                     b.Property<string>("CreatedBy")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
@@ -2093,13 +2111,15 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("bit");
 
                     b.Property<string>("ModifiedBy")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<DateTime>("ModifiedOn")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Name")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<Guid?>("OwnerId")
                         .HasColumnType("uniqueidentifier");
@@ -2123,7 +2143,8 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("Version")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<Guid>("VillageId")
                         .HasColumnType("uniqueidentifier");
@@ -2135,9 +2156,9 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.HasIndex("OwnerId");
 
-                    b.HasIndex("PlotId");
-
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("PlotId", "Timestamp");
 
                     b.ToTable("PlotHistory", "VillagePlot");
                 });
@@ -2152,7 +2173,8 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("CreatedBy")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
@@ -2167,16 +2189,19 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("bit");
 
                     b.Property<string>("ModifiedBy")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<DateTime>("ModifiedOn")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Name")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("Notes")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
 
                     b.Property<Guid>("PlotId")
                         .HasColumnType("uniqueidentifier");
@@ -2191,15 +2216,22 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Version")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.HasKey("Id");
 
                     b.HasIndex("CommunityMemberId");
 
-                    b.HasIndex("PlotId");
+                    b.HasIndex("PlotId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PlotOccupant_PlotId_Primary")
+                        .HasFilter("[IsPrimaryOccupant] = 1 AND [IsActive] = 1");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("PlotId", "CommunityMemberId")
+                        .IsUnique();
 
                     b.ToTable("PlotOccupant", "VillagePlot");
                 });
@@ -2214,7 +2246,8 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("CreatedBy")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
@@ -2226,16 +2259,19 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("bit");
 
                     b.Property<string>("ModifiedBy")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<DateTime>("ModifiedOn")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Name")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("Notes")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(600)
+                        .HasColumnType("nvarchar(600)");
 
                     b.Property<Guid>("PlotId")
                         .HasColumnType("uniqueidentifier");
@@ -2253,17 +2289,18 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("Version")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.HasKey("Id");
 
                     b.HasIndex("FromOwnerId");
 
-                    b.HasIndex("PlotId");
-
                     b.HasIndex("TenantId");
 
                     b.HasIndex("ToOwnerId");
+
+                    b.HasIndex("PlotId", "TransactionDate");
 
                     b.ToTable("PlotTransaction", "VillagePlot");
                 });
@@ -3865,7 +3902,7 @@ namespace ForekBase.Infrastructure.Migrations
                         .IsRequired();
 
                     b.HasOne("ForekBase.Domain.Entities.Plot", "Plot")
-                        .WithMany()
+                        .WithMany("Occupants")
                         .HasForeignKey("PlotId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -4242,6 +4279,8 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("Documents");
 
                     b.Navigation("History");
+
+                    b.Navigation("Occupants");
 
                     b.Navigation("Transactions");
                 });

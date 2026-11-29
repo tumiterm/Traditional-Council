@@ -9,6 +9,8 @@
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
 using System;
+using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 #endregion
 
@@ -17,6 +19,7 @@ namespace ForekBase.Domain.Entities
     /// <summary>
     /// Historical snapshot of a plot at a specific point in time.
     /// </summary>
+    [Index(nameof(PlotId), nameof(Timestamp))]
     [Table("PlotHistory", Schema = "VillagePlot")]
     public class PlotHistory : IEntity
     {
@@ -58,6 +61,7 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Optional reason for the change.
         /// </summary>
+        [StringLength(600)]
         public string? ChangeReason { get; set; }
 
         #region IEntity
@@ -65,11 +69,13 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Gets or sets the name of the Plot.
         /// </summary>
+        [StringLength(100)]
         public string Name { get; set; }
 
         /// <summary>
         /// The username or identifier of the user who created the Plot record.
         /// </summary>
+        [StringLength(100)]
         public string CreatedBy { get; set; } = "System";
 
         /// <summary>
@@ -80,6 +86,7 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// The username or identifier of the user who last modified the Plot record.
         /// </summary>
+        [StringLength(100)]
         public string ModifiedBy { get; set; } = "System";
 
         /// <summary>
@@ -96,6 +103,7 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// The version identifier for tracking changes or updates to the Plot record.
         /// </summary>
+        [StringLength(20)]
         public string Version { get; set; } = "1.0.0";
         #endregion
     }

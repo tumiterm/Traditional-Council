@@ -25,9 +25,9 @@ using ForekBase.Application.Service.TradCouncil;
 using ForekBase.Application.Service.Trading;
 using ForekBase.Application.Service.TraditionalLeaders;
 using ForekBase.Application.Service.VillagePlot;
-using ForekBase.Application.Service.VillagePlotDocument;
-using ForekBase.Application.Service.VillagePlotOccupant;
-using ForekBase.Application.Service.VillagePlotTransaction;
+// The services in this folder declared four different namespaces - VillagePlot,
+// VillagePlotDocument, VillagePlotOccupant and VillagePlotTransaction - which is why this file
+// needed a using for each. They are all VillagePlot now.
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Alerts;
 using ForekBase.Domain.Entities.Finance.Payfast;

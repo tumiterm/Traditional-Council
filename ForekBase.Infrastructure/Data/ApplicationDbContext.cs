@@ -388,6 +388,23 @@ namespace ForekBase.Infrastructure.Data
                 e.Property(t => t.ContactEmail).HasMaxLength(256);
             });
 
+            modelBuilder.Entity<PlotOccupant>(e =>
+            {
+                // At most one active primary occupant per plot. Nothing enforced this: the
+                // service checked only that the same member was not added twice, so a plot
+                // could carry any number of occupants all flagged primary, and Plot's own
+                // CommunityMemberId would end up pointing at whichever was saved last.
+                //
+                // Filtered, so the constraint only covers the rows it is about. A filtered
+                // index needs QUOTED_IDENTIFIER ON for inserts, which EF Core always sets but
+                // classic sqlcmd does not - the same caveat as the unique index on
+                // Villages.Code.
+                e.HasIndex(o => o.PlotId)
+                    .HasDatabaseName("IX_PlotOccupant_PlotId_Primary")
+                    .IsUnique()
+                    .HasFilter("[IsPrimaryOccupant] = 1 AND [IsActive] = 1");
+            });
+
             // Applied last, so it sees every entity the configuration above has produced.
             // Adds the shadow TenantId column, its index, and the global query filter to
             // every entity that is not on the documented exemption list.

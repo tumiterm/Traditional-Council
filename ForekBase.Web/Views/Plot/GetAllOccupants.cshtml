@@ -1,0 +1,136 @@
+@using ForekBase.Domain.Entities.Enums
+@model IEnumerable<ForekBase.Domain.Entities.ViewModels.PlotOccupantViewModel>
+
+@*
+    This view did not exist, and nothing reached GetAllPlotOccupantsAsync. An occupant could be
+    recorded against a plot and never seen again, and DeletePlotOccupantAsync — which releases
+    the plot when a primary occupancy ends — had no action behind it at all.
+*@
+@{
+    var occupants = Model?.ToList() ?? new List<ForekBase.Domain.Entities.ViewModels.PlotOccupantViewModel>();
+    var plots = occupants.Select(o => o.PlotNumber).Where(p => !string.IsNullOrWhiteSpace(p)).Distinct().Count();
+}
+
+<section class="container-fluid py-4">
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3 d-flex justify-content-between align-items-center px-3">
+                <div>
+                    <h6 class="text-white text-capitalize mb-0">Plot Occupants</h6>
+                    <p class="text-white text-xs opacity-8 mb-0">
+                        @occupants.Count @(occupants.Count == 1 ? "occupancy" : "occupancies")
+                        across @plots @(plots == 1 ? "plot" : "plots")
+                    </p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a asp-action="GetAllPlots" class="btn btn-sm btn-outline-light mb-0">
+                        <i class="fa-solid fa-map me-1"></i> Plots
+                    </a>
+                    <a asp-action="Manage" class="btn btn-sm btn-outline-light mb-0">
+                        <i class="fa-solid fa-plus me-1"></i> Assign
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Plot</th>
+                            <th>Village</th>
+                            <th>Occupant</th>
+                            <th>ID number</th>
+                            <th>Role</th>
+                            <th>From</th>
+                            <th>Until</th>
+                            <th>Notes</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (occupants.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="9" class="text-center py-5">
+                                    <p class="fw-semibold mb-1">No plot occupants recorded yet.</p>
+                                    <p class="small text-muted mb-0">
+                                        Assign a member to a plot from the plot management screen.
+                                    </p>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var occupant in occupants)
+                            {
+                                <tr>
+                                    <td>
+                                        <span class="fw-semibold small">
+                                            @(string.IsNullOrWhiteSpace(occupant.PlotNumber) ? "—" : occupant.PlotNumber)
+                                        </span>
+                                        @* The primary occupant is the one the plot's own
+                                           allocation follows, and at most one plot may have
+                                           one — enforced by a filtered unique index. *@
+                                        @if (occupant.IsPrimaryOccupant)
+                                        {
+                                            <span class="badge bg-gradient-success d-block mt-1">Primary</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="small">
+                                            @(string.IsNullOrWhiteSpace(occupant.VillageName) ? "—" : occupant.VillageName)
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="small">
+                                            @(string.IsNullOrWhiteSpace(occupant.OccupantName) ? "Not recorded" : occupant.OccupantName)
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="small">
+                                            @(string.IsNullOrWhiteSpace(occupant.IDNumber) ? "—" : occupant.IDNumber)
+                                        </span>
+                                    </td>
+                                    <td><span class="badge bg-gradient-secondary">@occupant.Role</span></td>
+                                    <td>
+                                        <span class="small">
+                                            @(occupant.StartDate == default
+                                                ? "Not recorded"
+                                                : occupant.StartDate.ToString("dd MMM yyyy"))
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="small">
+                                            @(occupant.EndDate.HasValue
+                                                ? occupant.EndDate.Value.ToString("dd MMM yyyy")
+                                                : "Ongoing")
+                                        </span>
+                                    </td>
+                                    <td style="max-width: 220px;">
+                                        <span class="small">
+                                            @(string.IsNullOrWhiteSpace(occupant.Notes) ? "—" : occupant.Notes)
+                                        </span>
+                                    </td>
+                                    <td class="text-end">
+                                        @* Ending a primary occupancy releases the plot back to
+                                           vacant, so this is a POST with a token. *@
+                                        <form asp-action="EndOccupancy" method="post" class="d-inline"
+                                              onsubmit="return confirm('End this occupancy?@(occupant.IsPrimaryOccupant ? " The plot will go back to vacant." : string.Empty)');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@occupant.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger mb-0">
+                                                <i class="fa-solid fa-person-walking-arrow-right me-1"></i> End
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>

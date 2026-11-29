@@ -18,19 +18,17 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// <summary>
         /// Defines the PlotHistory Primary Key
         /// </summary>
-        public Guid Id { get; set; } = Guid.NewGuid();
+        public Guid Id { get; set; }
 
         /// <summary>
         /// The plot this history entry is for.
         /// </summary>
         public Guid PlotId { get; set; }
-        public Plot Plot { get; set; }
 
         /// <summary>
         /// Owner at this point in time.
         /// </summary>
         public Guid? OwnerId { get; set; }
-        public CommunityMember? Owner { get; set; }
 
         /// <summary>
         /// Ward and Village the plot belonged to.

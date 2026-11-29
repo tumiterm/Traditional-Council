@@ -2,124 +2,111 @@
 //     Copyright © Forek ICT.
 // </copyright>
 // Created By:      IF Oliphant (on IFOliphantPC)
-// Created Date:    22/Jul/2025 22:00 PM
+// Created Date:    22/07/2025 20:04 PM
 // Purpose:         Defines the Plot Class
 
 #region Usings
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 #endregion
 
 namespace ForekBase.Domain.Entities
 {
     /// <summary>
-    /// Represents a plot of land in the Tribal Land Management System.
+    /// Represents a plot of land in a village.
     /// </summary>
+    /// <remarks>
+    /// A plot number is unique within its village. There was no constraint at all before, and
+    /// the service replaced whatever the user typed with
+    /// <c>$"P-{yyMMdd}-{Random.Next(1000, 9999)}"</c> without checking it was free — so
+    /// duplicates were possible and, worse, the duplicate check ran against the number the user
+    /// supplied and was then thrown away.
+    /// </remarks>
+    [Index(nameof(VillageId), nameof(PlotNumber), IsUnique = true)]
+    [Index(nameof(VillageId), nameof(Status))]
     [Table("Plot", Schema = "VillagePlot")]
     public class Plot : IEntity
     {
-        /// <summary>
-        /// Defines the Primary Key
-        /// </summary>
+        [Key]
         public Guid Id { get; set; }
 
         /// <summary>
-        /// Unique plot number, possibly scoped to the village.
+        /// The plot number, unique within the village.
         /// </summary>
+        [Required]
+        [StringLength(40)]
         public string PlotNumber { get; set; }
 
-        /// <summary>
-        /// Description of the plot (optional notes, landmarks, etc.)
-        /// </summary>
+        [StringLength(600)]
         public string? Description { get; set; }
 
         /// <summary>
-        /// Size of the plot in square meters or another unit.
+        /// Plot size in square metres.
         /// </summary>
         public double? Size { get; set; }
 
-        /// <summary>
-        /// Type of the plot, e.g., Residential, Agricultural, Communal.
-        /// </summary>
         public ePlotType Type { get; set; }
 
-        /// <summary>
-        /// Current status of the plot, such as Vacant, Assigned, Disputed.
-        /// </summary>
-        public ePlotStatus Status { get; set; }
+        public ePlotStatus Status { get; set; } = ePlotStatus.Vacant;
 
-        /// <summary>
-        /// The village to which this plot belongs.
-        /// </summary>
+        [Required]
         public Guid VillageId { get; set; }
+
         public Village Village { get; set; }
 
         /// <summary>
-        /// Current owner of the plot (can be a household or individual).
+        /// The member the plot is currently allocated to, if any.
         /// </summary>
+        /// <remarks>
+        /// This duplicates what <see cref="PlotOccupant"/> records with
+        /// <c>IsPrimaryOccupant</c>. Both are kept because the screens read this one directly,
+        /// but <c>PlotOccupantService</c> is the only thing that sets it, and it sets it from the
+        /// primary occupant so the two cannot drift.
+        /// </remarks>
         public Guid? CommunityMemberId { get; set; }
+
         public CommunityMember? CommunityMember { get; set; }
 
-        /// <summary>
-        /// The ward that the plot belongs to (geographical clustering).
-        /// </summary>
         public Guid? WardId { get; set; }
-        public Ward Ward { get; set; }
 
         /// <summary>
-        /// History of ownership and plot actions like transfer, disputes, sales.
+        /// Navigation property for the ward. Nullable, because <see cref="WardId"/> is: it was
+        /// declared non-nullable, which misrepresented a plot with no ward captured.
         /// </summary>
+        public Ward? Ward { get; set; }
+
         public ICollection<PlotTransaction> Transactions { get; set; } = new List<PlotTransaction>();
 
-        /// <summary>
-        /// Related documents (affidavits, sale letters, etc.)
-        /// </summary>
         public ICollection<PlotDocument> Documents { get; set; } = new List<PlotDocument>();
 
-        /// <summary>
-        /// Ownership History
-        /// </summary>
         public ICollection<PlotHistory> History { get; set; } = new List<PlotHistory>();
+
+        public ICollection<PlotOccupant> Occupants { get; set; } = new List<PlotOccupant>();
 
         #region IEntity
 
-        /// <summary>
-        /// Gets or sets the name of the Plot.
-        /// </summary>
+        /// <summary>A display label for the plot. Set to the plot number.</summary>
+        [StringLength(100)]
         public string Name { get; set; }
 
-        /// <summary>
-        /// The username or identifier of the user who created the Plot record.
-        /// </summary>
+        [StringLength(100)]
         public string CreatedBy { get; set; } = "System";
 
-        /// <summary>
-        /// The date and time when the Plot record was created.
-        /// </summary>
         public DateTime CreatedOn { get; set; } = DateTime.UtcNow;
 
-        /// <summary>
-        /// The username or identifier of the user who last modified the Plot record.
-        /// </summary>
+        [StringLength(100)]
         public string ModifiedBy { get; set; } = "System";
-
-        /// <summary>
-        /// The date and time when the Plot record was last modified.
-        /// </summary>
 
         public DateTime ModifiedOn { get; set; } = DateTime.UtcNow;
 
-        /// <summary>
-        /// Indicates whether the Plot record is currently active.
-        /// </summary>
         public bool IsActive { get; set; } = true;
 
-        /// <summary>
-        /// The version identifier for tracking changes or updates to the Plot record.
-        /// </summary>
+        [StringLength(20)]
         public string Version { get; set; } = "1.0.0";
         #endregion
     }

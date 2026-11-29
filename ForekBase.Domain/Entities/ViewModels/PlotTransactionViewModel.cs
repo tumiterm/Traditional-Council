@@ -26,7 +26,6 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// The plot involved in the transaction.
         /// </summary>
         public Guid PlotId { get; set; }
-        public Plot Plot { get; set; }
 
         /// <summary>
         /// Type of transaction (Assignment, Sale, Dispute, Inheritance).
@@ -42,13 +41,11 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// From owner (if applicable), used for transfer or sale.
         /// </summary>
         public Guid? FromOwnerId { get; set; }
-        public CommunityMember? FromOwner { get; set; }
 
         /// <summary>
         /// To owner (new assignee, buyer, etc.)
         /// </summary>
         public Guid? ToOwnerId { get; set; }
-        public CommunityMember? ToOwner { get; set; }
 
         /// <summary>
         /// Optional sale amount if this was a purchase.

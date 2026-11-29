@@ -26,7 +26,6 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// The plot this document is associated with.
         /// </summary>
         public Guid PlotId { get; set; }
-        public Plot Plot { get; set; }
 
         /// <summary>
         /// Type of document (Affidavit, Sale Letter, ID Copy).

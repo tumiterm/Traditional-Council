@@ -9,7 +9,6 @@
 using AutoMapper;
 using ForekBase.Application.Common.GuardClauses;
 using ForekBase.Application.Common.Interfaces;
-using ForekBase.Application.Service.VillagePlotTransaction;
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities;

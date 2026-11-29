@@ -123,7 +123,7 @@
 <!-- REGISTER PLOT MODAL -->
 <div class="modal fade" id="registerPlotModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
-        <form id="plotForm" asp-action="AddPlotPerWard" method="post" enctype="multipart/form-data" class="modal-content needs-validation" novalidate>
+        <form id="plotForm" asp-action="AddPlotPerWard" method="post" class="modal-content needs-validation" novalidate>
             @Html.AntiForgeryToken()
             <div class="modal-header">
                 <h5 class="modal-title fw-semibold"><i class="fa-solid fa-map-pin me-2 text-primary"></i> Register Plot</h5>
@@ -201,6 +201,13 @@
                                         <i class="fa-solid fa-wand-magic-sparkles"></i>
                                     </button>
                                 </div>
+                                @* The number used to be discarded: the service overwrote whatever
+                                   was typed with a random one, so this field and its generate
+                                   button had no effect. What is typed is kept now, and a blank
+                                   field derives one from the village code. *@
+                                <div class="form-text tiny text-muted">
+                                    Leave blank to derive one from the village code.
+                                </div>
                             </div>
                             <div class="col-md-12">
                                 <label class="form-label small fw-semibold text-uppercase">Description</label>
@@ -249,33 +256,33 @@
                 <div class="row g-3">
                     <div class="col-md-12">
                         <label class="form-label small fw-semibold text-uppercase">Community Member</label>
-                        <select name="PlotOccupantViewModel.CommunityMemberId" required class="form-select form-select-sm" asp-items="Model.CommunityMembers">
+                        <select name="CommunityMemberId" required class="form-select form-select-sm" asp-items="Model.CommunityMembers">
                             <option value="">Select Community Member</option>
                         </select>
                         <div class="invalid-feedback">Member required</div>
                     </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold text-uppercase">Plot</label>
-                        <select name="PlotOccupantViewModel.PlotId" required class="form-select form-select-sm" asp-items="Model.Plot">
+                        <select name="PlotId" required class="form-select form-select-sm" asp-items="Model.Plot">
                             <option value="">Select Plot</option>
                         </select>
                         <div class="invalid-feedback">Plot required</div>
                     </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold text-uppercase">Role</label>
-                        <select name="PlotOccupantViewModel.Role" required class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<ePlotOccupantRole>()">
+                        <select name="Role" required class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<ePlotOccupantRole>()">
                             <option value="">Select Role</option>
                         </select>
                         <div class="invalid-feedback">Role required</div>
                     </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold text-uppercase">Start Date</label>
-                        <input name="PlotOccupantViewModel.StartDate" type="date" required class="form-control form-control-sm" />
+                        <input name="StartDate" type="date" required class="form-control form-control-sm" />
                         <div class="invalid-feedback">Start date required</div>
                     </div>
                     <div class="col-md-12">
                         <label class="form-label small fw-semibold text-uppercase">Notes (Optional)</label>
-                        <textarea name="PlotOccupantViewModel.Notes" id="occupantNotesField" rows="2" maxlength="400" class="form-control form-control-sm" placeholder="Occupancy notes: tenure, special conditions..."></textarea>
+                        <textarea name="Notes" id="occupantNotesField" rows="2" maxlength="400" class="form-control form-control-sm" placeholder="Occupancy notes: tenure, special conditions..."></textarea>
                         <div class="d-flex justify-content-between">
                             <small class="text-muted tiny">Max 400 chars</small>
                             <small id="occupantNotesCount" class="text-muted tiny">0 / 400</small>
@@ -366,11 +373,11 @@
     const plotSummary=document.getElementById('plotSummary');
     const plotDraftKey='plotRegistrationDraft_v1';
 
+    // The plot number is out: it is optional now, derived from the village code when blank, so
+    // counting it as a required field left the progress bar short of 100% on a valid form.
     const plotRequired=[
         'select[name="VillageId"]',
-        'select[name="WardId"]',
-        'select[name="Type"]',
-        'input[name="PlotNumber"]'
+        'select[name="Type"]'
     ];
 
     function updatePlotProgress(){
@@ -408,11 +415,13 @@
         if(desc) rows.push(`<div><strong>Description:</strong> ${escapeHtml(desc)}</div>`);
         plotSummary.innerHTML = rows.length ? rows.join('') : '<em class="text-muted">Summary appears after entering required plot data.</em>';
     }
-    generatePlotNumberBtn.addEventListener('click',()=>{
-        const v=plotVillage.value||'XX';
-        const w=plotWard.value||'00';
-        const rand=Math.floor(1000+Math.random()*9000);
-        plotNumberField.value=`P-${v}-${w}-${rand}`;
+    // This used to build `P-${plotVillage.value}-${plotWard.value}-${random}` from the select
+    // values, which are GUIDs - producing a 90-character string of two GUIDs and a random
+    // number. It was never stored, because the service discarded the field entirely. The
+    // button now clears the field so the server derives the number from the village code.
+    generatePlotNumberBtn.addEventListener("click",()=>{
+        plotNumberField.value="";
+        plotNumberField.placeholder="Will be derived from the village code";
         updatePlotProgress(); buildPlotSummary();
     });
 
@@ -500,10 +509,10 @@
     const occupantDraftKey='plotOccupantDraft_v1';
 
     const occupantRequired=[
-        'select[name="PlotOccupantViewModel.CommunityMemberId"]',
-        'select[name="PlotOccupantViewModel.PlotId"]',
-        'select[name="PlotOccupantViewModel.Role"]',
-        'input[name="PlotOccupantViewModel.StartDate"]'
+        'select[name="CommunityMemberId"]',
+        'select[name="PlotId"]',
+        'select[name="Role"]',
+        'input[name="StartDate"]'
     ];
 
     function updateOccupantProgress(){
@@ -520,10 +529,10 @@
         occupantNotesCount.textContent=(occupantNotesField.value.length)+' / 400';
     }
     function buildOccupantSummary(){
-        const memberSel=occupantForm.querySelector('select[name="PlotOccupantViewModel.CommunityMemberId"]');
-        const plotSel=occupantForm.querySelector('select[name="PlotOccupantViewModel.PlotId"]');
-        const roleSel=occupantForm.querySelector('select[name="PlotOccupantViewModel.Role"]');
-        const startInput=occupantForm.querySelector('input[name="PlotOccupantViewModel.StartDate"]');
+        const memberSel=occupantForm.querySelector('select[name="CommunityMemberId"]');
+        const plotSel=occupantForm.querySelector('select[name="PlotId"]');
+        const roleSel=occupantForm.querySelector('select[name="Role"]');
+        const startInput=occupantForm.querySelector('input[name="StartDate"]');
         const notes=occupantNotesField.value.trim();
         const rows=[];
         if(memberSel?.value) rows.push(`<div><strong>Member:</strong> ${escapeHtml(memberSel.options[memberSel.selectedIndex].text)}</div>`);

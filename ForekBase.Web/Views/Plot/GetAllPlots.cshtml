@@ -15,7 +15,9 @@
     var reservedCount = CountWithStatus("Reserved");
     var soldCount = CountWithStatus("Sold");
 
-    var wards = plots.Select(p => p.Ward?.Number).Where(w => !string.IsNullOrWhiteSpace(w.ToString())).Distinct().OrderBy(w => w).ToList();
+    @* Flat fields now. The view used to walk p.Ward.Number and p.CommunityMember.*, which is
+       why those entities had to be exposed on the view model and so were bindable from a post. *@
+    var wards = plots.Select(p => p.WardNumber).Where(w => w.HasValue).Distinct().OrderBy(w => w).ToList();
     var types = plots.Select(p => p.Type.ToString()).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct().OrderBy(t => t).ToList();
     var statuses = plots.Select(p => p.Status.ToString()).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
 
@@ -52,6 +54,10 @@
                 </button>
                 <a asp-action="Manage" class="btn btn-outline-light btn-sm">
                     <i class="fa-solid fa-left-long me-1"></i> Back
+                </a>
+                @* Nothing linked to the occupant list, because it did not exist. *@
+                <a asp-action="GetAllOccupants" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-people-roof me-1"></i> Occupants
                 </a>
             </div>
         </div>
@@ -189,12 +195,12 @@
                             var i=0;
                             foreach(var p in plots)
                             {
-                                var ward = p.Ward.Number;
+                                var ward = p.WardNumber?.ToString() ?? "";
                                 var type = p.Type.ToString() ?? "";
                                 var status = p.Status.ToString() ?? "";
-                                var member = p.CommunityMember == null 
+                                var member = string.IsNullOrWhiteSpace(p.AllocatedToName)
                                     ? "Needs Approval" 
-                                    : $"{p.CommunityMember.Title} {p.CommunityMember.FullName} {p.CommunityMember.LastName}".Trim();
+                                    : p.AllocatedToName;
                                 var collapseId = $"plot_detail_{i}";
                                 <tr class="plot-row"
                                     data-search="@($"{member} {p.PlotNumber} {ward} {type} {status}".ToLowerInvariant())"
@@ -211,7 +217,7 @@
                                     <td>
                                         <div class="d-flex flex-column">
                                             <span class="fw-semibold text-truncate" style="max-width:180px;">@member</span>
-                                            <span class="tiny text-muted">@((p.CommunityMember?.IDNumber) ?? "")</span>
+                                            <span class="tiny text-muted">@(p.AllocatedToIdNumber ?? "")</span>
                                         </div>
                                     </td>
                                     <td><span class="small fw-medium">@p.PlotNumber</span></td>
@@ -225,6 +231,17 @@
                                         <a asp-action="Manage" class="btn btn-outline-dark btn-sm">
                                             <i class="fa-solid fa-pen-to-square"></i>
                                         </a>
+                                        @* DeletePlotAsync had no action reaching it, so a plot
+                                           captured in error could never be taken off the list.
+                                           The service refuses a plot that has occupants. *@
+                                        <form asp-action="DeactivatePlot" method="post" class="d-inline"
+                                              onsubmit="return confirm('Deactivate this plot? Its occupants, transactions and history are kept.');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@p.Id" />
+                                            <button type="submit" class="btn btn-outline-danger btn-sm" title="Deactivate plot @p.PlotNumber">
+                                                <i class="fa-solid fa-ban"></i>
+                                            </button>
+                                        </form>
                                     </td>
                                 </tr>
                                 <tr id="@collapseId" class="detail-row d-none">
@@ -344,12 +361,12 @@
         <div class="row g-3" id="cardDeck">
             @foreach(var p in plots)
             {
-                var ward = p.Ward?.Number;
+                var ward = p.WardNumber?.ToString() ?? "";
                 var type = p.Type.ToString() ?? "";
                 var status = p.Status.ToString() ?? "";
-                var member = p.CommunityMember == null 
+                var member = string.IsNullOrWhiteSpace(p.AllocatedToName)
                     ? "Needs Approval" 
-                    : $"{p.CommunityMember.Title} {p.CommunityMember.FullName} {p.CommunityMember.LastName}".Trim();
+                    : p.AllocatedToName;
                 <div class="col-xl-3 col-lg-4 col-md-6 plot-card"
                      data-search="@($"{member} {p.PlotNumber} {ward} {type} {status}".ToLowerInvariant())"
                      data-ward="@ward.ToString().ToLowerInvariant()"

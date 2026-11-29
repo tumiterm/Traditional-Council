@@ -13,7 +13,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 #endregion
 
-namespace ForekBase.Application.Service.VillagePlotDocument
+namespace ForekBase.Application.Service.VillagePlot
 {
     /// <summary>
     /// Defines the contract for the Plot-Documents related business logic operations.
