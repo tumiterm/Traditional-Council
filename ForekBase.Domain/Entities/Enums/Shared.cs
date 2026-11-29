@@ -415,7 +415,11 @@ namespace ForekBase.Domain.Entities.Enums
         UnderDispute,
         InTransfer,
         Sold,
-        Archived
+        Archived,
+
+        // Appended, never inserted: the value is stored as its ordinal, so putting
+        // Reserved anywhere but the end would silently reinterpret every existing row.
+        Reserved
     }
 
     #endregion

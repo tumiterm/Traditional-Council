@@ -63,6 +63,54 @@ namespace ForekBase.Domain.Entities.ViewModels
         [Display(Name = "Ward")]
         public Guid? WardId { get; set; }
 
+        [StringLength(500, ErrorMessage = "A location cannot be longer than 500 characters.")]
+        [Display(Name = "Location")]
+        public string? LocationDescription { get; set; }
+
+        [Range(0.1, 100000, ErrorMessage = "A length must be between 0.1 and 100 000 metres.")]
+        [Display(Name = "Length (m)")]
+        public double? LengthMetres { get; set; }
+
+        [Range(0.1, 100000, ErrorMessage = "A width must be between 0.1 and 100 000 metres.")]
+        [Display(Name = "Width (m)")]
+        public double? WidthMetres { get; set; }
+
+        [Range(-90, 90, ErrorMessage = "A latitude must be between -90 and 90.")]
+        public double? Latitude { get; set; }
+
+        [Range(-180, 180, ErrorMessage = "A longitude must be between -180 and 180.")]
+        public double? Longitude { get; set; }
+
+        /// <summary>
+        /// The plot boundary, as an ordered list of beacons. Supplying a list replaces the
+        /// whole boundary; supplying none leaves it untouched on update.
+        /// </summary>
+        public List<PlotBoundaryPointViewModel> BoundaryPoints { get; set; } = new List<PlotBoundaryPointViewModel>();
+
+
+        #region Reservation, display only
+
+        /// <summary>The member a reserved plot is being held for.</summary>
+        [Display(Name = "Reserved For")]
+        public Guid? ReservedForCommunityMemberId { get; set; }
+
+        /// <summary>That member's name, for the plot list.</summary>
+        [Display(Name = "Reserved For")]
+        public string ReservedForName { get; set; }
+
+        /// <summary>When the reservation lapses.</summary>
+        [DataType(DataType.Date)]
+        [Display(Name = "Reserved Until")]
+        public DateTime? ReservedUntil { get; set; }
+
+        /// <summary>Whether the reservation has already lapsed.</summary>
+        public bool ReservationHasLapsed =>
+            Status == ePlotStatus.Reserved
+            && ReservedUntil.HasValue
+            && ReservedUntil.Value.Date < DateTime.UtcNow.Date;
+
+        #endregion
+
         #region Display only
 
         /// <summary>The village the plot sits in.</summary>
@@ -84,6 +132,43 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// <summary>How many people are recorded as occupying the plot.</summary>
         [Display(Name = "Occupants")]
         public int OccupantCount { get; set; }
+
+        /// <summary>
+        /// The headman or headwoman whose jurisdiction the plot falls under, derived from its
+        /// village.
+        /// </summary>
+        /// <remarks>
+        /// A plot has no headman of its own: it falls under a jurisdiction, and the
+        /// jurisdiction is structural — the plot sits in a village, and the village has its
+        /// headmen. Held as a list because a village may have more than one, by section.
+        /// <para>
+        /// <b>Blocked:</b> <c>Village.HeadsmenId</c> models one headman per village, so this
+        /// can only ever yield one today. Expressing several needs the Village-to-Headsman
+        /// relationship turned into a join, which is a change to the Village module and is
+        /// recorded in REQUIREMENTS-PLOT.md as the blocker for requirements 3, 85, 88 and 91.
+        /// </para>
+        /// </remarks>
+        [Display(Name = "Headman")]
+        public IReadOnlyList<string> HeadmanNames { get; set; } = new List<string>();
+
+        /// <summary>
+        /// Whether anyone is actually living on the plot right now.
+        /// </summary>
+        /// <remarks>
+        /// Derived from the occupant rows rather than stored as a status. The specification
+        /// asks to view allocated and occupied plots separately, and they are separate: a plot
+        /// can be allocated to a rights holder who does not live on it. Holding that as a
+        /// second value in <c>Plot.Status</c> would give two fields that can disagree, which is
+        /// the drift between Status and CommunityMemberId that slice 8 had to fix.
+        /// </remarks>
+        public bool IsOccupied { get; set; }
+
+        /// <summary>A map link for the plot's reference point, where it has coordinates.</summary>
+        public string MapUrl { get; set; }
+
+        /// <summary>How many boundary beacons have been captured.</summary>
+        [Display(Name = "Beacons")]
+        public int BoundaryPointCount { get; set; }
 
         [BindNever]
         public ICollection<PlotTransaction> Transactions { get; set; } = new List<PlotTransaction>();

@@ -211,6 +211,11 @@ namespace ForekBase.Infrastructure.Repository
         public IPlotHistoryRepository PlotHistory { get; private set; }
 
         /// <summary>
+        /// Gets the repository for plot boundary beacons.
+        /// </summary>
+        public IPlotBoundaryPointRepository PlotBoundaryPoint { get; private set; }
+
+        /// <summary>
         /// Gets the repository for PlotOccupants entities.
         /// </summary>
         public IPlotOccupantsRepository PlotOccupants { get; private set; }
@@ -320,6 +325,7 @@ namespace ForekBase.Infrastructure.Repository
             Plot = new PlotRepository(_db);
             PlotDocument = new PlotDocumentRepository(_db);
             PlotHistory = new PlotHistoryRepository(_db);
+            PlotBoundaryPoint = new PlotBoundaryPointRepository(_db);
             PlotOccupants = new PlotOccupantsRepository(_db);
             PlotTransaction = new PlotTransactionRepository(_db);
             Beneficiary = new BeneficiaryRepository(_db); 

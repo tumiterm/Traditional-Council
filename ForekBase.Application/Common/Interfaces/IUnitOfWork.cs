@@ -169,6 +169,11 @@ namespace ForekBase.Application.Common.Interfaces
         IPlotHistoryRepository PlotHistory { get; }
 
         /// <summary>
+        /// Gets the repository for plot boundary beacons.
+        /// </summary>
+        IPlotBoundaryPointRepository PlotBoundaryPoint { get; }
+
+        /// <summary>
         /// Gets the repository for managing the plot occupants.
         /// </summary>
         IPlotOccupantsRepository PlotOccupants { get; }

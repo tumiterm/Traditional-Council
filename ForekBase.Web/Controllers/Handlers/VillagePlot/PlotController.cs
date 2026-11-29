@@ -341,6 +341,155 @@ namespace ForekBase.Web.Controllers.Handlers.VillagePlot
             return RedirectToAction(nameof(GetAllPlots));
         }
 
+
+        /// <summary>
+        /// Shows the edit form for a plot.
+        /// </summary>
+        /// <param name="id">The plot identifier.</param>
+        /// <param name="cancellationToken">A token to observe while querying.</param>
+        /// <returns>The edit view, or NotFound when there is no such plot.</returns>
+        /// <remarks>
+        /// <c>UpdatePlotAsync</c> worked and had no screen reaching it, so a plot could be
+        /// captured and never corrected.
+        /// </remarks>
+        [HttpGet]
+        public async Task<IActionResult> Edit(Guid id, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var plot = await _plotService.GetPlotByIdAsync(id);
+
+                if (plot == null)
+                {
+                    _logger.LogWarning("Plot {Id} not found.", id);
+                    return NotFound();
+                }
+
+                await PopulateEditListsAsync(cancellationToken);
+
+                return View(plot);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to open plot {Id} for editing.", id);
+                TempData["error"] = "An unexpected error occurred while opening the plot.";
+
+                return RedirectToAction(nameof(GetAllPlots));
+            }
+        }
+
+        /// <summary>
+        /// Handles the HTTP POST request to update a plot.
+        /// </summary>
+        /// <param name="model">The updated plot.</param>
+        /// <param name="cancellationToken">A token to observe while querying.</param>
+        /// <returns>The plot list on success, or the edit form carrying the reason.</returns>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(PlotViewModel model, CancellationToken cancellationToken)
+        {
+            if (model == null)
+            {
+                return BadRequest();
+            }
+
+            if (!ModelState.IsValid)
+            {
+                TempData["error"] = FirstModelStateError() ?? "Please correct the highlighted fields.";
+
+                await PopulateEditListsAsync(cancellationToken);
+                return View(model);
+            }
+
+            try
+            {
+                var response = await _plotService.UpdatePlotAsync(model);
+
+                if (response.IsError)
+                {
+                    _logger.LogWarning("Refused an update to plot {Id}: {Reason}", model.Id, response.ErrorDescription);
+                    TempData["error"] = response.ErrorDescription;
+
+                    await PopulateEditListsAsync(cancellationToken);
+                    return View(model);
+                }
+
+                TempData["success"] = "Plot successfully updated.";
+                return RedirectToAction(nameof(GetAllPlots));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An unexpected error occurred while updating plot {Id}.", model.Id);
+                TempData["error"] = "An unexpected error occurred. Please try again.";
+
+                await PopulateEditListsAsync(cancellationToken);
+                return View(model);
+            }
+        }
+
+        /// <summary>
+        /// Handles the HTTP POST request to reserve a plot for a prospective applicant.
+        /// </summary>
+        /// <param name="id">The plot to reserve.</param>
+        /// <param name="communityMemberId">The member the plot is held for.</param>
+        /// <param name="reservedUntil">When the reservation lapses.</param>
+        /// <returns>A redirect back to the plot list.</returns>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ReservePlot(Guid id, Guid communityMemberId, DateTime reservedUntil)
+        {
+            try
+            {
+                var response = await _plotService.ReservePlotAsync(id, communityMemberId, reservedUntil);
+
+                if (response.IsError)
+                {
+                    TempData["error"] = response.ErrorDescription;
+                }
+                else
+                {
+                    TempData["success"] = "Plot reserved.";
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An unexpected error occurred while reserving plot {Id}.", id);
+                TempData["error"] = "An unexpected error occurred. Please try again.";
+            }
+
+            return RedirectToAction(nameof(GetAllPlots));
+        }
+
+        /// <summary>
+        /// Handles the HTTP POST request to release a reserved plot.
+        /// </summary>
+        /// <param name="id">The plot to release.</param>
+        /// <returns>A redirect back to the plot list.</returns>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ReleaseReservation(Guid id)
+        {
+            try
+            {
+                var response = await _plotService.ReleaseReservationAsync(id);
+
+                if (response.IsError)
+                {
+                    TempData["error"] = response.ErrorDescription;
+                }
+                else
+                {
+                    TempData["success"] = "Reservation released. The plot is available again.";
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An unexpected error occurred while releasing plot {Id}.", id);
+                TempData["error"] = "An unexpected error occurred. Please try again.";
+            }
+
+            return RedirectToAction(nameof(GetAllPlots));
+        }
         #region Helpers
 
         /// <summary>
@@ -358,6 +507,15 @@ namespace ForekBase.Web.Controllers.Handlers.VillagePlot
             };
         }
 
+
+        /// <summary>
+        /// Fills the dropdowns the plot edit form needs.
+        /// </summary>
+        private async Task PopulateEditListsAsync(CancellationToken cancellationToken)
+        {
+            ViewBag.Villages = await GetSelectListAsync(_villageService.GetVillagesForSelectAsync(cancellationToken));
+            ViewBag.Wards = await GetSelectListAsync(_wardService.GetWardsForSelectAsync(cancellationToken));
+        }
         /// <summary>
         /// Converts a sequence of selection models into select list items.
         /// </summary>

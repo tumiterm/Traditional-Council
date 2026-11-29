@@ -38,7 +38,9 @@ namespace ForekBase.Application.Service.VillagePlot
         /// deliberately absent: including all of them on a list query multiplies the rows out
         /// and nothing on the list shows them.
         /// </summary>
-        private const string PlotIncludes = "Village,Ward,CommunityMember,Occupants";
+        private const string PlotIncludes =
+            "Village,Village.Headsmen,Ward,CommunityMember,ReservedForCommunityMember,"
+            + "Occupants,BoundaryPoints";
 
         private readonly IUnitOfWork _context;
         private readonly ILogger<PlotService> _logger;
@@ -118,6 +120,7 @@ namespace ForekBase.Application.Service.VillagePlot
                 plot.PlotNumber = plotNumber;
                 plot.Name = plotNumber;
                 plot.Description = plotViewModel.Description?.Trim();
+                plot.LocationDescription = plotViewModel.LocationDescription?.Trim();
                 plot.IsActive = true;
 
                 // A new plot is vacant and allocated to nobody. The view model carries both a
@@ -135,6 +138,9 @@ namespace ForekBase.Application.Service.VillagePlot
                 plot.ModifiedOn = timestamp;
 
                 await _context.Plot.CreateEntityAsync(plot);
+
+                // The boundary belongs to the plot, so it is written in the same save.
+                await ReplaceBoundaryAsync(plot, plotViewModel.BoundaryPoints, actor, timestamp);
 
                 var saveResult = await _context.SaveChangesAsync();
 
@@ -367,11 +373,21 @@ namespace ForekBase.Application.Service.VillagePlot
                 _mapper.Map(plotViewModel, plot);
 
                 plot.Description = plotViewModel.Description?.Trim();
-                plot.ModifiedBy = GetActor();
-                plot.ModifiedOn = DateTime.UtcNow;
+                plot.LocationDescription = plotViewModel.LocationDescription?.Trim();
+
+                var actor = GetActor();
+                var timestamp = DateTime.UtcNow;
+
+                plot.ModifiedBy = actor;
+                plot.ModifiedOn = timestamp;
+
+                // Supplying beacons replaces the whole boundary; supplying none leaves it.
+                if (plotViewModel.BoundaryPoints != null && plotViewModel.BoundaryPoints.Count > 0)
+                {
+                    await ReplaceBoundaryAsync(plot, plotViewModel.BoundaryPoints, actor, timestamp);
+                }
 
                 await _context.Plot.UpdateEntityAsync(plot);
-
                 var saveResult = await _context.SaveChangesAsync();
 
                 if (saveResult.IsError)
@@ -418,7 +434,10 @@ namespace ForekBase.Application.Service.VillagePlot
             try
             {
                 var plots = await _context.Plot.GetAllByAsync<Plot, PlotSelectProjection>(
-                    filter: p => p.IsActive && p.Status == ePlotStatus.Vacant,
+                    // Reserved plots are offered too: the service lets the member a plot is
+                    // held for take it, and refuses anyone else by name.
+                    filter: p => p.IsActive
+                        && (p.Status == ePlotStatus.Vacant || p.Status == ePlotStatus.Reserved),
                     selector: p => new PlotSelectProjection
                     {
                         Id = p.Id,
@@ -452,6 +471,196 @@ namespace ForekBase.Application.Service.VillagePlot
             }
         }
 
+
+        /// <summary>
+        /// Holds a vacant plot for a prospective applicant until a given date.
+        /// </summary>
+        /// <param name="plotId">The plot to reserve.</param>
+        /// <param name="communityMemberId">The member the plot is held for.</param>
+        /// <param name="reservedUntil">When the reservation lapses.</param>
+        /// <returns>
+        /// A <see cref="ValidationResponse"/> indicating success or carrying the reason it failed.
+        /// </returns>
+        /// <remarks>
+        /// A reservation must have an end date. One without would hold a plot out of
+        /// circulation indefinitely, which is what reservations get abused for; a lapsed
+        /// reservation is marked as lapsed on the plot list so it can be released.
+        /// </remarks>
+        public async Task<ValidationResponse> ReservePlotAsync(
+            Guid plotId,
+            Guid communityMemberId,
+            DateTime reservedUntil)
+        {
+            if (plotId == Guid.Empty)
+            {
+                return new ValidationResponse("A plot identifier is required.");
+            }
+
+            if (communityMemberId == Guid.Empty)
+            {
+                return new ValidationResponse("A community member is required.");
+            }
+
+            if (reservedUntil == default || reservedUntil.Date <= DateTime.UtcNow.Date)
+            {
+                return new ValidationResponse("A reservation must end on a future date.");
+            }
+
+            if (reservedUntil.Date > DateTime.UtcNow.Date.AddYears(1))
+            {
+                return new ValidationResponse("A plot cannot be reserved for more than a year.");
+            }
+
+            try
+            {
+                var plot = await _context.Plot.GetEntityAsync<Plot>(
+                    p => p.Id == plotId,
+                    asNoTracking: false);
+
+                if (plot == null)
+                {
+                    return new ValidationResponse("That plot could not be found.");
+                }
+
+                if (!plot.IsActive)
+                {
+                    return new ValidationResponse(
+                        $"Plot {plot.PlotNumber} is deactivated and cannot be reserved.");
+                }
+
+                if (plot.Status == ePlotStatus.Reserved)
+                {
+                    return new ValidationResponse(
+                        $"Plot {plot.PlotNumber} is already reserved. Release it first.");
+                }
+
+                if (plot.Status != ePlotStatus.Vacant)
+                {
+                    return new ValidationResponse(
+                        $"Only a vacant plot can be reserved; plot {plot.PlotNumber} is {plot.Status}.");
+                }
+
+                var member = await _context.CommunityMembers.GetEntityAsync<CommunityMember>(
+                    cm => cm.Id == communityMemberId);
+
+                if (member == null)
+                {
+                    return new ValidationResponse("That community member could not be found.");
+                }
+
+                if (!member.IsActive || member.IsDeceased)
+                {
+                    return new ValidationResponse(
+                        "A plot cannot be reserved for a member whose record is inactive or deceased.");
+                }
+
+                var actor = GetActor();
+                var timestamp = DateTime.UtcNow;
+
+                plot.Status = ePlotStatus.Reserved;
+                plot.ReservedForCommunityMemberId = member.Id;
+                plot.ReservedUntil = reservedUntil.Date;
+                plot.ModifiedBy = actor;
+                plot.ModifiedOn = timestamp;
+
+                await _context.Plot.UpdateEntityAsync(plot);
+
+                await _context.PlotHistory.CreateEntityAsync(BuildHistory(
+                    plot,
+                    ePlotStatus.Reserved,
+                    $"Reserved for {member.FullName} {member.LastName} until {reservedUntil:dd MMM yyyy}".Trim(),
+                    ownerId: null,
+                    actor,
+                    timestamp));
+
+                var saveResult = await _context.SaveChangesAsync();
+
+                if (saveResult.IsError)
+                {
+                    return new ValidationResponse("The reservation could not be saved.");
+                }
+
+                _logger.LogInformation(
+                    "Reserved plot {PlotId} for member {MemberId} until {ReservedUntil}.",
+                    plot.Id,
+                    member.Id,
+                    reservedUntil.Date);
+
+                return new ValidationResponse();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An error occurred while reserving the plot.");
+                return new ValidationResponse("An error occurred while reserving the plot.");
+            }
+        }
+
+        /// <summary>
+        /// Releases a reserved plot back into availability.
+        /// </summary>
+        /// <param name="plotId">The plot to release.</param>
+        /// <returns>
+        /// A <see cref="ValidationResponse"/> indicating success or carrying the reason it failed.
+        /// </returns>
+        public async Task<ValidationResponse> ReleaseReservationAsync(Guid plotId)
+        {
+            if (plotId == Guid.Empty)
+            {
+                return new ValidationResponse("A plot identifier is required.");
+            }
+
+            try
+            {
+                var plot = await _context.Plot.GetEntityAsync<Plot>(
+                    p => p.Id == plotId,
+                    asNoTracking: false);
+
+                if (plot == null)
+                {
+                    return new ValidationResponse("That plot could not be found.");
+                }
+
+                if (plot.Status != ePlotStatus.Reserved)
+                {
+                    return new ValidationResponse($"Plot {plot.PlotNumber} is not reserved.");
+                }
+
+                var actor = GetActor();
+                var timestamp = DateTime.UtcNow;
+
+                plot.Status = ePlotStatus.Vacant;
+                plot.ReservedForCommunityMemberId = null;
+                plot.ReservedUntil = null;
+                plot.ModifiedBy = actor;
+                plot.ModifiedOn = timestamp;
+
+                await _context.Plot.UpdateEntityAsync(plot);
+
+                await _context.PlotHistory.CreateEntityAsync(BuildHistory(
+                    plot,
+                    ePlotStatus.Vacant,
+                    "Reservation released; plot returned to availability",
+                    ownerId: null,
+                    actor,
+                    timestamp));
+
+                var saveResult = await _context.SaveChangesAsync();
+
+                if (saveResult.IsError)
+                {
+                    return new ValidationResponse("The reservation could not be released.");
+                }
+
+                _logger.LogInformation("Released the reservation on plot {PlotId}.", plot.Id);
+
+                return new ValidationResponse();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An error occurred while releasing the reservation.");
+                return new ValidationResponse("An error occurred while releasing the reservation.");
+            }
+        }
         #region Helpers
 
         /// <summary>
@@ -498,6 +707,31 @@ namespace ForekBase.Application.Service.VillagePlot
             if (!Enum.IsDefined(typeof(ePlotType), model.Type))
             {
                 return new ValidationResponse("Select a valid plot type.");
+            }
+
+            // Coordinates come in pairs. One without the other places the plot on the equator
+            // or the prime meridian, which is worse than having none at all.
+            if (model.Latitude.HasValue != model.Longitude.HasValue)
+            {
+                return new ValidationResponse(
+                    "A latitude and a longitude must be captured together.");
+            }
+
+            if (model.LengthMetres.HasValue && model.LengthMetres.Value <= 0)
+            {
+                return new ValidationResponse("A length must be greater than zero.");
+            }
+
+            if (model.WidthMetres.HasValue && model.WidthMetres.Value <= 0)
+            {
+                return new ValidationResponse("A width must be greater than zero.");
+            }
+
+            var boundaryCheck = ValidateBoundary(model.BoundaryPoints);
+
+            if (boundaryCheck.IsError)
+            {
+                return boundaryCheck;
             }
 
             if (model.WardId.HasValue && model.WardId.Value != Guid.Empty)
@@ -588,6 +822,134 @@ namespace ForekBase.Application.Service.VillagePlot
         /// <summary>
         /// Gets the signed-in user for the audit columns, or the system actor.
         /// </summary>
+
+        /// <summary>
+        /// Builds a history snapshot of a plot at a moment, with the reason it changed.
+        /// </summary>
+        /// <remarks>
+        /// Shared so every path that moves a plot between statuses records it the same way.
+        /// <c>PlotOccupantService</c> builds its own for allocation and release, because those
+        /// carry an owner; these carry none.
+        /// </remarks>
+        private static PlotHistory BuildHistory(
+            Plot plot,
+            ePlotStatus status,
+            string changeReason,
+            Guid? ownerId,
+            string actor,
+            DateTime timestamp)
+        {
+            return new PlotHistory
+            {
+                Id = Guid.NewGuid(),
+                PlotId = plot.Id,
+                OwnerId = ownerId,
+                WardId = plot.WardId ?? Guid.Empty,
+                VillageId = plot.VillageId,
+                Size = plot.Size,
+                Type = plot.Type,
+                Status = status,
+                Timestamp = timestamp,
+                ChangeReason = changeReason,
+                Name = plot.PlotNumber,
+                IsActive = true,
+                CreatedBy = actor,
+                CreatedOn = timestamp,
+                ModifiedBy = actor,
+                ModifiedOn = timestamp,
+            };
+        }
+
+        /// <summary>
+        /// Replaces a plot's boundary with the beacons supplied, renumbered from one.
+        /// </summary>
+        /// <remarks>
+        /// The boundary belongs to the plot, so it is written here rather than through a
+        /// service of its own: a beacon has no meaning apart from the plot it encloses.
+        /// Supplying an empty list clears the boundary.
+        /// </remarks>
+        private async Task ReplaceBoundaryAsync(
+            Plot plot,
+            IReadOnlyList<PlotBoundaryPointViewModel> points,
+            string actor,
+            DateTime timestamp)
+        {
+            var existing = await _context.PlotBoundaryPoint.GetAllAsync<PlotBoundaryPoint>(
+                filter: b => b.PlotId == plot.Id,
+                asNoTracking: false);
+
+            foreach (var point in existing)
+            {
+                await _context.PlotBoundaryPoint.DeleteEntityAsync(point);
+            }
+
+            if (points == null || points.Count == 0)
+            {
+                return;
+            }
+
+            var sequence = 1;
+
+            foreach (var point in points)
+            {
+                await _context.PlotBoundaryPoint.CreateEntityAsync(new PlotBoundaryPoint
+                {
+                    Id = Guid.NewGuid(),
+                    PlotId = plot.Id,
+                    Sequence = sequence++,
+                    Latitude = point.Latitude,
+                    Longitude = point.Longitude,
+                    BeaconReference = point.BeaconReference?.Trim(),
+                    Name = plot.PlotNumber,
+                    IsActive = true,
+                    CreatedBy = actor,
+                    CreatedOn = timestamp,
+                    ModifiedBy = actor,
+                    ModifiedOn = timestamp,
+                });
+            }
+        }
+
+        /// <summary>
+        /// Checks the boundary beacons a caller supplied.
+        /// </summary>
+        /// <remarks>
+        /// Three points is the minimum that encloses anything. Fewer than that is a mistake,
+        /// not a boundary, and storing it would make the plot look surveyed when it is not.
+        /// </remarks>
+        private static ValidationResponse ValidateBoundary(IReadOnlyList<PlotBoundaryPointViewModel> points)
+        {
+            if (points == null || points.Count == 0)
+            {
+                return new ValidationResponse();
+            }
+
+            if (points.Count < 3)
+            {
+                return new ValidationResponse(
+                    "A boundary needs at least three beacons to enclose a plot.");
+            }
+
+            if (points.Count > 50)
+            {
+                return new ValidationResponse("A boundary cannot have more than 50 beacons.");
+            }
+
+            foreach (var point in points)
+            {
+                if (point.Latitude < -90 || point.Latitude > 90)
+                {
+                    return new ValidationResponse("A beacon latitude must be between -90 and 90.");
+                }
+
+                if (point.Longitude < -180 || point.Longitude > 180)
+                {
+                    return new ValidationResponse("A beacon longitude must be between -180 and 180.");
+                }
+            }
+
+            return new ValidationResponse();
+        }
         private string GetActor()
         {
             var name = _currentUser.Principal?.Identity?.Name;

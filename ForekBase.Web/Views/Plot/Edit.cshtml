@@ -1,0 +1,232 @@
+@using Microsoft.AspNetCore.Mvc.Rendering
+@using ForekBase.Domain.Entities.Enums
+@model ForekBase.Domain.Entities.ViewModels.PlotViewModel
+
+@*
+    This screen did not exist. UpdatePlotAsync worked and nothing reached it, so a plot could be
+    captured and never corrected — which also meant the location, dimensions and coordinates
+    added in this phase would have had no way in.
+*@
+@{
+    var villages = ViewBag.Villages as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>();
+    var wards = ViewBag.Wards as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>();
+}
+
+<section class="container-fluid py-4">
+    <form asp-action="Edit" method="post" class="needs-validation" novalidate>
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" />
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3 d-flex justify-content-between align-items-center px-3">
+                    <div>
+                        <h6 class="text-white text-capitalize mb-0">Plot @Model.PlotNumber</h6>
+                        <p class="text-white text-xs opacity-8 mb-0">
+                            @Model.VillageName
+                            @if (Model.HeadmanNames.Any())
+                            {
+                                <span>— under @string.Join(", ", Model.HeadmanNames)</span>
+                            }
+                        </p>
+                    </div>
+                    <a asp-action="GetAllPlots" class="btn btn-sm btn-outline-light mb-0">
+                        <i class="fa-solid fa-left-long me-1"></i> Back
+                    </a>
+                </div>
+            </div>
+
+            <div class="card-body">
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div class="alert alert-danger" role="alert">
+                        <div asp-validation-summary="All" class="mb-0"></div>
+                    </div>
+                }
+
+                @* The plot number and the status are deliberately not editable here. The number
+                   is unique within the village and is the plot's identity; the status follows
+                   allocation and reservation, which have their own actions. *@
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-uppercase">Plot Number</label>
+                        <input class="form-control form-control-sm" value="@Model.PlotNumber" disabled />
+                        <div class="form-text tiny text-muted">Set at registration; not editable.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-uppercase">Status</label>
+                        <input class="form-control form-control-sm" value="@Model.Status" disabled />
+                        <div class="form-text tiny text-muted">Follows allocation and reservation.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="Type" class="form-label small fw-semibold text-uppercase"></label>
+                        <select asp-for="Type" class="form-select form-select-sm"
+                                asp-items="Html.GetEnumSelectList<ePlotType>()"></select>
+                        <span asp-validation-for="Type" class="text-danger tiny"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="VillageId" class="form-label small fw-semibold text-uppercase"></label>
+                        <select asp-for="VillageId" class="form-select form-select-sm" asp-items="villages">
+                            <option value="">Select village</option>
+                        </select>
+                        <span asp-validation-for="VillageId" class="text-danger tiny"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="WardId" class="form-label small fw-semibold text-uppercase"></label>
+                        <select asp-for="WardId" class="form-select form-select-sm" asp-items="wards">
+                            <option value="">No ward captured</option>
+                        </select>
+                        <span asp-validation-for="WardId" class="text-danger tiny"></span>
+                    </div>
+
+                    <div class="col-md-12">
+                        <label asp-for="LocationDescription" class="form-label small fw-semibold text-uppercase"></label>
+                        <input asp-for="LocationDescription" class="form-control form-control-sm"
+                               placeholder="Access road, landmark, street address..." />
+                        <span asp-validation-for="LocationDescription" class="text-danger tiny"></span>
+                    </div>
+
+                    <div class="col-md-12">
+                        <label asp-for="Description" class="form-label small fw-semibold text-uppercase"></label>
+                        <textarea asp-for="Description" rows="2" class="form-control form-control-sm"
+                                  placeholder="Constraints, terrain, notes about the plot itself..."></textarea>
+                        <span asp-validation-for="Description" class="text-danger tiny"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MEASUREMENT -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <h6 class="fw-bold text-uppercase small mb-3">
+                    <i class="fa-solid fa-ruler-combined me-1"></i> Measurement and position
+                </h6>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label asp-for="Size" class="form-label small fw-semibold text-uppercase"></label>
+                        <input asp-for="Size" type="number" step="0.01" min="0" class="form-control form-control-sm" />
+                        <span asp-validation-for="Size" class="text-danger tiny"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="LengthMetres" class="form-label small fw-semibold text-uppercase"></label>
+                        <input asp-for="LengthMetres" type="number" step="0.01" min="0" class="form-control form-control-sm" />
+                        <span asp-validation-for="LengthMetres" class="text-danger tiny"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="WidthMetres" class="form-label small fw-semibold text-uppercase"></label>
+                        <input asp-for="WidthMetres" type="number" step="0.01" min="0" class="form-control form-control-sm" />
+                        <span asp-validation-for="WidthMetres" class="text-danger tiny"></span>
+                    </div>
+
+                    @* Coordinates are captured as a pair; the service refuses one without the
+                       other, because a lone latitude puts the plot on the prime meridian. *@
+                    <div class="col-md-4">
+                        <label asp-for="Latitude" class="form-label small fw-semibold text-uppercase"></label>
+                        <input asp-for="Latitude" type="number" step="0.000001" class="form-control form-control-sm"
+                               placeholder="-28.500000" />
+                        <span asp-validation-for="Latitude" class="text-danger tiny"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="Longitude" class="form-label small fw-semibold text-uppercase"></label>
+                        <input asp-for="Longitude" type="number" step="0.000001" class="form-control form-control-sm"
+                               placeholder="28.800000" />
+                        <span asp-validation-for="Longitude" class="text-danger tiny"></span>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        @if (!string.IsNullOrWhiteSpace(Model.MapUrl))
+                        {
+                            <a href="@Model.MapUrl" target="_blank" rel="noopener noreferrer"
+                               class="btn btn-outline-dark btn-sm mb-0">
+                                <i class="fa-solid fa-map-location-dot me-1"></i> Open on a map
+                            </a>
+                        }
+                        else
+                        {
+                            <span class="small text-muted">No coordinates captured.</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- BOUNDARY -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold text-uppercase small mb-0">
+                        <i class="fa-solid fa-draw-polygon me-1"></i> Boundary beacons
+                    </h6>
+                    <button type="button" id="addBeaconBtn" class="btn btn-outline-dark btn-sm mb-0">
+                        <i class="fa-solid fa-plus me-1"></i> Add beacon
+                    </button>
+                </div>
+
+                @* A boundary is replaced wholesale: leaving the rows untouched leaves the stored
+                   boundary alone, and submitting any rows replaces it with exactly those. The
+                   service renumbers them from one, so the order on screen is the order stored. *@
+                <p class="small text-muted">
+                    At least three beacons are needed to enclose a plot. Leave empty to keep the
+                    @Model.BoundaryPointCount currently recorded.
+                </p>
+
+                <div id="beaconRows" class="vstack gap-2"></div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mb-4">
+            <a asp-action="GetAllPlots" class="btn btn-outline-secondary btn-sm">Cancel</a>
+            <button type="submit" class="btn btn-dark btn-sm">
+                <i class="fa-solid fa-floppy-disk me-1"></i> Save plot
+            </button>
+        </div>
+    </form>
+</section>
+
+@* Inline, not an @@section: the shared layout renders no "Scripts" section, so declaring one
+   throws "sections have been defined but have not been rendered". Every other view in the
+   project puts its script inline for the same reason. *@
+<script>
+        (function () {
+            // Beacon rows are indexed so the model binder sees BoundaryPoints[0].Latitude and
+            // so on. Rows are renumbered after a removal, because a gap in the index stops the
+            // binder reading anything past it.
+            const rows = document.getElementById('beaconRows');
+            const addBtn = document.getElementById('addBeaconBtn');
+
+            function renumber() {
+                Array.from(rows.children).forEach((row, i) => {
+                    row.querySelectorAll('[data-field]').forEach(el => {
+                        el.name = `BoundaryPoints[${i}].${el.dataset.field}`;
+                    });
+                    row.querySelector('[data-seq]').textContent = i + 1;
+                });
+            }
+
+            function addRow() {
+                const row = document.createElement('div');
+                row.className = 'row g-2 align-items-center';
+                row.innerHTML =
+                    '<div class="col-auto"><span class="badge bg-gradient-dark" data-seq>0</span></div>' +
+                    '<div class="col"><input data-field="Latitude" type="number" step="0.000001" ' +
+                    'class="form-control form-control-sm" placeholder="Latitude" required /></div>' +
+                    '<div class="col"><input data-field="Longitude" type="number" step="0.000001" ' +
+                    'class="form-control form-control-sm" placeholder="Longitude" required /></div>' +
+                    '<div class="col"><input data-field="BeaconReference" maxlength="40" ' +
+                    'class="form-control form-control-sm" placeholder="Beacon reference (optional)" /></div>' +
+                    '<div class="col-auto"><button type="button" class="btn btn-outline-danger btn-sm mb-0" ' +
+                    'data-remove><i class="fa-solid fa-xmark"></i></button></div>';
+
+                row.querySelector('[data-remove]').addEventListener('click', () => {
+                    row.remove();
+                    renumber();
+                });
+
+                rows.appendChild(row);
+                renumber();
+            }
+
+            addBtn?.addEventListener('click', addRow);
+        })();
+    </script>

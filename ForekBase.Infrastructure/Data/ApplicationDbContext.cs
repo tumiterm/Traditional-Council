@@ -272,6 +272,11 @@ namespace ForekBase.Infrastructure.Data
         public DbSet<PlotTransaction> PlotTransactions { get; set; }
 
         /// <summary>
+        /// Represents the beacons making up plot boundaries.
+        /// </summary>
+        public DbSet<PlotBoundaryPoint> PlotBoundaryPoints { get; set; }
+
+        /// <summary>
         /// Represents the collection of the Beneficiary.
         /// </summary>
         public DbSet<Beneficiary> Beneficiary { get; set; }

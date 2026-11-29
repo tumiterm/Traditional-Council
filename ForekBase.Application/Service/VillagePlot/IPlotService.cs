@@ -73,5 +73,21 @@ namespace ForekBase.Application.Service.VillagePlot
         /// A task that represents the asynchronous operation. The task result contains a collection of <see cref="SelectViewModel"/> instances.
         /// </returns>
         Task<IEnumerable<SelectViewModel>> GetPlotsForSelectAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Holds a vacant plot for a prospective applicant until a given date.
+        /// </summary>
+        /// <param name="plotId">The plot to reserve.</param>
+        /// <param name="communityMemberId">The member the plot is held for.</param>
+        /// <param name="reservedUntil">When the reservation lapses.</param>
+        /// <returns>A task carrying the outcome.</returns>
+        Task<ValidationResponse> ReservePlotAsync(Guid plotId, Guid communityMemberId, DateTime reservedUntil);
+
+        /// <summary>
+        /// Releases a reserved plot back into availability.
+        /// </summary>
+        /// <param name="plotId">The plot to release.</param>
+        /// <returns>A task carrying the outcome.</returns>
+        Task<ValidationResponse> ReleaseReservationAsync(Guid plotId);
     }
 }

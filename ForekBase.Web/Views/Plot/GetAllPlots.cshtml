@@ -228,9 +228,22 @@
                                         <span class="status-chip @StatusChipClass(status)">@status</span>
                                     </td>
                                     <td class="text-end">
-                                        <a asp-action="Manage" class="btn btn-outline-dark btn-sm">
+                                        @* Edit replaces a link that went to the Manage screen,
+                                           which had no edit form on it. *@
+                                        <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-outline-dark btn-sm" title="Edit plot">
                                             <i class="fa-solid fa-pen-to-square"></i>
                                         </a>
+                                        @if (p.Status == ePlotStatus.Reserved)
+                                        {
+                                            <form asp-action="ReleaseReservation" method="post" class="d-inline"
+                                                  onsubmit="return confirm('Release this reservation? The plot becomes available again.');">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@p.Id" />
+                                                <button type="submit" class="btn btn-outline-warning btn-sm" title="Release reservation">
+                                                    <i class="fa-solid fa-lock-open"></i>
+                                                </button>
+                                            </form>
+                                        }
                                         @* DeletePlotAsync had no action reaching it, so a plot
                                            captured in error could never be taken off the list.
                                            The service refuses a plot that has occupants. *@

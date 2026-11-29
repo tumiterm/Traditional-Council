@@ -80,6 +80,58 @@ namespace ForekBase.Domain.Entities
         /// </summary>
         public Ward? Ward { get; set; }
 
+        /// <summary>
+        /// Where the plot is, in words: the access road, the landmark, the street address where
+        /// there is one. Separate from <see cref="Description"/>, which is about the plot
+        /// itself rather than how to find it.
+        /// </summary>
+        [StringLength(500)]
+        public string? LocationDescription { get; set; }
+
+        /// <summary>Plot length in metres, where the plot has been measured.</summary>
+        public double? LengthMetres { get; set; }
+
+        /// <summary>Plot width in metres, where the plot has been measured.</summary>
+        public double? WidthMetres { get; set; }
+
+        /// <summary>
+        /// Latitude of the plot's reference point, usually its front beacon or centre.
+        /// Nullable, unlike the village's, because a plot may be registered before it is
+        /// surveyed.
+        /// </summary>
+        public double? Latitude { get; set; }
+
+        /// <summary>Longitude of the plot's reference point.</summary>
+        public double? Longitude { get; set; }
+
+        /// <summary>
+        /// A map link for the reference point, following the same convention as
+        /// <c>Village.GoogleMapsUrl</c>. Not mapped: it is derived from the two coordinates.
+        /// </summary>
+        [NotMapped]
+        public string? GoogleMapsUrl => Latitude.HasValue && Longitude.HasValue
+            ? $"https://www.google.com/maps?q={Latitude},{Longitude}"
+            : null;
+
+        /// <summary>
+        /// The member a vacant plot is being held for, while <see cref="Status"/> is
+        /// <see cref="ePlotStatus.Reserved"/>.
+        /// </summary>
+        public Guid? ReservedForCommunityMemberId { get; set; }
+
+        public CommunityMember? ReservedForCommunityMember { get; set; }
+
+        /// <summary>
+        /// When the reservation lapses. A reservation with no end date would hold a plot out of
+        /// circulation indefinitely, which is the thing reservations are most often abused for.
+        /// </summary>
+        public DateTime? ReservedUntil { get; set; }
+
+        /// <summary>
+        /// The plot's surveyed boundary, as an ordered list of beacons.
+        /// </summary>
+        public ICollection<PlotBoundaryPoint> BoundaryPoints { get; set; } = new List<PlotBoundaryPoint>();
+
         public ICollection<PlotTransaction> Transactions { get; set; } = new List<PlotTransaction>();
 
         public ICollection<PlotDocument> Documents { get; set; } = new List<PlotDocument>();

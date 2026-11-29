@@ -51,13 +51,36 @@ namespace ForekBase.Web.Mappings
                 .ForMember(d => d.OccupantCount,
                     o => o.MapFrom(s => s.Occupants != null
                         ? s.Occupants.Count(p => p.IsActive)
-                        : 0));
+                        : 0))
+                .ForMember(d => d.ReservedForName,
+                    o => o.MapFrom(s => s.ReservedForCommunityMember != null
+                        ? PersonValidation.ToDisplayName(s.ReservedForCommunityMember)
+                        : null))
+                .ForMember(d => d.MapUrl, o => o.MapFrom(s => s.GoogleMapsUrl))
+                .ForMember(d => d.BoundaryPointCount,
+                    o => o.MapFrom(s => s.BoundaryPoints != null ? s.BoundaryPoints.Count : 0))
+                // A plot has no headman of its own: the jurisdiction comes from its village.
+                // A list, because a village may have several headmen by section - even though
+                // Village.HeadsmenId can only express one today.
+                .ForMember(d => d.HeadmanNames,
+                    o => o.MapFrom(s => s.Village != null && s.Village.Headsmen != null
+                        ? new List<string> { PersonValidation.ToDisplayName(s.Village.Headsmen) }
+                        : new List<string>()))
+                // Occupied is not a stored status: a plot can be allocated to a rights holder
+                // who does not live on it, and two fields that can disagree is the drift
+                // slice 8 had to fix.
+                .ForMember(d => d.IsOccupied,
+                    o => o.MapFrom(s => s.Occupants != null && s.Occupants.Any(p => p.IsActive)));
 
             CreateMap<PlotViewModel, Plot>()
                 .ForMember(d => d.Id, o => o.Ignore())
                 .ForMember(d => d.PlotNumber, o => o.Ignore())
                 .ForMember(d => d.Status, o => o.Ignore())
                 .ForMember(d => d.CommunityMemberId, o => o.Ignore())
+                .ForMember(d => d.ReservedForCommunityMemberId, o => o.Ignore())
+                .ForMember(d => d.ReservedForCommunityMember, o => o.Ignore())
+                .ForMember(d => d.ReservedUntil, o => o.Ignore())
+                .ForMember(d => d.BoundaryPoints, o => o.Ignore())
                 .ForMember(d => d.Village, o => o.Ignore())
                 .ForMember(d => d.Ward, o => o.Ignore())
                 .ForMember(d => d.CommunityMember, o => o.Ignore())
@@ -106,6 +129,10 @@ namespace ForekBase.Web.Mappings
             // Read only. All three are written by PlotOccupantService, field by field, as part
             // of the same save as the occupant they record.
             CreateMap<PlotTransaction, PlotTransactionViewModel>();
+
+            // Read only, and named the same as the view model property, so the plot map picks
+            // it up for the beacon list on the edit screen.
+            CreateMap<PlotBoundaryPoint, PlotBoundaryPointViewModel>();
             CreateMap<PlotDocument, PlotDocumentViewModel>();
             CreateMap<PlotHistory, PlotHistoryViewModel>();
         }

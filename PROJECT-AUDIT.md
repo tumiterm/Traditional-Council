@@ -1399,3 +1399,117 @@ is already live:
   string containing no placeholder.
 
 Neither is fixed here. Both are recorded so they are not found twice.
+
+---
+
+## 2026-11-29 — Module 01 Phase A: core plot data
+
+Verified over HTTP against a fresh throwaway LocalDB, then dropped. **Nothing was run against
+the hosted production database.**
+
+Closes requirements 4, 6, 8, 12 and 13; moves 3 and 11 forward. The matrix in
+[REQUIREMENTS-PLOT.md](REQUIREMENTS-PLOT.md) now reads 22 done, 18 partial, 60 missing.
+
+### A correction I had to make twice
+
+My assessment said `Plot` needed its own `HeadmanId`, on the reasoning that deriving the headman
+through the village "breaks as soon as a village has more than one headman". Reading
+`Village.HeadsmenId` — one nullable foreign key, with `Headsman.Villages` as the inverse — I then
+reversed myself mid-build and decided a village has exactly one headman, so no column was needed.
+
+Both of those were wrong, and the council corrected each in turn:
+
+1. **A village can have more than one headman**, by size and subdivision. So the model is wrong,
+   not my first reading of the requirement.
+2. **A plot does not need its own headman.** It falls under a jurisdiction. The jurisdiction is
+   structural — the plot sits in a village, the village has its headmen — and recording a headman
+   per plot would be recording the same fact in two places.
+
+So: no `Plot.HeadmanId`. The headman is derived from the village and surfaced as a **list**, so
+the display and the eventual filter do not need rework once the cardinality is fixed. I added the
+column, then removed it again; the net change is nothing on the entity, which is the right answer.
+
+**What is still blocked.** `Village.HeadsmenId` can only ever hold one headman, so the derived
+list can only ever have one entry. Expressing several needs the Village-to-Headsman relationship
+turned into a join table — a Village-module change with its own migration and backfill, not
+something to fold into a plot phase. Requirements 3, 25, 85, 88 and 91 wait on it. **This is the
+next thing worth doing**, because jurisdictional access control is built on it.
+
+### What was added
+
+| Requirement | What it is now |
+| --- | --- |
+| 4 — size, dimensions, location, description | `LengthMetres` and `WidthMetres` beside the existing `Size`, and `LocationDescription` separate from `Description`: one is how to find the plot, the other is about the plot. |
+| 6 — coordinates and boundaries | `Latitude` and `Longitude`, refused unless given as a pair — a lone latitude puts the plot on the prime meridian, which is worse than having none. A map link is derived the way `Village.GoogleMapsUrl` already does it. The boundary is an ordered list of beacons in a new `PlotBoundaryPoint` table. |
+| 8 — update plot information | `Views/Plot/Edit.cshtml`. `UpdatePlotAsync` had worked since slice 8 with nothing reaching it. |
+| 12 — reserve a plot | Vacant and active plots only, for a living active member, with a required end date capped at a year. |
+| 13 — release a reservation | Back to Vacant, reservation cleared, recorded in history. |
+| 11 — view by status | `Reserved` **appended** to `ePlotStatus`. Occupied is derived, not stored. |
+
+### Three decisions worth recording
+
+**The boundary is beacons, not geometry.** A SQL Server `geography` polygon would mean adding
+NetTopologySuite to every project, and it does not match how a boundary arrives: a surveyor hands
+over numbered beacons with coordinates, which is what a council records and reads back. The
+beacons carry an optional surveyor reference, are renumbered from one on every save so a caller
+cannot leave a gap, and are covered by a unique index on `(PlotId, Sequence)`. Three is the
+minimum that encloses anything; fewer is a mistake, not a boundary.
+
+**`Reserved` is appended to the enum, never inserted.** The value is stored as its ordinal, so
+putting it anywhere but the end would silently reinterpret every existing row — Assigned would
+read as Reserved, UnderDispute as Assigned, and so on down the list.
+
+**Occupied is derived, not a status.** The specification asks to view allocated and occupied
+plots separately, and they are separate: a plot can be allocated to a rights holder who does not
+live on it. Holding that as a second value on `Plot.Status` would give two fields that can
+disagree — exactly the drift between `Status` and `CommunityMemberId` that slice 8 had to fix. It
+is computed from the active occupant rows.
+
+### Reservations and allocation
+
+A reservation is only meaningful if it is honoured, so `PlotOccupantService` was changed too:
+
+- Allocating a reserved plot to anyone but the member it is held for is **refused by name**.
+- Allocating it to that member **consumes** the reservation.
+- The plot selection dropdown offers Reserved plots as well as Vacant ones, because the service
+  decides who may take one — the dropdown does not know the member yet.
+
+*Verified: a past end date, an end date over a year out, a double reservation, reserving an
+allocated plot, releasing a plot that is not reserved, allocating to the wrong member, and
+allocating to the right one — each refused or accepted with the reason stated.*
+
+### Also
+
+- `PlotBoundaryPointRepository` passes `useSoftDelete: false`, so its `DeleteEntityAsync` actually
+  removes the row. Every other repository takes the default, which marks the entity `Modified` and
+  changes nothing — the defect behind the no-op deletes in five earlier slices. A boundary is
+  replaced wholesale on re-survey, so its superseded beacons have to go; the plot's history records
+  that the boundary changed. *Verified: replacing four beacons with three leaves exactly three.*
+- Editing a plot without supplying beacons leaves the stored boundary alone. *Verified.*
+- `PlotHistory` rows are now written by reserve and release as well as allocation, through a
+  shared `BuildHistory` helper so every path records a status change the same way.
+
+### Two things that broke during this phase, and what they were
+
+Both were mine, found by testing rather than by reading:
+
+- **The plot list threw on every request** once `BoundaryPoints` was added to the view model.
+  AutoMapper matched it by name to the entity collection and had no `PlotBoundaryPoint` to
+  `PlotBoundaryPointViewModel` map. The error surfaced as "An unexpected error occurred while
+  retrieving plots", which also swallowed the reservation messages I was trying to read — the
+  reservations had in fact succeeded.
+- **The edit screen returned 500** because I wrote its JavaScript in an `@section Scripts`. The
+  shared layout renders no such section, and Razor throws when one is declared and not rendered.
+  Every other view in the project uses an inline `<script>` for that reason.
+
+### Still open in this area
+
+- **`Village.HeadsmenId` cannot hold more than one headman** — the blocker described above.
+- **Nothing sets `UnderDispute`**, so requirement 11 is not fully met. It belongs with the dispute
+  module, where a status set by nothing would otherwise be a status that lies.
+- **Lapsed reservations are not released automatically.** There is no scheduled job, and silently
+  freeing a plot someone is waiting on is worse than showing it as lapsed, which the list does.
+  The migration carries the query that finds them.
+- **The registration form does not yet collect the new fields** — only the edit screen does. The
+  service accepts them on both paths and they are verified on both; the Manage modal has not been
+  widened, because it is already three forms deep and belongs in the applications phase.

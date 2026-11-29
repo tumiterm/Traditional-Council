@@ -133,6 +133,16 @@ namespace ForekBase.Application.Service.VillagePlot
                         $"Plot {plot.PlotNumber} is deactivated and cannot take occupants.");
                 }
 
+                // A reserved plot is being held for somebody. Allocating it to anyone else
+                // would quietly defeat the reservation, so it is refused by name.
+                if (plot.Status == ePlotStatus.Reserved
+                    && plot.ReservedForCommunityMemberId.HasValue
+                    && plot.ReservedForCommunityMemberId.Value != plotOccupantViewModel.CommunityMemberId)
+                {
+                    return new ValidationResponse(
+                        $"Plot {plot.PlotNumber} is reserved for someone else. Release the reservation first.");
+                }
+
                 var member = await _context.CommunityMembers.GetEntityAsync<CommunityMember>(
                     cm => cm.Id == plotOccupantViewModel.CommunityMemberId);
 
@@ -257,6 +267,10 @@ namespace ForekBase.Application.Service.VillagePlot
                 {
                     plot.Status = ePlotStatus.Assigned;
                     plot.CommunityMemberId = member.Id;
+
+                    // Allocation consumes the reservation.
+                    plot.ReservedForCommunityMemberId = null;
+                    plot.ReservedUntil = null;
                     plot.ModifiedBy = actor;
                     plot.ModifiedOn = timestamp;
                 }
