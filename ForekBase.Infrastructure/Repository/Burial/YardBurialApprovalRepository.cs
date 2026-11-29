@@ -1,4 +1,5 @@
-﻿//     Copyright © Forek ICT.
+// <copyright>
+//     Copyright © Forek ICT.
 // </copyright>
 // Created By:      IF Oliphant (on IFOliphantPC)
 // Created Date:    15/Jun/2025 18:01 PM
@@ -30,6 +31,12 @@ namespace ForekBase.Infrastructure.Repository.Burial
         /// <summary>
         /// Updates an existing yardBurialApproval model in the repository.
         /// </summary>
+        /// <remarks>
+        /// This calls SaveChangesAsync itself, which commits whatever else is tracked on the
+        /// same context. YardBurialApprovalService does not use it: it goes through
+        /// UpdateEntityAsync and the unit of work, so a decision is saved with the rest of the
+        /// request or not at all.
+        /// </remarks>
         /// <param name="yardBurialApproval">The yardBurialApproval model to be updated.</param>
         public async Task<YardBurialApproval> Update(YardBurialApproval yardBurialApproval)
         {

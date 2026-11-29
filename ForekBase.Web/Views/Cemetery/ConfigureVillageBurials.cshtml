@@ -57,9 +57,9 @@
                 <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#deathReportModal">
                     <i class="fa-solid fa-skull me-1"></i> Death Report
                 </button>
-                <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#yardBurialModal">
+                <a asp-action="Index" asp-controller="YardBurialApproval" class="btn btn-outline-light btn-sm">
                     <i class="fa-solid fa-home me-1"></i> Yard Burial
-                </button>
+                </a>
                 @* None of these three had a way in: the plot list existed but nothing linked to
                    it, and the cemetery and death report lists did not exist at all. *@
                 <a asp-action="GetAllCemeteries" asp-controller="Cemetery" class="btn btn-outline-light btn-sm">
@@ -123,7 +123,7 @@
                     <div class="label">Yard Requests</div>
                     <div class="value">@yardPending</div>
                     <div class="sub">
-                        <button class="btn btn-xs btn-outline-warning" data-bs-toggle="modal" data-bs-target="#yardBurialModal">Review</button>
+                        <a asp-action="Index" asp-controller="YardBurialApproval" asp-route-status="Pending" class="btn btn-xs btn-outline-warning">Review</a>
                     </div>
                 </div>
                 <div class="accent bg-warning"></div>
@@ -431,6 +431,25 @@
                                 <div id="burialSiteFeedback" class="invalid-feedback">A plot is required for a cemetery burial.</div>
                                 <div class="form-text tiny text-muted">Only free plots are listed. A home or private-farm burial needs no plot.</div>
                             </div>
+                            @* Shown only when the burial is not in a council cemetery, which is
+                               what raises a request for the council to rule on. The server
+                               applies the same rule in DeathReportService.ValidateCore, so a
+                               direct post cannot skip it. *@
+                            <div class="col-md-12 d-none" id="yardReasonBlock">
+                                <label class="form-label small fw-semibold text-uppercase">
+                                    Reason for burying outside a cemetery
+                                </label>
+                                <textarea name="YardBurialReason" id="yardReasonField" rows="2" maxlength="800"
+                                          class="form-control form-control-sm"
+                                          placeholder="Family land, ancestral grave site, distance from the cemetery..."></textarea>
+                                <div class="invalid-feedback">A reason is required for a burial outside a cemetery.</div>
+                                <div class="d-flex justify-content-between">
+                                    <small class="text-muted tiny">
+                                        This raises a yard burial request for the council to approve.
+                                    </small>
+                                    <small id="yardReasonCount" class="text-muted tiny">0 / 800</small>
+                                </div>
+                            </div>
                             <div class="col-md-12">
                                 <label class="form-label small fw-semibold text-uppercase">Notes</label>
                                 <textarea name="Notes" id="deathNotesField" rows="2" maxlength="600" class="form-control form-control-sm" placeholder="Additional context..."></textarea>
@@ -469,24 +488,8 @@
     </div>
 </div>
 
-<!-- YARD BURIAL PLACEHOLDER -->
-<div class="modal fade" id="yardBurialModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content small">
-            <div class="modal-header">
-                <h5 class="modal-title fw-semibold"><i class="fa-solid fa-home me-2 text-warning"></i> Yard Burial Requests</h5>
-                <button class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                Placeholder – implement request list, approval workflow & compliance checks (reason, spatial permission).
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
-            </div>
-        </div>
-    </div>
-</div>
-
+@* The yard burial modal that stood here was a placeholder with no service, controller or view
+   behind it. The workflow is a real screen now: /YardBurialApproval. *@
 <script>
 (function(){
     // Helper
@@ -726,8 +729,26 @@
         }
     }
 
-    burialPrefField?.addEventListener('change',()=>{ syncBurialSiteRequirement(); buildDeathSummary(); });
+    // The reason field is the other half of the same decision: a plot applies inside a
+    // cemetery, a stated reason applies outside one, and exactly one of the two is ever asked
+    // for.
+    const yardReasonBlock=document.getElementById("yardReasonBlock");
+    const yardReasonField=document.getElementById("yardReasonField");
+    const yardReasonCount=document.getElementById("yardReasonCount");
+
+    function syncYardReasonRequirement(){
+        if(!yardReasonBlock || !yardReasonField) return;
+        const outsideCemetery=!!burialPrefField?.value && !cemeteryBurialSelected();
+        yardReasonBlock.classList.toggle("d-none", !outsideCemetery);
+        yardReasonField.required=outsideCemetery;
+        if(!outsideCemetery){ yardReasonField.value=""; }
+        if(yardReasonCount){ yardReasonCount.textContent=yardReasonField.value.length+" / 800"; }
+    }
+
+    burialPrefField?.addEventListener("change",()=>{ syncBurialSiteRequirement(); syncYardReasonRequirement(); buildDeathSummary(); });
+    yardReasonField?.addEventListener("input",syncYardReasonRequirement);
     syncBurialSiteRequirement();
+    syncYardReasonRequirement();
     deathForm?.addEventListener('submit',e=>{
         if(!deathForm.checkValidity()){ e.preventDefault(); e.stopPropagation(); }
         deathForm.classList.add('was-validated');

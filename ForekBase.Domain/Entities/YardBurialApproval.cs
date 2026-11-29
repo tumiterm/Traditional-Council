@@ -8,6 +8,7 @@
 #region Usings
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -16,14 +17,21 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace ForekBase.Domain.Entities
 {
     /// <summary>
-    /// Represents approval for a burial in a home yard.
+    /// Represents the council's decision on a request to bury outside a council cemetery.
     /// </summary>
     /// <remarks>
-    /// The table and the repository exist but nothing creates or reads a row: there is no
-    /// service, controller or view for the approval workflow, and the inverse navigation on
-    /// DeathReport was commented out. The navigation is restored here so one death can carry
-    /// only one decision, but the workflow itself is still unbuilt and is tracked in the audit.
+    /// <para>
+    /// One decision per death, enforced by the unique index on <see cref="DeathReportId"/> that
+    /// the inverse navigation on <see cref="DeathReport"/> puts there.
+    /// </para>
+    /// <para>
+    /// The table, the repository and the unit-of-work property existed from the start but
+    /// nothing ever wrote a row: there was no service, no controller and no view, and the
+    /// screen's own modal said "Placeholder". A request is raised now whenever a death report
+    /// records a burial that is not in a council cemetery.
+    /// </para>
     /// </remarks>
+    [Index(nameof(ApprovalStatus))]
     [Table("YardBurialApproval", Schema = "VillageBurial")]
     public class YardBurialApproval : IEntity
     {
@@ -41,13 +49,37 @@ namespace ForekBase.Domain.Entities
         public eYardBurialApprovalStatus ApprovalStatus { get; set; } = eYardBurialApprovalStatus.Pending;
 
         /// <summary>
-        /// Optional reason for rejection or approval.
+        /// Why the family is asking to bury outside a cemetery, captured when the death is
+        /// logged.
+        /// </summary>
+        /// <remarks>
+        /// The entity only carried <see cref="Comments"/>, which is the decision-maker's note.
+        /// A request with nothing stating what is being asked for, or why, is not something a
+        /// council can rule on, and the screen's placeholder named a reason as part of the
+        /// workflow it was standing in for.
+        /// </remarks>
+        [StringLength(800)]
+        public string RequestReason { get; set; }
+
+        /// <summary>
+        /// The decision-maker's note. Required when a request is rejected, so the family is
+        /// told why; optional on an approval.
         /// </summary>
         [StringLength(800)]
         public string Comments { get; set; }
 
         /// <summary>
-        /// Date the approval was processed.
+        /// Who approved or rejected the request.
+        /// </summary>
+        /// <remarks>
+        /// Separate from <see cref="ModifiedBy"/> on purpose: any later edit to the row
+        /// overwrites that, which would lose the one fact an approval record exists to hold.
+        /// </remarks>
+        [StringLength(100)]
+        public string ProcessedBy { get; set; }
+
+        /// <summary>
+        /// Date the approval was processed. Null while the request is still pending.
         /// </summary>
         public DateTime? ProcessedDate { get; set; }
 
@@ -87,7 +119,8 @@ namespace ForekBase.Domain.Entities
         public DateTime ModifiedOn { get; set; } = DateTime.UtcNow;
 
         /// <summary>
-        /// Indicates whether the approval record is currently active.
+        /// Indicates whether the approval record is currently active. Set to false when the
+        /// death report it belongs to is withdrawn.
         /// </summary>
         public bool IsActive { get; set; } = true;
 

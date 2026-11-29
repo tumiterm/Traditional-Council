@@ -59,6 +59,11 @@ namespace ForekBase.Web.Controllers.Handlers.CemeteryHandler
         /// </summary>
         private readonly IDeathReportService _deathReportService;
 
+        /// <summary>
+        /// Service for performing yard-burial approval business logic, for the pending count.
+        /// </summary>
+        private readonly IYardBurialApprovalService _approvalService;
+
         #endregion
 
         /// <summary>
@@ -77,7 +82,8 @@ namespace ForekBase.Web.Controllers.Handlers.CemeteryHandler
             ICommunityMembersService communityMembersService,
             IServiceProviderService serviceProvider,
             IBurialSiteService burialSiteService,
-            IDeathReportService deathReportService)
+            IDeathReportService deathReportService,
+            IYardBurialApprovalService approvalService)
         {
             _cemeteryService = cemeteryService ?? throw new ArgumentNullException(nameof(cemeteryService));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -86,6 +92,7 @@ namespace ForekBase.Web.Controllers.Handlers.CemeteryHandler
             _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
             _burialSiteService = burialSiteService ?? throw new ArgumentNullException(nameof(burialSiteService));
             _deathReportService = deathReportService ?? throw new ArgumentNullException(nameof(deathReportService));
+            _approvalService = approvalService ?? throw new ArgumentNullException(nameof(approvalService));
         }
 
         /// <summary>
@@ -299,6 +306,11 @@ namespace ForekBase.Web.Controllers.Handlers.CemeteryHandler
             ViewBag.CemeteryCount = cemeteries.Count();
             ViewBag.BurialSiteCount = await _burialSiteService.GetBurialSiteCountAsync();
             ViewBag.DeathReportCount = await _deathReportService.GetDeathReportCountAsync();
+
+            // The fourth tile reads ViewBag.YardBurialPending and showed "--" even after the
+            // other three were filled, because nothing could count a workflow that did not
+            // exist.
+            ViewBag.YardBurialPending = await _approvalService.GetPendingCountAsync();
         }
 
         /// <summary>

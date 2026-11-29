@@ -8,6 +8,7 @@ using AutoMapper;
 using ForekBase.Application.Common.Utility;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Enums;
+using System;
 using ForekBase.Domain.Entities.ViewModels;
 using System.Linq;
 #endregion
@@ -118,6 +119,18 @@ namespace ForekBase.Web.Mappings
                         && s.BurialRecord.BurialSite != null
                         && s.BurialRecord.BurialSite.Cemetery != null
                         ? s.BurialRecord.BurialSite.Cemetery.Name
+                        : null))
+                .ForMember(d => d.YardBurialStatus,
+                    o => o.MapFrom(s => s.YardBurialApproval != null && s.YardBurialApproval.IsActive
+                        ? (eYardBurialApprovalStatus?)s.YardBurialApproval.ApprovalStatus
+                        : null))
+                .ForMember(d => d.YardBurialApprovalId,
+                    o => o.MapFrom(s => s.YardBurialApproval != null && s.YardBurialApproval.IsActive
+                        ? (Guid?)s.YardBurialApproval.Id
+                        : null))
+                .ForMember(d => d.YardBurialReason,
+                    o => o.MapFrom(s => s.YardBurialApproval != null
+                        ? s.YardBurialApproval.RequestReason
                         : null))
                 .ForMember(d => d.FuneralServiceProvider,
                     o => o.MapFrom(s => s.BurialRecord != null && s.BurialRecord.ServiceProviders != null

@@ -1086,11 +1086,10 @@ council.
 
 ### Still open
 
-- **`YardBurialApproval` has no workflow.** Entity, table, repository and unit-of-work property
-  exist; there is no service, no controller and no view, and the modal on the configuration
-  screen says so in as many words. Meanwhile `eBurialPreference.Home` is offered and a home
-  burial is now recordable — with no approval step behind it. This is the one substantial
-  unbuilt piece of the burial module.
+- ~~**`YardBurialApproval` has no workflow.**~~ Entity, table, repository and unit-of-work
+  property existed; there was no service, no controller and no view, and the modal on the
+  configuration screen said so in as many words. Meanwhile `eBurialPreference.Home` was offered
+  and a home burial recordable with no approval step behind it. **Closed by slice 7 below.**
 - **IronPDF blocks every certificate.** Buy a key or replace the renderer.
 - **`eBurialPlotStatus` has no "Occupied".** A plot holding a burial is marked `Sold`, which is
   the closest of the three values but conflates a sale with an interment.
@@ -1108,3 +1107,111 @@ council.
 - The burial certificate's logos are referenced as `~/Logos/…`. IronPDF renders the HTML with no
   base URL, so they almost certainly do not resolve in the PDF — unverifiable while the licence
   blocks rendering.
+
+---
+
+## 2026-11-29 — Feature slice 7: Yard burial approvals
+
+Verified over HTTP against a fresh throwaway LocalDB, then dropped. **Nothing was run against
+the hosted production database.**
+
+This is the piece slice 6 left open: a burial outside a council cemetery was recordable with no
+approval behind it, because the approval workflow did not exist.
+
+### What was there
+
+`YardBurialApproval` had an entity, a table, `IYardBurialApprovalRepository`, a repository
+implementation and an `IUnitOfWork.YardBurialApproval` property — and **nothing ever wrote a
+row**. There was no service, no controller and no view. The burial configuration screen had a
+"Yard Burial" button and a "Review" button, both of which opened a modal whose entire body read:
+
+> Placeholder – implement request list, approval workflow & compliance checks (reason, spatial
+> permission).
+
+The metric tile beside it read `ViewBag.YardBurialPending`, which nothing set, so it showed
+"--" — the one tile still doing so after slice 6 filled the other three.
+
+### What it does now
+
+A death report that records a burial **not in a council cemetery** raises a request in the same
+`SaveChanges` as the death report itself. That is deliberate: raising it from a separate screen
+would leave the same gap open, where a burial outside a cemetery exists with no decision attached
+to it.
+
+| Step | Behaviour |
+| --- | --- |
+| **Request** | Raised automatically for `Home`, `PrivateFarm` and `Other` — anything that is not a council cemetery. A reason is required; the form shows the field only for those preferences and `DeathReportService.ValidateCore` applies the same rule, so a direct post cannot skip it. *Verified: a home burial with no reason is refused with "A burial outside a council cemetery needs a reason, which the council has to approve."; the same report with a reason saves, and raises one Pending request — two death reports, one approval, because the cemetery burial needs none.* |
+| **Queue** | `/YardBurialApproval/Index`, pending first and then by planned burial date, with filter chips per status. A pending request whose burial date has already passed is called out in red: that is the failure the queue exists to prevent. *Verified: 200, "1 awaiting a decision", the deceased, the reason and both decision controls.* |
+| **Approve** | Optional note. *Verified with a note and without one; both allowed.* |
+| **Reject** | A reason is **required** — a family told only "rejected" has nothing to act on. *Verified: refused without one, recorded with one.* |
+| **Decided once** | A decision is only taken from `Pending`. *Verified: a second decision is refused with "That request was already rejected by Bootstrap."* |
+| **Audit** | `ProcessedBy` and `ProcessedDate` are written, and `ProcessedBy` is kept apart from `ModifiedBy` because any later edit overwrites that — losing the one fact an approval record exists to hold. *Verified: status, comment, decision-maker and timestamp all stored.* |
+| **Withdrawal** | Withdrawing a death report deactivates its request, so a decision is not left in the queue for a death that is no longer recorded — while the decision itself stays on the row. *Verified: an **approved** request survives as Approved with `IsActive = 0`, drops out of the queue, and a further decision on it is refused with "That yard burial request belongs to a withdrawn death report."* |
+| **Visibility** | The death report list carries a status badge beside the burial preference, linking to the queue. *Verified: three badges for the three non-cemetery burials, none for the cemetery burial.* |
+| **Metric tile** | Now the pending count. *Verified: 0 once all three were decided.* |
+
+Both placeholder buttons are now links to the real screen, and the modal is gone.
+
+### Schema
+
+`YardBurialApprovalWorkflow` adds two nullable columns and one index:
+
+- `RequestReason` (`nvarchar(800)`) — what the family is asking for and why. The entity only had
+  `Comments`, which is the decision-maker's note; there was nowhere to record the request.
+- `ProcessedBy` (`nvarchar(100)`) — who decided.
+- `IX_YardBurialApproval_ApprovalStatus` — the queue filters on it.
+
+**No data preparation.** Both columns are nullable and the table has never held a row, which the
+migration's remarks say and give a query to confirm. The unique index on `DeathReportId` that
+makes this one decision per death came in slice 6, from restoring the inverse navigation.
+
+Existing non-cemetery burials get **no retrospective request**. They were recorded before the
+council had anywhere to record a decision, and inventing a pending request for a funeral that has
+already happened would put work in the queue nobody can act on. The migration carries the query
+that lists them, if the council wants to review them by hand.
+
+### Smaller things
+
+- `YardBurialApprovalRepository.Update` calls `SaveChangesAsync` itself, which commits whatever
+  else is tracked on the same context. The service does not use it — it goes through
+  `UpdateEntityAsync` and the unit of work. The method is left in place with that noted on it,
+  since it is public API nothing else calls.
+- That file was also missing its opening `// <copyright>` line, so the header read as a stray
+  closing tag.
+- The view model is flat throughout, with no entity navigations exposed at all. The mapping is
+  hand-written rather than put through AutoMapper: the interesting fields are three navigations
+  deep and every one is optional, so the null handling is the whole job.
+- The queue is sorted in memory, not in SQL. The burial date lives on the burial record, one
+  table further down, and ordering across that in the query would force the sort into a join the
+  filter does not need.
+
+### Verified incidentally
+
+Every approval row carries the real tenant identifier; none has `Guid.Empty`. Tokenless decision
+posts return 400 and a GET on a decision action returns 405. Zero unhandled exceptions across the
+whole run.
+
+### Still open
+
+- **A decision cannot be reversed.** `eYardBurialApprovalStatus` has Pending, Approved and
+  Rejected and no state for a reopened request, and reversing a compliance decision is not
+  something the council has asked for. Correcting one means withdrawing the death report.
+- **Changing the reason after a decision does not reopen it.** The update path accepts a
+  corrected reason on a decided request and leaves the decision standing.
+- **The update path is unreachable from the UI.** Moving a burial into or out of a cemetery
+  raises or retires the request correctly in `UpdateDeathReportAsync`, but there is no edit
+  screen for a death report, so that path could not be exercised over HTTP — it is code I have
+  read and not behaviour I have watched.
+- **Nothing tells anyone.** A decision lives on the screen; there is no notification to the
+  family, the clerk or the funeral parlour, although the project has both SMS and email settings.
+- **No consent or spatial check is modelled.** The placeholder named "spatial permission" and I
+  have deliberately not invented fields for it: what a council actually requires before allowing
+  a burial on private land is a question for the council, not something to guess at in a schema.
+- **A pending request does not block anything.** The burial can be recorded as having happened
+  while the decision is outstanding; the queue only flags that the date has passed.
+- **The queue is unpaged**, like the other burial lists.
+- A bare `/YardBurialApproval` returns 404 while `/YardBurialApproval/Index` returns 200. That is
+  the application's route template — `{controller=Auth}/{action=SignIn}/{id?}` has no `action`
+  default — so every controller behaves this way, `/Headsmen` included. The tag helpers emit the
+  explicit path, so nothing in the UI is affected; changing the template would affect every
+  controller and is not this slice's business.

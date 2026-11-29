@@ -1,3 +1,4 @@
+@using ForekBase.Domain.Entities.Enums
 @model IEnumerable<ForekBase.Domain.Entities.ViewModels.DeathReportViewModel>
 
 @*
@@ -105,7 +106,24 @@
                                         }
                                         else
                                         {
-                                            <span class="badge bg-gradient-secondary">@report.BurialPreference</span>
+                                            <span class="badge bg-gradient-secondary d-block mb-1">@report.BurialPreference</span>
+                                            @* A burial outside a cemetery needs the council's
+                                               consent, so the decision belongs beside it. *@
+                                            @if (report.YardBurialStatus.HasValue)
+                                            {
+                                                var badge = report.YardBurialStatus.Value switch
+                                                {
+                                                    eYardBurialApprovalStatus.Approved => "bg-gradient-success",
+                                                    eYardBurialApprovalStatus.Rejected => "bg-gradient-danger",
+                                                    _ => "bg-gradient-warning",
+                                                };
+
+                                                <a asp-action="Index" asp-controller="YardBurialApproval"
+                                                   class="badge @badge text-decoration-none"
+                                                   title="Yard burial request: @report.YardBurialStatus">
+                                                    @report.YardBurialStatus
+                                                </a>
+                                            }
                                         }
                                     </td>
                                     <td><span class="small">@report.BurialType</span></td>

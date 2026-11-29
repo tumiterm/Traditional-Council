@@ -1,0 +1,206 @@
+@using ForekBase.Domain.Entities.Enums
+@model IEnumerable<ForekBase.Domain.Entities.ViewModels.YardBurialApprovalViewModel>
+
+@*
+    This screen did not exist. The burial configuration page had a "Yard Burial" button and a
+    "Review" button, both of which opened a modal whose entire body read "Placeholder -
+    implement request list, approval workflow & compliance checks". There was no service, no
+    controller and no view behind them, and nothing ever wrote a YardBurialApproval row.
+*@
+@{
+    var approvals = Model?.ToList() ?? new List<ForekBase.Domain.Entities.ViewModels.YardBurialApprovalViewModel>();
+    var filter = ViewData["Status"] as eYardBurialApprovalStatus?;
+
+    var pending = approvals.Count(a => a.ApprovalStatus == eYardBurialApprovalStatus.Pending);
+    var today = DateTime.UtcNow.Date;
+
+    string StatusBadge(eYardBurialApprovalStatus status) => status switch
+    {
+        eYardBurialApprovalStatus.Approved => "bg-gradient-success",
+        eYardBurialApprovalStatus.Rejected => "bg-gradient-danger",
+        _ => "bg-gradient-warning",
+    };
+}
+
+<section class="container-fluid py-4">
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3 d-flex justify-content-between align-items-center px-3">
+                <div>
+                    <h6 class="text-white text-capitalize mb-0">Yard Burial Requests</h6>
+                    <p class="text-white text-xs opacity-8 mb-0">
+                        Requests to bury outside a council cemetery.
+                        @if (pending > 0)
+                        {
+                            <strong>@pending awaiting a decision.</strong>
+                        }
+                        else
+                        {
+                            <span>Nothing awaiting a decision.</span>
+                        }
+                    </p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a asp-action="GetAllDeathReports" asp-controller="DeathReport" class="btn btn-sm btn-outline-light mb-0">
+                        <i class="fa-solid fa-table-list me-1"></i> Death reports
+                    </a>
+                    <a asp-action="ConfigureVillageBurials" asp-controller="Cemetery" class="btn btn-sm btn-outline-light mb-0">
+                        <i class="fa-solid fa-gear me-1"></i> Configure
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-body pb-0">
+            @* Filter chips. The queue is worked from Pending, so that is the useful default
+               view, but a decision taken has to stay readable afterwards. *@
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <a asp-action="Index"
+                   class="btn btn-sm @(filter == null ? "btn-dark" : "btn-outline-dark") mb-0">
+                    All
+                </a>
+                @foreach (var status in Enum.GetValues<eYardBurialApprovalStatus>())
+                {
+                    <a asp-action="Index" asp-route-status="@status"
+                       class="btn btn-sm @(filter == status ? "btn-dark" : "btn-outline-dark") mb-0">
+                        @status
+                    </a>
+                }
+            </div>
+        </div>
+
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Deceased</th>
+                            <th>ID number</th>
+                            <th>Village</th>
+                            <th>Requested place</th>
+                            <th>Burial date</th>
+                            <th>Reason given</th>
+                            <th>Status</th>
+                            <th class="text-end">Decision</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (approvals.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="8" class="text-center py-5">
+                                    <p class="fw-semibold mb-1">
+                                        @(filter == null
+                                            ? "No yard burial requests."
+                                            : $"No {filter.ToString()!.ToLowerInvariant()} requests.")
+                                    </p>
+                                    <p class="small text-muted mb-0">
+                                        A request is raised automatically when a death report
+                                        records a burial outside a council cemetery.
+                                    </p>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var approval in approvals)
+                            {
+                                var isPending = approval.ApprovalStatus == eYardBurialApprovalStatus.Pending;
+                                var burialPassed = approval.BurialDate != default && approval.BurialDate.Date < today;
+
+                                <tr>
+                                    <td>
+                                        <span class="fw-semibold small">
+                                            @(string.IsNullOrWhiteSpace(approval.DeceasedName) ? "Not recorded" : approval.DeceasedName)
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="small">
+                                            @(string.IsNullOrWhiteSpace(approval.IDNumber) ? "—" : approval.IDNumber)
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="small">
+                                            @(string.IsNullOrWhiteSpace(approval.VillageName) ? "—" : approval.VillageName)
+                                        </span>
+                                    </td>
+                                    <td><span class="small">@approval.BurialPreference</span></td>
+                                    <td>
+                                        <span class="small d-block">
+                                            @(approval.BurialDate == default
+                                                ? "Not recorded"
+                                                : approval.BurialDate.ToString("dd MMM yyyy"))
+                                        </span>
+                                        @* A pending request for a burial that has already taken
+                                           place is the failure this queue exists to prevent. *@
+                                        @if (isPending && burialPassed)
+                                        {
+                                            <span class="small text-danger fw-semibold">burial date has passed</span>
+                                        }
+                                    </td>
+                                    <td style="max-width: 260px;">
+                                        <span class="small">
+                                            @(string.IsNullOrWhiteSpace(approval.RequestReason)
+                                                ? "Not recorded"
+                                                : approval.RequestReason)
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge @StatusBadge(approval.ApprovalStatus)">
+                                            @approval.ApprovalStatus
+                                        </span>
+                                        @if (!isPending)
+                                        {
+                                            <span class="small text-muted d-block">
+                                                @approval.ProcessedBy
+                                                @(approval.ProcessedDate.HasValue
+                                                    ? $"on {approval.ProcessedDate.Value:dd MMM yyyy}"
+                                                    : string.Empty)
+                                            </span>
+                                            @if (!string.IsNullOrWhiteSpace(approval.Comments))
+                                            {
+                                                <span class="small d-block fst-italic">&ldquo;@approval.Comments&rdquo;</span>
+                                            }
+                                        }
+                                    </td>
+                                    <td class="text-end" style="min-width: 300px;">
+                                        @if (isPending)
+                                        {
+                                            @* Two forms, one field each. A rejection needs a
+                                               reason, which the service enforces; an approval
+                                               takes an optional note. *@
+                                            <form asp-action="Approve" method="post" class="d-flex gap-1 justify-content-end mb-1">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@approval.Id" />
+                                                <input type="text" name="comments" maxlength="800"
+                                                       class="form-control form-control-sm"
+                                                       placeholder="Note (optional)" />
+                                                <button type="submit" class="btn btn-sm btn-outline-success mb-0 text-nowrap">
+                                                    <i class="fa-solid fa-check me-1"></i> Approve
+                                                </button>
+                                            </form>
+                                            <form asp-action="Reject" method="post" class="d-flex gap-1 justify-content-end mb-0">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@approval.Id" />
+                                                <input type="text" name="comments" maxlength="800" required
+                                                       class="form-control form-control-sm"
+                                                       placeholder="Reason (required)" />
+                                                <button type="submit" class="btn btn-sm btn-outline-danger mb-0 text-nowrap">
+                                                    <i class="fa-solid fa-xmark me-1"></i> Reject
+                                                </button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="small text-muted">Decided</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>

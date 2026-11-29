@@ -179,6 +179,7 @@ builder.Services.AddScoped<ICemeteryService, CemeteryService>();
 builder.Services.AddScoped<IBurialSiteService, BurialSiteService>();
 builder.Services.AddScoped<IDeathReportService, DeathReportService>();
 builder.Services.AddScoped<IBurialRecordService, BurialRecordService>();
+builder.Services.AddScoped<IYardBurialApprovalService, YardBurialApprovalService>();
 builder.Services.AddScoped<IInitiationSchoolService, InitiationSchoolService>();
 builder.Services.AddScoped<ICircumcisionInitiateService, CircumcisionInitiateService>();
 builder.Services.AddScoped<ILevyService, LevyService>();

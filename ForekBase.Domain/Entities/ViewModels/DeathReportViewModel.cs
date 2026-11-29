@@ -68,6 +68,15 @@ namespace ForekBase.Domain.Entities.ViewModels
         [Display(Name = "Burial Preference")]
         public eBurialPreference BurialPreference { get; set; }
 
+        /// <summary>
+        /// Why the family is asking to bury outside a council cemetery. Required when the
+        /// preference is anything other than Cemetery, because that raises a request the
+        /// council has to rule on.
+        /// </summary>
+        [StringLength(800, ErrorMessage = "A reason cannot be longer than 800 characters.")]
+        [Display(Name = "Reason for burying outside a cemetery")]
+        public string YardBurialReason { get; set; }
+
         #region Display only
 
         /// <summary>The deceased, titled and in full, for the report list.</summary>
@@ -93,6 +102,16 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// <summary>The funeral parlour that handled the burial, for the report list.</summary>
         [Display(Name = "Funeral Parlour")]
         public string FuneralServiceProvider { get; set; }
+
+        /// <summary>
+        /// Where the council's decision on a non-cemetery burial stands, for the report list.
+        /// Null when the burial is in a cemetery and so needs no decision.
+        /// </summary>
+        [Display(Name = "Yard Burial")]
+        public eYardBurialApprovalStatus? YardBurialStatus { get; set; }
+
+        /// <summary>The identifier of the yard burial request, for linking to the queue.</summary>
+        public Guid? YardBurialApprovalId { get; set; }
 
         #endregion
     }

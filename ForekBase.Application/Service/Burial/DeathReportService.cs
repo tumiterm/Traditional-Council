@@ -44,7 +44,7 @@ namespace ForekBase.Application.Service.Burial
         /// </summary>
         private const string ReportIncludes =
             "CommunityMember,CommunityMember.Village,BurialRecord,BurialRecord.BurialSite,"
-            + "BurialRecord.BurialSite.Cemetery,BurialRecord.ServiceProviders";
+            + "BurialRecord.BurialSite.Cemetery,BurialRecord.ServiceProviders,YardBurialApproval";
 
         private readonly IUnitOfWork _context;
         private readonly ILogger<DeathReportService> _logger;
@@ -188,6 +188,27 @@ namespace ForekBase.Application.Service.Burial
                     },
                 };
 
+                // A burial outside a council cemetery needs the council's consent, and the
+                // request for it is raised here rather than left to a separate screen - so a
+                // home or private-farm burial cannot be recorded without one, which is what
+                // happened while YardBurialApproval had no service at all.
+                if (deathReportViewModel.BurialPreference != eBurialPreference.Cemetery)
+                {
+                    deathReport.YardBurialApproval = new YardBurialApproval
+                    {
+                        Id = Guid.NewGuid(),
+                        DeathReportId = deathReportId,
+                        ApprovalStatus = eYardBurialApprovalStatus.Pending,
+                        RequestReason = deathReportViewModel.YardBurialReason?.Trim(),
+                        Name = "YardBurialApproval",
+                        IsActive = true,
+                        CreatedBy = actor,
+                        CreatedOn = timestamp,
+                        ModifiedBy = actor,
+                        ModifiedOn = timestamp,
+                    };
+                }
+
                 await _context.DeathReport.CreateEntityAsync(deathReport);
 
                 // The member and the plot are tracked, so these ride along on the same save:
@@ -269,7 +290,7 @@ namespace ForekBase.Application.Service.Burial
             {
                 var deathReport = await _context.DeathReport.GetEntityAsync<DeathReport>(
                     dr => dr.Id == deathReportViewModel.Id,
-                    includes: "BurialRecord",
+                    includes: "BurialRecord,YardBurialApproval",
                     asNoTracking: false);
 
                 if (deathReport == null)
@@ -310,6 +331,15 @@ namespace ForekBase.Application.Service.Burial
 
                         deathReport.BurialRecord.BurialSiteId = null;
                     }
+                }
+
+                // The approval request goes with the death report. Leaving it active would put
+                // a decision in the queue for a death that is no longer recorded.
+                if (deathReport.YardBurialApproval != null)
+                {
+                    deathReport.YardBurialApproval.IsActive = false;
+                    deathReport.YardBurialApproval.ModifiedBy = actor;
+                    deathReport.YardBurialApproval.ModifiedOn = timestamp;
                 }
 
                 var member = await _context.CommunityMembers.GetEntityAsync<CommunityMember>(
@@ -496,7 +526,7 @@ namespace ForekBase.Application.Service.Burial
             {
                 var deathReport = await _context.DeathReport.GetEntityAsync<DeathReport>(
                     dr => dr.Id == deathReportViewModel.Id,
-                    includes: "BurialRecord",
+                    includes: "BurialRecord,YardBurialApproval",
                     asNoTracking: false);
 
                 if (deathReport == null)
@@ -590,6 +620,51 @@ namespace ForekBase.Application.Service.Burial
                     }
 
                     burialRecord.BurialSiteId = newPlotId;
+                }
+
+                // Moving a burial into or out of a council cemetery changes whether the council
+                // has anything to decide.
+                if (deathReportViewModel.BurialPreference == eBurialPreference.Cemetery)
+                {
+                    // Into a cemetery: there is nothing left to approve. The request is
+                    // deactivated rather than deleted, so a decision already taken stays on
+                    // the record.
+                    if (deathReport.YardBurialApproval != null && deathReport.YardBurialApproval.IsActive)
+                    {
+                        deathReport.YardBurialApproval.IsActive = false;
+                        deathReport.YardBurialApproval.ModifiedBy = actor;
+                        deathReport.YardBurialApproval.ModifiedOn = timestamp;
+                    }
+                }
+                else if (deathReport.YardBurialApproval == null)
+                {
+                    // Out of a cemetery for the first time: raise the request.
+                    deathReport.YardBurialApproval = new YardBurialApproval
+                    {
+                        Id = Guid.NewGuid(),
+                        DeathReportId = deathReport.Id,
+                        ApprovalStatus = eYardBurialApprovalStatus.Pending,
+                        RequestReason = deathReportViewModel.YardBurialReason?.Trim(),
+                        Name = "YardBurialApproval",
+                        IsActive = true,
+                        CreatedBy = actor,
+                        CreatedOn = timestamp,
+                        ModifiedBy = actor,
+                        ModifiedOn = timestamp,
+                    };
+                }
+                else
+                {
+                    // Still outside a cemetery. The reason may have been corrected; a decision
+                    // already taken is not reopened, because the enum has no state for that and
+                    // the council has not asked for it. Changing the reason after a decision is
+                    // listed in the audit as still open.
+                    var approval = deathReport.YardBurialApproval;
+
+                    approval.IsActive = true;
+                    approval.RequestReason = deathReportViewModel.YardBurialReason?.Trim();
+                    approval.ModifiedBy = actor;
+                    approval.ModifiedOn = timestamp;
                 }
 
                 await _context.DeathReport.UpdateEntityAsync(deathReport);
@@ -695,6 +770,23 @@ namespace ForekBase.Application.Service.Burial
             if (!Enum.IsDefined(typeof(eBurialType), model.BurialType))
             {
                 return new ValidationResponse("Select a valid burial type.");
+            }
+
+            // A burial outside a council cemetery raises a request for the council to rule on,
+            // and a request that does not say what is being asked for, or why, is not something
+            // anyone can rule on.
+            if (model.BurialPreference != eBurialPreference.Cemetery)
+            {
+                if (string.IsNullOrWhiteSpace(model.YardBurialReason))
+                {
+                    return new ValidationResponse(
+                        "A burial outside a council cemetery needs a reason, which the council has to approve.");
+                }
+
+                if (model.YardBurialReason.Trim().Length > 800)
+                {
+                    return new ValidationResponse("That reason is longer than 800 characters.");
+                }
             }
 
             return new ValidationResponse();
