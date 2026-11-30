@@ -34,7 +34,18 @@ the repository.
 ### Local development — user secrets
 
 The web project has a `UserSecretsId`, so values live in your user profile, not the
-repo. Set them once:
+repo — under `%APPDATA%\Microsoft\UserSecrets\forekbase-tms-dev-secrets\secrets.json`.
+
+> **Set these in your own terminal, on the machine that will run the application.**
+> They live in your user profile, outside the repository, so they do not travel with a
+> clone, a container, a remote session or an agent's shell. A tool that writes them
+> somewhere else can read them back quite happily and Visual Studio will still start
+> with none — the symptom is a startup failure whose verdict line reads
+> `no secrets file at ...` while the path looks correct. Confirm with
+> `dotnet user-secrets list --project ForekBase.Web` **in the same terminal you will
+> build from**, not anywhere else.
+
+Set them once:
 
 ```powershell
 cd ForekBase.Web

@@ -292,8 +292,28 @@ static string DescribeMissingConnectionString(WebApplicationBuilder builder)
     }
 
     lines.Add(string.Empty);
-    lines.Add("To set the secret:");
-    lines.Add("    dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" \"<connection string>\" --project ForekBase.Web");
+
+    // In Development the command is given ready to paste, with the local database already in
+    // it, rather than as a placeholder to fill in. The point of failing here is to get the
+    // developer running again, and a <connection string> placeholder still leaves them
+    // looking something up. Run it from the solution folder, in your own terminal.
+    if (builder.Environment.IsDevelopment())
+    {
+        lines.Add("To set it up for local development, run this from the solution folder:");
+        lines.Add(string.Empty);
+        lines.Add("    dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" "
+            + "\"Server=(localdb)\\MSSQLLocalDB;Database=tms_local;Trusted_Connection=True;"
+            + "MultipleActiveResultSets=true;TrustServerCertificate=True\" --project ForekBase.Web");
+        lines.Add("    dotnet user-secrets set \"Seed:AdminPassword\" \"<a password for the bootstrap admin>\" --project ForekBase.Web");
+        lines.Add("    dotnet user-secrets set \"License:SkipValidation\" \"true\" --project ForekBase.Web");
+        lines.Add(string.Empty);
+        lines.Add("Then confirm with: dotnet user-secrets list --project ForekBase.Web");
+    }
+    else
+    {
+        lines.Add("    dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" \"<connection string>\" --project ForekBase.Web");
+    }
+
     lines.Add(string.Empty);
     lines.Add("On a hosted environment, set ConnectionStrings__DefaultConnection instead.");
     lines.Add("See the Configuration section of README.md.");
