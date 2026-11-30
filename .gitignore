@@ -388,3 +388,6 @@ packages/
 # named deceased person was committed here and served publicly by UseStaticFiles, before any
 # authorization ran. See PROJECT-AUDIT.md.
 ForekBase.Web/wwwroot/**/*BurialCertificate*
+
+# Test artefacts
+ForekBase.Tests/TestResults/

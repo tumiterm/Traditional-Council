@@ -159,6 +159,31 @@ dotnet ef migrations add <Name> --project ForekBase.Infrastructure --startup-pro
 dotnet ef database update --project ForekBase.Infrastructure --startup-project ForekBase.Web
 ```
 
+**`dotnet ef` does not read user secrets.** It uses `ApplicationDbContextFactory`, which
+deliberately ignores them so the tools can never reach production by accident. With no
+`ConnectionStrings__DefaultConnection` set it falls back to a LocalDB database called
+`TradCouncilDb` — *not* the one the application runs against. The factory prints which
+database it is using on every invocation; read that line. To migrate the local database:
+
+```powershell
+$env:ConnectionStrings__DefaultConnection = "Server=(localdb)\MSSQLLocalDB;Database=tms_local;Trusted_Connection=True;TrustServerCertificate=True"
+```
+
+## Tests
+
+```powershell
+dotnet test ForekBase.Tests/ForekBase.Tests.csproj
+```
+
+The tests run against **SQL Server LocalDB**, not an in-memory provider. EF Core's InMemory
+provider does not enforce unique indexes, and much of what is being tested is unique indexes,
+so it would let every duplicate test pass while proving nothing. SQLite cannot be used either:
+it has no schemas, so `MasterData.Contacts` and the other schema-qualified tables collide.
+
+Each test creates its own throwaway database named `tms_test_<guid>` and drops it afterwards.
+**The development database `tms_local` is never opened by the tests.** If a run is killed
+part-way it may leave one behind; anything matching `tms_test_%` is safe to drop.
+
 ## Authorization model
 
 Authorization runs in two layers:

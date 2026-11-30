@@ -47,6 +47,8 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration.UserSecrets;
+using System.Reflection;
 using System.Threading.RateLimiting;
 #endregion
 
@@ -165,17 +167,70 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 
 if (string.IsNullOrWhiteSpace(connectionString))
 {
-    throw new InvalidOperationException(
-        $"No database connection string. ConnectionStrings:DefaultConnection is empty, and the "
-        + $"hosting environment is '{builder.Environment.EnvironmentName}'.{Environment.NewLine}"
-        + $"{Environment.NewLine}"
-        + $"User secrets are only read when the environment is Development. If you meant to run "
-        + $"locally, set ASPNETCORE_ENVIRONMENT=Development and set the secret:"
-        + $"{Environment.NewLine}"
-        + $"    dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" \"<connection string>\" --project ForekBase.Web"
-        + $"{Environment.NewLine}{Environment.NewLine}"
-        + $"On a hosted environment, set ConnectionStrings__DefaultConnection instead. "
-        + $"See the Configuration section of README.md.");
+    throw new InvalidOperationException(DescribeMissingConnectionString(builder));
+}
+
+// Reports the state of every link in the chain that produces the connection string, rather
+// than only that it is absent. "It is empty and the environment is Development" is true and
+// useless: it rules out the usual cause and leaves nothing to act on. Each line below is
+// something that can be checked and is either right or wrong, so the dialog itself says
+// which step failed.
+static string DescribeMissingConnectionString(WebApplicationBuilder builder)
+{
+    var lines = new List<string>
+    {
+        "No database connection string: ConnectionStrings:DefaultConnection is empty.",
+        string.Empty,
+        $"  Hosting environment     : {builder.Environment.EnvironmentName}",
+        $"  Running as              : {Environment.UserName}",
+        $"  Content root            : {builder.Environment.ContentRootPath}",
+    };
+
+    // The user-secrets id is an attribute on the entry assembly, generated at build time
+    // from <UserSecretsId> in the .csproj. No attribute means no secrets are loaded, however
+    // correct the secrets file is - and the usual cause is running a different project.
+    var entryAssembly = Assembly.GetEntryAssembly();
+    var secretsId = entryAssembly?.GetCustomAttribute<UserSecretsIdAttribute>()?.UserSecretsId;
+
+    lines.Add($"  Entry assembly          : {entryAssembly?.GetName().Name ?? "(unknown)"}");
+
+    if (secretsId == null)
+    {
+        lines.Add("  User secrets id         : NOT PRESENT on the entry assembly - no secrets can load");
+    }
+    else
+    {
+        // APPDATA is per-user. Running the IDE elevated or as another account points this at
+        // a different profile, so the secrets file written by `dotnet user-secrets` is not
+        // the one the application reads.
+        var secretsPath = PathHelper.GetSecretsPathFromSecretsId(secretsId);
+
+        lines.Add($"  User secrets id         : {secretsId}");
+        lines.Add($"  Secrets file            : {secretsPath}");
+        lines.Add($"  Secrets file exists     : {(File.Exists(secretsPath) ? "yes" : "NO")}");
+    }
+
+    var environmentOverride = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
+
+    lines.Add(environmentOverride switch
+    {
+        null => "  Environment override    : not set",
+        "" => "  Environment override    : SET TO AN EMPTY STRING - this overrides user secrets",
+        _ => "  Environment override    : set (it is in use, and it is empty or whitespace)"
+    });
+
+    lines.Add(string.Empty);
+    lines.Add("Configuration sources are read in order, each overriding the one before it:");
+    lines.Add("appsettings.json, appsettings.{Environment}.json, user secrets (Development only),");
+    lines.Add("then environment variables. The first of the lines above that is wrong is the cause.");
+    lines.Add(string.Empty);
+    lines.Add("To set the secret:");
+    lines.Add("    dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" \"<connection string>\" --project ForekBase.Web");
+    lines.Add(string.Empty);
+    lines.Add("On a hosted environment, set ConnectionStrings__DefaultConnection instead.");
+    lines.Add("See the Configuration section of README.md.");
+
+    return string.Join(Environment.NewLine, lines);
 }
 
 builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
