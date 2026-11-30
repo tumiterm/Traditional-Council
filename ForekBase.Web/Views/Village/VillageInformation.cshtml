@@ -83,6 +83,11 @@
                     </div>
 
                     <div class="mt-4 d-flex flex-wrap gap-2">
+                        @* There was no way to edit a village from any screen in the
+                           application. The update action existed, and nothing called it. *@
+                        <button type="button" class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#editVillageModal">
+                            <i class="fa-solid fa-pen me-1"></i> Edit Village
+                        </button>
                         <button type="button" class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#familyModal">
                             <i class="fa-solid fa-people-roof me-1"></i> Register Family
                         </button>
@@ -580,3 +585,138 @@
 
 
 
+
+@* ---------------------------------------------------------------------------
+   Edit village.
+
+   Until now a village could be registered and never corrected. The service's
+   UpdateVillageAsync had no caller, and the model it took held only a Name and
+   a misspelled CheifId - so even if something had called it, the name was the
+   only thing it could change. Both are fixed; this is the screen that uses it.
+
+   The code is not editable: it is unique and identifies the village on letters
+   and in dropdowns. Neither is the council: moving a village to another council
+   is a transfer, not a detail edit.
+   --------------------------------------------------------------------------- *@
+<div class="modal fade" id="editVillageModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <form asp-action="UpdateVillage" asp-controller="Village" method="post" class="modal-content">
+            <input type="hidden" name="id" value="@village?.Id" />
+            <div class="modal-header">
+                <h5 class="modal-title">Edit @name</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Village Name</label>
+                        <input name="Name" required maxlength="150" class="form-control form-control-sm" value="@village?.Name" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Village Code</label>
+                        <input class="form-control form-control-sm" value="@village?.Code" disabled />
+                        <div class="form-text">Fixed once assigned - it identifies the village elsewhere.</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Region</label>
+                        <input name="Region" maxlength="100" class="form-control form-control-sm" value="@village?.Region" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Date Founded</label>
+                        <input name="FoundedDate" type="date" class="form-control form-control-sm"
+                               value="@(founded == null || founded == default(DateTime) ? string.Empty : founded.Value.ToString("yyyy-MM-dd"))" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Language</label>
+                        <select name="Language" class="form-select form-select-sm">
+                            @foreach (var item in Html.GetEnumSelectList<eLanguage>())
+                            {
+                                <option value="@item.Value" selected="@(item.Value == ((int)(village?.Language ?? 0)).ToString())">@item.Text</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Culture</label>
+                        <select name="Culture" class="form-select form-select-sm">
+                            @foreach (var item in Html.GetEnumSelectList<eCulture>())
+                            {
+                                <option value="@item.Value" selected="@(item.Value == ((int)(village?.Culture ?? 0)).ToString())">@item.Text</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Tribe</label>
+                        <select name="Tribe" class="form-select form-select-sm">
+                            @foreach (var item in Html.GetEnumSelectList<eTribes>())
+                            {
+                                <option value="@item.Value" selected="@(item.Value == ((int)(village?.Tribe ?? 0)).ToString())">@item.Text</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Population</label>
+                        <input name="Population" type="number" min="0" class="form-control form-control-sm" value="@population" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Hectares</label>
+                        <input name="LandHectares" type="number" min="0" step="any" class="form-control form-control-sm" value="@hectares" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Latitude</label>
+                        <input name="Latitude" type="number" step="any" min="-90" max="90" class="form-control form-control-sm" value="@latStr" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Longitude</label>
+                        <input name="Longitude" type="number" step="any" min="-180" max="180" class="form-control form-control-sm" value="@lngStr" />
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label small fw-semibold">Motto / Slogan</label>
+                        <input name="Moto" maxlength="200" class="form-control form-control-sm" value="@village?.Moto" />
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label small fw-semibold">Description</label>
+                        <textarea name="Description" rows="3" maxlength="500" class="form-control form-control-sm">@village?.Description</textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer d-flex justify-content-between">
+                <div>
+                    @if (village != null && village.IsActive)
+                    {
+                        <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deactivateVillageModal">
+                            Deactivate village
+                        </button>
+                    }
+                </div>
+                <div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Save changes</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+@* Deactivation, which nothing could reach either: DeleteVillageAsync had no caller. *@
+<div class="modal fade" id="deactivateVillageModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form asp-action="DeactivateVillage" asp-controller="Village" method="post" class="modal-content">
+            <input type="hidden" name="id" value="@village?.Id" />
+            <div class="modal-header">
+                <h5 class="modal-title">Deactivate @name</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-0">
+                    The village stops appearing in pickers and listings. <strong>Nothing is deleted</strong> -
+                    its families, plots, members and burial records are all retained, and it can be
+                    reactivated from the village list.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-danger btn-sm">Deactivate</button>
+            </div>
+        </form>
+    </div>
+</div>

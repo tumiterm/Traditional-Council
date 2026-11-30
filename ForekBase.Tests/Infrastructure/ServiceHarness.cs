@@ -6,6 +6,7 @@
 #region Usings
 using AutoMapper;
 using ForekBase.Application.Common.Interfaces;
+using ForekBase.Application.Service;
 using ForekBase.Application.Service.TradCouncil;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Enums;
@@ -42,12 +43,13 @@ namespace ForekBase.Tests.Infrastructure
     /// development database, <c>tms_local</c>, is never opened by this harness.
     /// </para>
     /// </remarks>
-    public sealed class CouncilTestHarness : IDisposable
+    public sealed class ServiceHarness : IDisposable
     {
         /// <summary>The LocalDB instance the throwaway databases are created on.</summary>
         private const string Server = @"(localdb)\MSSQLLocalDB";
 
         private readonly string _databaseName;
+        private bool _disposed;
 
         /// <summary>The tenant every row in this harness belongs to.</summary>
         public static readonly Guid TenantId = Guid.Parse("11111111-1111-1111-1111-111111111111");
@@ -57,7 +59,7 @@ namespace ForekBase.Tests.Infrastructure
 
         /// <summary>Initializes the database, the context and the service under test.</summary>
         /// <param name="signedInUser">The user name the audit columns should record, or null.</param>
-        public CouncilTestHarness(string signedInUser = "clerk@council.test")
+        public ServiceHarness(string signedInUser = "clerk@council.test")
         {
             _databaseName = $"tms_test_{Guid.NewGuid():N}";
 
@@ -68,18 +70,89 @@ namespace ForekBase.Tests.Infrastructure
             Context = new ApplicationDbContext(options, new FakeTenantContext(TenantId));
             Context.Database.EnsureCreated();
 
+            var unitOfWork = new UnitOfWork(Context);
+            var mapper = BuildMapper();
+            var user = new FakeCurrentUser(signedInUser);
+
             Service = new TraditionalCouncilService(
-                new UnitOfWork(Context),
+                unitOfWork,
                 NullLogger<TraditionalCouncilService>.Instance,
-                BuildMapper(),
-                new FakeCurrentUser(signedInUser));
+                mapper,
+                user);
+
+            Villages = new VillageService(
+                unitOfWork,
+                NullLogger<VillageService>.Instance,
+                mapper,
+                user);
         }
 
         /// <summary>Gets the context, for arranging rows and asserting on them directly.</summary>
         public ApplicationDbContext Context { get; }
 
-        /// <summary>Gets the service under test.</summary>
+        /// <summary>Gets the traditional council service.</summary>
         public ITraditionalCouncilService Service { get; }
+
+        /// <summary>Gets the village service.</summary>
+        public IVillageService Villages { get; }
+
+        /// <summary>
+        /// Adds a traditional council for villages to hang off.
+        /// </summary>
+        /// <param name="id">The council's identifier.</param>
+        /// <param name="name">The council's name.</param>
+        /// <param name="chiefId">The chief leading it.</param>
+        /// <param name="province">The province it is in, which villages read from it.</param>
+        /// <returns>The council's identifier.</returns>
+        public Guid GivenACouncil(Guid id, string name, Guid chiefId, eProvince province = eProvince.FreeState)
+        {
+            Context.Add(new Domain.Entities.TraditionalCouncil
+            {
+                Id = id,
+                Name = name,
+                ReferenceNumber = $"TC-{name}",
+                ChiefId = chiefId,
+                MunicipalityId = MunicipalityId,
+                Province = province,
+                Region = "Thabo Mofutsanyana",
+            });
+
+            Context.SaveChanges();
+
+            return id;
+        }
+
+        /// <summary>
+        /// Adds a headman, so a village can be created with a jurisdiction.
+        /// </summary>
+        /// <param name="id">The headman's identifier.</param>
+        /// <param name="name">The headman's name.</param>
+        /// <param name="chiefId">
+        /// The chief the headman serves under. Required: Headsman carries a non-nullable
+        /// ChiefId with a foreign key behind it.
+        /// </param>
+        /// <returns>The headman's identifier.</returns>
+        public Guid GivenAHeadman(Guid id, string name, Guid chiefId)
+        {
+            Context.Add(new Headsman
+            {
+                Id = id,
+                FullName = name,
+                LastName = name,
+                ChiefId = chiefId,
+                IsActive = true,
+            });
+
+            Context.SaveChanges();
+
+            return id;
+        }
+
+        /// <summary>Reads a village back from the database, untracked.</summary>
+        /// <param name="name">The village's name.</param>
+        /// <returns>The stored village.</returns>
+        public Domain.Entities.Village ReloadVillage(string name)
+            => Context.Villages.AsNoTracking().Single(v => v.Name == name);
 
         /// <summary>
         /// Adds a chief, so a council has someone to be led by.
@@ -125,6 +198,16 @@ namespace ForekBase.Tests.Infrastructure
         /// </remarks>
         public void Dispose()
         {
+            // Idempotent: a test that disposes explicitly as well as through `using` would
+            // otherwise reach a disposed context here and fail in teardown rather than on
+            // the thing it was testing.
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+
             try
             {
                 Context.Database.EnsureDeleted();
@@ -139,13 +222,21 @@ namespace ForekBase.Tests.Infrastructure
         /// The one mapping the service uses on its read paths.
         /// </summary>
         private static IMapper BuildMapper()
-            => new MapperConfiguration(cfg => cfg.CreateMap<Domain.Entities.TraditionalCouncil, Domain.Entities.ViewModels.TradCouncil.TraditionalCouncilViewModel>()
-                .ForMember(d => d.LogoFile, o => o.Ignore())
-                .ForMember(d => d.PostalCode, o => o.Ignore())
-                .ForMember(d => d.StreetLine, o => o.Ignore())
-                .ForMember(d => d.PhoneNumber, o => o.Ignore())
-                .ForMember(d => d.Email, o => o.Ignore()))
-                .CreateMapper();
+            => new MapperConfiguration(cfg =>
+            {
+                cfg.CreateMap<Domain.Entities.TraditionalCouncil, Domain.Entities.ViewModels.TradCouncil.TraditionalCouncilViewModel>()
+                    .ForMember(d => d.LogoFile, o => o.Ignore())
+                    .ForMember(d => d.PostalCode, o => o.Ignore())
+                    .ForMember(d => d.StreetLine, o => o.Ignore())
+                    .ForMember(d => d.PhoneNumber, o => o.Ignore())
+                    .ForMember(d => d.Email, o => o.Ignore());
+
+                // The same two village maps the application registers, so the tests exercise
+                // the real shapes rather than ones invented here.
+                cfg.CreateMap<Domain.Entities.Village, Domain.Entities.ViewModels.Village.VillageViewModel>();
+                cfg.CreateMap<Domain.Entities.ViewModels.Village.CreateVillageViewModel, Domain.Entities.Village>();
+            })
+            .CreateMapper();
 
         /// <summary>Supplies a fixed tenant, as the request-scoped one would.</summary>
         private sealed class FakeTenantContext : ITenantContext

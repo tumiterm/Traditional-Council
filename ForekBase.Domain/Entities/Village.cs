@@ -130,9 +130,16 @@ namespace ForekBase.Domain.Entities
         public Guid Id { get; set; } = Guid.NewGuid();
 
         /// <summary>
-        /// Gets or sets the name of the Village.
+        /// Gets or sets the name of the Village. Unique per tenant.
         /// </summary>
-        [MaxLength(150)]
+        /// <remarks>
+        /// The service has always refused a duplicate name, but nothing in the database
+        /// backed that check, so two concurrent registrations could each find no duplicate
+        /// and both insert. The unique index is declared in <c>ApplicationDbContext</c>
+        /// because it includes the shadow tenant column: two councils may each have a
+        /// village called Tshiame, one council may not have two.
+        /// </remarks>
+        [Required, MaxLength(150)]
         public string Name { get; set; }
 
         /// <summary>

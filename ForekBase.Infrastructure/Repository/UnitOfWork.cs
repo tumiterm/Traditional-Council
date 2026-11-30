@@ -5,6 +5,7 @@
 // Purpose:         Defines the UnitOfWork.
 
 #region Using Directives
+using System.Threading;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Common.Interfaces.Authentication;
 using ForekBase.Application.Common.Interfaces.Burial;
@@ -367,9 +368,9 @@ namespace ForekBase.Infrastructure.Repository
         /// callers were told "Save failed" for operations that had in fact succeeded.
         /// A genuine failure throws rather than returning 0.
         /// </remarks>
-        public async Task<ValidationResponse> SaveChangesAsync()
+        public async Task<ValidationResponse> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(cancellationToken);
 
             return new ValidationResponse();
         }

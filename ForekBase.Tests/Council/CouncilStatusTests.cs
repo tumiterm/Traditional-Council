@@ -23,9 +23,9 @@ namespace ForekBase.Tests.Council
     {
         private static readonly Guid TheChief = Guid.Parse("33333333-3333-3333-3333-333333333333");
 
-        private static async Task<(CouncilTestHarness Harness, Guid CouncilId)> ARegisteredCouncilAsync()
+        private static async Task<(ServiceHarness Harness, Guid CouncilId)> ARegisteredCouncilAsync()
         {
-            var harness = new CouncilTestHarness();
+            var harness = new ServiceHarness();
 
             harness.GivenAMunicipality();
             harness.GivenAChief(TheChief, "Mofokeng");
@@ -34,7 +34,7 @@ namespace ForekBase.Tests.Council
             {
                 Name = "Bakoena",
                 ChiefId = TheChief,
-                MunicipalityId = CouncilTestHarness.MunicipalityId,
+                MunicipalityId = ServiceHarness.MunicipalityId,
                 Province = eProvince.FreeState,
                 Region = "Thabo Mofutsanyana",
                 PhoneNumber = "0581234567",

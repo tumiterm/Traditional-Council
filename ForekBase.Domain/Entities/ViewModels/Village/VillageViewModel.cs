@@ -7,7 +7,7 @@
 
 #region Usings
 using ForekBase.Domain.Entities.Enums;
-using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -43,7 +43,19 @@ namespace ForekBase.Domain.Entities.ViewModels.Village
         public string? ChiefNames { get; set; }
 
         public Guid TraditionalCouncilId { get; set; }
+
+        /// <summary>
+        /// The council the village falls under. Read only - filled on the way out for the
+        /// detail screen, never bound from a post.
+        /// </summary>
+        [BindNever]
         public TraditionalCouncil TraditionalCouncil { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether the village is active. A deactivated village keeps all its
+        /// records and stays reachable; it simply drops out of the pickers.
+        /// </summary>
+        public bool IsActive { get; set; } = true;
         /// <summary>
         /// The headmen whose jurisdiction covers this village, whether over the whole village
         /// or over one of its sections. Replaces the single <c>HeadsmenId</c>, which could not
@@ -97,8 +109,14 @@ namespace ForekBase.Domain.Entities.ViewModels.Village
         public int Population { get; set; }
 
         /// <summary>
-        /// Gets or sets the Province on the Village.
+        /// Gets or sets the Province the village sits in.
         /// </summary>
+        /// <remarks>
+        /// Read from the village's traditional council, which is where it is actually
+        /// recorded. The village itself has no province column, so this was previously the
+        /// enum's default on every village ever shown - the create form collected a province
+        /// and nothing received it.
+        /// </remarks>
         public eProvince Province { get; set; }
 
         /// <summary>
@@ -119,8 +137,14 @@ namespace ForekBase.Domain.Entities.ViewModels.Village
         public string? LogoUrl { get; set; }
         public string? Moto { get; set; }
 
-        public string PlaceName { get; set;}
-        public IFormFile FileUrl { get; set; }
+        /// <summary>
+        /// A human-readable place name for the village's position, where one is known.
+        /// </summary>
+        /// <remarks>
+        /// No longer filled by a reverse-geocoding lookup on every page view - see
+        /// <c>VillageController.VillageInformation</c> for why that was removed.
+        /// </remarks>
+        public string? PlaceName { get; set; }
     }
 
 }

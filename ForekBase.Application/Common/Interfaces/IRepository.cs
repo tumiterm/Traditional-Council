@@ -149,7 +149,7 @@ namespace ForekBase.Application.Common.Interfaces
         /// <returns>
         /// A task representing the asynchronous operation, returning true if the entity exists; otherwise, false.
         /// </returns>
-        Task<bool> DoesEntityExistAsync<TEntity>(Expression<Func<TEntity, bool>> predicate = null) where TEntity : class;
+        Task<bool> DoesEntityExistAsync<TEntity>(Expression<Func<TEntity, bool>> predicate = null, CancellationToken cancellationToken = default) where TEntity : class;
 
         /// <summary>
         /// Counts the entities matching the specified predicate.

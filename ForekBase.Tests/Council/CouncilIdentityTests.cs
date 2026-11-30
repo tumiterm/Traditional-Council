@@ -27,7 +27,7 @@ namespace ForekBase.Tests.Council
         {
             Name = name,
             ChiefId = chiefId,
-            MunicipalityId = CouncilTestHarness.MunicipalityId,
+            MunicipalityId = ServiceHarness.MunicipalityId,
             Province = eProvince.FreeState,
             Region = "Thabo Mofutsanyana",
             District = "Thabo Mofutsanyana",
@@ -35,9 +35,9 @@ namespace ForekBase.Tests.Council
             Email = "info@council.test",
         };
 
-        private static CouncilTestHarness AHarnessWithTwoChiefs(string signedInUser = "clerk@council.test")
+        private static ServiceHarness AHarnessWithTwoChiefs(string signedInUser = "clerk@council.test")
         {
-            var harness = new CouncilTestHarness(signedInUser);
+            var harness = new ServiceHarness(signedInUser);
 
             harness.GivenAMunicipality();
             harness.GivenAChief(FirstChief, "Mofokeng");
@@ -141,7 +141,7 @@ namespace ForekBase.Tests.Council
                 Name = "Bakoena",
                 ReferenceNumber = "TC-9999",
                 ChiefId = SecondChief,
-                MunicipalityId = CouncilTestHarness.MunicipalityId,
+                MunicipalityId = ServiceHarness.MunicipalityId,
             });
 
             await Assert.ThrowsAnyAsync<Microsoft.EntityFrameworkCore.DbUpdateException>(

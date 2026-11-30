@@ -1843,3 +1843,158 @@ intact, and all three unique indexes present.
 - Requirement 6's duplication stands — `District` is a free string beside
   `Municipality.DistrictName`, two places holding one fact.
 - The council logo still uploads into `wwwroot`. Phase C.
+
+---
+
+## 2026-11-30 — Village, end to end
+
+Verified over HTTP against the persistent local database and covered by 33 new tests.
+**Nothing was run against the hosted database.**
+
+### Registering a village was impossible
+
+The headline. `CreateVillage.cshtml` offered a **"Select Traditional Leader"** dropdown bound
+to `ChiefId` — a property the village has no column for — and **never collected
+`TraditionalCouncilId` at all**. So every submission arrived with `Guid.Empty` for the
+village's parent and the insert was refused:
+
+```
+The INSERT statement conflicted with the FOREIGN KEY constraint
+"FK_Villages_TraditionalCouncil_TraditionalCouncilId"
+```
+
+The clerk saw "An unexpected error occurred while creating the village." *I reproduced this
+over HTTP before changing anything, and again afterwards to confirm it now succeeds.*
+
+The form asks for the council now. It also asks for a headman, which the service has always
+been able to turn into a whole-village jurisdiction in the same save, and for an optional
+code. **Province and Municipality are gone from it**: both were collected and discarded —
+`Village` has no column for either — and they are not being added, because the village's
+council already records both. Two places holding one fact is how they come to disagree. The
+read model fills `Province` from the council, so every listing showed the enum's default
+before this.
+
+### A village could never be edited
+
+`UpdateVillageViewModel` held two members: `Name`, and a `CheifId` whose spelling matched
+nothing on the entity and was silently dropped by the mapper. The service maps that model
+onto the village, so **the name was the only thing about a village that could be corrected** —
+not its description, region, founding date, language, culture, tribe, population, land area,
+motto or position.
+
+In practice not even the name, because **nothing called the update action**. And both its
+exits were broken: `View(model)` on failure asks for an `UpdateVillage` view that does not
+exist (a 500), and success redirected to `Index`, an action this controller does not have
+(a 404).
+
+The model carries the real editable fields now, the service assigns them one by one rather
+than mapping a posted model onto the entity, and the village profile has an Edit screen that
+calls it. *Verified: every field round-tripped through the form.*
+
+### Deactivation had no way in and no way out
+
+`DeleteVillageAsync` had no caller — nothing could take a village out of use. And
+`GetAllVillagesAsync` filters on `IsActive`, so had anything deactivated one, it would have
+vanished from the list, the pickers and the screens with **nothing in the application able to
+bring it back**.
+
+- Deactivate is on the village profile.
+- `ReactivateVillageAsync` is new, with **Show inactive** on the list screen to reach it.
+- Reactivation is refused if another village has taken the name meanwhile, since the name is
+  now unique — with a message saying so rather than a duplicate-key error.
+- "Already inactive" returned `new ValidationResponse { Message = ... }`, which leaves
+  `IsError` false, so the caller treated it as success. It is a refusal now.
+
+*Verified over HTTP:* deactivate; deactivate again refused by name; hidden from the default
+list; visible under Show inactive; reactivated; records underneath retained.
+
+### A unique index behind the duplicate check
+
+The service refused a duplicate name on create and **nothing in the database enforced it**,
+so two concurrent registrations could each find no duplicate and both insert. Update did not
+check at all, so a village could simply be renamed onto another one.
+
+`IX_Villages_TenantId_Name`, unique, scoped to the tenant — two councils may each have a
+Tshiame, one council may not have two. The migration refuses to run if duplicates or unnamed
+villages already exist, and says which.
+
+### The village profile called the internet on every view
+
+`GetPlaceName` did a reverse-geocoding lookup against `nominatim.openstreetmap.org` **every
+time anyone opened a village**, with `.Result` twice — a synchronous block on an async call,
+which is a thread-starvation and deadlock risk — over a `new HttpClient()` per request, with
+no timeout and no caching. A slow third party hung the page.
+
+The mechanics are the lesser problem. It **sent the council's village coordinates to an
+outside service on every page view**, which is not something a page view should do quietly.
+The coordinates and the Google Maps link were already on the page, so removing it costs
+nothing. *Verified: no outbound request during a profile view.*
+
+The same action also asked the database for the chief's name **twice** — once for a ViewBag
+and once for the model — a value the service already resolves from the council it eagerly
+loads. Both calls dereferenced `village.TraditionalCouncil.ChiefId` with no null check, so a
+village whose council is missing, or filtered out by tenant isolation, threw rather than
+rendering.
+
+### Cancellation tokens
+
+Asked for during the slice, and right: only `GetVillagesForSelectAsync` took one. Every
+method on `IVillageService` takes a `CancellationToken` now and passes it to the repository,
+and the controller actions take the request's token so an abandoned request stops work
+instead of finishing into nothing.
+
+Two repository members had no token to pass — `DoesEntityExistAsync` and the unit of work's
+`SaveChangesAsync`. Both now accept one with a default, so every existing call site compiles
+unchanged.
+
+### Smaller things fixed
+
+- The list action copied `VillageViewModel` into a second `VillageViewModel` field by field,
+  **dropping `HeadmanNames`, `Moto`, `Latitude` and `Longitude`** — so the list could never
+  show which headmen cover a village.
+- `CreateVillageViewModel.Population` was a `double` against an `int` column; AutoMapper
+  truncated it quietly.
+- `CreateVillageViewModel` carried a `TraditionalCouncil` entity navigation with a bare
+  mapper profile — a posted form could write into the council through the village. Gone, and
+  the read models' entity navigations are `[BindNever]`.
+- No field lengths or ranges on either village model. Added, matching the columns.
+- The logo was `required` on the form while the service treated it as optional.
+- `_unitOfWork` was a **public** field on the controller.
+- A failed create redisplayed the form **without rebuilding the dropdowns**, so the clerk
+  could not resubmit.
+- The create path never recorded who registered the village: the audit columns kept their
+  `"System"` defaults.
+- Coordinates were unvalidated — a latitude of 2000 stored, drawn on the map screens and put
+  into a Google Maps link. `GeoValidation` is shared with `PlotService`, which had the same
+  check written inline.
+
+### Found outside this slice
+
+**A database outage is reported to the user as "invalid credentials."** `SignInAsync` wraps
+its whole body in `catch (Exception)` and returns `null`, which the controller renders as a
+failed sign-in. LocalDB went down mid-slice and the application told me my password was
+wrong; the stack trace in the log showed SQL Server connection retries. Not fixed here — it
+belongs to the authentication slice — but it cost me twenty minutes and it will cost a user
+more.
+
+### Tests
+
+33 new tests over registration and lifecycle, 66 in the suite, all passing against LocalDB.
+Checked that they bite: removing the council check fails 1, making deactivation a no-op
+fails 5.
+
+The harness is shared between the council and village slices now, and its `Dispose` is
+idempotent — a test that disposed explicitly as well as through `using` failed in teardown
+rather than on what it was testing.
+
+### Still open
+
+- `VillageRepository.Update` duplicates the generic `UpdateEntityAsync`, with its own
+  `SaveChanges` outside any surrounding transaction. The council's equivalent was removed;
+  this one still has callers elsewhere.
+- The council registration modal embedded in the village profile posts no `ChiefId` and no
+  `MunicipalityId`, so it is refused by the council service's validation. It needs the same
+  treatment the main council form got.
+- `VillageStats` returns a view with no model.
+- Deactivating a village says nothing about the families, plots and members under it. It
+  does not check for them or warn.

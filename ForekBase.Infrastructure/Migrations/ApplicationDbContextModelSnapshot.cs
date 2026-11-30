@@ -3399,6 +3399,7 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("Name")
+                        .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
@@ -3430,6 +3431,10 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TraditionalCouncilId");
+
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Villages_TenantId_Name");
 
                     b.ToTable("Villages", "MasterData");
                 });

@@ -34,12 +34,33 @@
                                 </div>
                             </div>
 
+                            @* This was a "Select Traditional Leader" dropdown bound to a
+                               ChiefId the village has no column for, while the council the
+                               village belongs to was never asked for at all - so every
+                               registration failed on the foreign key. It asks for the
+                               council now, which is the thing a village actually hangs off. *@
                             <div class="col-md-4">
                                 <div class="input-group input-group-outline mb-3">
                                     <label class="form-label"></label>
-                                    <select asp-for="ChiefId" required class="form-control Type" asp-items="@ViewBag.ChiefId">
-                                        <option selected="selected" value="">Select Traditional Leader</option>
+                                    <select asp-for="TraditionalCouncilId" required class="form-control Type" asp-items="@ViewBag.TraditionalCouncilId">
+                                        <option selected="selected" value="">Select Traditional Council</option>
                                     </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label"></label>
+                                    <select asp-for="HeadsmenId" class="form-control Type" asp-items="@ViewBag.HeadsmenId">
+                                        <option selected="selected" value="">Headman (optional)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="input-group input-group-outline mb-3">
+                                    <label class="form-label">Village Code (optional)</label>
+                                    <input asp-for="Code" type="text" maxlength="20" autocomplete="off" class="form-control" placeholder="Generated from the name if left blank">
                                 </div>
                             </div>
 
@@ -70,27 +91,15 @@
                                 </div>
                             </div>
 
-                            <div class="col-md-4">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label"></label>
-                                    <select asp-for="Province" required class="form-control Type" asp-items="Html.GetEnumSelectList<eProvince>()">
-                                        <option selected="selected" value="">Select Province</option>
-                                    </select>
-                                </div>
-                            </div>
+                            @* Province and Municipality used to be collected here and went
+                               nowhere: Village has no column for either, so both were bound
+                               and discarded on every registration. The village's council
+                               already records both, and the screens read them from there. *@
 
                             <div class="col-md-4">
                                 <div class="input-group input-group-outline mb-3">
-                                    <input asp-for="LogoFile" type="file" required autocomplete="off" class="form-control">
-                                </div>
-                            </div>
-
-                            <div class="col-md-12">
-                                <div class="input-group input-group-outline mb-3">
-                                    <label class="form-label"></label>
-                                    <select name="Municipality" required class="form-control Type" asp-items="Html.GetEnumSelectList<eMunicipality>()">
-                                        <option selected="selected" value="">Select Municipality</option>
-                                    </select>
+                                    <label class="form-label">Village Logo (optional)</label>
+                                    <input asp-for="LogoFile" type="file" accept="image/*" autocomplete="off" class="form-control">
                                 </div>
                             </div>
 

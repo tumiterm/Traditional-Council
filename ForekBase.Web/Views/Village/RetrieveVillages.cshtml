@@ -131,6 +131,16 @@
                         <input id="minPopulation" type="range" min="0" max="@Math.Max(maxPopulation,1)" value="0" class="form-range flex-grow-1" />
                         <span class="input-group-text bg-dark text-white border-0" id="minPopulationValue">0+</span>
                     </div>
+                    @* Deactivated villages are left out by default so they do not come back
+                       into the pickers; this is the only way to reach one and restore it. *@
+                    @{
+                        var showingInactive = ViewBag.IncludeInactive is bool flag && flag;
+                    }
+                    <a asp-action="RetrieveVillages" asp-route-includeInactive="@(!showingInactive)"
+                       class="btn btn-sm @(showingInactive ? "btn-light" : "btn-outline-light")">
+                        <i class="fa-solid fa-box-archive me-1"></i>
+                        @(showingInactive ? "Hide inactive" : "Show inactive")
+                    </a>
                     <select id="pageSizeSelect" class="form-select form-select-sm">
                         <option value="10">10 / page</option>
                         <option value="25">25 / page</option>
@@ -223,6 +233,18 @@
                                         </div>
                                     </td>
                                     <td class="text-end">
+                                        @* A deactivated village previously vanished from
+                                           this list with nothing able to bring it back. *@
+                                        @if (!v.IsActive)
+                                        {
+                                            <span class="badge bg-secondary me-1">Inactive</span>
+                                            <form asp-action="ReactivateVillage" asp-controller="Village" method="post" class="d-inline">
+                                                <input type="hidden" name="id" value="@v.Id" />
+                                                <button type="submit" class="btn btn-sm btn-outline-success">
+                                                    <i class="fa-solid fa-rotate-left me-1"></i> Reactivate
+                                                </button>
+                                            </form>
+                                        }
                                         <a asp-action="VillageInformation" asp-route-id="@v.Id" class="btn btn-sm btn-outline-dark">
                                             <i class="fa-solid fa-circle-info me-1"></i> Info
                                         </a>

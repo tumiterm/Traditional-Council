@@ -337,11 +337,13 @@ namespace ForekBase.Infrastructure.Repository
         /// <returns>
         /// A task representing the asynchronous operation, returning true if the entity exists; otherwise, false.
         /// </returns>
-        public async Task<bool> DoesEntityExistAsync<TEntity>(Expression<Func<TEntity, bool>> predicate = null) where TEntity : class
+        public async Task<bool> DoesEntityExistAsync<TEntity>(Expression<Func<TEntity, bool>> predicate = null, CancellationToken cancellationToken = default) where TEntity : class
         {
             IQueryable<TEntity> data = _db.Set<TEntity>().AsNoTracking();
 
-            return predicate != null ? await data.AnyAsync(predicate) : await data.AnyAsync();
+            return predicate != null
+                ? await data.AnyAsync(predicate, cancellationToken)
+                : await data.AnyAsync(cancellationToken);
         }
 
         /// <summary>

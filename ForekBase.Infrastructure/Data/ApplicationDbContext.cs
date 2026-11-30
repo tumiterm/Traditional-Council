@@ -470,6 +470,13 @@ namespace ForekBase.Infrastructure.Data
                     .HasDatabaseName("IX_TraditionalCouncil_TenantId_Name")
                     .IsUnique();
             });
+
+            // Same reasoning for villages: the service refuses a duplicate name and nothing
+            // enforced it. Scoped to the tenant, so two councils may each have a Tshiame.
+            modelBuilder.Entity<Village>()
+                .HasIndex(TenantModelConfiguration.TenantIdProperty, nameof(Village.Name))
+                .HasDatabaseName("IX_Villages_TenantId_Name")
+                .IsUnique();
         }
 
         /// <inheritdoc />

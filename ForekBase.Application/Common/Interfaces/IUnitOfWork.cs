@@ -23,6 +23,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 #endregion
 
@@ -286,7 +287,8 @@ namespace ForekBase.Application.Common.Interfaces
         /// containing a <see cref="ValidationResponse"/> that indicates 
         /// the success or failure of the operation.
         /// </returns>
-        Task<ValidationResponse> SaveChangesAsync();
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        Task<ValidationResponse> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     }
 }
