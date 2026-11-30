@@ -47,6 +47,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.Configuration.UserSecrets;
 using System.Reflection;
 using System.Threading.RateLimiting;
@@ -172,57 +173,124 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 // Reports the state of every link in the chain that produces the connection string, rather
 // than only that it is absent. "It is empty and the environment is Development" is true and
-// useless: it rules out the usual cause and leaves nothing to act on. Each line below is
-// something that can be checked and is either right or wrong, so the dialog itself says
-// which step failed.
+// useless: it rules out the usual cause and leaves nothing to act on.
+//
+// The VERDICT goes on the second line, before any of the detail. Visual Studio's exception
+// dialog shows about two lines before it truncates, so a diagnostic whose conclusion sits at
+// the bottom is a diagnostic nobody can read without resizing the window or pressing Copy
+// Details. The detail below it is for the paste, not for the dialog.
 static string DescribeMissingConnectionString(WebApplicationBuilder builder)
 {
-    var lines = new List<string>
-    {
-        "No database connection string: ConnectionStrings:DefaultConnection is empty.",
-        string.Empty,
-        $"  Hosting environment     : {builder.Environment.EnvironmentName}",
-        $"  Running as              : {Environment.UserName}",
-        $"  Content root            : {builder.Environment.ContentRootPath}",
-    };
-
     // The user-secrets id is an attribute on the entry assembly, generated at build time
     // from <UserSecretsId> in the .csproj. No attribute means no secrets are loaded, however
     // correct the secrets file is - and the usual cause is running a different project.
     var entryAssembly = Assembly.GetEntryAssembly();
     var secretsId = entryAssembly?.GetCustomAttribute<UserSecretsIdAttribute>()?.UserSecretsId;
 
-    lines.Add($"  Entry assembly          : {entryAssembly?.GetName().Name ?? "(unknown)"}");
+    // APPDATA is per-user. Running the IDE elevated or as another account points this at a
+    // different profile, so the secrets file written by `dotnet user-secrets` is not the one
+    // the application reads.
+    var secretsPath = secretsId == null ? null : PathHelper.GetSecretsPathFromSecretsId(secretsId);
+    var secretsFileExists = secretsPath != null && File.Exists(secretsPath);
 
-    if (secretsId == null)
-    {
-        lines.Add("  User secrets id         : NOT PRESENT on the entry assembly - no secrets can load");
-    }
-    else
-    {
-        // APPDATA is per-user. Running the IDE elevated or as another account points this at
-        // a different profile, so the secrets file written by `dotnet user-secrets` is not
-        // the one the application reads.
-        var secretsPath = PathHelper.GetSecretsPathFromSecretsId(secretsId);
+    // Whether the key is in the file at all, read directly rather than through configuration.
+    // This separates "the secret was never set" from "the secret is set and configuration did
+    // not pick it up", which have nothing to do with each other.
+    var keyIsInTheFile = false;
 
-        lines.Add($"  User secrets id         : {secretsId}");
-        lines.Add($"  Secrets file            : {secretsPath}");
-        lines.Add($"  Secrets file exists     : {(File.Exists(secretsPath) ? "yes" : "NO")}");
+    if (secretsFileExists)
+    {
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(secretsPath));
+
+            keyIsInTheFile = document.RootElement.TryGetProperty("ConnectionStrings:DefaultConnection", out var flat)
+                    && !string.IsNullOrWhiteSpace(flat.GetString())
+                || document.RootElement.TryGetProperty("ConnectionStrings", out var nested)
+                    && nested.TryGetProperty("DefaultConnection", out var value)
+                    && !string.IsNullOrWhiteSpace(value.GetString());
+        }
+        catch (Exception)
+        {
+            // An unreadable or malformed secrets file is itself the answer; the provider
+            // listing below will show whether configuration managed to load it.
+        }
     }
+
+    // The providers configuration is actually reading, in order. If no user-secrets provider
+    // is in this list, the file is irrelevant - it was never consulted.
+    //
+    // Matched on the file name, not the full path: a JsonConfigurationProvider prints only
+    // what it was given, and the user-secrets source is added by file name. Matching the full
+    // path made this read NO while the provider was plainly in the list below it - a
+    // diagnostic that lies is worse than no diagnostic, so this is matched the way the
+    // provider actually renders itself.
+    var providers = (builder.Configuration as IConfigurationRoot)?.Providers.ToList();
+    var secretsProviderLoaded = secretsId != null
+        && providers?.Any(p => p is JsonConfigurationProvider json
+            && json.Source.Path?.EndsWith("secrets.json", StringComparison.OrdinalIgnoreCase) == true) == true;
 
     var environmentOverride = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
 
-    lines.Add(environmentOverride switch
+    // Ordered so the first thing that is wrong is the thing reported.
+    var verdict = true switch
     {
-        null => "  Environment override    : not set",
-        "" => "  Environment override    : SET TO AN EMPTY STRING - this overrides user secrets",
-        _ => "  Environment override    : set (it is in use, and it is empty or whitespace)"
-    });
+        _ when secretsId == null =>
+            "VERDICT: the running assembly has no user-secrets id, so no secrets were loaded. "
+            + "Check that the startup project is ForekBase.Web.",
+        _ when environmentOverride != null && string.IsNullOrWhiteSpace(environmentOverride) =>
+            "VERDICT: the environment variable ConnectionStrings__DefaultConnection is set but empty. "
+            + "It overrides user secrets. Clear it.",
+        _ when !builder.Environment.IsDevelopment() =>
+            $"VERDICT: the environment is '{builder.Environment.EnvironmentName}', not Development, "
+            + "so user secrets are never read. Set ASPNETCORE_ENVIRONMENT=Development.",
+        _ when !secretsFileExists =>
+            $"VERDICT: no secrets file at {secretsPath}. Either it was never written, or this "
+            + "process is running as a different user than the one that wrote it.",
+        _ when !keyIsInTheFile =>
+            "VERDICT: the secrets file exists but has no ConnectionStrings:DefaultConnection value. "
+            + "Set it with the command below.",
+        _ when !secretsProviderLoaded =>
+            "VERDICT: the secrets file holds the value, but configuration never loaded that file. "
+            + "The provider list below shows what it did load.",
+        _ =>
+            "VERDICT: the secrets file holds the value and was loaded, so something later in the "
+            + "chain overrode it with an empty value. The provider list below shows the order.",
+    };
 
-    lines.Add(string.Empty);
-    lines.Add("Configuration sources are read in order, each overriding the one before it:");
-    lines.Add("appsettings.json, appsettings.{Environment}.json, user secrets (Development only),");
-    lines.Add("then environment variables. The first of the lines above that is wrong is the cause.");
+    var lines = new List<string>
+    {
+        "No database connection string: ConnectionStrings:DefaultConnection is empty.",
+        verdict,
+        string.Empty,
+        $"  Hosting environment     : {builder.Environment.EnvironmentName}",
+        $"  Running as              : {Environment.UserName}",
+        $"  Content root            : {builder.Environment.ContentRootPath}",
+        $"  Entry assembly          : {entryAssembly?.GetName().Name ?? "(unknown)"}",
+        $"  User secrets id         : {secretsId ?? "NOT PRESENT on the entry assembly"}",
+        $"  Secrets file            : {secretsPath ?? "(none)"}",
+        $"  Secrets file exists     : {(secretsFileExists ? "yes" : "NO")}",
+        $"  Key present in the file : {(keyIsInTheFile ? "yes" : "NO")}",
+        $"  Secrets file loaded     : {(secretsProviderLoaded ? "yes" : "NO")}",
+        environmentOverride switch
+        {
+            null => "  Environment override    : not set",
+            "" => "  Environment override    : SET TO AN EMPTY STRING - this overrides user secrets",
+            _ => "  Environment override    : set, and empty or whitespace - this overrides user secrets",
+        },
+        string.Empty,
+        "Configuration providers, in the order they are read (each overrides the one before):",
+    };
+
+    if (providers == null)
+    {
+        lines.Add("  (the configuration root could not be inspected)");
+    }
+    else
+    {
+        lines.AddRange(providers.Select(p => $"  - {p}"));
+    }
+
     lines.Add(string.Empty);
     lines.Add("To set the secret:");
     lines.Add("    dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" \"<connection string>\" --project ForekBase.Web");
