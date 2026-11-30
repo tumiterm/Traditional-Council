@@ -498,13 +498,38 @@
                     <div class="col-md-6">
                         <div class="input-group input-group-outline mb-3">
                             <label class="form-label">Traditional Council Name</label>
-                            <input name="Name" required autocomplete="off" class="form-control">
+                            <input name="Name" required maxlength="200" autocomplete="off" class="form-control">
                         </div>
                     </div>
                         <div class="col-md-6">
                             <div class="input-group input-group-static mb-3">
                                 <label>Date Founded</label>
                                 <input name="EstablishedDate" type="date" class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Alternative Name (optional)</label>
+                                <input name="AlternativeName" maxlength="200" autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Reference Number (leave blank to generate)</label>
+                                <input name="ReferenceNumber" maxlength="32" autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Recognition Reference (optional)</label>
+                                <input name="RecognitionReference" maxlength="128" autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-static mb-3">
+                                <label>Date Recognised (optional)</label>
+                                <input name="RecognitionDate" type="date" class="form-control">
                             </div>
                         </div>
 
@@ -552,10 +577,16 @@
                             </div>
                         </div>
 
-                        <div class="col-md-12">
+                        <div class="col-md-6">
                             <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Tribal Logo</label>
-                                <input name="LogoFile" type="file" class="form-control" required />
+                                <label class="form-label">Region</label>
+                                <input name="Region" maxlength="128" autocomplete="off" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Tribal Logo (optional)</label>
+                                <input name="LogoFile" type="file" accept="image/*" class="form-control" />
                             </div>
                         </div>
                 </div>

@@ -3091,8 +3091,13 @@ namespace ForekBase.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("AlternativeName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("Area")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<Guid>("ChiefId")
                         .HasColumnType("uniqueidentifier");
@@ -3107,7 +3112,8 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("District")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
                     b.Property<DateTime>("EstablishedDate")
                         .HasColumnType("datetime2");
@@ -3116,7 +3122,8 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("bit");
 
                     b.Property<string>("Logo")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
                     b.Property<string>("ModifiedBy")
                         .HasColumnType("nvarchar(max)");
@@ -3128,13 +3135,38 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Name")
-                        .HasColumnType("nvarchar(max)");
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<int>("Province")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("RecognitionDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RecognitionReference")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("ReferenceNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<string>("Region")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("StatusChangedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("StatusReason")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
@@ -3144,13 +3176,22 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ChiefId");
+                    b.HasIndex("ChiefId")
+                        .IsUnique();
 
                     b.HasIndex("ContactId");
 
                     b.HasIndex("MunicipalityId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TraditionalCouncil_TenantId_Name");
+
+                    b.HasIndex("TenantId", "ReferenceNumber")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TraditionalCouncil_TenantId_ReferenceNumber");
 
                     b.ToTable("TraditionalCouncil", "MasterData");
                 });

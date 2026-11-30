@@ -6,9 +6,12 @@
 // Purpose:         Defines the TraditionalCouncil Class
 
 #region Usings
+using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 #endregion
 
@@ -17,9 +20,89 @@ namespace ForekBase.Domain.Entities
     /// <summary>
     /// Defines the TraditionalCouncil class
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A council and a <see cref="Tenant"/> are not the same thing, although in a
+    /// single-council installation they describe the same organisation. The tenant is the
+    /// subscription that licences the software and owns the rows; the council is the
+    /// customary body recognised by the province, with a chief, a jurisdiction and an
+    /// establishment history. The link between them is the shadow <c>TenantId</c> column
+    /// that tenant isolation stamps on every row of this table, which is why there is no
+    /// <c>TenantId</c> property here — application code must not be able to set it.
+    /// </para>
+    /// <para>
+    /// <see cref="ChiefId"/> is uniquely indexed: a chief leads exactly one council. The
+    /// reference number and the name are uniquely indexed per tenant, in
+    /// <c>ApplicationDbContext</c>, because the index needs the shadow tenant column.
+    /// </para>
+    /// </remarks>
     [Table("TraditionalCouncil", Schema = "MasterData")]
-    public class TraditionalCouncil
+    [Index(nameof(ChiefId), IsUnique = true)]
+    public class TraditionalCouncil : IEntity
     {
+        /// <summary>
+        /// Gets or sets the council's unique reference number.
+        /// </summary>
+        /// <remarks>
+        /// Assigned by the council where it already has one, generated otherwise. Unique per
+        /// tenant and never reused, so it is safe to quote on correspondence and permits.
+        /// </remarks>
+        [Required, MaxLength(32)]
+        public string ReferenceNumber { get; set; }
+
+        /// <summary>
+        /// Gets or sets a further name the council is known by. Optional.
+        /// </summary>
+        /// <remarks>
+        /// Councils are commonly known by a second name - an older name, a clan name, or the
+        /// spelling used in the gazette as against the one in daily use. Searches match it as
+        /// well as <see cref="Name"/>.
+        /// </remarks>
+        [MaxLength(200)]
+        public string? AlternativeName { get; set; }
+
+        /// <summary>
+        /// Gets or sets the reference of the instrument that recognised or established the
+        /// council - a proclamation, gazette or departmental notice. Optional.
+        /// </summary>
+        [MaxLength(128)]
+        public string? RecognitionReference { get; set; }
+
+        /// <summary>
+        /// Gets or sets the date the council was officially recognised. Optional.
+        /// </summary>
+        /// <remarks>
+        /// Separate from <see cref="EstablishedDate"/>: a council often exists customarily
+        /// for generations before the state recognises it in writing.
+        /// </remarks>
+        public DateTime? RecognitionDate { get; set; }
+
+        /// <summary>
+        /// Gets or sets the council's administrative standing.
+        /// </summary>
+        /// <remarks>
+        /// The authoritative state. <see cref="IsActive"/> is kept in step with it
+        /// (<c>true</c> only while <see cref="eCouncilStatus.Active"/>) so the generic
+        /// repository and any <c>IsActive</c> filter still read correctly, but the three
+        /// states cannot be expressed by a flag alone.
+        /// </remarks>
+        public eCouncilStatus Status { get; set; } = eCouncilStatus.Active;
+
+        /// <summary>
+        /// Gets or sets when <see cref="Status"/> was last changed. Optional.
+        /// </summary>
+        public DateTime? StatusChangedOn { get; set; }
+
+        /// <summary>
+        /// Gets or sets why <see cref="Status"/> was last changed. Optional.
+        /// </summary>
+        /// <remarks>
+        /// Required by the service when suspending or deactivating, because a council put out
+        /// of operation without a recorded reason cannot be answered for later.
+        /// </remarks>
+        [MaxLength(512)]
+        public string? StatusReason { get; set; }
+
         /// <summary>
         /// Gets or sets the office associated with the Traditional Council.
         /// </summary>
@@ -33,6 +116,7 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Gets or sets the district where the Traditional Council operates. This property is optional.
         /// </summary>
+        [MaxLength(128)]
         public string? District { get; set; }
 
         /// <summary>
@@ -58,11 +142,13 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Gets or sets the specific region within the province where the Traditional Council operates (e.g., Ehlanzeni).
         /// </summary>
+        [MaxLength(128)]
         public string Region { get; set; }
 
         /// <summary>
         /// Gets or sets the area covered by the Traditional Council.
         /// </summary>
+        [MaxLength(200)]
         public string Area { get; set; }
 
         /// <summary>
@@ -83,6 +169,7 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// Gets or sets the path or URL to the Traditional Council's logo. This property is optional.
         /// </summary>
+        [MaxLength(256)]
         public string? Logo { get; set; }
 
         /// <summary>
@@ -103,8 +190,9 @@ namespace ForekBase.Domain.Entities
         public Guid Id { get; set; } = Guid.NewGuid();
 
         /// <summary>
-        /// Gets or sets the name of the Village.
+        /// Gets or sets the official name of the council. Unique per tenant.
         /// </summary>
+        [Required, MaxLength(200)]
         public string Name { get; set; }
 
         /// <summary>

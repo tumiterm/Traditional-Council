@@ -13,6 +13,21 @@
     </script>
 }
 
+@* A partly-successful operation: the work was done, but something alongside it was not.
+   There was no branch for this, so a message set under "warning" was never shown at all. *@
+@if (TempData["warning"] != null)
+{
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <script type="text/javascript">
+        Swal.fire({
+            icon: 'warning',
+            title: 'Partly Done',
+            text: '@TempData["warning"]',
+        })
+    </script>
+}
+
 @if (TempData["success"] != null)
 {
     <script src="https://code.jquery.com/jquery-3.7.0.min.js" integrity="sha256-2Pmvv0kuTBOenSvLm6bvfBSSHrUJ+3A7x6P5Ebd07/g=" crossorigin="anonymous"></script>

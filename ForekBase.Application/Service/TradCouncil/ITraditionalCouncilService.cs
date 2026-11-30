@@ -7,6 +7,7 @@
 
 #region Usings
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities.ViewModels.Family;
 using ForekBase.Domain.Entities.ViewModels.TradCouncil;
@@ -27,13 +28,31 @@ namespace ForekBase.Application.Service.TradCouncil
     public interface ITraditionalCouncilService
     {
         /// <summary>
-        /// Deletes a Traditional Council record based on the specified Traditional Council Id.
+        /// Deactivates a Traditional Council, retaining every historical record.
         /// </summary>
-        /// <param name="id">The unique identifier of the family to be deleted.</param>
+        /// <param name="id">The unique identifier of the council to deactivate.</param>
+        /// <param name="reason">Why the council is being taken out of operation. Required.</param>
         /// <returns>
-        /// A <see cref="ValidationResponse"/> indicating the result of the delete operation.
+        /// A <see cref="ValidationResponse"/> indicating the result of the operation.
         /// </returns>
-        Task<ValidationResponse> DeleteTraditionalCouncilAsync(Guid id);
+        /// <remarks>
+        /// Nothing is removed. A council is the root of villages, plots, members, levies and
+        /// burials, so taking it out of operation is a status change.
+        /// </remarks>
+        Task<ValidationResponse> DeleteTraditionalCouncilAsync(Guid id, string reason);
+
+        /// <summary>
+        /// Sets a council's administrative standing: active, suspended or deactivated.
+        /// </summary>
+        /// <param name="id">The unique identifier of the council.</param>
+        /// <param name="status">The standing to move the council to.</param>
+        /// <param name="reason">
+        /// Why the change is being made. Required when suspending or deactivating.
+        /// </param>
+        /// <returns>
+        /// A <see cref="ValidationResponse"/> indicating the result of the operation.
+        /// </returns>
+        Task<ValidationResponse> SetStatusAsync(Guid id, eCouncilStatus status, string reason);
 
         /// <summary>
         /// Adds a new Traditional Council using the provided view model.

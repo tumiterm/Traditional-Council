@@ -58,7 +58,18 @@ namespace ForekBase.Web.Mappings
 
             CreateMap<CommunityMemberOpportunityViewModel, CommunityMemberOpportunity>().ReverseMap();
 
-            CreateMap<TraditionalCouncilViewModel, Domain.Entities.TraditionalCouncil>().ReverseMap();
+            // One direction only. The bare ReverseMap() this replaces was used by the
+            // council's update path (`_mapper.Map(model, entity)`), which made every member
+            // of the view model writable onto the entity - status, reference number, audit
+            // columns and the chief, municipality, villages, office and council member
+            // navigations. The service now assigns the identity fields by hand, so nothing
+            // needs a model-to-entity map at all.
+            CreateMap<Domain.Entities.TraditionalCouncil, TraditionalCouncilViewModel>()
+                .ForMember(d => d.PhoneNumber, o => o.MapFrom(s => s.Contact != null ? s.Contact.PhoneNumber : null))
+                .ForMember(d => d.Email, o => o.MapFrom(s => s.Contact != null ? s.Contact.Email : null))
+                .ForMember(d => d.LogoFile, o => o.Ignore())
+                .ForMember(d => d.PostalCode, o => o.Ignore())
+                .ForMember(d => d.StreetLine, o => o.Ignore());
 
             CreateMap<WardViewModel, Ward>().ReverseMap();
 

@@ -453,6 +453,23 @@ namespace ForekBase.Infrastructure.Data
             // Adds the shadow TenantId column, its index, and the global query filter to
             // every entity that is not on the documented exemption list.
             TenantModelConfiguration.ApplyTenantIsolation(modelBuilder, this);
+
+            // After tenant isolation, because these indexes include the shadow TenantId
+            // column that it adds. Two councils in different tenants may share a name or a
+            // reference number; two in the same tenant may not.
+            //
+            // The service checked both of these in application code and nothing backed it,
+            // so two concurrent registrations could each find no duplicate and both insert.
+            modelBuilder.Entity<Domain.Entities.TraditionalCouncil>(e =>
+            {
+                e.HasIndex(TenantModelConfiguration.TenantIdProperty, nameof(Domain.Entities.TraditionalCouncil.ReferenceNumber))
+                    .HasDatabaseName("IX_TraditionalCouncil_TenantId_ReferenceNumber")
+                    .IsUnique();
+
+                e.HasIndex(TenantModelConfiguration.TenantIdProperty, nameof(Domain.Entities.TraditionalCouncil.Name))
+                    .HasDatabaseName("IX_TraditionalCouncil_TenantId_Name")
+                    .IsUnique();
+            });
         }
 
         /// <inheritdoc />

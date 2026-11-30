@@ -1,4 +1,5 @@
-﻿@model ForekBase.Domain.Entities.ViewModels.TradCouncil.TraditionalCouncilViewModel
+﻿@using ForekBase.Domain.Entities.Enums
+@model ForekBase.Domain.Entities.ViewModels.TradCouncil.TraditionalCouncilViewModel
 
 @{
     var logoSrc = string.IsNullOrWhiteSpace(Model.Logo)
@@ -19,6 +20,17 @@
     var membersCount = Model?.CouncilMembers?.Count() ?? 0;
     var municipalityName = Model?.Municipality?.Name ?? "—";
     var province = Model?.Province.ToString() ?? "—";
+
+    // The council's standing, and the moves available from it. A suspended council can be
+    // reactivated or deactivated; a deactivated one can only be reactivated. Nothing here
+    // deletes: every record under the council is retained whatever its standing.
+    var status = Model?.Status ?? eCouncilStatus.Active;
+    var statusClass = status switch
+    {
+        eCouncilStatus.Active => "bg-success",
+        eCouncilStatus.Suspended => "bg-warning text-dark",
+        _ => "bg-secondary"
+    };
 }
 
 <section class="tc-detail-wrapper container-fluid py-4">
@@ -36,8 +48,18 @@
                     </span>
                 </div>
                 <div class="col-12 col-md-9">
-                    <h1 class="display-6 council-title mb-2 text-white">@Model.Name</h1>
-                    <p class="lead mb-1 text-muted">@Model.Region</p>
+                    <h1 class="display-6 council-title mb-2 text-white">
+                        @Model.Name
+                        <span class="badge @statusClass align-middle fs-6 ms-2">@status</span>
+                    </h1>
+                    <p class="lead mb-1 text-muted">
+                        @Model.Region
+                        @if (!string.IsNullOrWhiteSpace(Model.AlternativeName))
+                        {
+                            <span class="small">&middot; also known as @Model.AlternativeName</span>
+                        }
+                    </p>
+                    <p class="small text-muted mb-0">Reference: <strong>@Model.ReferenceNumber</strong></p>
                     <div class="d-flex flex-wrap gap-3 small mt-3">
                         <div class="d-flex align-items-center gap-2">
                             <i class="fa-solid fa-calendar-days text-primary"></i>
@@ -66,6 +88,231 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Identity and standing -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <h5 class="mb-0 fw-semibold">
+                <i class="fa-solid fa-id-card me-2 text-primary"></i> Identity &amp; Standing
+            </h5>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editCouncilModal">
+                    <i class="fa-solid fa-pen me-1"></i> Edit details
+                </button>
+                @if (status != eCouncilStatus.Active)
+                {
+                    <form asp-action="SetStatus" asp-controller="TraditionalCouncil" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <input type="hidden" name="status" value="@eCouncilStatus.Active" />
+                        <input type="hidden" name="reason" value="Reactivated" />
+                        <button type="submit" class="btn btn-sm btn-outline-success">
+                            <i class="fa-solid fa-rotate-left me-1"></i> Reactivate
+                        </button>
+                    </form>
+                }
+                @if (status != eCouncilStatus.Suspended)
+                {
+                    <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#suspendCouncilModal">
+                        <i class="fa-solid fa-pause me-1"></i> Suspend
+                    </button>
+                }
+                @if (status != eCouncilStatus.Deactivated)
+                {
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#deactivateCouncilModal">
+                        <i class="fa-solid fa-box-archive me-1"></i> Deactivate
+                    </button>
+                }
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row g-3 small">
+                <div class="col-md-3">
+                    <div class="text-uppercase text-muted" style="font-size:.65rem;letter-spacing:.1em;">Reference Number</div>
+                    <div class="fw-semibold">@Model.ReferenceNumber</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-uppercase text-muted" style="font-size:.65rem;letter-spacing:.1em;">Official Name</div>
+                    <div class="fw-semibold">@Model.Name</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-uppercase text-muted" style="font-size:.65rem;letter-spacing:.1em;">Alternative Name</div>
+                    <div class="fw-semibold">@(string.IsNullOrWhiteSpace(Model.AlternativeName) ? "—" : Model.AlternativeName)</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-uppercase text-muted" style="font-size:.65rem;letter-spacing:.1em;">Established</div>
+                    <div class="fw-semibold">@(establishedDate == default ? "—" : establishedDate.ToString("dd MMM yyyy"))</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-uppercase text-muted" style="font-size:.65rem;letter-spacing:.1em;">Recognition Reference</div>
+                    <div class="fw-semibold">@(string.IsNullOrWhiteSpace(Model.RecognitionReference) ? "—" : Model.RecognitionReference)</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-uppercase text-muted" style="font-size:.65rem;letter-spacing:.1em;">Recognised On</div>
+                    <div class="fw-semibold">@(Model.RecognitionDate?.ToString("dd MMM yyyy") ?? "—")</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-uppercase text-muted" style="font-size:.65rem;letter-spacing:.1em;">Area</div>
+                    <div class="fw-semibold">@(string.IsNullOrWhiteSpace(Model.Area) ? "—" : Model.Area)</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-uppercase text-muted" style="font-size:.65rem;letter-spacing:.1em;">Standing</div>
+                    <div class="fw-semibold">
+                        <span class="badge @statusClass">@status</span>
+                        @if (Model.StatusChangedOn != null)
+                        {
+                            <span class="text-muted">since @Model.StatusChangedOn.Value.ToString("dd MMM yyyy")</span>
+                        }
+                    </div>
+                </div>
+            </div>
+            @if (status != eCouncilStatus.Active && !string.IsNullOrWhiteSpace(Model.StatusReason))
+            {
+                <div class="alert alert-light border mt-3 mb-0 small">
+                    <strong>Reason on record:</strong> @Model.StatusReason
+                    <div class="text-muted mt-1">
+                        Villages, plots, members, levies and burial records under this council are retained and remain readable.
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Edit identity -->
+    <div class="modal fade" id="editCouncilModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <form asp-action="EditTraditionalCouncil" asp-controller="TraditionalCouncil" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="Id" value="@Model.Id" />
+                @* The municipality is carried so the save does not clear it. The chief is
+                   not here at all: changing who leads a council is a succession, not a
+                   detail edit, and the service ignores it on this path. *@
+                <input type="hidden" name="MunicipalityId" value="@Model.MunicipalityId" />
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Edit Council Details</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small">Reference Number</label>
+                                <input class="form-control" value="@Model.ReferenceNumber" disabled />
+                                <div class="form-text">Fixed once assigned - it is quoted on correspondence and permits.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small">Official Name</label>
+                                <input name="Name" class="form-control" required maxlength="200" value="@Model.Name" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small">Alternative Name</label>
+                                <input name="AlternativeName" class="form-control" maxlength="200" value="@Model.AlternativeName" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small">Region</label>
+                                <input name="Region" class="form-control" maxlength="128" value="@Model.Region" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small">Area</label>
+                                <input name="Area" class="form-control" maxlength="200" value="@Model.Area" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small">District</label>
+                                <input name="District" class="form-control" maxlength="128" value="@Model.District" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small">Province</label>
+                                <select name="Province" class="form-select">
+                                    @foreach (var p in Html.GetEnumSelectList<eProvince>())
+                                    {
+                                        <option value="@p.Value" selected="@(p.Value == ((int)Model.Province).ToString())">@p.Text</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small">Established</label>
+                                <input name="EstablishedDate" type="date" class="form-control"
+                                       value="@(establishedDate == default ? string.Empty : establishedDate.ToString("yyyy-MM-dd"))" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small">Recognition Reference</label>
+                                <input name="RecognitionReference" class="form-control" maxlength="128"
+                                       placeholder="e.g. Proclamation 23 of 1972" value="@Model.RecognitionReference" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small">Recognised On</label>
+                                <input name="RecognitionDate" type="date" class="form-control"
+                                       value="@(Model.RecognitionDate?.ToString("yyyy-MM-dd"))" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save changes</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Suspend -->
+    <div class="modal fade" id="suspendCouncilModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form asp-action="SetStatus" asp-controller="TraditionalCouncil" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.Id" />
+                <input type="hidden" name="status" value="@eCouncilStatus.Suspended" />
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Suspend @Model.Name</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted">
+                            A suspended council stays on record and can be reactivated. Nothing is deleted.
+                        </p>
+                        <label class="form-label small">Reason <span class="text-danger">*</span></label>
+                        <textarea name="reason" class="form-control" rows="3" required maxlength="512"
+                                  placeholder="Why is the council being suspended?"></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-warning">Suspend council</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Deactivate -->
+    <div class="modal fade" id="deactivateCouncilModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form asp-action="SetStatus" asp-controller="TraditionalCouncil" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.Id" />
+                <input type="hidden" name="status" value="@eCouncilStatus.Deactivated" />
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Deactivate @Model.Name</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted">
+                            The council is marked as no longer operating. Its villages, plots, members, levies and
+                            burial records are all retained and stay readable, and it can be reactivated.
+                        </p>
+                        <label class="form-label small">Reason <span class="text-danger">*</span></label>
+                        <textarea name="reason" class="form-control" rows="3" required maxlength="512"
+                                  placeholder="Why is the council being deactivated?"></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-secondary">Deactivate council</button>
+                    </div>
+                </div>
+            </form>
         </div>
     </div>
 

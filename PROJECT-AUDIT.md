@@ -1659,3 +1659,187 @@ headman assigned to it. End those first."
   screen, filtered by village.
 - Nothing yet uses a jurisdiction for **authorisation**. The structure is in place; the row-level
   check is Module 02 Phase C.
+
+---
+
+## 2026-11-30 — Council identity and standing (Module 02 Phase B)
+
+Verified over HTTP against the persistent local database, `tms_local`. **Nothing was run
+against the hosted database.** Closes Module 02 requirements 2, 3, 4, 44, 46 and 47, and
+repairs 5.
+
+### What a council now is
+
+| Field | Why |
+| --- | --- |
+| `ReferenceNumber` | Unique per tenant. Taken from the council where it has one, generated as `TC-0001` otherwise, numbered by establishment date. Fixed once assigned, because it is quoted on correspondence and permits. |
+| `AlternativeName` | Councils are commonly known by a second name — an older one, a clan name, or the gazette's spelling against the one in daily use. The list search matches it. |
+| `RecognitionReference`, `RecognitionDate` | The proclamation or notice that recognised the council, kept **separate from `EstablishedDate`**: a council usually exists customarily for generations before the state writes it down. |
+| `Status`, `StatusChangedOn`, `StatusReason` | `eCouncilStatus`: Active, Suspended, Deactivated. |
+
+`TraditionalCouncil` also implements `IEntity` now. It carried every one of the interface's
+members and declared none of them, so nothing written against `IEntity` could see it.
+
+### Status, and the delete that did nothing
+
+`DeleteTraditionalCouncilAsync` called the generic repository's soft delete, whose only
+mutation — `entity.IsActive = false` — is commented out. It reported success and changed
+nothing at all. Deleting a council was never the right operation anyway: villages, plots,
+members, levies and burials all hang off it. It is a status change now, and the reason is
+part of the operation rather than a nicety — a council put out of operation without a
+recorded reason cannot be answered for later.
+
+*Verified over HTTP:* suspension with no reason refused and **nothing written**; suspension
+with a reason recorded with actor, timestamp and reason; suspending an already-suspended
+council refused by name; reactivation; deactivation. After deactivation the council's
+**2 villages, 3 headman jurisdictions and 2 village sections were all still present**.
+
+`IsActive` is kept in step with `Status` (true only while Active), because it is what the
+generic repository and any `IsActive` filter read, and three states will not fit in a flag.
+
+**Still open:** the repository's commented-out soft delete is untouched, so the other five
+services that call it still report success and change nothing. Fixing it there needs
+`Repository<T>` to know about `IEntity` — it is constrained to `class` — and would change
+behaviour for five services at once in an application where no list filters on `IsActive`.
+That is its own slice, not a line to slip into this one.
+
+### Three unique indexes where there were none
+
+The service checked the name and the chief in application code and **nothing backed either**,
+so two concurrent registrations could each find no duplicate and both insert.
+
+- `IX_TraditionalCouncil_TenantId_Name` — unique
+- `IX_TraditionalCouncil_TenantId_ReferenceNumber` — unique
+- `IX_TraditionalCouncil_ChiefId` — unique; a chief leads exactly one council
+
+The first two include the shadow `TenantId`, so they are declared after
+`ApplyTenantIsolation` has added that column. Two councils in different tenants may share a
+name; two in the same tenant may not.
+
+*Verified over HTTP:* a duplicate name refused — "A Traditional Council named 'Bakoena
+Traditional Council' already exists"; a duplicate chief refused — "That traditional leader
+already leads another Traditional Council"; and a valid registration with the reference left
+blank, which came back as `TC-0002` with its alternative name, recognition reference and
+**its posted establishment date of 1921-09-14**.
+
+### The bug that made every refusal in the application invisible
+
+This one is the slice's real find, and it is not about councils.
+
+`ValidationResponse("some message")` fills **`ErrorDescription`** and leaves `Message` null.
+Eighteen controller actions do `TempData["error"] = response.Message`. The notification
+partial only raises an alert when the value is not null. So **every refusal built that way
+was silent**: the operation was correctly declined, nothing was written, and the clerk was
+told nothing whatsoever — the screen simply came back unchanged.
+
+I found it because my own new refusals were invisible and I spent some time assuming my test
+harness was dropping cookies. It was not.
+
+Fixed in one place — `Message` now falls back to `ErrorDescription` — so all eighteen sites
+are fixed at once, and a service that does set an explicit message still wins.
+*Verified: "A reason is required to suspend a council" now reaches the screen.*
+
+The partial also had no branch for `TempData["warning"]`, so anything set under that key was
+discarded. Added.
+
+### Over-posting through the mapper
+
+`CreateMap<TraditionalCouncilViewModel, TraditionalCouncil>().ReverseMap()`, used by the
+update path as `_mapper.Map(model, entity)`, made every member of the view model writable
+onto the entity: `Status`, `ReferenceNumber`, the audit columns, and the `Chief`,
+`Municipality`, `Villages`, `Office` and `CouncilMembers` navigations. The map is one
+direction now, the service assigns the identity fields by hand, and the view model's entity
+navigations are `[BindNever]`.
+
+Status moves only through `SetStatusAsync`. The reference number cannot be changed at all.
+The chief is not on the edit path: changing who leads a council is a succession, not a
+detail edit.
+
+### Defects fixed in passing
+
+- **The establishment date was being thrown away.** The form posted `EstablishedDate` and
+  `AddTraditionalCouncilAsync` set `DateTime.UtcNow` regardless, so every council was
+  recorded as established on the day it was captured. The one council in the local database
+  was dated 2026-11-29.
+- **A council could not be corrected after registration.** `UpdateTraditionalCouncilAsync`
+  has existed since the beginning with **nothing calling it** — no controller action, no
+  screen. Added both.
+- **Every failure path in `RegisterTraditionalCouncil` returned `View(model)`**, and there is
+  no `RegisterTraditionalCouncil` view — the form is a modal on `Configurations/InitialSetup`.
+  So each of them returned a 500 in place of the validation message it was trying to show.
+  They redirect back to the form now, carrying the message.
+- **A failed logo upload threw and took the registration down with it.** A logo is
+  presentation, not identity. The council is registered and the clerk is told the logo did
+  not save — and told it *after* the save succeeds, not before, so the message cannot claim
+  a council was registered that the service then refused.
+- **The edit path overwrote `MunicipalityId` unconditionally.** A post that omitted the field
+  set the column to `Guid.Empty` and died on the foreign key; a crafted one could point the
+  council at another council's municipality. It is only moved when a municipality is named,
+  and only to one that exists. *Found by my own test posting without it.*
+- **`Region` was never collected.** The registration form had no field for it although the
+  list screen displays it, so it was null for every council registered through that form.
+- **`DbUpdateException` was reported as a duplicate whichever error it was.** A foreign key
+  violation arrives the same way, and calling it a duplicate sends the clerk looking for a
+  council that does not exist. Checked now — and read from the message rather than
+  `SqlException.Number`, because this is the application layer and it has no reference to the
+  SQL Server provider.
+- **A duplicate `Update` on the council repository.** It did exactly what the generic
+  `UpdateEntityAsync<T>` does, with its own save call. Its one caller moved across.
+
+### The design-time factory was quietly migrating a different database
+
+`ApplicationDbContextFactory` falls back to a LocalDB database called `TradCouncilDb` when
+`ConnectionStrings__DefaultConnection` is not set — it deliberately does not read user
+secrets, so that `dotnet ef` can never touch production by accident. That is right, but it
+is **silent**: `dotnet ef database update` with no environment variable set reports ten
+migrations applied and "Done", against a database the application never runs. It did exactly
+that to me here, and I only noticed because the columns were missing afterwards.
+
+It now says which database it is using, on stderr, every time. The supplied case prints the
+server and catalog parsed out of the string, never the string itself, so a password cannot
+reach a console or a build log.
+
+### The structural finding, answered rather than built
+
+The assessment recorded that a council exists twice — as `Tenant` and as
+`TraditionalCouncil`, unconnected. Having worked through it: they are **not the same thing**,
+and connecting them with a foreign key would be wrong.
+
+A tenant is the subscription that licences the software and owns the rows. A council is the
+customary body recognised by the province, with a chief, a jurisdiction and an establishment
+history. The link already exists — the shadow `TenantId` that tenant isolation stamps on
+every row of the council table — and it is deliberately *not* a property on the entity, so
+application code cannot set it. Giving `TraditionalCouncil` a real `TenantId` would collide
+with that shadow column, which is exactly why `UserAccount` had to be exempted from tenant
+isolation.
+
+The two statuses are likewise separate on purpose, and `eCouncilStatus` says so in its
+remarks: a council can be suspended by the province while its subscription is current, and a
+subscription can lapse while the council is perfectly lawful. Neither implies the other.
+
+### The migration
+
+`CouncilIdentityAndStatus`. Three things could fail on data already in the table, so each is
+checked first and reported in words:
+
+- the text columns are being given lengths, and a longer value would be truncated;
+- `Name` becomes unique per tenant, and two councils might share one;
+- `ChiefId` becomes unique, and the "one council per chief" rule has never been indexed.
+
+The reference number is **backfilled before its unique index is created** — every existing
+row holds the empty default and the index would fail on the second one. `ROW_NUMBER()` over
+establishment date with the primary key breaking ties, so the numbering is deterministic
+rather than whatever order the engine reads in. `Status` is backfilled from `IsActive`:
+inactive becomes Deactivated, with no reason invented and the timestamp left null.
+
+*Verified on `tms_local`:* the existing council came through as `TC-0001`, Active, its records
+intact, and all three unique indexes present.
+
+### Still open
+
+- The repository's commented-out soft delete, in the five other services (above).
+- `Family` does not implement `IEntity`.
+- No change history: `ModifiedBy`/`ModifiedOn` hold the last change only. Requirement 45.
+- Requirement 6's duplication stands — `District` is a free string beside
+  `Municipality.DistrictName`, two places holding one fact.
+- The council logo still uploads into `wwwroot`. Phase C.

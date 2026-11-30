@@ -581,6 +581,28 @@ namespace ForekBase.Domain.Entities.Enums
         Other
     }
     #endregion
+    #region Traditional Council Status
+    /// <summary>
+    /// The administrative standing of a traditional council.
+    /// </summary>
+    /// <remarks>
+    /// Distinct from <see cref="eTenantStatus"/>, which is the standing of the paying
+    /// subscription. A council can be suspended by the provincial department while its
+    /// subscription is current, and a tenant can lapse while the council it belongs to is
+    /// perfectly lawful. Neither state implies the other.
+    /// </remarks>
+    public enum eCouncilStatus
+    {
+        /// <summary>Recognised and operating.</summary>
+        Active = 0,
+
+        /// <summary>Temporarily barred from operating; the record stays and can be reactivated.</summary>
+        Suspended = 1,
+
+        /// <summary>No longer operating. Historical records are retained and read-only.</summary>
+        Deactivated = 2
+    }
+    #endregion
     #region Target Tenant Status
     public enum eTenantStatus
     {

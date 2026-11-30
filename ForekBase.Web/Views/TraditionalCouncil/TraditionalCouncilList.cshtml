@@ -1,4 +1,5 @@
-﻿@model IEnumerable<ForekBase.Domain.Entities.ViewModels.TradCouncil.TraditionalCouncilViewModel>
+﻿@using ForekBase.Domain.Entities.Enums
+@model IEnumerable<ForekBase.Domain.Entities.ViewModels.TradCouncil.TraditionalCouncilViewModel>
 
 @{
     var councils = Model?.ToList() ?? new List<ForekBase.Domain.Entities.ViewModels.TradCouncil.TraditionalCouncilViewModel>();
@@ -78,6 +79,13 @@
                             <option value="@p.Province.ToString().ToLowerInvariant()">@p.Province (@p.Count)</option>
                         }
                     </select>
+                    <select id="tcStatusFilter" class="form-select form-select-sm" aria-label="Standing">
+                        <option value="">All Standings</option>
+                        @foreach (var s in Enum.GetValues<eCouncilStatus>())
+                        {
+                            <option value="@s.ToString().ToLowerInvariant()">@s (@councils.Count(c => c.Status == s))</option>
+                        }
+                    </select>
                     <select id="tcPageSize" class="form-select form-select-sm" aria-label="Page size">
                         <option value="10">10 / page</option>
                         <option value="25">25 / page</option>
@@ -99,9 +107,11 @@
                     <thead class="table-light">
                         <tr>
                             <th style="width:42px;" aria-label="Expand"></th>
+                            <th>Reference</th>
                             <th>Council Name</th>
                             <th>Established</th>
                             <th>Province</th>
+                            <th>Standing</th>
                             <th class="text-end">Action</th>
                         </tr>
                     </thead>
@@ -109,7 +119,7 @@
                         @if (!councils.Any())
                         {
                             <tr>
-                                <td colspan="5" class="text-center py-5">
+                                <td colspan="7" class="text-center py-5">
                                     <div class="empty-state">
                                         <p class="fw-semibold mb-1">No Councils Found</p>
                                         <p class="small text-muted mb-2">Add traditional councils to see them listed here.</p>
@@ -122,10 +132,22 @@
                             foreach (var c in councils)
                             {
                                 var estDateText = c.EstablishedDate.ToString("yyyy-MM-dd") ?? "—";
+                                var rowStatusClass = c.Status switch
+                                {
+                                    eCouncilStatus.Active => "bg-success",
+                                    eCouncilStatus.Suspended => "bg-warning text-dark",
+                                    _ => "bg-secondary"
+                                };
                                 <tr class="tc-row"
                                     data-name="@((c.Name ?? "").ToLowerInvariant())"
+                                    data-display-name="@c.Name"
+                                    data-alternative="@((c.AlternativeName ?? "").ToLowerInvariant())"
+                                    data-display-alternative="@c.AlternativeName"
+                                    data-reference="@c.ReferenceNumber"
+                                    data-reference-search="@((c.ReferenceNumber ?? "").ToLowerInvariant())"
                                     data-region="@((c.Region ?? "").ToLowerInvariant())"
                                     data-province="@c.Province.ToString().ToLowerInvariant()"
+                                    data-status="@c.Status.ToString().ToLowerInvariant()"
                                     data-established="@c.EstablishedDate.Year.ToString()"
                                     data-id="@c.Id">
                                     <td class="expand-cell">
@@ -134,8 +156,17 @@
                                         </button>
                                     </td>
                                     <td>
+                                        <span class="small font-monospace">@c.ReferenceNumber</span>
+                                    </td>
+                                    <td>
                                         <div class="fw-semibold">@c.Name</div>
-                                        <div class="text-muted small">@c.Region</div>
+                                        <div class="text-muted small">
+                                            @c.Region
+                                            @if (!string.IsNullOrWhiteSpace(c.AlternativeName))
+                                            {
+                                                <span>&middot; @c.AlternativeName</span>
+                                            }
+                                        </div>
                                     </td>
                                     <td>
                                         <span class="small">@estDateText</span>
@@ -145,6 +176,9 @@
                                             @c.Province
                                         </span>
                                     </td>
+                                    <td>
+                                        <span class="badge @rowStatusClass">@c.Status</span>
+                                    </td>
                                     <td class="text-end">
                                         <a asp-action="TraditionalCouncilDetail" asp-route-id="@c.Id" class="btn btn-sm btn-outline-dark">
                                             Details
@@ -153,12 +187,30 @@
                                 </tr>
                                 <tr class="tc-detail-row d-none" data-detail="@c.Id">
                                     <td></td>
-                                    <td colspan="4">
+                                    <td colspan="6">
                                         <div class="detail-panel">
                                             <div class="d-flex flex-wrap gap-4">
                                                 <div class="detail-block">
+                                                    <div class="detail-label">Reference Number</div>
+                                                    <div class="detail-value font-monospace">@c.ReferenceNumber</div>
+                                                </div>
+                                                <div class="detail-block">
                                                     <div class="detail-label">Council Name</div>
                                                     <div class="detail-value">@c.Name</div>
+                                                </div>
+                                                <div class="detail-block">
+                                                    <div class="detail-label">Alternative Name</div>
+                                                    <div class="detail-value">@(string.IsNullOrWhiteSpace(c.AlternativeName) ? "—" : c.AlternativeName)</div>
+                                                </div>
+                                                <div class="detail-block">
+                                                    <div class="detail-label">Recognition</div>
+                                                    <div class="detail-value">
+                                                        @(string.IsNullOrWhiteSpace(c.RecognitionReference) ? "—" : c.RecognitionReference)
+                                                        @if (c.RecognitionDate != null)
+                                                        {
+                                                            <span class="text-muted small">(@c.RecognitionDate.Value.ToString("yyyy-MM-dd"))</span>
+                                                        }
+                                                    </div>
                                                 </div>
                                                 <div class="detail-block">
                                                     <div class="detail-label">Region</div>
@@ -171,6 +223,16 @@
                                                 <div class="detail-block">
                                                     <div class="detail-label">Established</div>
                                                     <div class="detail-value">@estDateText</div>
+                                                </div>
+                                                <div class="detail-block">
+                                                    <div class="detail-label">Standing</div>
+                                                    <div class="detail-value">
+                                                        <span class="badge @rowStatusClass">@c.Status</span>
+                                                        @if (c.Status != eCouncilStatus.Active && !string.IsNullOrWhiteSpace(c.StatusReason))
+                                                        {
+                                                            <div class="text-muted small mt-1">@c.StatusReason</div>
+                                                        }
+                                                    </div>
                                                 </div>
                                             </div>
                                             <div class="mt-3">
@@ -206,6 +268,7 @@
             const detailRows = Array.from(document.querySelectorAll('#tcTableBody .tc-detail-row'));
             const searchInput = document.getElementById('tcSearch');
             const provinceFilter = document.getElementById('tcProvinceFilter');
+            const statusFilter = document.getElementById('tcStatusFilter');
             const pageSizeSelect = document.getElementById('tcPageSize');
             const paginationEl = document.getElementById('tcPagination');
             const pageSummaryEl = document.getElementById('tcPageSummary');
@@ -254,15 +317,23 @@
             function filterRows() {
                 const q = (searchInput.value || '').toLowerCase();
                 const province = (provinceFilter.value || '').toLowerCase();
+                const standing = (statusFilter.value || '').toLowerCase();
 
                 let visible = [];
                 rows.forEach(r => {
                     const name = r.dataset.name;
                     const region = r.dataset.region;
                     const prov = r.dataset.province;
-                    const hitSearch = !q || name.includes(q) || region.includes(q) || prov.includes(q);
+                    // The reference number and the alternative name are searched too: a
+                    // council is as often looked up by the reference on a letter, or by the
+                    // name it is known by locally, as by its gazetted name.
+                    const reference = r.dataset.referenceSearch || '';
+                    const alternative = r.dataset.alternative || '';
+                    const hitSearch = !q || name.includes(q) || region.includes(q) || prov.includes(q)
+                        || reference.includes(q) || alternative.includes(q);
                     const hitProvince = !province || prov === province;
-                    const show = hitSearch && hitProvince;
+                    const hitStanding = !standing || (r.dataset.status || '') === standing;
+                    const show = hitSearch && hitProvince && hitStanding;
                     r.classList.toggle('d-none', !show);
                     const detail = document.querySelector('.tc-detail-row[data-detail="' + r.dataset.id + '"]');
                     if (detail) detail.classList.add('d-none');
@@ -351,6 +422,7 @@
 
             searchInput.addEventListener('input', filterRows);
             provinceFilter.addEventListener('change', filterRows);
+            statusFilter.addEventListener('change', filterRows);
             pageSizeSelect.addEventListener('change', () => filterRows());
 
             // Initial
@@ -360,9 +432,15 @@
             function getFilteredData() {
                 return rows.filter(r => !r.classList.contains('d-none')).map(r => ({
                     id: r.dataset.id,
-                    name: r.querySelector('td:nth-child(2) .fw-semibold')?.textContent.trim(),
+                    reference: r.dataset.reference,
+                    // Read from a data attribute rather than the cell, which moved when the
+                    // reference column was added in front of it, and from the display copy
+                    // rather than the lower-cased one the search uses.
+                    name: r.dataset.displayName,
+                    alternativeName: r.dataset.displayAlternative,
                     region: r.dataset.region,
                     province: r.dataset.province,
+                    status: r.dataset.status,
                     established: r.dataset.established
                 }));
             }
@@ -370,10 +448,11 @@
             function exportCsv() {
                 const data = getFilteredData();
                 if (!data.length) return;
-                const header = ['Id', 'Name', 'Region', 'Province', 'Established'];
+                const header = ['Reference', 'Name', 'Alternative Name', 'Region', 'Province', 'Established', 'Standing', 'Id'];
                 const lines = [
                     header.join(','),
-                    ...data.map(d => [d.id, d.name, d.region, d.province, d.established].map(v => `"${(v || '').replace(/"/g, '""')}"`).join(','))
+                    ...data.map(d => [d.reference, d.name, d.alternativeName, d.region, d.province, d.established, d.status, d.id]
+                        .map(v => `"${(v || '').replace(/"/g, '""')}"`).join(','))
                 ];
                 const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
                 const url = URL.createObjectURL(blob);

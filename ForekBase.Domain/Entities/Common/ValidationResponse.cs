@@ -52,7 +52,26 @@ namespace ForekBase.Domain.Entities.Common
         /// <summary>
         /// Gets or sets a general message associated with the validation response.
         /// </summary>
-        public string Message { get; set; }
+        /// <remarks>
+        /// Falls back to <see cref="ErrorDescription"/> when nothing has been assigned.
+        /// <para>
+        /// The single-argument constructor fills <see cref="ErrorDescription"/> and leaves
+        /// this null, and every service in the application builds its refusals that way -
+        /// while eighteen controller actions do <c>TempData["error"] = response.Message</c>.
+        /// The notification partial only shows an alert when the value is not null, so every
+        /// one of those refusals was invisible: the operation was correctly declined and the
+        /// clerk was told nothing whatsoever. Fixed here rather than at the call sites so it
+        /// is fixed once, and so a service that does set an explicit message still wins.
+        /// </para>
+        /// </remarks>
+        public string Message
+        {
+            get => _message ?? ErrorDescription;
+            set => _message = value;
+        }
+
+        /// <summary>Backing field for <see cref="Message"/>.</summary>
+        private string _message;
 
         /// <summary>
         /// Gets or sets the title for the message, useful for user-facing displays.

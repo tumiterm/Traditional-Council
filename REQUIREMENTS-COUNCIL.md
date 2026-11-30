@@ -7,13 +7,15 @@ Specification received 2026-11-29. Assessed against the code as at commit `143a3
 `Partial`: something real is there but the requirement is not met as written; the gap is stated.
 `Missing`: nothing in the codebase serves it.
 
-**Last updated** after the jurisdiction work, which closed requirements 9 and 22.
+**Last updated** after Phase B, council identity, which closed requirements 2, 3, 4, 44, 46 and
+47, and repaired 5 (recorded as done, but the date was being discarded). Phase A, the
+jurisdiction work, closed 9 and 22.
 
 | | Count | Share |
 | --- | --- | --- |
-| Done | 10 | 20% |
-| Partial | 19 | 38% |
-| Missing | 21 | 42% |
+| Done | 16 | 32% |
+| Partial | 15 | 30% |
+| Missing | 19 | 38% |
 
 More is half-built here than in Module 01, and less is finished. The council record, its members,
 its office, its chief and its villages all exist with services, controllers and views. What is
@@ -50,10 +52,10 @@ constraint enforcing it. I would not guess which; it is a question about how the
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
 | 1 | Register a new Traditional Council | **Done** | `AddTraditionalCouncilAsync`, with list and detail views. |
-| 2 | Generate or assign a unique reference number | **Missing** | No reference field. `Name` is checked for duplicates in the service but has **no unique index**, so two concurrent registrations can both pass the check. |
-| 3 | Official name **and alternative name** | **Partial** | `Name` only. |
-| 4 | Official recognition or establishment reference | **Missing** | |
-| 5 | Date established | **Done** | `EstablishedDate`. |
+| 2 | Generate or assign a unique reference number | **Done** | `ReferenceNumber`, unique per tenant by index. Assigned where the council has one, generated as `TC-0001` otherwise. Fixed once assigned, so it is safe to quote. *Phase B.* |
+| 3 | Official name **and alternative name** | **Done** | `AlternativeName`, shown on both screens and matched by the list search. *Phase B.* |
+| 4 | Official recognition or establishment reference | **Done** | `RecognitionReference` and `RecognitionDate`, separate from `EstablishedDate` — a council usually exists customarily long before the state writes it down. *Phase B.* |
+| 5 | Date established | **Done** | `EstablishedDate`. It was collected by the form and then **discarded**: the service set `DateTime.UtcNow` regardless, so every council was recorded as established on the day it was captured. Fixed and editable. *Phase B.* |
 | 6 | Province, district municipality and local municipality | **Partial** | `Province` (enum) and `MunicipalityId` (a real foreign key) are there. `District` is a free, nullable string that duplicates `Municipality.DistrictName` — two places to hold the same fact, which will disagree. |
 | 7 | Geographical jurisdiction | **Missing** | `Region` and `Area` are free strings. No boundary. The beacon approach built for plot boundaries in Phase A would transfer directly if a mapped jurisdiction is wanted. |
 
@@ -146,13 +148,13 @@ constraint enforcing it. I would not guess which; it is a question about how the
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
 | 43 | Prevent unauthorised changes to council information | **Partial** | Endpoint-level permissions only; no row-level authorisation anywhere in the application. |
-| 44 | Prevent duplicate council registrations | **Partial** | The service checks the name and the chief. **No unique index backs either**, so two concurrent registrations can both pass. |
+| 44 | Prevent duplicate council registrations | **Done** | Three unique indexes now back the service's checks: `(TenantId, Name)`, `(TenantId, ReferenceNumber)` and `ChiefId`. The checks stay for the readable message; the indexes close the race. *Phase B.* |
 | 45 | Maintain a history of significant changes | **Missing** | `ModifiedBy` and `ModifiedOn` record the last change only. Nothing records what changed or what it was before. |
-| 46 | Activate, suspend or deactivate a council | **Partial** | `Tenant.Status` has the states and `TraditionalCouncil` has only `IsActive`. Nothing links them and there is no administrative action for either. |
-| 47 | Retain historical records on deactivation | **Partial** | Records are retained — but only because `DeleteTraditionalCouncilAsync` calls the repository soft delete, whose only mutation is commented out. It reports success and changes nothing. **Sixth occurrence of this defect.** |
+| 46 | Activate, suspend or deactivate a council | **Done** | `eCouncilStatus` (Active, Suspended, Deactivated) with `StatusChangedOn` and `StatusReason`, a `SetStatusAsync` service operation and three actions on the profile screen. A reason is required to suspend or deactivate. `IsActive` is kept in step. *Phase B.* |
+| 47 | Retain historical records on deactivation | **Done** | `DeleteTraditionalCouncilAsync` no longer calls the repository's soft delete — whose only mutation is commented out, so it reported success and changed nothing. It is a status change now. *Verified: after deactivation the council's 2 villages, 3 headman jurisdictions and 2 village sections were all still present.* The repository defect itself remains for the other five services — see the audit. *Phase B.* |
 | 48 | Each council's data isolated from others | **Done** | Shadow `TenantId`, global query filters, insert stamping (slice 3). Verified by moving an administrator between tenants in one process. |
 | 49 | Prevent officials accessing another council's information | **Done** | Same mechanism. |
-| 50 | Complete audit trail of significant activities | **Partial** | Every row carries actor and timestamp for create and last-modify. No change history, no record of reads, and `TraditionalCouncil` and `Family` do not implement `IEntity` at all — so `TraditionalCouncil` carries the columns without the contract, and nothing written against `IEntity` sees it. |
+| 50 | Complete audit trail of significant activities | **Partial** | Every row carries actor and timestamp for create and last-modify, and the council's own audit columns are now written from the signed-in user rather than left as `"System"`. `TraditionalCouncil` implements `IEntity` as of Phase B; `Family` still does not. No change history and no record of reads. |
 
 ---
 
@@ -184,8 +186,8 @@ Everything else in the fifty is buildable.
 
 | Phase | Covers | Reqs | Why here |
 | --- | --- | --- | --- |
-| **A. Jurisdiction structure** | A village section entity; headmen assigned to sections; the Village-to-Headsman relationship fixed | 9, 22, and Module 01's 3, 25, 85, 88, 91 | **Start here.** It is the one piece of work that pays off in both modules: it closes two council requirements and unblocks five plot ones, including the jurisdictional access control that gets more expensive the longer it waits. |
-| **B. Council identity** | Reference number, alternative name, recognition reference, the duplicate indexes, the `Tenant` relationship, council status and real deactivation | 2, 3, 4, 44, 46, 47, and the structural finding | Settles what a council *is* before more hangs off it. Also fixes the sixth no-op delete. |
+| **A. Jurisdiction structure** — *done* | A village section entity; headmen assigned to sections; the Village-to-Headsman relationship fixed | 9, 22, and Module 01's 3, 25, 85, 88, 91 | **Start here.** It is the one piece of work that pays off in both modules: it closes two council requirements and unblocks five plot ones, including the jurisdictional access control that gets more expensive the longer it waits. |
+| **B. Council identity** — *done* | Reference number, alternative name, recognition reference, the duplicate indexes, the `Tenant` relationship, council status and real deactivation | 2, 3, 4, 44, 46, 47, and the structural finding | Settles what a council *is* before more hangs off it. The structural finding is answered rather than built: a council and a tenant are different things and the shadow `TenantId` already links them — see the audit. |
 | **C. Offices and branding** | Multiple offices with a primary, physical and postal addresses, logo, letterhead and stamp, uploads moved out of `wwwroot` | 10, 11, 12, 13 | Small, self-contained, and the upload fix is a live privacy issue. |
 | **D. Leadership and structure** | Leadership history, single-holder rule per position, committees and subcommittees with responsibilities | 16, 18, 19, 20 | |
 | **E. Meetings and resolutions** | Meetings, agendas, attendance, minutes, resolutions, assigned actions | 32, 33, 34, and 31 for governing documents | Depends on D for committees. |

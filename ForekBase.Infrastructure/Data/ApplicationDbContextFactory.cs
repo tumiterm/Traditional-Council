@@ -4,6 +4,7 @@
 // Purpose:         Defines the ApplicationDbContextFactory class
 
 #region Usings
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using System;
@@ -48,16 +49,50 @@ namespace ForekBase.Infrastructure.Data
         /// <returns>A context bound to the design-time connection string.</returns>
         public ApplicationDbContext CreateDbContext(string[] args)
         {
-            var connectionString =
+            var supplied =
                 Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
-                ?? Environment.GetEnvironmentVariable("TMS_DESIGN_TIME_CONNECTION")
-                ?? LocalDbFallback;
+                ?? Environment.GetEnvironmentVariable("TMS_DESIGN_TIME_CONNECTION");
+
+            var connectionString = supplied ?? LocalDbFallback;
+
+            // Said out loud, because the fallback is a different database from the one the
+            // application runs against, and `dotnet ef database update` with no environment
+            // variable set will quietly migrate it instead. Silence there reads as success
+            // against the wrong database - the target is never worth guessing at.
+            Console.Error.WriteLine(
+                supplied == null
+                    ? "[ef] No ConnectionStrings__DefaultConnection set. Using the design-time "
+                      + "fallback database 'TradCouncilDb' on (localdb)\\MSSQLLocalDB. Set the "
+                      + "environment variable to target another database."
+                    : $"[ef] Using the supplied connection: {DescribeTarget(connectionString)}");
 
             var options = new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseSqlServer(connectionString)
                 .Options;
 
             return new ApplicationDbContext(options);
+        }
+
+        /// <summary>
+        /// Names the server and database a connection string points at, and nothing else.
+        /// </summary>
+        /// <param name="connectionString">The connection string to describe.</param>
+        /// <returns>A short description safe to print.</returns>
+        /// <remarks>
+        /// Built from the parsed keywords rather than echoed, so a password or token in the
+        /// string never reaches the console or a build log.
+        /// </remarks>
+        private static string DescribeTarget(string connectionString)
+        {
+            try
+            {
+                var builder = new SqlConnectionStringBuilder(connectionString);
+                return $"database '{builder.InitialCatalog}' on '{builder.DataSource}'";
+            }
+            catch (Exception)
+            {
+                return "an unparseable connection string";
+            }
         }
     }
 }
