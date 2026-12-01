@@ -29,7 +29,7 @@ namespace ForekBase.Application.Service.Municipal
         /// <returns>
         /// A task that represents the asynchronous operation. The task result contains a <see cref="ValidationResponse"/> indicating the outcome.
         /// </returns>
-        Task<ValidationResponse> AddMunicipalityAsync(MunicipalityViewModel municpalityViewModel);
+        Task<ValidationResponse> AddMunicipalityAsync(MunicipalityViewModel municpalityViewModel, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Asynchronously retrieves a municipality by its unique identifier.
@@ -38,7 +38,7 @@ namespace ForekBase.Application.Service.Municipal
         /// <returns>
         /// A task that represents the asynchronous operation. The task result contains a <see cref="MunicipalityViewModel"/> instance.
         /// </returns>
-        Task<MunicipalityViewModel> GetMunicipalityByIdAsync(Guid id);
+        Task<MunicipalityViewModel> GetMunicipalityByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Asynchronously retrieves all municipalities.
@@ -46,7 +46,7 @@ namespace ForekBase.Application.Service.Municipal
         /// <returns>
         /// A task that represents the asynchronous operation. The task result contains a collection of <see cref="MunicipalityViewModel"/> instances.
         /// </returns>
-        Task<IEnumerable<MunicipalityViewModel>> GetAllMunicipalities();
+        Task<IEnumerable<MunicipalityViewModel>> GetAllMunicipalities(bool includeInactive = false, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Asynchronously retrieves municipalities formatted for selection controls.
@@ -56,7 +56,7 @@ namespace ForekBase.Application.Service.Municipal
         /// A task that represents the asynchronous operation. The task result contains a collection of <see cref="SelectViewModel"/> instances.
         /// </returns>
         Task<IEnumerable<SelectViewModel>> GetMunicipalitiesForSelectAsync(CancellationToken cancellationToken = default);
-        Task<MunicipalityViewModel> GetMunicipalityByVillage(Guid villageId);
+        Task<MunicipalityViewModel> GetMunicipalityByVillage(Guid villageId, CancellationToken cancellationToken = default);
 
     }
 }

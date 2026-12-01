@@ -1998,3 +1998,146 @@ rather than on what it was testing.
 - `VillageStats` returns a view with no model.
 - Deactivating a village says nothing about the families, plots and members under it. It
   does not check for them or warn.
+
+---
+
+## 2026-12-02 — Municipality and Ward, end to end
+
+Verified over HTTP against the persistent local database and covered by 28 new tests
+(94 in the suite). **Nothing was run against the hosted database.**
+
+### Adding a ward was a GET
+
+The form carried no `method`, so it submitted by GET, and the action had neither
+`[HttpPost]` nor `[ValidateAntiForgeryToken]`. The consequences:
+
+- a ward's details travelled in the query string, into browser history and the server log;
+- **any page on the internet could create a ward in this installation** by pointing an image
+  or a link at the URL — no token, no POST, nothing to stop it.
+
+*Verified: the same GET now returns 405 and creates nothing.* The form posts, the action
+requires a token, and both the null-model and service-error paths redirect with a message
+instead of throwing or returning a view that does not exist.
+
+### `UpdateWardAsync` could not work
+
+Four things wrong in nine lines:
+
+```csharp
+var existingWard = await _context.Ward.GetAllAsync<Ward>(w => w.Id == wardViewModel.Id);
+Guard.AgainstNull(existingWard, nameof(existingWard));
+_mapper.Map(wardViewModel, existingWard);
+await _context.ServiceProvider.UpdateEntityAsync(existingWard);
+```
+
+`GetAllAsync` returns a **collection**, not a ward. The guard tests that collection for null,
+which an empty one is not, so **a ward that does not exist passes straight through**. The
+mapper is asked to map a `WardViewModel` onto an `ICollection<Ward>`, which it has no map
+for. And the save goes through **`_context.ServiceProvider`** — the service provider
+repository, not the ward one. Every call landed in the catch and returned "An error occurred
+while updating the ward". Rewritten; now covered by tests.
+
+### A ward's number did not have to be unique
+
+The duplicate check was on `Description`, so one municipality could hold two wards numbered
+5 while being refused two called "Ward 5". The number is what identifies a ward. It is
+checked on the number now and backed by `IX_Ward_MunicipalityId_Number`, unique.
+
+### A posted form could create a municipality through a ward
+
+`AddWardAsync` assigned `Municipality = wardViewModel.Municipality` straight from the view
+model, and the profile is a bare `ReverseMap`. Municipalities are **shared by every council
+in the system** — they are deliberately exempt from tenant isolation — so this was a path
+from one council's form into data every other council depends on. The navigation is gone from
+the insert; the foreign key is the whole relationship. *Covered by a test that posts a
+municipality entity through a ward and asserts none is created.*
+
+### The municipal code was never collected
+
+`Municipality.Code` is the national code — FS194, NW383. The registration form had no field
+for it, so **every municipality was stored with an empty code**, and the pickers that label
+them `"({Code}) {Name} Municipality"` read `"() Name Municipality"`.
+
+The form asks for it, the service requires it and upper-cases it, and it is unique.
+*Verified over HTTP: a blank code refused; "fs191" stored as "FS191".*
+
+### Counting wards instead of storing a number
+
+`NumberOfWards` was a column, set by a number typed on the registration form, beside the ward
+rows themselves — two places holding one fact, which disagree the moment a ward is added or
+retired. It is now computed from the ward rows and the form field is gone.
+
+### Reads that returned nothing, or threw
+
+- **`GetAllMunicipalities`** projected `Address`, `ContactDetails`, `Wards` and `Councillors`
+  with **no includes**, so all four were null or empty for every municipality in the list.
+- **`GetMunicipalityByIdAsync`** threw a bare `Exception("Error: municipality not found")` —
+  a 500 where a not-found was meant — and also included nothing.
+- **`GetWardByIdAsync`** guarded with `Guard`, which throws, so a missing ward was a 500.
+- **`GetWardsByMunicipality`** threw `ArgumentNullException` on an empty id, and
+  **`GetMunicipalityByVillage`** guarded the same way. Both feed dropdowns that call them
+  whenever the select above them changes, **including when it is cleared** — so clearing a
+  select produced a 500. *Verified: both now return empty and 200.*
+- The list and the by-id lookup had separate hand-written projections that disagreed; one
+  `ToViewModel` now serves both.
+
+### The JSON endpoint threw its own answer away
+
+`GetWardByMunicipality` projected `{ id, name }` into a local and then returned the whole
+view model instead. The dropdowns only worked because that model happens to carry a
+`Description`. Returning the view model also serialised its `Municipality` entity to the
+browser.
+
+Before changing it I checked all three consumers — the setup screen, `Plot/Manage` and
+`CulturalEvent/Manage` — and every one reads `id` and `description`. **That is the contract**,
+so the new explicit shape keeps both names and adds `number`. *Verified over HTTP.*
+
+### A regression I introduced, and how it was caught
+
+Dropping the `Municipality` entity from the ward view model broke the setup screen: its ward
+dropdown did `w.Municipality.Name`, unguarded, and the page 500'd. The HTTP pass caught it
+immediately. Fixed in all three places that walk into the entity, two of which now read
+`MunicipalityName`; the third, on the council, is guarded.
+
+Worth noting: the `CommunityMemberController` copy already had a null guard, so it would not
+have thrown — it would have **silently dropped the municipality from every ward label**,
+which is the harder failure to notice.
+
+### Smaller things fixed
+
+- **The third hand-rolled logo uploader.** No size check, any extension accepted, part of the
+  caller's own filename kept in a path served to browsers, and the Logos folder assumed to
+  exist. Replaced with the shared `ImageUpload.SaveAsync`, as the village controller was.
+  A failed upload used to `throw` and 500 the registration; the municipality is saved and the
+  clerk is told.
+- **`catch (Exception ex) { throw new Exception(ex.Message); }`** in both services — type and
+  stack discarded, and the exception escaped the service so the controller's error handling
+  never ran.
+- **No field lengths at all** on either entity: every string was `nvarchar(max)`.
+- **`IsActive` had no default**, unlike every other entity, so a row created without the
+  service setting it explicitly was born inactive. Same for the other audit columns.
+- **No `IsActive` filtering** anywhere: inactive municipalities and wards were offered in
+  every picker. There was no way to retire a ward at all; there is now.
+- **Audit columns hardcoded `"System"`** in both services, so nothing recorded who added a
+  municipality or a ward.
+- **`MunicipalityService` injected `ITraditionalCouncilService` and `IVillageService` and
+  used neither** — two service graphs built for every request that touched a municipality,
+  and a standing invitation to a circular dependency.
+- Cancellation tokens throughout; the two methods that accepted one were not passing it on.
+
+### The governance finding
+
+`Municipality` and `Ward` are deliberately exempt from tenant isolation, and the reasoning
+holds: several councils sit inside one municipality and none of this is private. But the
+consequence is now written on the entity, because it is not obvious: **a user of any council
+can change, or deactivate, a municipality that every other council depends on**, and nothing
+in the application constrains that. Row-level authorisation over shared geography is still
+open — it is the same gap as Module 02 requirement 43.
+
+### Still open
+
+- `Municipality` has no update and no deactivate path. The service can only add and read.
+- Nothing warns before deactivating a ward that plots or events still reference it.
+- `eMunicipality`, an enum of municipality names, still exists beside the `Municipality`
+  entity. The village form used it until the previous slice; nothing uses it now.
+- `Councillor` is in this module and has had no pass.

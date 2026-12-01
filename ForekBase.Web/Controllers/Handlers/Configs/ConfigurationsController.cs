@@ -73,7 +73,10 @@ namespace ForekBase.Web.Controllers.Handlers.Configs
 
                 ViewBag.TraditionalCouncilId = CreateSelectList(traditionalCouncils,
                         c => c.Id.ToString(),
-                        c => $"{c.Name} | {c.Province} | <<{c.Municipality.Name}>>");
+                        // Guarded: this is the council's municipality, and an unguarded
+                        // dereference here throws the whole setup screen if one council's
+                        // municipality is missing or not loaded.
+                        c => $"{c.Name} | {c.Province} | <<{c.Municipality?.Name ?? "Unknown"}>>");
 
                 ViewBag.ChiefId = CreateSelectList(chiefs,
                     c => c.Id.ToString(),
@@ -87,9 +90,15 @@ namespace ForekBase.Web.Controllers.Handlers.Configs
                     h => h.Id.ToString(),
                     h => $"{h.Title} {h.FullName} - {h.LastName}");
 
+                // Reads MunicipalityName rather than walking into the Municipality entity,
+                // which the ward view model no longer carries - a dropdown does not need an
+                // entity graph, and an unguarded w.Municipality.Name threw the moment one
+                // was not eagerly loaded. The ward number is in the label because the
+                // description is optional and "Ward 5" repeats across municipalities.
                 ViewBag.WardId = CreateSelectList(wards,
                     w => w.Id.ToString(),
-                    w => $"{w.Description} | <<{w.Municipality.Name} Municipality>>");
+                    w => $"Ward {w.Number}{(string.IsNullOrWhiteSpace(w.Description) ? string.Empty : $" - {w.Description}")}"
+                         + $" | <<{w.MunicipalityName ?? "Unknown"} Municipality>>");
 
                 return View();
             }

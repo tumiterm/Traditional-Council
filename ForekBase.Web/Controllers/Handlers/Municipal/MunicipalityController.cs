@@ -7,12 +7,13 @@
 
 #region Usings
 using AutoMapper;
-using Azure;
+
 using ForekBase.Application.Service.Community;
 using ForekBase.Application.Service.Municipal;
 using ForekBase.Application.Service.TradCouncil;
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.ViewModels.Municipal;
+using ForekBase.Web.UIHelper;
 using ForekBase.Domain.Entities.ViewModels.Village;
 using ForekBase.Web.Controllers.Handlers.Community;
 using ForekBase.Web.Controllers.Handlers.Council;
@@ -53,44 +54,73 @@ namespace ForekBase.Web.Controllers.Handlers.Municipal
         /// </summary>
         /// <param name="model">The view model containing municipality details and the logo file.</param>
         /// <returns>An IActionResult representing the result of the add operation.</returns>
+        /// <remarks>
+        /// A failed logo upload used to <c>throw</c>, taking the whole registration down with
+        /// a 500 - the third place in this application to do that. A logo is presentation,
+        /// not identity: the municipality is registered without one and the clerk is told.
+        /// The service error path returned <c>View(model)</c>, and there is no Municipality
+        /// view, so that was a 500 in place of the message it was trying to show.
+        /// </remarks>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AddMunicipality(MunicipalityViewModel model)
+        public async Task<IActionResult> AddMunicipality(MunicipalityViewModel model, CancellationToken cancellationToken)
         {
-            if(model == null)
+            if (model == null)
             {
                 _logger.LogError("AddMunicipality: Received a null MunicipalityViewModel.");
-                return BadRequest(new { Error = "Invalid municipality data." });
+                TempData["error"] = "Invalid municipality data.";
+                return RedirectToSetup();
+            }
+
+            if (!ModelState.IsValid)
+            {
+                TempData["error"] = string.Join(" ", ModelState.Values
+                    .SelectMany(v => v.Errors)
+                    .Select(e => e.ErrorMessage)
+                    .Where(m => !string.IsNullOrWhiteSpace(m)));
+
+                return RedirectToSetup();
             }
 
             var logoUploadResponse = await UploadLogoAsync(model);
 
             if (logoUploadResponse.IsError)
             {
-                var errorMessage = "AddMunicipality: Logo upload failed. Municipalities must have a logo.";
-                _logger.LogError("{Error} - Model: {@Model}", errorMessage, model);
-                TempData["error"] = errorMessage;
-                throw new Exception(errorMessage);
+                _logger.LogWarning("Logo upload failed for {Municipality}: {Reason}", model.Name, logoUploadResponse.Message);
             }
 
-            var validationResponse = await _municipalityService.AddMunicipalityAsync(model);
+            var validationResponse = await _municipalityService.AddMunicipalityAsync(model, cancellationToken);
 
             if (validationResponse.IsError)
             {
                 TempData["error"] = validationResponse.Message;
-                ModelState.AddModelError(string.Empty, validationResponse.ErrorDescription ?? "An error occurred while registering the municipality."); return View(model);
+                return RedirectToSetup();
             }
 
-            TempData["success"] = "Municipality successfully added.";
+            // One message or the other: the notification partial fires an alert per key and
+            // the second would simply replace the first on screen.
+            if (logoUploadResponse.IsError)
+            {
+                TempData["warning"] = $"The municipality was added, but its logo was not saved: {logoUploadResponse.Message}";
+            }
+            else
+            {
+                TempData["success"] = "Municipality successfully added.";
+            }
+
             _logger.LogInformation("AddMunicipality: Municipality '{MunicipalityName}' added successfully.", model.Name);
 
-            return RedirectToAction("InitialSetup", "Configurations");
+            return RedirectToSetup();
         }
 
+        /// <summary>Sends the clerk back to the setup screen that holds the form.</summary>
+        private IActionResult RedirectToSetup()
+            => RedirectToAction("InitialSetup", "Configurations");
+
         [HttpGet]
-        public async Task<IActionResult> GetMunicipalityByVillage(Guid villageId)
+        public async Task<IActionResult> GetMunicipalityByVillage(Guid villageId, CancellationToken cancellationToken)
         {
-            var municipality = await _municipalityService.GetMunicipalityByVillage(villageId);
+            var municipality = await _municipalityService.GetMunicipalityByVillage(villageId, cancellationToken);
 
             if (municipality == null)
                 return Json(null);
@@ -108,35 +138,31 @@ namespace ForekBase.Web.Controllers.Handlers.Municipal
         /// </summary>
         /// <param name="municipalityViewModel">The attachment to be uploaded, containing the file and associated metadata.</param>
         /// <returns>A task representing the asynchronous operation.</returns>
+        /// <remarks>
+        /// Delegates to <see cref="ImageUpload"/>, the same helper the village controller
+        /// uses: it treats a missing file as the normal case and checks the size, the
+        /// extension and the file's actual leading bytes. The hand-rolled version this
+        /// replaces accepted any extension, kept part of the caller's own file name in a
+        /// path served to browsers, checked no size, and assumed the Logos folder existed.
+        /// </remarks>
         private async Task<ValidationResponse> UploadLogoAsync(MunicipalityViewModel municipalityViewModel)
         {
-            if (municipalityViewModel.LogoFile == null || municipalityViewModel.LogoFile.Length == 0)
-            {
-                return new ValidationResponse("Logo file is missing or empty.");
-            }
-
             try
             {
-                string wwwRootPath = _hostEnvironment.WebRootPath;
+                var (fileName, response) = await ImageUpload.SaveAsync(
+                    municipalityViewModel.LogoFile, "Logos", _hostEnvironment.WebRootPath);
 
-                string fileName = Path.GetFileNameWithoutExtension(municipalityViewModel.LogoFile.FileName);
-
-                string extension = Path.GetExtension(municipalityViewModel.LogoFile.FileName);
-                string originalFileName = Path.GetFileNameWithoutExtension(municipalityViewModel.LogoFile.FileName);
-
-                string sanitizedFileName = Path.GetInvalidFileNameChars().Aggregate(originalFileName,
-                (current, c) => current.Replace(c.ToString(), ""));
-
-                municipalityViewModel.Logo = sanitizedFileName = sanitizedFileName + Guid.NewGuid() + extension;
-
-                string path = Path.Combine(wwwRootPath + "/Logos/", sanitizedFileName);
-
-                using (var fileStream = new FileStream(path, FileMode.Create))
+                if (response.IsError)
                 {
-                    await municipalityViewModel.LogoFile.CopyToAsync(fileStream);
-
-                    return new ValidationResponse();
+                    return response;
                 }
+
+                if (fileName != null)
+                {
+                    municipalityViewModel.Logo = fileName;
+                }
+
+                return new ValidationResponse();
             }
             catch (Exception ex)
             {

@@ -576,9 +576,11 @@ namespace ForekBase.Web.Controllers.Handlers.Community
 
             ViewBag.WardId = CreateSelectList(wards,
                 w => w.Id.ToString(),
-                w => w.Municipality == null
-                    ? w.Description
-                    : $"{w.Description} <<{w.Municipality.Name}>>");
+                // Reads MunicipalityName: the ward view model no longer carries the
+                // municipality entity, and this guard would have silently dropped the
+                // municipality from every label once it stopped being loaded.
+                w => $"Ward {w.Number}{(string.IsNullOrWhiteSpace(w.Description) ? string.Empty : $" - {w.Description}")}"
+                     + (string.IsNullOrWhiteSpace(w.MunicipalityName) ? string.Empty : $" <<{w.MunicipalityName}>>"));
 
             // Previously rendered the surname twice ("Headsmen: Dlamini Dlamini").
             ViewBag.VillageId = CreateSelectList(villages,

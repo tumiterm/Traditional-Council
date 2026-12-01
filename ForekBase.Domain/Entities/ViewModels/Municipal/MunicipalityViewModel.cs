@@ -8,6 +8,7 @@
 #region Usings
 using ForekBase.Domain.Entities.Enums;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -62,6 +63,10 @@ namespace ForekBase.Domain.Entities.ViewModels.Municipal
         public string Description { get; set; }
         public string Mayor { get; set; }
         public double AreaSquareMeter { get; set; }
+        /// <summary>
+        /// How many active wards the municipality has. Counted, not entered.
+        /// </summary>
+        [BindNever]
         public int NumberOfWards { get; set; }
         public string? Logo { get; set; }
 
@@ -92,9 +97,25 @@ namespace ForekBase.Domain.Entities.ViewModels.Municipal
         /// Gets or sets the official website URL of the municipality.
         /// </summary>
         public string? Website { get; set; }
+        /// <summary>
+        /// Whether the municipality is in use.
+        /// </summary>
+        [BindNever]
+        public bool IsActive { get; set; } = true;
+
+        // The entity graphs below are filled on the way out for the detail screen. They are
+        // BindNever so a posted form cannot send one in: municipalities are shared by every
+        // council in the system, and the mapper profiles elsewhere are bare ReverseMaps.
+        [BindNever]
         public Address Address { get; set; }
+
+        [BindNever]
         public Contact ContactDetails { get; set; } = new();
+
+        [BindNever]
         public ICollection<Ward> Wards { get; set; } = new List<Ward>();
+
+        [BindNever]
         public ICollection<Councillor> Councillors { get; set; } = new List<Councillor>();
 
         [NotMapped]

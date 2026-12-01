@@ -167,10 +167,19 @@
                         <div class="col-md-6">
                             <div class="input-group input-group-outline mb-3">
                                 <label class="form-label">Municipal Name</label>
-                                <input name="Name" type="text" class="form-control" required />
+                                <input name="Name" type="text" maxlength="150" class="form-control" required />
                             </div>
                         </div>
-                        <div class="col-md-6">
+                        @* The municipal code was never collected, so every municipality was
+                           stored with an empty one and the pickers that label them
+                           "({Code}) {Name} Municipality" read "() Name Municipality". *@
+                        <div class="col-md-3">
+                            <div class="input-group input-group-outline mb-3">
+                                <label class="form-label">Municipal Code</label>
+                                <input name="Code" type="text" maxlength="20" class="form-control" required placeholder="e.g. FS194" />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
                             <div class="input-group input-group-outline mb-3">
                                 <label class="form-label"></label>
                                 <select name="Category" required class="form-control Type" asp-items="Html.GetEnumSelectList<eMunicipalityCategory>()">
@@ -244,8 +253,8 @@
 
                         <div class="col-md-12">
                             <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Municipal Logo</label>
-                                <input name="LogoFile" type="file" class="form-control" required />
+                                <label class="form-label">Municipal Logo (optional)</label>
+                                <input name="LogoFile" type="file" accept="image/*" class="form-control" />
                             </div>
                         </div>
 
@@ -269,12 +278,10 @@
                                 <input name="PostalCode" type="number" class="form-control" required />
                             </div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="input-group input-group-outline mb-3">
-                                <label class="form-label">Number of Wards</label>
-                                <input name="NumberOfWards" type="number" class="form-control" required />
-                            </div>
-                        </div>
+                        @* "Number of Wards" was a number typed here and stored in its own
+                           column, beside the ward rows themselves - two places holding one
+                           fact, which disagree the moment a ward is added or retired. It is
+                           counted from the wards now, so there is nothing to type. *@
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -830,7 +837,9 @@
 
 <div class="modal fade" id="WardBackdrop" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
-        <form role="form" asp-action="AddMunicipalWard" asp-controller="Ward">
+        @* method="post" was missing, so this submitted by GET: the ward's details went into
+           the query string and the action had no antiforgery protection. *@
+        <form role="form" asp-action="AddMunicipalWard" asp-controller="Ward" method="post">
             <div class="modal-content">
                 <div class="modal-header text-white fw-bold" style="background-color: grey">
                     <h5 class="modal-title font-weight-normal text-white" id="exampleModalLabel">Add Municipal Ward(s)</h5>

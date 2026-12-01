@@ -7,6 +7,7 @@
 using AutoMapper;
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Service;
+using ForekBase.Application.Service.Municipal;
 using ForekBase.Application.Service.TradCouncil;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Enums;
@@ -85,7 +86,25 @@ namespace ForekBase.Tests.Infrastructure
                 NullLogger<VillageService>.Instance,
                 mapper,
                 user);
+
+            Municipalities = new MunicipalityService(
+                unitOfWork,
+                NullLogger<MunicipalityService>.Instance,
+                mapper,
+                user);
+
+            Wards = new WardService(
+                unitOfWork,
+                NullLogger<WardService>.Instance,
+                mapper,
+                user);
         }
+
+        /// <summary>Gets the municipality service.</summary>
+        public IMunicipalityService Municipalities { get; }
+
+        /// <summary>Gets the ward service.</summary>
+        public IWardService Wards { get; }
 
         /// <summary>Gets the context, for arranging rows and asserting on them directly.</summary>
         public ApplicationDbContext Context { get; }
@@ -180,8 +199,36 @@ namespace ForekBase.Tests.Infrastructure
         /// <summary>Adds the municipality every council in these tests points at.</summary>
         public void GivenAMunicipality()
         {
-            Context.Add(new Municipality { Id = MunicipalityId, Name = "Maluti-a-Phofung" });
+            Context.Add(new Municipality
+            {
+                Id = MunicipalityId,
+                Name = "Maluti-a-Phofung",
+                Code = "FS194",
+            });
+
             Context.SaveChanges();
+        }
+
+        /// <summary>
+        /// Adds a ward to a municipality.
+        /// </summary>
+        /// <param name="id">The ward's identifier.</param>
+        /// <param name="number">The ward number.</param>
+        /// <param name="municipalityId">The municipality it belongs to.</param>
+        /// <returns>The ward's identifier.</returns>
+        public Guid GivenAWard(Guid id, int number, Guid municipalityId)
+        {
+            Context.Add(new Ward
+            {
+                Id = id,
+                Number = number,
+                Description = $"Ward {number}",
+                MunicipalityId = municipalityId,
+            });
+
+            Context.SaveChanges();
+
+            return id;
         }
 
         /// <summary>Reads a council back from the database, untracked.</summary>

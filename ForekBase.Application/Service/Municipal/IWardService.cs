@@ -28,7 +28,7 @@ namespace ForekBase.Application.Service.Municipal
         /// <returns>
         /// A <see cref="ValidationResponse"/> indicating the result of the operation, including any validation errors.
         /// </returns>
-        Task<ValidationResponse> AddWardAsync(WardViewModel wardViewModel);
+        Task<ValidationResponse> AddWardAsync(WardViewModel wardViewModel, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Retrieves a specific ward by its unique identifier asynchronously.
@@ -37,7 +37,7 @@ namespace ForekBase.Application.Service.Municipal
         /// <returns>
         /// A task that represents the asynchronous operation. The task result contains the matching <see cref="WardViewModel"/>, if found.
         /// </returns>
-        Task<WardViewModel> GetWardByIdAsync(Guid id);
+        Task<WardViewModel> GetWardByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Retrieves all wards asynchronously.
@@ -45,7 +45,12 @@ namespace ForekBase.Application.Service.Municipal
         /// <returns>
         /// A task that represents the asynchronous operation. The task result contains a collection of <see cref="WardViewModel"/>.
         /// </returns>
-        Task<IEnumerable<WardViewModel>> GetAllWardsAsync();
+        Task<IEnumerable<WardViewModel>> GetAllWardsAsync(bool includeInactive = false, CancellationToken cancellationToken = default);
+
+        /// <summary>Takes a ward out of use, keeping the record.</summary>
+        /// <param name="id">The ward's unique identifier.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        Task<ValidationResponse> DeactivateWardAsync(Guid id, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Retrieves a specific ward by its unique municpality identifier asynchronously.
@@ -54,7 +59,7 @@ namespace ForekBase.Application.Service.Municipal
         /// <returns>
         /// A task that represents the asynchronous operation. The task result contains the matching <see cref="WardViewModel"/>, if found.
         /// </returns>
-        Task<IEnumerable<WardViewModel>> GetWardsByMunicipality(Guid municipalityId);
+        Task<IEnumerable<WardViewModel>> GetWardsByMunicipality(Guid municipalityId, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Updates an existing ward asynchronously.
@@ -63,7 +68,7 @@ namespace ForekBase.Application.Service.Municipal
         /// <returns>
         /// A <see cref="ValidationResponse"/> indicating the result of the operation, including any validation errors.
         /// </returns>
-        Task<ValidationResponse> UpdateWardAsync(WardViewModel wardViewModel);
+        Task<ValidationResponse> UpdateWardAsync(WardViewModel wardViewModel, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Retrieves a simplified list of wards for use in dropdowns.
