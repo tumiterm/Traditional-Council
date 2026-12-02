@@ -98,6 +98,38 @@ namespace ForekBase.Tests.Infrastructure
                 NullLogger<WardService>.Instance,
                 mapper,
                 user);
+
+            Councillors = new CouncillorService(
+                unitOfWork,
+                NullLogger<CouncillorService>.Instance,
+                mapper,
+                user);
+        }
+
+        /// <summary>Gets the councillor service.</summary>
+        public ICouncillorService Councillors { get; }
+
+        /// <summary>
+        /// Closes a record by clearing <c>IsActive</c>, as a status change would.
+        /// </summary>
+        /// <typeparam name="TEntity">The entity type.</typeparam>
+        /// <param name="id">The record's identifier.</param>
+        /// <remarks>
+        /// Clears the change tracker first. The service that created the row is using this
+        /// same context, so the row is already tracked, and attaching a second instance with
+        /// the same key throws - which is a test-harness problem, not a product one.
+        /// </remarks>
+        public void GivenTheRecordIsClosed<TEntity>(Guid id)
+            where TEntity : class, Domain.Entities.Common.IEntity
+        {
+            Context.ChangeTracker.Clear();
+
+            var entity = Context.Set<TEntity>().Find(id);
+
+            entity.IsActive = false;
+
+            Context.SaveChanges();
+            Context.ChangeTracker.Clear();
         }
 
         /// <summary>Gets the municipality service.</summary>

@@ -9,11 +9,16 @@ is stated. `Missing`: nothing in the codebase serves it.
 
 57 requirements, numbered in the order given.
 
+**Last updated** after Phase A, the councillor record, which closed requirements 1, 3, 4, 20,
+22 and 51, and moved 49, 50 and 57 forward - ward search and filtering wait on Phase B,
+because a ward assignment is not yet a real relationship. At the assessment it was 4 done,
+16 partial, 37 missing.
+
 | | Count | Share |
 | --- | --- | --- |
-| Done | 4 | 7% |
-| Partial | 16 | 28% |
-| Missing | 37 | 65% |
+| Done | 10 | 18% |
+| Partial | 14 | 25% |
+| Missing | 33 | 58% |
 
 This is the thinnest module assessed so far. The reason is worth stating plainly: **about
 half of these requirements are not councillor features at all.** Requirements 33 to 43 are a
@@ -51,10 +56,10 @@ it submitted by GET against an action with no verb attribute.
 
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
-| 1 | Register a new councillor | **Partial** | `AddCouncillorAsync` works and the modal reaches it, but no unique index backs the duplicate check, the municipality entity is over-posted, and the actor is recorded as `"System"`. |
+| 1 | Register a new councillor | **Done** | Validated, duplicate-checked against a filtered unique index, the municipality no longer over-posted, and the actor recorded. *Phase A.* |
 | 2 | Associate an existing community member with a councillor | **Missing** | No link between `Councillor` and `CommunityMember`. A councillor is typed in twice if they are also a resident. |
-| 3 | Personal and contact information | **Partial** | `FullName`, `LastName`, `Title`, `Gender`, `Race`, `ContactNumber`, `Email`. `LastName`, `PartyAffiliation`, `ContactNumber` and `Email` have **no length limits** — `nvarchar(max)` — and nothing validates the email or the phone number. |
-| 4 | Identification number | **Partial** | `IdNumber`, 32 characters, checked for duplicates and **not indexed**. No South African ID validation, although `PersonValidation` already does exactly that for chiefs and headmen and would drop straight in. |
+| 3 | Personal and contact information | **Done** | Field lengths on every string, and the email and phone number are format-checked. They were `nvarchar(max)` with nothing validating them. *Phase A.* |
+| 4 | Identification number | **Done** | Held to the same `PersonValidation` rules as chiefs and headmen - a South African ID is structurally checked, a passport is accepted when flagged as one. Backed by a filtered unique index. *Phase A.* |
 | 5 | Residential and official office addresses | **Missing** | No address of any kind. The `Address` entity is there to reuse, and a councillor needs two, which means a join or two foreign keys. |
 | 6 | Photograph | **Missing** | No photo column. `ImageUpload.SaveAsync` is the checked helper to use. |
 
@@ -85,7 +90,7 @@ it submitted by GET against an action with no verb attribute.
 
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
-| 20 | Prevent duplicate active councillor records | **Partial** | The service checks `IdNumber` and nothing in the database enforces it, so two concurrent registrations both pass. The check also ignores "active" — the requirement allows the same person to appear twice across different terms, which a plain unique index would wrongly forbid. Wants a filtered index. |
+| 20 | Prevent duplicate active councillor records | **Done** | `IX_Councillor_TenantId_IdNumber_Active`, unique, filtered on `IsActive = 1`. Filtered on purpose: the requirement forbids duplicate *active* records, not a second term, and a plain unique index would wrongly forbid the latter. *Phase A.* |
 | 21 | Prevent conflicting substantive Ward Councillor appointments in the same ward | **Missing** | Nothing checks it. Needs 9 fixed first, then a filtered unique index over active, substantive ward appointments — "substantive" so that an Acting councillor does not collide with the person they are standing in for. |
 | 55 | Prevent permanent deletion of historical councillor records | **Partial** | True today only because **there is no delete at all** — by absence, not by design. Worth making deliberate when the status work lands. |
 
@@ -93,7 +98,7 @@ it submitted by GET against an action with no verb attribute.
 
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
-| 22 | Update personal and contact information | **Missing** | There is no update method. A councillor cannot be corrected after registration. |
+| 22 | Update personal and contact information | **Done** | `UpdateCouncillorAsync` and an edit form on the new list screen. The appointment status is deliberately not editable here - that is Phase C. *Phase A.* |
 | 23 | Record changes to ward assignment | **Missing** | Needs a history table; the current record holds one ward and no past. |
 | 24 | Record changes to political affiliation | **Missing** | Floor-crossing is normal and the current record keeps only today's party. |
 | 25 | Record re-election or replacement | **Missing** | |
@@ -104,7 +109,7 @@ it submitted by GET against an action with no verb attribute.
 | 30 | Retain historical records of previous councillors for a ward | **Missing** | Depends on 23 and 9. |
 | 31 | View complete term of office and representation history | **Missing** | Depends on 23, 24 and 30. |
 | 56 | Complete audit trail of significant activities | **Partial** | Create and last-modify columns only. No record of what changed or what it was before — the same gap as Module 02 requirement 45. |
-| 57 | Record who performed each activity and when | **Partial** | The columns exist; the create path writes `"System"` into them rather than the signed-in user. |
+| 57 | Record who performed each activity and when | **Partial** | The create and update paths now record the signed-in user instead of `"System"`. Still only the last change, not a history. *Phase A.* |
 
 ## Engagement, referrals and reporting
 
@@ -140,9 +145,9 @@ These are the requirements I would not build as part of this module.
 
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
-| 49 | Search by name, municipality or ward | **Missing** | `GetAllCouncillorsAsync` throws `NotImplementedException`. |
-| 50 | Filter by municipality, ward, type, affiliation and status | **Missing** | Same. |
-| 51 | View all current and former councillors | **Missing** | Same. |
+| 49 | Search by name, municipality or ward | **Partial** | Search over name, surname, ID number and party, and a municipality filter, all applied in the database. **Ward is not searchable** because a ward assignment is not yet a real relationship - that is Phase B. *Phase A.* |
+| 50 | Filter by municipality, ward, type, affiliation and status | **Partial** | Municipality, type and status filter; affiliation is matched by the search. **Ward waits on Phase B.** *Phase A.* |
+| 51 | View all current and former councillors | **Done** | Former councillors are left out by default and included on request. *Phase A.* |
 | 52 | Consolidated councillor profile | **Missing** | There is no councillor view of any kind. |
 | 53 | Generate and export councillor registers | **Missing** | Export depends on the PDF decision — IronPDF is to be replaced — and on a spreadsheet library for anything tabular. The existing list screens export CSV and JSON from the browser, which may be enough for a register. |
 
@@ -192,7 +197,7 @@ actually work, which you know and I do not.
 
 | Phase | Covers | Reqs | Why here |
 | --- | --- | --- | --- |
-| **A. The councillor record** | Field lengths, SA ID validation, the unique index behind the duplicate check, the actor on the audit columns, the over-posted municipality, `GetAllCouncillorsAsync`, a by-id read that does not throw, update, and a list screen with search and filters | 1, 3, 4, 20, 22, 49, 50, 51, 56, 57 | **Start here.** The service cannot list councillors at all, so nothing downstream can be seen or tested. Everything else in this module reads from a councillor record that currently cannot be corrected, listed or trusted. |
+| **A. The councillor record** — *done* | Field lengths, SA ID validation, the unique index behind the duplicate check, the actor on the audit columns, the over-posted municipality, `GetAllCouncillorsAsync`, a by-id read that does not throw, update, and a list screen with search and filters | 1, 3, 4, 20, 22, 49, 50, 51, 56, 57 | **Start here.** The service cannot list councillors at all, so nothing downstream can be seen or tested. Everything else in this module reads from a councillor record that currently cannot be corrected, listed or trusted. |
 | **B. Ward and term** | `ForcedWardFK` becomes a real, nullable foreign key; ward required for Ward Councillors and forbidden for PR; the conflicting-appointment index; election date separated from term start; Term Expired derived from `TermEndDate` | 9, 10, 12, 21, 29 | Needs the question above answered first if it touches 19. |
 | **C. Status and history** | Status changes with a reason and a timestamp, acting appointments, a term/assignment history table, vacancies on the ward | 23, 24, 25, 26, 27, 28, 30, 31, 55 | The history table is what makes 30 and 31 possible; everything here writes to it. |
 | **D. Identity and documents** | Community member link, residential and office addresses, photograph, election documents, consolidated profile screen | 2, 5, 6, 14, 52 | Cheap once A is done, and `PlotDocument` plus `ImageUpload` are the patterns. |

@@ -901,7 +901,8 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("ContactNumber")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<int>("CouncillorType")
                         .HasColumnType("int");
@@ -913,7 +914,8 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Email")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
                     b.Property<Guid>("ForcedWardFK")
                         .HasColumnType("uniqueidentifier");
@@ -933,7 +935,8 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("bit");
 
                     b.Property<string>("LastName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("ModifiedBy")
                         .HasColumnType("nvarchar(max)");
@@ -945,7 +948,8 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("PartyAffiliation")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
 
                     b.Property<int>("Race")
                         .HasColumnType("int");
@@ -970,6 +974,11 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasIndex("MunicipalityId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "IdNumber")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Councillor_TenantId_IdNumber_Active")
+                        .HasFilter("[IsActive] = 1 AND [IdNumber] IS NOT NULL");
 
                     b.ToTable("Councillor", "MasterData");
                 });

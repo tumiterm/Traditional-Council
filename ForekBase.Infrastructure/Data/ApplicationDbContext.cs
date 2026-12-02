@@ -477,6 +477,23 @@ namespace ForekBase.Infrastructure.Data
                 .HasIndex(TenantModelConfiguration.TenantIdProperty, nameof(Village.Name))
                 .HasDatabaseName("IX_Villages_TenantId_Name")
                 .IsUnique();
+
+            // At most one ACTIVE councillor per ID number per tenant. Filtered, because the
+            // requirement is to prevent duplicate *active* records - the same person may
+            // legitimately appear again for a later term, and a plain unique index would
+            // forbid that. The service checked the ID number with nothing behind it, so two
+            // concurrent registrations could each find no duplicate and both insert.
+            //
+            // A filtered index needs QUOTED_IDENTIFIER ON for inserts, which EF Core always
+            // sets but classic sqlcmd does not - the same caveat as Villages.Code and
+            // PlotOccupant.
+            // Qualified, because inside this class `Councillor` is the DbSet property, not
+            // the entity type.
+            modelBuilder.Entity<Councillor>()
+                .HasIndex(TenantModelConfiguration.TenantIdProperty, nameof(Domain.Entities.Councillor.IdNumber))
+                .HasDatabaseName("IX_Councillor_TenantId_IdNumber_Active")
+                .IsUnique()
+                .HasFilter("[IsActive] = 1 AND [IdNumber] IS NOT NULL");
         }
 
         /// <inheritdoc />

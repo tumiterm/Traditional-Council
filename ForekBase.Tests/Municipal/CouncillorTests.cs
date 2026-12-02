@@ -1,0 +1,492 @@
+// <copyright>
+//     Copyright © Forek ICT.
+// </copyright>
+// Purpose:         Tests for the councillor record - Module 04 Phase A.
+
+#region Usings
+using ForekBase.Domain.Entities.Enums;
+using ForekBase.Domain.Entities.ViewModels;
+using ForekBase.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+#endregion
+
+namespace ForekBase.Tests.Municipal
+{
+    /// <summary>
+    /// Registering, listing, searching and correcting a councillor.
+    /// </summary>
+    /// <remarks>
+    /// Covers requirements 1, 3, 4, 20, 22, 49, 50, 51, 56 and 57.
+    /// </remarks>
+    public class CouncillorTests
+    {
+        // Two structurally valid South African ID numbers, used throughout.
+        private const string ValidId = "8001015009087";
+        private const string OtherValidId = "9202204720083";
+
+        private static ServiceHarness AHarness(string signedInUser = "clerk@council.test")
+        {
+            var harness = new ServiceHarness(signedInUser);
+            harness.GivenAMunicipality();
+            return harness;
+        }
+
+        private static CouncillorViewModel ACouncillor(
+            string fullName = "Nomsa",
+            string lastName = "Dlamini",
+            string idNumber = ValidId,
+            eCouncillorType type = eCouncillorType.WardCouncillor) => new()
+            {
+                Title = eTitle.Ms,
+                FullName = fullName,
+                LastName = lastName,
+                IdNumber = idNumber,
+                Gender = eGender.Female,
+                Race = eSouthAfricanRace.BlackAfrican,
+                CouncillorType = type,
+                PartyAffiliation = "Independent Party",
+                ContactNumber = "0821234567",
+                Email = "nomsa@example.co.za",
+                MunicipalityId = ServiceHarness.MunicipalityId,
+                TermStartDate = new DateTime(2021, 11, 1),
+                AppointmentStatus = eAppointmentStatus.Active,
+            };
+
+        private static Domain.Entities.Councillor Reload(ServiceHarness harness, string idNumber)
+            => harness.Context.Councillor.AsNoTracking().Single(c => c.IdNumber == idNumber);
+
+        #region Registering
+
+        [Fact]
+        public async Task A_valid_councillor_is_registered()
+        {
+            using var harness = AHarness();
+
+            var result = await harness.Councillors.AddCouncillorAsync(ACouncillor());
+
+            Assert.False(result.IsError, result.Message);
+
+            var stored = Reload(harness, ValidId);
+
+            Assert.Equal("Dlamini", stored.LastName);
+            Assert.Equal(ServiceHarness.MunicipalityId, stored.MunicipalityId);
+            Assert.True(stored.IsActive);
+        }
+
+        /// <summary>
+        /// A councillor escaped the South African ID check entirely, while chiefs and headmen
+        /// did not - the same PersonValidation helper serves all three now.
+        /// </summary>
+        [Fact]
+        public async Task An_id_number_that_is_not_a_valid_south_african_id_is_refused()
+        {
+            using var harness = AHarness();
+
+            var result = await harness.Councillors.AddCouncillorAsync(ACouncillor(idNumber: "1234567890123"));
+
+            Assert.True(result.IsError);
+            Assert.Contains("South African ID", result.Message);
+        }
+
+        [Fact]
+        public async Task A_passport_number_is_accepted_for_a_foreign_national()
+        {
+            using var harness = AHarness();
+
+            var model = ACouncillor(idNumber: "A01234567");
+            model.IsForeignNational = true;
+
+            var result = await harness.Councillors.AddCouncillorAsync(model);
+
+            Assert.False(result.IsError, result.Message);
+        }
+
+        [Fact]
+        public async Task A_councillor_without_a_municipality_is_refused()
+        {
+            using var harness = AHarness();
+
+            var model = ACouncillor();
+            model.MunicipalityId = Guid.Empty;
+
+            var result = await harness.Councillors.AddCouncillorAsync(model);
+
+            Assert.True(result.IsError);
+            Assert.Contains("municipality must be selected", result.Message);
+        }
+
+        [Fact]
+        public async Task A_councillor_naming_a_municipality_that_does_not_exist_is_refused()
+        {
+            using var harness = AHarness();
+
+            var model = ACouncillor();
+            model.MunicipalityId = Guid.NewGuid();
+
+            var result = await harness.Councillors.AddCouncillorAsync(model);
+
+            Assert.True(result.IsError);
+            Assert.Contains("could not be found", result.Message);
+        }
+
+        /// <summary>Nothing checked the term dates against each other.</summary>
+        [Fact]
+        public async Task A_term_cannot_end_before_it_starts()
+        {
+            using var harness = AHarness();
+
+            var model = ACouncillor();
+            model.TermStartDate = new DateTime(2021, 11, 1);
+            model.TermEndDate = new DateTime(2020, 11, 1);
+
+            var result = await harness.Councillors.AddCouncillorAsync(model);
+
+            Assert.True(result.IsError);
+            Assert.Contains("cannot end before it starts", result.Message);
+        }
+
+        [Fact]
+        public async Task A_councillor_without_a_term_start_is_refused()
+        {
+            using var harness = AHarness();
+
+            var model = ACouncillor();
+            model.TermStartDate = default;
+
+            var result = await harness.Councillors.AddCouncillorAsync(model);
+
+            Assert.True(result.IsError);
+            Assert.Contains("term start date is required", result.Message);
+        }
+
+        [Fact]
+        public async Task The_signed_in_user_is_recorded_on_the_audit_columns()
+        {
+            using var harness = AHarness("thabo@council.test");
+
+            await harness.Councillors.AddCouncillorAsync(ACouncillor());
+
+            var stored = Reload(harness, ValidId);
+
+            Assert.Equal("thabo@council.test", stored.CreatedBy);
+            Assert.Equal("thabo@council.test", stored.ModifiedBy);
+        }
+
+        /// <summary>
+        /// The service assigned Municipality straight from the posted view model, and
+        /// municipalities are shared by every council in the system.
+        /// </summary>
+        [Fact]
+        public async Task A_posted_municipality_entity_cannot_create_one_through_a_councillor()
+        {
+            using var harness = AHarness();
+
+            var model = ACouncillor();
+            model.Municipality = new Domain.Entities.Municipality
+            {
+                Id = Guid.NewGuid(),
+                Name = "Injected",
+                Code = "XX999",
+            };
+
+            await harness.Councillors.AddCouncillorAsync(model);
+
+            Assert.False(harness.Context.Municipalities.Any(m => m.Name == "Injected"));
+        }
+
+        #endregion
+
+        #region Duplicates
+
+        [Fact]
+        public async Task A_second_active_councillor_with_the_same_id_number_is_refused()
+        {
+            using var harness = AHarness();
+
+            await harness.Councillors.AddCouncillorAsync(ACouncillor());
+
+            var result = await harness.Councillors.AddCouncillorAsync(
+                ACouncillor(fullName: "Sipho", lastName: "Radebe"));
+
+            Assert.True(result.IsError);
+            Assert.Contains("already registered", result.Message);
+        }
+
+        /// <summary>
+        /// The requirement is to prevent duplicate <i>active</i> records, not to forbid a
+        /// second term - so the index is filtered, and a retired councillor's ID number is
+        /// free again.
+        /// </summary>
+        [Fact]
+        public async Task The_same_person_may_be_registered_again_once_the_earlier_record_is_closed()
+        {
+            using var harness = AHarness();
+
+            await harness.Councillors.AddCouncillorAsync(ACouncillor());
+
+            harness.GivenTheRecordIsClosed<Domain.Entities.Councillor>(Reload(harness, ValidId).Id);
+
+            var result = await harness.Councillors.AddCouncillorAsync(
+                ACouncillor(fullName: "Nomsa", lastName: "Dlamini"));
+
+            Assert.False(result.IsError, result.Message);
+            Assert.Equal(2, harness.Context.Councillor.Count(c => c.IdNumber == ValidId));
+        }
+
+        /// <summary>The index behind the service's read, which two requests can both pass.</summary>
+        [Fact]
+        public async Task The_database_itself_refuses_a_second_active_councillor_with_the_same_id()
+        {
+            using var harness = AHarness();
+
+            await harness.Councillors.AddCouncillorAsync(ACouncillor());
+
+            harness.Context.Add(new Domain.Entities.Councillor
+            {
+                FullName = "Sipho",
+                LastName = "Radebe",
+                IdNumber = ValidId,
+                MunicipalityId = ServiceHarness.MunicipalityId,
+                TermStartDate = new DateTime(2021, 11, 1),
+                IsActive = true,
+            });
+
+            await Assert.ThrowsAnyAsync<DbUpdateException>(() => harness.Context.SaveChangesAsync());
+        }
+
+        #endregion
+
+        #region Listing, searching and filtering
+
+        /// <summary>
+        /// This was `throw new NotImplementedException()`, so a councillor could not be seen
+        /// once registered.
+        /// </summary>
+        [Fact]
+        public async Task Councillors_can_be_listed_at_all()
+        {
+            using var harness = AHarness();
+
+            await harness.Councillors.AddCouncillorAsync(ACouncillor());
+
+            var listed = await harness.Councillors.GetAllCouncillorsAsync();
+
+            Assert.Single(listed);
+            Assert.Equal("Maluti-a-Phofung", listed.Single().MunicipalityName);
+            Assert.Null(listed.Single().Municipality);
+        }
+
+        [Theory]
+        [InlineData("Dlamini")]
+        [InlineData("Nomsa")]
+        [InlineData("8001015009087")]
+        [InlineData("Independent")]
+        public async Task Search_matches_name_surname_id_number_and_party(string term)
+        {
+            using var harness = AHarness();
+
+            await harness.Councillors.AddCouncillorAsync(ACouncillor());
+
+            Assert.Single(await harness.Councillors.GetAllCouncillorsAsync(search: term));
+        }
+
+        [Fact]
+        public async Task Search_that_matches_nothing_returns_nothing()
+        {
+            using var harness = AHarness();
+
+            await harness.Councillors.AddCouncillorAsync(ACouncillor());
+
+            Assert.Empty(await harness.Councillors.GetAllCouncillorsAsync(search: "Mokoena"));
+        }
+
+        [Fact]
+        public async Task Councillors_can_be_filtered_by_type()
+        {
+            using var harness = AHarness();
+
+            await harness.Councillors.AddCouncillorAsync(ACouncillor());
+            var second = await harness.Councillors.AddCouncillorAsync(ACouncillor(
+                fullName: "Sipho", lastName: "Radebe", idNumber: OtherValidId, type: eCouncillorType.PRCouncillor));
+
+            // Asserted, so that a test ID number that turns out not to be structurally
+            // valid shows up as what it is rather than as a filter returning nothing.
+            Assert.False(second.IsError, second.Message);
+
+            Assert.Single(await harness.Councillors.GetAllCouncillorsAsync(councillorType: eCouncillorType.PRCouncillor));
+            Assert.Single(await harness.Councillors.GetAllCouncillorsAsync(councillorType: eCouncillorType.WardCouncillor));
+        }
+
+        [Fact]
+        public async Task Councillors_can_be_filtered_by_municipality()
+        {
+            using var harness = AHarness();
+
+            await harness.Councillors.AddCouncillorAsync(ACouncillor());
+
+            Assert.Single(await harness.Councillors.GetAllCouncillorsAsync(municipalityId: ServiceHarness.MunicipalityId));
+            Assert.Empty(await harness.Councillors.GetAllCouncillorsAsync(municipalityId: Guid.NewGuid()));
+        }
+
+        [Fact]
+        public async Task Councillors_can_be_filtered_by_appointment_status()
+        {
+            using var harness = AHarness();
+
+            await harness.Councillors.AddCouncillorAsync(ACouncillor());
+
+            Assert.Single(await harness.Councillors.GetAllCouncillorsAsync(appointmentStatus: eAppointmentStatus.Active));
+            Assert.Empty(await harness.Councillors.GetAllCouncillorsAsync(appointmentStatus: eAppointmentStatus.Resigned));
+        }
+
+        [Fact]
+        public async Task Former_councillors_are_left_out_unless_asked_for()
+        {
+            using var harness = AHarness();
+
+            await harness.Councillors.AddCouncillorAsync(ACouncillor());
+
+            harness.GivenTheRecordIsClosed<Domain.Entities.Councillor>(Reload(harness, ValidId).Id);
+
+            Assert.Empty(await harness.Councillors.GetAllCouncillorsAsync());
+            Assert.Single(await harness.Councillors.GetAllCouncillorsAsync(includeFormer: true));
+        }
+
+        [Fact]
+        public async Task A_councillor_that_does_not_exist_comes_back_null()
+        {
+            using var harness = AHarness();
+
+            Assert.Null(await harness.Councillors.GetCouncillorByIdAsync(Guid.NewGuid()));
+            Assert.Null(await harness.Councillors.GetCouncillorByIdAsync(Guid.Empty));
+        }
+
+        #endregion
+
+        #region Updating
+
+        /// <summary>
+        /// There was no update method, and the view model carried no identifier to address
+        /// one to.
+        /// </summary>
+        [Fact]
+        public async Task Every_editable_field_is_actually_saved()
+        {
+            using var harness = AHarness();
+
+            await harness.Councillors.AddCouncillorAsync(ACouncillor());
+            var stored = Reload(harness, ValidId);
+
+            var edit = ACouncillor(fullName: "Nomsa Grace", lastName: "Dlamini-Khumalo");
+            edit.Id = stored.Id;
+            edit.PartyAffiliation = "New Party";
+            edit.ContactNumber = "0837654321";
+            edit.Email = "grace@example.co.za";
+            edit.CouncillorType = eCouncillorType.PRCouncillor;
+            edit.TermEndDate = new DateTime(2026, 11, 1);
+
+            var result = await harness.Councillors.UpdateCouncillorAsync(edit);
+
+            Assert.False(result.IsError, result.Message);
+
+            var updated = Reload(harness, ValidId);
+
+            Assert.Equal("Nomsa Grace", updated.FullName);
+            Assert.Equal("Dlamini-Khumalo", updated.LastName);
+            Assert.Equal("New Party", updated.PartyAffiliation);
+            Assert.Equal("0837654321", updated.ContactNumber);
+            Assert.Equal(eCouncillorType.PRCouncillor, updated.CouncillorType);
+            Assert.Equal(new DateTime(2026, 11, 1), updated.TermEndDate);
+            Assert.Equal("clerk@council.test", updated.ModifiedBy);
+        }
+
+        [Fact]
+        public async Task An_update_cannot_take_another_active_councillors_id_number()
+        {
+            using var harness = AHarness();
+
+            await harness.Councillors.AddCouncillorAsync(ACouncillor());
+            var added = await harness.Councillors.AddCouncillorAsync(ACouncillor(
+                fullName: "Sipho", lastName: "Radebe", idNumber: OtherValidId));
+            Assert.False(added.IsError, added.Message);
+
+            var second = Reload(harness, OtherValidId);
+
+            var edit = ACouncillor(fullName: "Sipho", lastName: "Radebe");
+            edit.Id = second.Id;
+
+            var result = await harness.Councillors.UpdateCouncillorAsync(edit);
+
+            Assert.True(result.IsError);
+            Assert.Contains("already registered", result.Message);
+        }
+
+        [Fact]
+        public async Task A_councillor_can_keep_their_own_id_number_on_an_edit()
+        {
+            using var harness = AHarness();
+
+            await harness.Councillors.AddCouncillorAsync(ACouncillor());
+            var stored = Reload(harness, ValidId);
+
+            var edit = ACouncillor();
+            edit.Id = stored.Id;
+            edit.ContactNumber = "0840000000";
+
+            var result = await harness.Councillors.UpdateCouncillorAsync(edit);
+
+            Assert.False(result.IsError, result.Message);
+        }
+
+        [Fact]
+        public async Task Updating_a_councillor_that_does_not_exist_is_reported_as_not_found()
+        {
+            using var harness = AHarness();
+
+            var edit = ACouncillor();
+            edit.Id = Guid.NewGuid();
+
+            var result = await harness.Councillors.UpdateCouncillorAsync(edit);
+
+            Assert.True(result.IsError);
+            Assert.Contains("not found", result.Message);
+        }
+
+        [Fact]
+        public async Task An_update_without_an_identifier_is_refused()
+        {
+            using var harness = AHarness();
+
+            var result = await harness.Councillors.UpdateCouncillorAsync(ACouncillor());
+
+            Assert.True(result.IsError);
+            Assert.Contains("No councillor was identified", result.Message);
+        }
+
+        /// <summary>
+        /// Taking a councillor out of office is a recorded event with a reason and a date -
+        /// Phase C - not a dropdown on an edit form, so an edit must not move it.
+        /// </summary>
+        [Fact]
+        public async Task An_edit_does_not_change_the_appointment_status()
+        {
+            using var harness = AHarness();
+
+            await harness.Councillors.AddCouncillorAsync(ACouncillor());
+            var stored = Reload(harness, ValidId);
+
+            var edit = ACouncillor();
+            edit.Id = stored.Id;
+            edit.AppointmentStatus = eAppointmentStatus.Dismissed;
+
+            await harness.Councillors.UpdateCouncillorAsync(edit);
+
+            Assert.Equal(eAppointmentStatus.Active, Reload(harness, ValidId).AppointmentStatus);
+        }
+
+        #endregion
+    }
+}

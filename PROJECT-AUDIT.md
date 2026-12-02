@@ -2221,3 +2221,106 @@ LocalDB became unreachable from the automation shell twice during this work whil
 session owns it once Visual Studio has started it. The application reported this as
 **"Sign-in failed (invalid credentials)"** both times, which is the `SignInAsync`
 catch-everything recorded in the village slice. Still not fixed; still misleading.
+
+---
+
+## 2026-12-02 — Councillor, Module 04 Phase A
+
+The councillor record itself. Verified over HTTP against the persistent local database and
+covered by 29 new tests (123 in the suite). **Nothing was run against the hosted database.**
+
+Closes requirements 1, 3, 4, 20, 22 and 51; moves 49, 50 and 57 forward.
+
+### A councillor could not be seen once registered
+
+`GetAllCouncillorsAsync` was `throw new NotImplementedException()`. There was no councillor
+screen of any kind, no search, no profile, and no way to correct a mistake — registration
+went through a modal on the setup page and the record then vanished from view. Requirements
+49, 50, 51 and 52 all rested on that one method.
+
+There is now a councillor list screen — the first in the application — with search over name,
+surname, ID number and party, and filters for municipality, type and appointment status.
+**The search and the filters run in the database**, composed into the query, and round-trip
+through the query string so a filtered list can be bookmarked. The earlier list screens
+filter client-side, which stops working as soon as there are more rows than fit on a page.
+
+*Verified over HTTP:* each filter in turn, matching and non-matching, plus a search term that
+matches nothing.
+
+### A councillor could not be corrected
+
+There was no update method — and the view model carried **no identifier**, so there was
+nothing an update could have been addressed to. Both added, with an edit form per row on the
+new screen. *Verified: every editable field round-tripped through the form.*
+
+The appointment status is deliberately **not** editable there. Resigning, suspending or
+retiring a councillor is a recorded event with a reason and a date, not a dropdown on a
+details form; that is Phase C. A test asserts an edit cannot move it.
+
+### Held to the same identity rules as everyone else
+
+A councillor escaped the South African ID check entirely while chiefs, headmen and
+beneficiaries did not. `PersonValidation` — which already does names, lengths and the ID
+structural check, with a passport escape for foreign nationals — now covers councillors too.
+
+**This has a real consequence worth stating.** The one councillor already in the local
+database was captured before any validation existed and its ID number is **not** structurally
+valid, so editing that record is refused until the number is corrected or marked as a
+passport. *Verified both ways out: flagged as a passport, accepted; corrected to a valid ID,
+accepted.* Any installation with councillors captured earlier will meet the same thing.
+
+### The duplicate rule, and why the index is filtered
+
+The service checked `IdNumber` through **`_context.Ward`** — the ward repository, for a
+councillor. It compiled because the generic member takes the entity type, which is how the
+mistake survived. Nothing in the database backed the check either, so two concurrent
+registrations could each find no duplicate and both insert.
+
+`IX_Councillor_TenantId_IdNumber_Active`, unique, **filtered on `IsActive = 1`**. Filtered
+deliberately: requirement 20 forbids duplicate *active* records, not a second term. A plain
+unique index would have made it impossible to register a returning councillor for a later
+term — so the filter is the requirement, not an optimisation. A test covers exactly that:
+close the first record, and the same person can be registered again.
+
+### Smaller things fixed
+
+- **No field lengths at all** on `LastName`, `PartyAffiliation`, `ContactNumber` or `Email` —
+  every one `nvarchar(max)`. The email and phone number are format-checked now too.
+- **`Municipality` was assigned from the posted view model**, with a bare mapper profile
+  behind it — the same path into shared geography that `WardService` had. A test posts a
+  municipality entity through a councillor and asserts none is created.
+- **Audit columns hardcoded `"System"`**; they record the signed-in user now.
+- **`IsActive`, `CreatedBy` and the rest had no defaults**, so a councillor created without
+  the service setting them was born inactive — which would also have escaped the filtered
+  duplicate index.
+- **`GetCouncillorByIdAsync` threw twice**: `ArgumentNullException` for an empty id and a bare
+  `Exception("Error: councillor not found")` for a missing record. Both were 500s. It returns
+  null, and includes the municipality so the name comes back with it.
+- **`throw new Exception(ex.Message)`** discarded the type and stack and escaped the service.
+- **Independent status** is the absence of a party rather than a party called "Independent",
+  so filtering can tell them apart; the screen renders a blank affiliation as "Independent".
+- **Term dates were never checked against each other** — a term could end before it began.
+- Cancellation tokens throughout.
+
+### Tests
+
+29 new, 123 in the suite, all passing. Checked that they bite: neutering the duplicate check
+fails one.
+
+Two of my own test bugs are worth recording because they are the kind that hide real
+failures. The first attached a second instance of an already-tracked entity, which failed in
+teardown rather than on what was under test — the harness now has a helper that clears the
+change tracker first. The second used a second ID number I had assumed was structurally
+valid; the filter test then returned nothing and **looked like a filter bug**. The fix was to
+assert the setup, so a bad test fixture reports itself as one.
+
+### Still open in this module
+
+- **Requirement 19 still needs your decision** — a ward councillor representing communities
+  under different traditional councils, against a tenant-scoped `Councillor`. Phase B should
+  not start until that is settled, because it determines whether the ward relationship is
+  per-council or shared.
+- `ForcedWardFK` is untouched: still a non-nullable Guid with no foreign key and no
+  navigation. That is Phase B, and it is why requirements 49 and 50 are only partial — a ward
+  cannot be searched or filtered on while it is not a relationship.
+- No status changes, no history, no addresses, no photograph, no community member link.

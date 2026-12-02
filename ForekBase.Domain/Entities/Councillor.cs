@@ -15,14 +15,39 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace ForekBase.Domain.Entities
 {
+    /// <summary>
+    /// A municipal councillor: an elected ward councillor or a proportional representation
+    /// councillor.
+    /// </summary>
+    /// <remarks>
+    /// Tenant-scoped, unlike <see cref="Municipality"/> and <see cref="Ward"/>, which are
+    /// shared public geography. That is a live question rather than a settled decision - a
+    /// ward councillor commonly represents an area spanning more than one traditional
+    /// council, and a tenant-scoped row cannot be seen by the others. See the open question
+    /// in REQUIREMENTS-COUNCILLOR.md.
+    /// </remarks>
     [Table("Councillor", Schema = "MasterData")]
     public class Councillor : IEntity, IPerson
     {
-        public Guid Id { get; set; }
+        public Guid Id { get; set; } = Guid.NewGuid();
+
         public eTitle Title { get; set; }
+
+        [MaxLength(100)]
         public string LastName { get; set; }
+
         [MaxLength(100)]
         public string FullName { get; set; }
+
+        /// <summary>
+        /// Gets or sets the councillor's South African ID or passport number.
+        /// </summary>
+        /// <remarks>
+        /// Uniquely indexed <b>per tenant, over active councillors only</b> - see
+        /// <c>ApplicationDbContext</c>. A filtered index rather than a plain one because the
+        /// same person may legitimately appear again for a later term: the requirement is to
+        /// prevent duplicate <i>active</i> records, not to forbid a second term.
+        /// </remarks>
         [MaxLength(32)]
         public string IdNumber { get; set; }
 
@@ -45,9 +70,24 @@ namespace ForekBase.Domain.Entities
         public eGender Gender { get; set; }
         public eSouthAfricanRace Race { get; set; }
         public eCouncillorType CouncillorType { get; set; }
-        public string PartyAffiliation { get; set; }
-        public string ContactNumber { get; set; }
-        public string Email { get; set; }
+
+        /// <summary>
+        /// Gets or sets the councillor's political party, or null where they stand as an
+        /// independent.
+        /// </summary>
+        /// <remarks>
+        /// Independent status is the absence of a party, not a party called "Independent" -
+        /// so that filtering by affiliation can tell the two apart. Requirement 11 asks for
+        /// both and this holds only the party; the independent flag is Phase B.
+        /// </remarks>
+        [MaxLength(150)]
+        public string? PartyAffiliation { get; set; }
+
+        [MaxLength(30)]
+        public string? ContactNumber { get; set; }
+
+        [MaxLength(256)]
+        public string? Email { get; set; }
         public Guid MunicipalityId { get; set; } 
         public Municipality Municipality { get; set; } 
         public DateTime TermStartDate { get; set; }
@@ -56,12 +96,28 @@ namespace ForekBase.Domain.Entities
         public Guid ForcedWardFK { get; set; }
 
         #region IEntity
-        public string CreatedBy { get; set; }
-        public DateTime CreatedOn { get; set; }
-        public string ModifiedBy { get; set; }
-        public DateTime ModifiedOn { get; set; }
-        public bool IsActive { get; set; }
-        public string Version { get; set; }
+
+        public string CreatedBy { get; set; } = "System";
+
+        public DateTime CreatedOn { get; set; } = DateTime.UtcNow;
+
+        public string ModifiedBy { get; set; } = "System";
+
+        public DateTime ModifiedOn { get; set; } = DateTime.UtcNow;
+
+        /// <summary>
+        /// Gets or sets whether this is a current councillor record.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to true, as every other entity's does. Without the default a councillor
+        /// created without the service setting it explicitly would be born inactive - and the
+        /// duplicate index below is filtered on this column, so an inactive row would also
+        /// escape the duplicate rule.
+        /// </remarks>
+        public bool IsActive { get; set; } = true;
+
+        public string Version { get; set; } = "1.0.0";
+
         #endregion
     }
 }
