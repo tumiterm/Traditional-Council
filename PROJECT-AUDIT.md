@@ -2141,3 +2141,83 @@ open — it is the same gap as Module 02 requirement 43.
 - `eMunicipality`, an enum of municipality names, still exists beside the `Municipality`
   entity. The village form used it until the previous slice; nothing uses it now.
 - `Councillor` is in this module and has had no pass.
+
+---
+
+## 2026-12-02 — Configurations/InitialSetup
+
+A pass over the one screen that configures a fresh installation. Eight forms live on it.
+Verified over HTTP; 94 tests still pass. **Nothing was run against the hosted database.**
+
+### Three of the eight forms submitted by GET
+
+None of them carried `method="post"`. What each one did:
+
+| Form | Action | What happened |
+| --- | --- | --- |
+| Add Village | `CreateVillage` | GET matched the **`[HttpGet]` overload**, which re-rendered the create page. Everything typed, logo included, was **silently discarded**. The modal has never created a village. |
+| Add Headsmen | `AddHeadsmen` | Action is `[HttpPost]`, so the submission was a **405**. The modal has never added a headman. |
+| Add Councillor | `AddCouncillor` | The action carried **no verb attribute at all**, so it accepted GET - **a councillor was created by a GET request**, with no antiforgery token. The same hole the ward form had. |
+
+The village one is the nastiest of the three, because it looks like it works: the page comes
+back, no error, and nothing has been saved.
+
+*Verified: all eight forms now carry `method="post"` and render a token; `AddCouncillor` and
+`AddHeadsmen` return 405 to a GET and create nothing; and both modals were then driven through
+by POST - the councillor was added, and the headman reached the service and came back with its
+real validation messages.*
+
+`AddCouncillor` also threw `ArgumentNullException` on a null model and returned `View(model)`
+on a service error, for which there is no Councillor view — a 500 in place of the message.
+
+### The catch block was itself a 500
+
+```csharp
+catch (Exception ex)
+{
+    _logger.LogError(ex, "Failed to load Initial Setup configuration view.");
+    return View("Error", new { message = "..." });
+}
+```
+
+`Error.cshtml` declares `@model ErrorViewModel`. Handing it an anonymous object throws
+`InvalidOperationException` while rendering, so **the one place meant to turn a failure into
+a readable page produced an unhandled 500 of its own** and the message never reached the
+screen. It passes an `ErrorViewModel` with the request id now, and puts the message in
+`TempData` where the notification partial can show it.
+
+### Smaller things
+
+- `_unitOfWork` was a **public** field on the controller, the third one found this way.
+- `_logger` was not `readonly`.
+- No `[HttpGet]` on the action, and no cancellation token; both added, and the token is
+  passed to the three services that now accept one.
+- The chief dropdown offered **inactive chiefs**; filtered.
+
+### Deliberately not changed
+
+The action loads five full collections to build five dropdowns — councils with their
+villages, municipalities with their address, contact, wards and councillors. Projections
+already exist for three of them (`GetMunicipalitiesForSelectAsync`,
+`GetWardsForSelectAsync`, `GetTraditionalCouncilsForSelectAsync`) and would be much cheaper,
+but each renders a **different label** from the one this screen shows, so switching would
+change what the clerk sees. Worth doing with the labels agreed first, rather than silently.
+
+The reads run one after another, which is correct, not slow: they share one `DbContext`, and
+it is not thread-safe, so `Task.WhenAll` here would throw rather than help.
+
+### A correction
+
+I first reported that the councillor form fails to collect `MunicipalityId`, by analogy with
+the village form. **That was wrong** — my field extraction stopped short of the end of the
+form. It collects all twelve of the view model's members. It does post `TermStartDate` and
+`TermEndDate`, which the view model has no properties for, so those two are discarded; that
+belongs to the Councillor slice.
+
+### Note on the local database
+
+LocalDB became unreachable from the automation shell twice during this work while a
+`sqlservr` process was running — instances are per-session, and the interactive desktop
+session owns it once Visual Studio has started it. The application reported this as
+**"Sign-in failed (invalid credentials)"** both times, which is the `SignInAsync`
+catch-everything recorded in the village slice. Still not fixed; still misleading.

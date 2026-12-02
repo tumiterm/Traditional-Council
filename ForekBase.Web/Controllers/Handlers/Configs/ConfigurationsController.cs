@@ -13,10 +13,12 @@ using ForekBase.Application.Service.TradCouncil;
 using ForekBase.Application.Service.TraditionalLeaders;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
+using TraditionalCouncil.Models;
 using ForekBase.Domain.Entities.ViewModels.Municipal;
 using ForekBase.Domain.Entities.ViewModels.TradCouncil;
 using ForekBase.Domain.Entities.ViewModels.Village;
 using Microsoft.AspNetCore.Mvc;
+using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Extensions.Hosting;
 #endregion
@@ -34,8 +36,10 @@ namespace ForekBase.Web.Controllers.Handlers.Configs
         private readonly IMunicipalityService _municipalityService;
         private readonly IWardService _wardService;
         private readonly IHeadsmenService _headsmenService;
-        private ILogger<ConfigurationsController> _logger;
-        public readonly IUnitOfWork _unitOfWork;
+        private readonly ILogger<ConfigurationsController> _logger;
+
+        /// <remarks>Was a public field, so any caller could reach the data layer through the controller.</remarks>
+        private readonly IUnitOfWork _unitOfWork;
         #endregion
 
         /// <summary>
@@ -61,15 +65,19 @@ namespace ForekBase.Web.Controllers.Handlers.Configs
         /// Loads the Initial Setup view with the necessary reference data.
         /// </summary>
         /// <returns>The InitialSetup view populated with select lists.</returns>
-        public async Task<IActionResult> InitialSetup()
+        [HttpGet]
+        public async Task<IActionResult> InitialSetup(CancellationToken cancellationToken)
         {
             try
             {
+                // Read one after another on purpose: these all share one DbContext, which is
+                // not thread-safe, so Task.WhenAll here would throw rather than go faster.
                 var traditionalCouncils = await _councilService.GetTraditionalCouncilsAsync();
-                var chiefs = await _unitOfWork.Chief.GetAllAsync<Chief>();
-                var municipalities = await _municipalityService.GetAllMunicipalities();
+                var chiefs = await _unitOfWork.Chief.GetAllAsync<Chief>(
+                    filter: c => c.IsActive, cancellationToken: cancellationToken);
+                var municipalities = await _municipalityService.GetAllMunicipalities(cancellationToken: cancellationToken);
                 var headsmen = await _headsmenService.GetHeadsmenAsync();
-                var wards = await _wardService.GetAllWardsAsync();
+                var wards = await _wardService.GetAllWardsAsync(cancellationToken: cancellationToken);
 
                 ViewBag.TraditionalCouncilId = CreateSelectList(traditionalCouncils,
                         c => c.Id.ToString(),
@@ -102,10 +110,20 @@ namespace ForekBase.Web.Controllers.Handlers.Configs
 
                 return View();
             }
-            catch(Exception ex)
+            catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to load Initial Setup configuration view.");
-                return View("Error", new { message = "An error occurred while loading configuration setup." });
+
+                // The Error view takes an ErrorViewModel. Handing it an anonymous object
+                // threw InvalidOperationException while rendering, so this catch - the one
+                // place meant to turn a failure into a readable page - produced an unhandled
+                // 500 of its own and the logged reason never reached the screen.
+                TempData["error"] = "An error occurred while loading configuration setup.";
+
+                return View("Error", new ErrorViewModel
+                {
+                    RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier,
+                });
             }
         }
 

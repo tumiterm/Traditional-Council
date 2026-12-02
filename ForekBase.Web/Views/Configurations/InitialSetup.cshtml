@@ -610,7 +610,10 @@
 
 <div class="modal fade" id="VillageBackdrop" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
-        <form role="form" asp-action="CreateVillage" asp-controller="Village" enctype="multipart/form-data">
+        @* method="post" was missing, so this submitted by GET and landed on the CreateVillage
+           GET overload - which re-rendered the page and silently discarded everything typed,
+           the logo included. The village modal has never created a village. *@
+        <form role="form" asp-action="CreateVillage" asp-controller="Village" method="post" enctype="multipart/form-data">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title font-weight-normal" id="exampleModalLabel">Add Village(s)</h5>
@@ -758,7 +761,9 @@
 
 <div class="modal fade" id="HeadsmenBackdrop" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
-        <form role="form" asp-action="AddHeadsmen" asp-controller="Headsmen" enctype="multipart/form-data">
+        @* method="post" was missing. AddHeadsmen is [HttpPost], so submitting this form
+           produced a 405 - the headman modal has never added a headman. *@
+        <form role="form" asp-action="AddHeadsmen" asp-controller="Headsmen" method="post" enctype="multipart/form-data">
             @* The entity has carried an ID number since the Chief slice, but nothing
                collected it, so every headman was stored without one and could not be
                identified or matched to a community member. *@
@@ -883,7 +888,10 @@
 
 <div class="modal fade" id="CouncillorBackdrop" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
-        <form role="form" asp-action="AddCouncillor" asp-controller="Councillor">
+        @* method="post" was missing and AddCouncillor carried no verb attribute, so a
+           councillor was created by GET, with no antiforgery token - the same hole the
+           ward form had. *@
+        <form role="form" asp-action="AddCouncillor" asp-controller="Councillor" method="post">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title font-weight-normal" id="exampleModalLabel">Add Councillor</h5>
