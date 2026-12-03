@@ -249,6 +249,9 @@ namespace ForekBase.Application.Common.Interfaces
         /// </summary>
         IRepository<Domain.Entities.CouncillorWard> CouncillorWard { get; }
 
+        /// <summary>Gets the repository for recorded councillor changes.</summary>
+        IRepository<Domain.Entities.CouncillorChange> CouncillorChange { get; }
+
         /// <summary>
         /// Gets the repository for the municipal wards a traditional council declares.
         /// </summary>

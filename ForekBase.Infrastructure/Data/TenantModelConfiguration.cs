@@ -81,6 +81,7 @@ namespace ForekBase.Infrastructure.Data
             // rather than on a column.
             [typeof(Councillor)] = "Public officeholder; represents communities across several councils. Visibility is scoped by TraditionalCouncilMunicipalWard.",
             [typeof(CouncillorWard)] = "Joins a shared councillor to a shared ward; cannot belong to one council.",
+            [typeof(CouncillorChange)] = "History of a shared councillor; a tenant-scoped history would fragment across the councils that share them.",
         };
 
         /// <summary>

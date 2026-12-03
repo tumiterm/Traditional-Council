@@ -104,6 +104,9 @@ namespace ForekBase.Infrastructure.Data
         /// <summary>Municipal ward assignments held by councillors, past and present.</summary>
         public DbSet<CouncillorWard> CouncillorWards { get; set; }
 
+        /// <summary>Recorded changes to a councillor's standing or party.</summary>
+        public DbSet<CouncillorChange> CouncillorChanges { get; set; }
+
         /// <summary>Municipal wards a traditional council's communities fall within.</summary>
         public DbSet<TraditionalCouncilMunicipalWard> TraditionalCouncilMunicipalWards { get; set; }
 
@@ -525,6 +528,10 @@ namespace ForekBase.Infrastructure.Data
                 e.HasOne(cw => cw.Ward).WithMany(w => w.CouncillorAssignments)
                     .HasForeignKey(cw => cw.WardId).OnDelete(DeleteBehavior.NoAction);
             });
+
+            modelBuilder.Entity<CouncillorChange>()
+                .HasOne(c => c.Councillor).WithMany(c => c.Changes)
+                .HasForeignKey(c => c.CouncillorId).OnDelete(DeleteBehavior.NoAction);
 
             modelBuilder.Entity<TraditionalCouncilMunicipalWard>(e =>
             {

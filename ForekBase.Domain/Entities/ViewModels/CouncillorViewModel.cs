@@ -156,6 +156,16 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// <summary>
         /// Gets or sets the start date of the councillor's term.
         /// </summary>
+        /// <summary>
+        /// Gets or sets the date the councillor was elected or appointed. Optional.
+        /// </summary>
+        /// <remarks>
+        /// Separate from the term start: a councillor elected in November commonly takes
+        /// office in December, and only the second was being recorded.
+        /// </remarks>
+        [DataType(DataType.Date)]
+        public DateTime? ElectionDate { get; set; }
+
         public DateTime TermStartDate { get; set; }
 
         /// <summary>

@@ -35,9 +35,43 @@ namespace ForekBase.Domain.Entities.Enums
         [Display(Name = "Awaiting Approval")]
         AwaitingApproval, // Appointment proposed but not yet confirmed
         Acting,         // Serving temporarily in the role (e.g., interim chief)
-        Disputed        // Ap
+        Disputed,       // Ap
+
+        /// <summary>
+        /// The term of office has run out.
+        /// </summary>
+        /// <remarks>
+        /// Added for Module 04 requirement 29, which names it among the statuses a councillor
+        /// must have. It is the one status that follows from a date rather than a decision -
+        /// a term with an end date in the past has expired whether or not anyone said so - so
+        /// the councillor service derives it on read instead of waiting to be told.
+        /// <para>
+        /// Appended at the end on purpose: these are persisted as integers, and inserting it
+        /// anywhere else would silently renumber every stored status.
+        /// </para>
+        /// </remarks>
+        [Display(Name = "Term Expired")]
+        TermExpired
     }
 
+    #endregion
+    #region Councillor Change Type
+    /// <summary>
+    /// What a recorded councillor change was about.
+    /// </summary>
+    /// <remarks>
+    /// Ward changes are deliberately absent: CouncillorWard records those with effective
+    /// dates already, and two accounts of one fact disagree sooner or later.
+    /// </remarks>
+    public enum eCouncillorChangeType
+    {
+        /// <summary>The councillor's standing changed - suspended, resigned, and so on.</summary>
+        Status,
+
+        /// <summary>The councillor changed party, or became an independent.</summary>
+        [Display(Name = "Political Affiliation")]
+        PoliticalAffiliation
+    }
     #endregion
     #region Burial Plot Status
     public enum eBurialPlotStatus

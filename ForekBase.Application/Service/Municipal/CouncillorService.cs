@@ -147,6 +147,7 @@ namespace ForekBase.Application.Service.Municipal
                     // the system shares.
                     TermStartDate = councillorViewModel.TermStartDate,
                     TermEndDate = councillorViewModel.TermEndDate,
+                    ElectionDate = councillorViewModel.ElectionDate,
                     AppointmentStatus = councillorViewModel.AppointmentStatus,
                     CreatedBy = actor,
                     ModifiedBy = actor,
@@ -284,6 +285,8 @@ namespace ForekBase.Application.Service.Municipal
                         $"An active councillor with ID number '{councillorViewModel.IdNumber}' is already registered.");
                 }
 
+                var previousParty = councillor.PartyAffiliation;
+
                 councillor.Title = councillorViewModel.Title;
                 councillor.FullName = councillorViewModel.FullName;
                 councillor.LastName = councillorViewModel.LastName;
@@ -297,11 +300,15 @@ namespace ForekBase.Application.Service.Municipal
                 councillor.MunicipalityId = councillorViewModel.MunicipalityId;
                 councillor.TermStartDate = councillorViewModel.TermStartDate;
                 councillor.TermEndDate = councillorViewModel.TermEndDate;
+                councillor.ElectionDate = councillorViewModel.ElectionDate;
                 var actor = GetActor();
                 councillor.ModifiedBy = actor;
                 councillor.ModifiedOn = DateTime.UtcNow;
 
                 await _context.Councillor.UpdateEntityAsync(councillor, cancellationToken: cancellationToken);
+
+                // Recorded before the save, so the change and the new value land together.
+                await RecordPartyChangeAsync(councillor, previousParty, councillor.PartyAffiliation, actor, cancellationToken);
 
                 var wardChange = await ApplyWardChangeAsync(councillor, councillorViewModel, actor, cancellationToken);
 
@@ -309,6 +316,11 @@ namespace ForekBase.Application.Service.Municipal
                 {
                     return wardChange;
                 }
+
+                // One save at the end, covering the councillor, any party change and any ward
+                // change together. The party change used to ride on the save inside the ward
+                // change, so an edit that altered only the party was never written.
+                await _context.SaveChangesAsync(cancellationToken);
 
                 _logger.LogInformation("Updated councillor {CouncillorId}.", councillor.Id);
 
@@ -450,8 +462,238 @@ namespace ForekBase.Application.Service.Municipal
             return councillor == null ? null : ToViewModel(councillor);
         }
 
+
+        /// <summary>
+        /// Changes a councillor's standing, recording why and when.
+        /// </summary>
+        /// <param name="id">The councillor's unique identifier.</param>
+        /// <param name="status">The standing to move them to.</param>
+        /// <param name="reason">
+        /// Why. Required for anything that takes a councillor out of office - a removal with
+        /// no recorded reason cannot be answered for afterwards.
+        /// </param>
+        /// <param name="effectiveOn">When it took effect. Defaults to today.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A <see cref="ValidationResponse"/> indicating the result.</returns>
+        /// <remarks>
+        /// Requirements 25, 26, 27, 28 and 30. Where the new standing means the councillor has
+        /// left office, their current ward assignments are ended in the same operation - so
+        /// the ward becomes vacant and can be filled, which is requirement 27. Leaving the
+        /// assignment open was the gap recorded at the end of Phase B.
+        /// </remarks>
+        public async Task<ValidationResponse> SetStatusAsync(
+            Guid id,
+            eAppointmentStatus status,
+            string reason,
+            DateTime? effectiveOn = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (id == Guid.Empty)
+            {
+                return new ValidationResponse("No councillor was identified.");
+            }
+
+            if (LeavesOffice(status) && string.IsNullOrWhiteSpace(reason))
+            {
+                return new ValidationResponse(
+                    $"A reason is required to record a councillor as {status.GetDisplayName().ToLowerInvariant()}.");
+            }
+
+            try
+            {
+                var councillor = await _context.Councillor.GetEntityAsync<Councillor>(
+                    c => c.Id == id, asNoTracking: false, cancellationToken: cancellationToken);
+
+                if (councillor == null)
+                {
+                    return new ValidationResponse("Councillor not found.");
+                }
+
+                if (councillor.AppointmentStatus == status)
+                {
+                    return new ValidationResponse(
+                        $"{PersonValidation.ToDisplayName(councillor)} is already recorded as {status.GetDisplayName().ToLowerInvariant()}.");
+                }
+
+                var actor = GetActor();
+                var effective = (effectiveOn ?? DateTime.UtcNow).Date;
+                var previous = councillor.AppointmentStatus;
+
+                councillor.AppointmentStatus = status;
+                councillor.ModifiedBy = actor;
+                councillor.ModifiedOn = DateTime.UtcNow;
+
+                // IsActive follows the standing: a councillor out of office drops out of the
+                // listings and frees their ID number for a later term, which is what the
+                // filtered duplicate index is for.
+                councillor.IsActive = !LeavesOffice(status);
+
+                await _context.CouncillorChange.CreateEntityAsync(
+                    new CouncillorChange
+                    {
+                        Id = Guid.NewGuid(),
+                        CouncillorId = councillor.Id,
+                        ChangeType = eCouncillorChangeType.Status,
+                        PreviousValue = previous.GetDisplayName(),
+                        NewValue = status.GetDisplayName(),
+                        Reason = Trimmed(reason),
+                        EffectiveOn = effective,
+                        Name = $"{previous.GetDisplayName()} to {status.GetDisplayName()}",
+                        CreatedBy = actor,
+                        ModifiedBy = actor,
+                    },
+                    cancellationToken: cancellationToken);
+
+                if (LeavesOffice(status))
+                {
+                    await EndWardAssignmentsAsync(councillor, status, effective, actor, cancellationToken);
+                }
+
+                await _context.SaveChangesAsync(cancellationToken);
+
+                _logger.LogInformation(
+                    "Councillor {Name} moved from {Previous} to {Status} by {Actor}. Reason: {Reason}",
+                    PersonValidation.ToDisplayName(councillor),
+                    previous,
+                    status,
+                    actor,
+                    Trimmed(reason) ?? "(none given)");
+
+                return new ValidationResponse();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to set the status of councillor {CouncillorId}.", id);
+                return new ValidationResponse("An unexpected error occurred while changing the councillor's status.");
+            }
+        }
+
+        /// <summary>
+        /// Returns a councillor's recorded changes and ward assignments, newest first.
+        /// </summary>
+        /// <param name="id">The councillor's unique identifier.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>The history, or an empty list where there is none.</returns>
+        /// <remarks>
+        /// Requirement 31. The two sources are read together on purpose: a councillor's
+        /// history is their changes of standing and party alongside the wards they have held.
+        /// </remarks>
+        public async Task<IEnumerable<CouncillorHistoryEntryViewModel>> GetHistoryAsync(
+            Guid id, CancellationToken cancellationToken = default)
+        {
+            if (id == Guid.Empty)
+            {
+                return Enumerable.Empty<CouncillorHistoryEntryViewModel>();
+            }
+
+            var changes = await _context.CouncillorChange.GetAllAsync<CouncillorChange>(
+                filter: c => c.CouncillorId == id,
+                cancellationToken: cancellationToken);
+
+            var assignments = await _context.CouncillorWard.GetAllAsync<CouncillorWard>(
+                filter: a => a.CouncillorId == id,
+                includes: "Ward",
+                cancellationToken: cancellationToken);
+
+            var entries = changes.Select(c => new CouncillorHistoryEntryViewModel
+            {
+                On = c.EffectiveOn,
+                What = c.ChangeType.GetDisplayName(),
+                Detail = $"{c.PreviousValue ?? "—"} → {c.NewValue ?? "—"}",
+                Reason = c.Reason,
+                RecordedBy = c.CreatedBy,
+            }).ToList();
+
+            entries.AddRange(assignments.Select(a => new CouncillorHistoryEntryViewModel
+            {
+                On = a.StartedOn,
+                What = a.IsSubstantive ? "Ward assignment" : "Acting assignment",
+                Detail = a.EndedOn == null
+                    ? $"Ward {a.Ward?.Number} - current"
+                    : $"Ward {a.Ward?.Number} - until {a.EndedOn:yyyy-MM-dd}",
+                Reason = a.EndReason,
+                RecordedBy = a.CreatedBy,
+            }));
+
+            return entries.OrderByDescending(e => e.On).ThenBy(e => e.What).ToList();
+        }
+
         #region Private Helpers
 
+        /// <summary>
+        /// Indicates whether a standing means the councillor is no longer serving.
+        /// </summary>
+        /// <remarks>
+        /// Suspended is deliberately not here: a suspended councillor still holds the office
+        /// and the ward, which is exactly why an acting councillor can serve alongside them.
+        /// Acting and Awaiting Approval are not either - neither is an ending.
+        /// </remarks>
+        private static bool LeavesOffice(eAppointmentStatus status)
+            => status is eAppointmentStatus.Resigned
+                or eAppointmentStatus.Retired
+                or eAppointmentStatus.Deceased
+                or eAppointmentStatus.Dismissed
+                or eAppointmentStatus.TermExpired;
+
+        /// <summary>
+        /// Ends a departing councillor's current ward assignments.
+        /// </summary>
+        /// <remarks>
+        /// Requirement 27: a vacancy is the absence of a current substantive councillor in a
+        /// ward, so it cannot be recorded on the councillor - it follows from ending the
+        /// assignment. Until this existed, a resigned councillor kept holding their ward and
+        /// nobody could be appointed to it.
+        /// </remarks>
+        private async Task EndWardAssignmentsAsync(
+            Councillor councillor, eAppointmentStatus status, DateTime effective, string actor, CancellationToken cancellationToken)
+        {
+            var current = await _context.CouncillorWard.GetAllAsync<CouncillorWard>(
+                filter: a => a.CouncillorId == councillor.Id && a.EndedOn == null && a.IsActive,
+                asNoTracking: false,
+                cancellationToken: cancellationToken);
+
+            foreach (var assignment in current)
+            {
+                assignment.EndedOn = effective;
+                assignment.EndReason = status.GetDisplayName();
+                assignment.ModifiedBy = actor;
+                assignment.ModifiedOn = DateTime.UtcNow;
+            }
+        }
+
+        /// <summary>
+        /// Records a change of party where the edit changed it.
+        /// </summary>
+        /// <remarks>
+        /// Requirement 24. Floor-crossing is ordinary, and the councillor record keeps only
+        /// today's party, so without this the previous affiliation is simply lost.
+        /// </remarks>
+        private async Task RecordPartyChangeAsync(
+            Councillor councillor, string previousParty, string newParty, string actor, CancellationToken cancellationToken)
+        {
+            if (string.Equals(previousParty, newParty, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            await _context.CouncillorChange.CreateEntityAsync(
+                new CouncillorChange
+                {
+                    Id = Guid.NewGuid(),
+                    CouncillorId = councillor.Id,
+                    ChangeType = eCouncillorChangeType.PoliticalAffiliation,
+
+                    // An independent is the absence of a party, and the history should say so
+                    // rather than show an empty cell.
+                    PreviousValue = previousParty ?? "Independent",
+                    NewValue = newParty ?? "Independent",
+                    EffectiveOn = DateTime.UtcNow.Date,
+                    Name = "Political affiliation",
+                    CreatedBy = actor,
+                    ModifiedBy = actor,
+                },
+                cancellationToken: cancellationToken);
+        }
         /// <summary>
         /// Checks that a municipality is named and exists.
         /// </summary>
@@ -528,8 +770,7 @@ namespace ForekBase.Application.Service.Municipal
                     cancellationToken: cancellationToken);
             }
 
-            await _context.SaveChangesAsync(cancellationToken);
-
+            // Saved by the caller, with everything else the edit changed.
             return new ValidationResponse();
         }
 
@@ -644,7 +885,18 @@ namespace ForekBase.Application.Service.Municipal
             MunicipalityName = councillor.Municipality?.Name,
             TermStartDate = councillor.TermStartDate,
             TermEndDate = councillor.TermEndDate,
-            AppointmentStatus = councillor.AppointmentStatus,
+            ElectionDate = councillor.ElectionDate,
+
+            // Term Expired is derived rather than stored: a term with an end date in the past
+            // has run out whether or not anyone recorded it. Only Active is overridden - a
+            // councillor already recorded as resigned or deceased should keep that standing,
+            // which is the more specific fact.
+            AppointmentStatus = councillor.AppointmentStatus == eAppointmentStatus.Active
+                                && councillor.TermEndDate.HasValue
+                                && councillor.TermEndDate.Value.Date < DateTime.UtcNow.Date
+                ? eAppointmentStatus.TermExpired
+                : councillor.AppointmentStatus,
+
             IsActive = councillor.IsActive,
 
             // The current substantive ward, where there is one. Only filled when the caller

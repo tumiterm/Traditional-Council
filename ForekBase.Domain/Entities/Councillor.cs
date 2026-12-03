@@ -91,6 +91,16 @@ namespace ForekBase.Domain.Entities
         public string? Email { get; set; }
         public Guid MunicipalityId { get; set; } 
         public Municipality Municipality { get; set; } 
+        /// <summary>
+        /// Gets or sets the date the councillor was elected or appointed. Optional.
+        /// </summary>
+        /// <remarks>
+        /// Requirement 12. Separate from <see cref="TermStartDate"/> on purpose: a councillor
+        /// elected in November commonly takes office in December, and only the second of
+        /// those was being recorded.
+        /// </remarks>
+        public DateTime? ElectionDate { get; set; }
+
         public DateTime TermStartDate { get; set; }
         public DateTime? TermEndDate { get; set; }
         public eAppointmentStatus AppointmentStatus { get; set; }
@@ -98,6 +108,11 @@ namespace ForekBase.Domain.Entities
         /// The municipal electoral wards this councillor represents, past and present.
         /// </summary>
         public ICollection<CouncillorWard> WardAssignments { get; set; } = new List<CouncillorWard>();
+
+        /// <summary>
+        /// Every recorded change to this councillor's standing or party.
+        /// </summary>
+        public ICollection<CouncillorChange> Changes { get; set; } = new List<CouncillorChange>();
 
         // ForcedWardFK is gone.
         //

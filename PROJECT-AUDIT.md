@@ -2459,3 +2459,88 @@ refused — the fixtures were wrong, not the rule.
   list (29) — it is the one status derivable from `TermEndDate` rather than set by hand.
 - Dropping `TenantId` from `Councillor` discards which council first captured each record.
   That is the intended effect of sharing them, and `CreatedBy` still records who entered it.
+
+---
+
+## 2026-12-03 — Councillor Phase C, and Phase B's two leftovers
+
+Verified over HTTP against the persistent local database and covered by 22 new tests
+(167 in the suite). **Nothing was run against the hosted database.**
+
+Closes requirements 12, 23, 24, 25, 26, 27, 28, 29, 30, 31 and 55. The module moves from
+14 done to **25 of 57**.
+
+### Phase B's leftovers
+
+**Requirement 12** — `ElectionDate`, separate from `TermStartDate`. A councillor elected in
+November commonly takes office in December, and only the second was recorded.
+
+**Requirement 29** — `TermExpired` added to `eAppointmentStatus`, appended at the end because
+the values are persisted as integers and inserting one anywhere else silently renumbers every
+stored status. It is **derived** rather than set: a term with an end date in the past has run
+out whether or not anyone said so. Only `Active` is overridden — a councillor already
+recorded as resigned or deceased keeps that standing, which is the more specific fact, and a
+test holds that line.
+
+### Status changes
+
+`SetStatusAsync` records the move with a reason, an effective date and the actor, and appends
+a `CouncillorChange` row. A reason is **required** for anything that ends office: a removal
+with nothing on record cannot be answered for afterwards.
+
+Suspension deliberately does not require one and does not end the ward assignment — **a
+suspended councillor still holds the office**, which is exactly why an acting councillor can
+serve alongside them. That is also why the one-substantive-councillor-per-ward index is
+filtered on `IsSubstantive`.
+
+### Vacancies, and the gap left at the end of Phase B
+
+Phase B ended with a councillor keeping their ward after leaving office, so nobody could be
+appointed to it. Leaving office now ends the current assignments in the same operation.
+
+That is also requirement 27: **a vacancy is the absence of a current substantive councillor**,
+not a thing to be recorded on a councillor. The declared-ward list already counted current
+holders, so a vacancy shows as zero without anything new.
+
+*Verified over HTTP:* a resignation with no reason refused; a suspension accepted and the
+ward retained; a resignation with a reason and a back-dated effective date ending the
+assignment on that date; and the freed ward then filled by someone else.
+
+### History
+
+`CouncillorChange` holds changes of standing and of party. Ward changes are **not** duplicated
+there — `CouncillorWard` already records them with effective dates, and two accounts of one
+fact disagree sooner or later. `GetHistoryAsync` reads both and merges them into one
+chronology, which is what requirement 31 asks for.
+
+The screen loads a councillor's history on demand rather than rendering every row's history
+into the page: a history is unbounded, and that would grow without limit. It is built with
+`textContent` throughout, because the reasons are free text typed by clerks.
+
+Nothing updates or deletes a change row. Requirement 55 is now deliberate rather than
+accidentally true because no delete had been written.
+
+### A bug the tests found, and one they did not
+
+**Found by a test**: an edit that changed only the party recorded nothing. The party change
+was being written by `CreateEntityAsync`, which does not save, and the only save in that path
+sat inside the ward-change helper — which returns early when the ward has not changed. The
+update now ends with a single `SaveChangesAsync` covering the councillor, the party change and
+the ward change together.
+
+**Not found by a test**: the same change then appeared to fail over HTTP after the tests were
+green. It was a stale binary — I had started the application with `--no-build` after only
+`dotnet test` had rebuilt, so `ForekBase.Web/bin` still held the previous Application
+assembly. Rebuilding and retrying showed the change recorded correctly. Worth writing down:
+`dotnet test` builds the test project's references, not the web project's output, so
+`--no-build` after it can run yesterday's code against today's database.
+
+### Still open in this module
+
+Everything that remains is one of the three things flagged at assessment as not belonging to
+this module — the meeting register (33, 34), the service-delivery case tracker (35–43, 54)
+and row-level authorisation (47) — plus access control (44, 45, 48), documents and identity
+(2, 5, 6, 14), the ward-to-village map (15, 16, 18), and reporting (52, 53).
+
+Of those, **47 is shared with Module 01's requirement 91 and Module 02's requirement 43**:
+one piece of work serves all three, and it gets more expensive the longer it waits.

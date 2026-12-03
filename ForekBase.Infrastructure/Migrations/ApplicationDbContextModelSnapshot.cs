@@ -913,6 +913,9 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("ElectionDate")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
@@ -973,6 +976,62 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasIndex("MunicipalityId");
 
                     b.ToTable("Councillor", "MasterData");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.CouncillorChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ChangeType")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("CouncillorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("EffectiveOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("PreviousValue")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CouncillorId", "EffectiveOn");
+
+                    b.ToTable("CouncillorChange", "MasterData");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.CouncillorWard", b =>
@@ -4015,6 +4074,17 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("Municipality");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.CouncillorChange", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.Councillor", "Councillor")
+                        .WithMany("Changes")
+                        .HasForeignKey("CouncillorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Councillor");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.CouncillorWard", b =>
                 {
                     b.HasOne("ForekBase.Domain.Entities.Councillor", "Councillor")
@@ -4708,6 +4778,8 @@ namespace ForekBase.Infrastructure.Migrations
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Councillor", b =>
                 {
+                    b.Navigation("Changes");
+
                     b.Navigation("WardAssignments");
                 });
 

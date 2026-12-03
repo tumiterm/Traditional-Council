@@ -62,5 +62,22 @@ namespace ForekBase.Application.Service.Municipal
             eAppointmentStatus? appointmentStatus = null,
             bool includeFormer = false,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Changes a councillor's standing, recording why and when.
+        /// </summary>
+        /// <param name="id">The councillor's unique identifier.</param>
+        /// <param name="status">The standing to move them to.</param>
+        /// <param name="reason">Why. Required for anything that takes them out of office.</param>
+        /// <param name="effectiveOn">When it took effect. Defaults to today.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        Task<ValidationResponse> SetStatusAsync(Guid id, eAppointmentStatus status, string reason, DateTime? effectiveOn = null, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Returns a councillor's recorded changes and ward assignments, newest first.
+        /// </summary>
+        /// <param name="id">The councillor's unique identifier.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        Task<IEnumerable<CouncillorHistoryEntryViewModel>> GetHistoryAsync(Guid id, CancellationToken cancellationToken = default);
     }
 }

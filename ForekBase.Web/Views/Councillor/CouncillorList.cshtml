@@ -292,6 +292,15 @@
                                                 data-bs-toggle="modal" data-bs-target="#editCouncillor-@c.Id">
                                             <i class="fa-solid fa-pen me-1"></i> Edit
                                         </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                                data-bs-toggle="modal" data-bs-target="#statusCouncillor-@c.Id">
+                                            <i class="fa-solid fa-flag me-1"></i> Status
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary js-history"
+                                                data-councillor="@c.Id" data-name="@c.FullName @c.LastName"
+                                                data-bs-toggle="modal" data-bs-target="#historyModal">
+                                            <i class="fa-solid fa-clock-rotate-left me-1"></i> History
+                                        </button>
                                     </td>
                                 </tr>
                             }
@@ -405,6 +414,12 @@
                             <input name="Email" type="email" maxlength="256" class="form-control form-control-sm" value="@c.Email" />
                         </div>
                         <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Election Date</label>
+                            <input name="ElectionDate" type="date" class="form-control form-control-sm"
+                                   value="@(c.ElectionDate?.ToString("yyyy-MM-dd"))" />
+                            <div class="form-text">When elected or appointed, if different from the term start.</div>
+                        </div>
+                        <div class="col-md-3">
                             <label class="form-label small fw-semibold">Term Start</label>
                             <input name="TermStartDate" type="date" required class="form-control form-control-sm"
                                    value="@c.TermStartDate.ToString("yyyy-MM-dd")" />
@@ -424,3 +439,161 @@
         </div>
     </div>
 }
+
+@* Status changes, one form per councillor.
+
+   Separate from the edit form on purpose: a resignation, suspension or death is a recorded
+   event with a reason and a date, not a dropdown on a details screen. Anything that takes a
+   councillor out of office also ends their ward assignment, which is what makes the ward
+   vacant and fillable again. *@
+@foreach (var c in councillors)
+{
+    <div class="modal fade" id="statusCouncillor-@c.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form asp-action="SetCouncillorStatus" asp-controller="Councillor" method="post" class="modal-content">
+                <input type="hidden" name="id" value="@c.Id" />
+                <div class="modal-header">
+                    <h5 class="modal-title">Record a change for @c.FullName @c.LastName</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted">
+                        Currently <strong>@c.AppointmentStatus.GetDisplayName()</strong>.
+                        Resignation, retirement, dismissal, death or an expired term also ends
+                        the ward assignment, leaving the ward vacant. A suspension does not —
+                        a suspended councillor still holds the office.
+                    </p>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">New standing</label>
+                        <select name="status" required class="form-select form-select-sm">
+                            @foreach (var item in Html.GetEnumSelectList<eAppointmentStatus>())
+                            {
+                                <option value="@item.Value">@item.Text</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Effective from</label>
+                        <input name="effectiveOn" type="date" class="form-control form-control-sm"
+                               value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+                    </div>
+                    <div>
+                        <label class="form-label small fw-semibold">Reason</label>
+                        <textarea name="reason" rows="2" maxlength="512" class="form-control form-control-sm"
+                                  placeholder="Required when the councillor leaves office"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Record</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+@* One history dialog, filled on demand - a councillor's history is unbounded, so rendering
+   every row's history into the page would grow without limit. *@
+<div class="modal fade" id="historyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="historyTitle">History</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted">
+                    Changes of standing and party, and every ward held — past and present.
+                    Nothing here is ever edited or removed.
+                </p>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Date</th>
+                                <th>What</th>
+                                <th>Detail</th>
+                                <th>Reason</th>
+                                <th>Recorded by</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyBody">
+                            <tr><td colspan="5" class="text-muted small">Loading…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        const body = document.getElementById('historyBody');
+        const title = document.getElementById('historyTitle');
+
+        // textContent throughout rather than innerHTML: these values come from the database
+        // and include free-text reasons typed by clerks.
+        function cell(row, text) {
+            const td = document.createElement('td');
+            td.textContent = text || '—';
+            row.appendChild(td);
+        }
+
+        document.querySelectorAll('.js-history').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const id = btn.dataset.councillor;
+                title.textContent = 'History — ' + btn.dataset.name;
+                body.replaceChildren();
+
+                const loading = document.createElement('tr');
+                const td = document.createElement('td');
+                td.colSpan = 5;
+                td.className = 'text-muted small';
+                td.textContent = 'Loading…';
+                loading.appendChild(td);
+                body.appendChild(loading);
+
+                fetch('@Url.Action("CouncillorHistory", "Councillor")?id=' + encodeURIComponent(id))
+                    .then(function (r) { return r.json(); })
+                    .then(function (rows) {
+                        body.replaceChildren();
+
+                        if (!rows.length) {
+                            const empty = document.createElement('tr');
+                            const cellEmpty = document.createElement('td');
+                            cellEmpty.colSpan = 5;
+                            cellEmpty.className = 'text-muted small';
+                            cellEmpty.textContent = 'Nothing recorded yet.';
+                            empty.appendChild(cellEmpty);
+                            body.appendChild(empty);
+                            return;
+                        }
+
+                        rows.forEach(function (h) {
+                            const tr = document.createElement('tr');
+                            cell(tr, h.on);
+                            cell(tr, h.what);
+                            cell(tr, h.detail);
+                            cell(tr, h.reason);
+                            cell(tr, h.recordedBy);
+                            body.appendChild(tr);
+                        });
+                    })
+                    .catch(function () {
+                        body.replaceChildren();
+                        const failed = document.createElement('tr');
+                        const cellFailed = document.createElement('td');
+                        cellFailed.colSpan = 5;
+                        cellFailed.className = 'text-danger small';
+                        cellFailed.textContent = 'The history could not be loaded.';
+                        failed.appendChild(cellFailed);
+                        body.appendChild(failed);
+                    });
+            });
+        });
+    })();
+</script>

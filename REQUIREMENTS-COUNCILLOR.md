@@ -9,15 +9,21 @@ is stated. `Missing`: nothing in the codebase serves it.
 
 57 requirements, numbered in the order given.
 
-**Last updated** after Phase B, which made the councillor a shared entity and gave the ward
-assignment a real relationship — closing requirements 9, 10, 19 and 21, and moving 23 forward.
-Phase A closed 1, 3, 4, 20, 22 and 51. At the assessment it was 4 done, 16 partial, 37 missing.
+**Last updated** after Phase C, status and history, which closed requirements 12, 23, 24, 25,
+26, 27, 28, 29, 30, 31 and 55 — together with the two items Phase B had left. Phase B closed
+9, 10, 19 and 21; Phase A closed 1, 3, 4, 20, 22 and 51. At the assessment it was 4 done,
+16 partial, 37 missing.
 
 | | Count | Share |
 | --- | --- | --- |
-| Done | 14 | 25% |
-| Partial | 14 | 25% |
-| Missing | 29 | 51% |
+| Done | 25 | 44% |
+| Partial | 8 | 14% |
+| Missing | 24 | 42% |
+
+**Everything remaining is one of the three things I flagged at assessment as not belonging to
+this module**: the meeting register (33, 34), the service-delivery case tracker (35–43, 54),
+and row-level authorisation (47) — plus access control (44, 45, 48), documents and identity
+(2, 5, 6, 14), the ward-to-village map (15, 16, 18), and reporting (52, 53).
 
 **The structural question is settled.** `Councillor` and `CouncillorWard` are shared across
 tenants; `TraditionalCouncilMunicipalWard` is tenant-scoped and decides which councillors a
@@ -76,7 +82,7 @@ it submitted by GET against an action with no verb attribute.
 | 9 | Associate a Ward Councillor with a municipal electoral ward | **Done** | `CouncillorWard`, a real relationship with effective dates. The ward must exist and be in the councillor's own municipality. *Phase B.* |
 | 10 | Register a PR Councillor without a ward | **Done** | A PR councillor holds no ward, and naming one is refused rather than ignored. *Phase B.* |
 | 11 | Political party or independent status | **Partial** | `PartyAffiliation` is a free string of unlimited length. "Independent" is a status, not a party, and nothing distinguishes it. |
-| 12 | Election or appointment date | **Partial** | `TermStartDate` is the nearest thing. An election date and a term start are not the same — a councillor elected in November may take office in December — and only one of them is recorded. |
+| 12 | Election or appointment date | **Done** | `ElectionDate`, separate from `TermStartDate`. *Phase C.* |
 | 13 | Term commencement and expected expiry | **Done** | `TermStartDate` and a nullable `TermEndDate`. |
 | 14 | Supporting documentation for election or appointment | **Missing** | `PlotDocument` is the pattern to copy — it already pairs a file path with a document type and an uploader. |
 
@@ -96,22 +102,22 @@ it submitted by GET against an action with no verb attribute.
 | --- | --- | --- | --- |
 | 20 | Prevent duplicate active councillor records | **Done** | `IX_Councillor_TenantId_IdNumber_Active`, unique, filtered on `IsActive = 1`. Filtered on purpose: the requirement forbids duplicate *active* records, not a second term, and a plain unique index would wrongly forbid the latter. *Phase A.* |
 | 21 | Prevent conflicting substantive Ward Councillor appointments in the same ward | **Done** | `IX_CouncillorWard_WardId_CurrentSubstantive`, unique, filtered on current, substantive and active - so an acting councillor does not collide with the officeholder. *Phase B.* |
-| 55 | Prevent permanent deletion of historical councillor records | **Partial** | True today only because **there is no delete at all** — by absence, not by design. Worth making deliberate when the status work lands. |
+| 55 | Prevent permanent deletion of historical councillor records | **Done** | Deliberate now rather than accidental: the service only ever appends, and a departure changes a flag. *Phase C.* |
 
 ## Term changes and history
 
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
 | 22 | Update personal and contact information | **Done** | `UpdateCouncillorAsync` and an edit form on the new list screen. The appointment status is deliberately not editable here - that is Phase C. *Phase A.* |
-| 23 | Record changes to ward assignment | **Partial** | A ward change ends the previous assignment rather than overwriting it, so the history exists. No screen shows it yet - that is Phase C. *Phase B.* |
-| 24 | Record changes to political affiliation | **Missing** | Floor-crossing is normal and the current record keeps only today's party. |
-| 25 | Record re-election or replacement | **Missing** | |
-| 26 | Record temporary or acting representation | **Partial** | `eAppointmentStatus.Acting` exists and nothing sets it or records who is being stood in for. |
-| 27 | Record vacancies within municipal electoral wards | **Missing** | A vacancy is the absence of a councillor, which cannot be recorded on a councillor row — it belongs on the ward, or is derived. |
-| 28 | Record resignation, removal, suspension, retirement or death | **Partial** | `eAppointmentStatus` carries Resigned, Dismissed, Suspended, Retired and Deceased. No action sets any of them, and nothing records when or why. |
-| 29 | Maintain statuses: Active, Suspended, Resigned, Term Expired, Removed, Deceased | **Partial** | Five of the six are in `eAppointmentStatus` (Removed is spelled Dismissed). **Term Expired is absent** — and it is the one status that can be derived from `TermEndDate` rather than set by hand. |
-| 30 | Retain historical records of previous councillors for a ward | **Missing** | Depends on 23 and 9. |
-| 31 | View complete term of office and representation history | **Missing** | Depends on 23, 24 and 30. |
+| 23 | Record changes to ward assignment | **Done** | A ward change ends the previous assignment, and both appear in the history view. *Phase C.* |
+| 24 | Record changes to political affiliation | **Done** | `CouncillorChange` records the move, with "Independent" named rather than left blank. *Phase C.* |
+| 25 | Record re-election or replacement | **Done** | A departure frees the ward and the replacement is a new assignment; both sit in the history. *Phase C.* |
+| 26 | Record temporary or acting representation | **Done** | `Acting` is settable, and a non-substantive assignment is outside the one-per-ward index so it can run alongside the officeholder. *Phase C.* |
+| 27 | Record vacancies within municipal electoral wards | **Done** | A vacancy is the absence of a current substantive councillor: leaving office ends the assignment, and the declared-ward list reports the count. *Phase C.* |
+| 28 | Record resignation, removal, suspension, retirement or death | **Done** | `SetStatusAsync`, with a required reason for anything that ends office, an effective date and the actor. *Phase C.* |
+| 29 | Maintain statuses: Active, Suspended, Resigned, Term Expired, Removed, Deceased | **Done** | `TermExpired` added and **derived** from `TermEndDate`, without overwriting a recorded departure. *Phase C.* |
+| 30 | Retain historical records of previous councillors for a ward | **Done** | Ended assignments stay, so a ward's past holders are on record. *Phase C.* |
+| 31 | View complete term of office and representation history | **Done** | `GetHistoryAsync` merges status and party changes with ward assignments into one chronology, shown per councillor. *Phase C.* |
 | 56 | Complete audit trail of significant activities | **Partial** | Create and last-modify columns only. No record of what changed or what it was before — the same gap as Module 02 requirement 45. |
 | 57 | Record who performed each activity and when | **Partial** | The create and update paths now record the signed-in user instead of `"System"`. Still only the last change, not a history. *Phase A.* |
 
@@ -202,8 +208,8 @@ actually work, which you know and I do not.
 | Phase | Covers | Reqs | Why here |
 | --- | --- | --- | --- |
 | **A. The councillor record** — *done* | Field lengths, SA ID validation, the unique index behind the duplicate check, the actor on the audit columns, the over-posted municipality, `GetAllCouncillorsAsync`, a by-id read that does not throw, update, and a list screen with search and filters | 1, 3, 4, 20, 22, 49, 50, 51, 56, 57 | **Start here.** The service cannot list councillors at all, so nothing downstream can be seen or tested. Everything else in this module reads from a councillor record that currently cannot be corrected, listed or trusted. |
-| **B. Ward and term** — *mostly done* | `ForcedWardFK` replaced by `CouncillorWard`; ward required for Ward Councillors and forbidden for PR; the conflicting-appointment index; councillors made shared with visibility scoped by declared wards | 9, 10, 19, 21 | **Two items remain**: the election date is still not separate from the term start (12), and Term Expired is still absent from the status list (29). Both are small and independent of the rest. |
-| **C. Status and history** | Status changes with a reason and a timestamp, acting appointments, a term/assignment history table, vacancies on the ward | 23, 24, 25, 26, 27, 28, 30, 31, 55 | The history table is what makes 30 and 31 possible; everything here writes to it. |
+| **B. Ward and term** — *done* | `ForcedWardFK` replaced by `CouncillorWard`; ward required for Ward Councillors and forbidden for PR; the conflicting-appointment index; councillors made shared with visibility scoped by declared wards | 9, 10, 19, 21 | Completed in Phase C: the election date is now separate from the term start (12), and Term Expired is derived from the term end date (29). |
+| **C. Status and history** — *done* | Status changes with a reason and a timestamp, acting appointments, a term/assignment history table, vacancies on the ward | 23, 24, 25, 26, 27, 28, 30, 31, 55 | The history table is what makes 30 and 31 possible; everything here writes to it. |
 | **D. Identity and documents** | Community member link, residential and office addresses, photograph, election documents, consolidated profile screen | 2, 5, 6, 14, 52 | Cheap once A is done, and `PlotDocument` plus `ImageUpload` are the patterns. |
 | **E. Municipal ward geography** | The ward-to-village-and-section map, many-to-many both ways, and the area-to-councillor lookup | 15, 16, 18 | Self-contained, and it unblocks 36 later. |
 | **F. Access control** | Councillor user accounts, a councillor role, term-expiry revocation | 44, 45, 46, 48 | After C, because 48 depends on Term Expired. |
