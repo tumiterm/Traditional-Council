@@ -286,6 +286,10 @@ namespace ForekBase.Infrastructure.Repository
         /// </summary>
         public IWardRepository Ward { get; private set; }
 
+        public IRepository<Domain.Entities.CouncillorWard> CouncillorWard { get; private set; }
+
+        public IRepository<Domain.Entities.TraditionalCouncilMunicipalWard> TraditionalCouncilMunicipalWard { get; private set; }
+
         /// <summary>
         /// Gets the repository for Yard-Burial Approval entities.
         /// </summary>
@@ -314,6 +318,8 @@ namespace ForekBase.Infrastructure.Repository
             Municipality = new MunicipalityRepository(_db);
             Councillor = new CouncillorRepository(_db);
             Ward = new WardRepository(_db);
+            CouncillorWard = new Repository<Domain.Entities.CouncillorWard>(_db);
+            TraditionalCouncilMunicipalWard = new Repository<Domain.Entities.TraditionalCouncilMunicipalWard>(_db);
             Headsmen = new HeadsmenRepository(db);
             VillageSection = new VillageSectionRepository(db);
             HeadmanJurisdiction = new HeadmanJurisdictionRepository(db);

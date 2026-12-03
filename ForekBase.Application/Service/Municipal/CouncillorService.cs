@@ -102,6 +102,13 @@ namespace ForekBase.Application.Service.Municipal
                 return termCheck;
             }
 
+            var wardCheck = await ValidateWardAsync(councillorViewModel, councillorId: null, cancellationToken);
+
+            if (wardCheck.IsError)
+            {
+                return wardCheck;
+            }
+
             // Was queried through _context.Ward - the ward repository, for a councillor. It
             // worked only because the generic member takes the entity type, which is how the
             // mistake survived. The duplicate rule covers ACTIVE councillors, matching the
@@ -141,7 +148,6 @@ namespace ForekBase.Application.Service.Municipal
                     TermStartDate = councillorViewModel.TermStartDate,
                     TermEndDate = councillorViewModel.TermEndDate,
                     AppointmentStatus = councillorViewModel.AppointmentStatus,
-                    ForcedWardFK = councillorViewModel.ForcedWardFK,
                     CreatedBy = actor,
                     ModifiedBy = actor,
                     IsActive = true,
@@ -152,6 +158,26 @@ namespace ForekBase.Application.Service.Municipal
                 if (result == null)
                 {
                     return new ValidationResponse("Something went wrong while creating the councillor");
+                }
+
+                // A ward councillor named a ward on the form, so the assignment is created in
+                // the same save. The ward rule is checked above, before anything is written.
+                if (councillorViewModel.CouncillorType == eCouncillorType.WardCouncillor
+                    && councillorViewModel.WardId.HasValue)
+                {
+                    await _context.CouncillorWard.CreateEntityAsync(
+                        new CouncillorWard
+                        {
+                            Id = Guid.NewGuid(),
+                            CouncillorId = councillor.Id,
+                            WardId = councillorViewModel.WardId.Value,
+                            StartedOn = councillorViewModel.TermStartDate.Date,
+                            IsSubstantive = true,
+                            Name = PersonValidation.ToDisplayName(councillor),
+                            CreatedBy = actor,
+                            ModifiedBy = actor,
+                        },
+                        cancellationToken: cancellationToken);
                 }
 
                 await _context.SaveChangesAsync(cancellationToken);
@@ -232,6 +258,13 @@ namespace ForekBase.Application.Service.Municipal
                 return termCheck;
             }
 
+            var wardCheck = await ValidateWardAsync(councillorViewModel, councillorViewModel.Id, cancellationToken);
+
+            if (wardCheck.IsError)
+            {
+                return wardCheck;
+            }
+
             try
             {
                 var councillor = await _context.Councillor.GetEntityAsync<Councillor>(
@@ -264,10 +297,18 @@ namespace ForekBase.Application.Service.Municipal
                 councillor.MunicipalityId = councillorViewModel.MunicipalityId;
                 councillor.TermStartDate = councillorViewModel.TermStartDate;
                 councillor.TermEndDate = councillorViewModel.TermEndDate;
-                councillor.ModifiedBy = GetActor();
+                var actor = GetActor();
+                councillor.ModifiedBy = actor;
                 councillor.ModifiedOn = DateTime.UtcNow;
 
                 await _context.Councillor.UpdateEntityAsync(councillor, cancellationToken: cancellationToken);
+
+                var wardChange = await ApplyWardChangeAsync(councillor, councillorViewModel, actor, cancellationToken);
+
+                if (wardChange.IsError)
+                {
+                    return wardChange;
+                }
 
                 _logger.LogInformation("Updated councillor {CouncillorId}.", councillor.Id);
 
@@ -316,8 +357,48 @@ namespace ForekBase.Application.Service.Municipal
             {
                 var term = Trimmed(search);
 
+                // Councillor is shared across tenants, so the global query filter does not
+                // narrow this - the scoping is done here instead, and it has to be, because
+                // it depends on the wards this council has declared rather than on a column.
+                //
+                // A councillor is this council's business when either:
+                //   - they hold, or held, one of the municipal wards the council declared; or
+                //   - they are a PR councillor in a municipality where the council has at
+                //     least one declared ward. A PR councillor holds no ward by definition,
+                //     so a ward-only rule would hide every one of them from everyone.
+                //
+                // A council that has declared no municipal wards sees no councillors. That is
+                // deliberate: the alternative - showing everything until the wards are
+                // declared - is the failure mode that made 40-odd entities readable across
+                // every council before tenant isolation.
+                var declaredWards = await _context.TraditionalCouncilMunicipalWard
+                    .GetAllByAsync<TraditionalCouncilMunicipalWard, Guid>(
+                        filter: w => w.IsActive,
+                        selector: w => w.WardId,
+                        cancellationToken: cancellationToken);
+
+                var wardIds = declaredWards.Distinct().ToList();
+
+                if (wardIds.Count == 0)
+                {
+                    _logger.LogInformation(
+                        "No municipal wards are declared for this council, so no councillors are in scope.");
+
+                    return Enumerable.Empty<CouncillorViewModel>();
+                }
+
+                var municipalityIds = await _context.Ward.GetAllByAsync<Ward, Guid>(
+                    filter: w => wardIds.Contains(w.Id),
+                    selector: w => w.MunicipalityId,
+                    cancellationToken: cancellationToken);
+
+                var scopedMunicipalities = municipalityIds.Distinct().ToList();
+
                 var councillors = await _context.Councillor.GetAllAsync<Councillor>(
                     filter: c => (includeFormer || c.IsActive)
+                        && (c.WardAssignments.Any(a => wardIds.Contains(a.WardId))
+                            || (c.CouncillorType == eCouncillorType.PRCouncillor
+                                && scopedMunicipalities.Contains(c.MunicipalityId)))
                         && (municipalityId == null || c.MunicipalityId == municipalityId)
                         && (councillorType == null || c.CouncillorType == councillorType)
                         && (appointmentStatus == null || c.AppointmentStatus == appointmentStatus)
@@ -327,7 +408,7 @@ namespace ForekBase.Application.Service.Municipal
                             || c.IdNumber.Contains(term)
                             || c.PartyAffiliation.Contains(term)),
                     sort: q => q.OrderBy(c => c.LastName).ThenBy(c => c.FullName),
-                    includes: "Municipality",
+                    includes: "Municipality,WardAssignments,WardAssignments.Ward",
                     cancellationToken: cancellationToken);
 
                 if (councillors == null || councillors.Count == 0)
@@ -390,6 +471,135 @@ namespace ForekBase.Application.Service.Municipal
         }
 
         /// <summary>
+        /// Moves a councillor's ward assignment where the edit changed it.
+        /// </summary>
+        /// <param name="councillor">The councillor being corrected.</param>
+        /// <param name="model">The posted details.</param>
+        /// <param name="actor">The signed-in user, for the audit columns.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <remarks>
+        /// The previous assignment is <b>ended, not overwritten</b>: the councillor who held
+        /// a ward last term is still answerable for it, and requirement 30 wants that history
+        /// kept. This is the core of requirement 23; the fuller history view is Phase C.
+        /// </remarks>
+        private async Task<ValidationResponse> ApplyWardChangeAsync(
+            Councillor councillor, CouncillorViewModel model, string actor, CancellationToken cancellationToken)
+        {
+            var current = (await _context.CouncillorWard.GetAllAsync<CouncillorWard>(
+                    filter: a => a.CouncillorId == councillor.Id
+                                 && a.EndedOn == null
+                                 && a.IsSubstantive
+                                 && a.IsActive,
+                    asNoTracking: false,
+                    cancellationToken: cancellationToken))
+                .FirstOrDefault();
+
+            var wanted = model.CouncillorType == eCouncillorType.PRCouncillor ? null : model.WardId;
+
+            if (current?.WardId == wanted)
+            {
+                return new ValidationResponse();
+            }
+
+            if (current != null)
+            {
+                current.EndedOn = DateTime.UtcNow.Date;
+                current.EndReason = wanted == null
+                    ? "Became a PR councillor"
+                    : "Reassigned to another ward";
+                current.ModifiedBy = actor;
+                current.ModifiedOn = DateTime.UtcNow;
+            }
+
+            if (wanted.HasValue)
+            {
+                await _context.CouncillorWard.CreateEntityAsync(
+                    new CouncillorWard
+                    {
+                        Id = Guid.NewGuid(),
+                        CouncillorId = councillor.Id,
+                        WardId = wanted.Value,
+                        StartedOn = DateTime.UtcNow.Date,
+                        IsSubstantive = true,
+                        Name = PersonValidation.ToDisplayName(councillor),
+                        CreatedBy = actor,
+                        ModifiedBy = actor,
+                    },
+                    cancellationToken: cancellationToken);
+            }
+
+            await _context.SaveChangesAsync(cancellationToken);
+
+            return new ValidationResponse();
+        }
+
+        /// <summary>
+        /// Checks the ward against the councillor's type, and against who already holds it.
+        /// </summary>
+        /// <param name="model">The councillor being registered or corrected.</param>
+        /// <param name="councillorId">
+        /// The councillor's identifier on an update, so their own assignment does not count
+        /// as a conflict; null on registration.
+        /// </param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <remarks>
+        /// <para>
+        /// Requirement 10: a PR councillor is elected from a party list across the whole
+        /// municipality and holds no ward, so naming one is refused rather than quietly
+        /// ignored. Requirement 9: a ward councillor must name a ward, and it must be a real
+        /// one in the councillor's own municipality - the old <c>ForcedWardFK</c> had no
+        /// foreign key and could point anywhere.
+        /// </para>
+        /// <para>
+        /// Requirement 21: at most one current substantive councillor per ward. Checked here
+        /// for a readable message, and backed by a filtered unique index for the race.
+        /// </para>
+        /// </remarks>
+        private async Task<ValidationResponse> ValidateWardAsync(
+            CouncillorViewModel model, Guid? councillorId, CancellationToken cancellationToken)
+        {
+            if (model.CouncillorType == eCouncillorType.PRCouncillor)
+            {
+                return model.WardId.HasValue && model.WardId.Value != Guid.Empty
+                    ? new ValidationResponse(
+                        "A PR councillor is elected across the whole municipality and does not hold a ward.")
+                    : new ValidationResponse();
+            }
+
+            if (!model.WardId.HasValue || model.WardId.Value == Guid.Empty)
+            {
+                return new ValidationResponse("A ward councillor must be assigned a municipal ward.");
+            }
+
+            var ward = await _context.Ward.GetEntityAsync<Ward>(
+                w => w.Id == model.WardId.Value, cancellationToken: cancellationToken);
+
+            if (ward == null)
+            {
+                return new ValidationResponse("That municipal ward could not be found.");
+            }
+
+            if (ward.MunicipalityId != model.MunicipalityId)
+            {
+                return new ValidationResponse(
+                    $"Ward {ward.Number} is not in the selected municipality.");
+            }
+
+            var taken = await _context.CouncillorWard.DoesEntityExistAsync<CouncillorWard>(
+                a => a.WardId == model.WardId.Value
+                     && a.EndedOn == null
+                     && a.IsSubstantive
+                     && a.IsActive
+                     && (councillorId == null || a.CouncillorId != councillorId),
+                cancellationToken);
+
+            return taken
+                ? new ValidationResponse(
+                    $"Ward {ward.Number} already has a substantive councillor. End that assignment first.")
+                : new ValidationResponse();
+        }
+
+        /// <summary>
         /// Checks the term dates against each other.
         /// </summary>
         /// <remarks>
@@ -435,8 +645,14 @@ namespace ForekBase.Application.Service.Municipal
             TermStartDate = councillor.TermStartDate,
             TermEndDate = councillor.TermEndDate,
             AppointmentStatus = councillor.AppointmentStatus,
-            ForcedWardFK = councillor.ForcedWardFK,
             IsActive = councillor.IsActive,
+
+            // The current substantive ward, where there is one. Only filled when the caller
+            // included the assignments; a PR councillor has none by definition.
+            WardId = councillor.WardAssignments?
+                .FirstOrDefault(a => a.EndedOn == null && a.IsSubstantive && a.IsActive)?.WardId,
+            WardNumber = councillor.WardAssignments?
+                .FirstOrDefault(a => a.EndedOn == null && a.IsSubstantive && a.IsActive)?.Ward?.Number,
         };
 
         /// <summary>Returns the acting user for the audit columns, or the system actor.</summary>

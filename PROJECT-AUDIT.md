@@ -2324,3 +2324,138 @@ assert the setup, so a bad test fixture reports itself as one.
   navigation. That is Phase B, and it is why requirements 49 and 50 are only partial — a ward
   cannot be searched or filtered on while it is not a relationship.
 - No status changes, no history, no addresses, no photograph, no community member link.
+
+---
+
+## 2026-12-03 — Councillor Phase B: shared councillors and a real ward relationship
+
+Verified over HTTP against the persistent local database and covered by 22 new tests
+(145 in the suite). **Nothing was run against the hosted database.**
+
+Closes requirements 9, 10, 19 and 21; moves 23 forward.
+
+### The structural decision, and what it means
+
+The council settled requirement 19: a councillor is **shared**, not duplicated per tenant.
+
+> A municipal ward councillor can represent communities falling under different Traditional
+> Councils. Creating a separate councillor record per tenant would introduce unnecessary
+> duplication and potential data inconsistencies.
+
+The model asked for was `Councillor` and `MunicipalWard` shared, a `CouncillorWard`
+relationship with effective dates, and a `TraditionalCouncilMunicipalWard` relationship — with
+each tenant seeing only councillors associated with its relevant municipal wards.
+
+**`MunicipalWard` already existed**: `Ward` hangs off `Municipality` and has been exempt from
+tenant isolation since the tenancy work, described there as "public government geography,
+shared across councils". So no second entity was added — the existing one already was it.
+
+What was built:
+
+| | Scope | Why |
+| --- | --- | --- |
+| `Councillor` | **Shared** — added to the tenant exemption list | A public officeholder, like the geography they are elected to |
+| `CouncillorWard` | **Shared** | Joins a shared councillor to a shared ward; it cannot belong to one council |
+| `TraditionalCouncilMunicipalWard` | **Tenant-scoped** | Which wards matter to a council is that council's own business, and two councils may legitimately claim the same one |
+
+### Sharing is not the same as showing everyone
+
+That distinction is the whole of the design. `Councillor` is now exempt from the global query
+filter, so **nothing in the database narrows it** — a council would otherwise see every
+councillor in the country. The scoping is done in `CouncillorService`, and it has to be there
+rather than in a query filter, because it depends on the wards a council has *declared*
+rather than on a column.
+
+A councillor is in scope when either:
+
+- they hold, or held, one of the municipal wards the council declared; or
+- they are a **PR councillor** in a municipality where the council has at least one declared
+  ward. A PR councillor holds no ward by definition, so a ward-only rule would have hidden
+  every one of them from everyone.
+
+**A council that has declared no wards sees no councillors.** Deliberate: the alternative —
+showing everything until the wards are filled in — is the same failure mode that left 40-odd
+entities readable across every council before tenant isolation. The councillor screen says so
+in as many words when the list is empty, because otherwise the reason is invisible.
+
+*Verified over HTTP:* with no wards declared, the list was empty and explained itself;
+declaring a ward made the councillor appear; **declaring the same ward for a second council
+left exactly one councillor row in the table** — which is the duplication the council was
+asking to avoid.
+
+### `ForcedWardFK` is gone
+
+A non-nullable `Guid` with no foreign key and no navigation. It could hold a ward in another
+municipality, or a value that was not a ward at all, and being non-nullable it forced every
+PR councillor to carry one — in practice `Guid.Empty`, which is what the single existing row
+held.
+
+`CouncillorWard` replaces it with a relationship that records **when an assignment began and
+ended**. A ward change ends the previous assignment rather than overwriting it, so the
+councillor who held a ward last term stays on record — the core of requirement 23, and what
+requirement 30 will need.
+
+The migration backfills any value pointing at a real ward into an assignment **before**
+dropping the column, joined against `Ward` so that the empty and dangling values filter
+themselves out rather than being guessed at.
+
+### Two filtered indexes, and why each filter earns its place
+
+`IX_CouncillorWard_WardId_CurrentSubstantive` — requirement 21, at most one current
+substantive councillor per ward. Filtered three ways:
+
+- `EndedOn IS NULL` — a past assignment must not block the next one;
+- `IsSubstantive = 1` — an **acting** councillor serves alongside a vacancy or a suspended
+  officeholder, so they must not collide with the person they stand in for;
+- `IsActive = 1` — a withdrawn assignment does not hold the ward.
+
+`IX_Councillor_IdNumber_Active` — the Phase A index, **no longer scoped to a tenant**. Now
+that councillors are shared, the same person must not be registered twice at all, which is
+the point of sharing them. The migration refuses to run if two councils have already
+registered the same ID number, because merging those records is a judgement only a person can
+make.
+
+### The ward rule
+
+- A ward councillor **must** name a ward, and it must exist and be in their own municipality.
+- A PR councillor **must not** — naming one is refused rather than quietly ignored.
+
+*Verified over HTTP, all four:* ward councillor with no ward refused; PR councillor with a
+ward refused; ward councillor on a free ward accepted; a second substantive councillor on the
+same ward refused by name.
+
+### A screen for declaring wards
+
+Without one the councillor list would simply be empty with no way out, so the declaration
+panel sits at the top of the councillor screen — where its absence is felt. `CouncilWards`
+is a small separate service rather than more weight on the traditional council service: it is
+one relationship with one job.
+
+### Tests
+
+22 new, 145 in the suite. The Phase A tests broke as soon as the ward rule landed, which was
+the rule working; their fixtures now declare wards and give ward councillors a ward.
+
+**A mutation test that first appeared to pass.** Disabling the visibility scoping left the
+suite green — which would have meant the rule was untested. It turned out my `perl -0pi`
+substitution had not matched and had mangled the file instead of changing the condition.
+Re-applied precisely with an editor, two visibility tests failed as they should. Worth
+recording because a mutation that silently fails to apply reads exactly like a suite with no
+teeth, and the difference matters.
+
+Two fixture bugs of my own, both the kind that hide real failures: a second council created
+without its own chief (`TraditionalCouncil.ChiefId` is a real foreign key and uniquely
+indexed), and tests putting two ward councillors on one ward, which the new rule correctly
+refused — the fixtures were wrong, not the rule.
+
+### Still open
+
+- **Closing a councillor record does not end their ward assignment**, so a former councillor
+  still holds the ward and it cannot be reassigned. Freeing it belongs with the status
+  changes in Phase C, and there is a test that documents the current behaviour rather than
+  asserting it is right.
+- Phase B has two items left, both small and independent: the **election date** is still not
+  separate from the term start (12), and **Term Expired** is still absent from the status
+  list (29) — it is the one status derivable from `TermEndDate` rather than set by hand.
+- Dropping `TenantId` from `Councillor` discards which council first captured each record.
+  That is the intended effect of sharing them, and `CreatedBy` still records who entered it.

@@ -27,10 +27,36 @@ namespace ForekBase.Tests.Municipal
         private const string ValidId = "8001015009087";
         private const string OtherValidId = "9202204720083";
 
-        private static ServiceHarness AHarness(string signedInUser = "clerk@council.test")
+        private static readonly Guid TheChief = Guid.Parse("33333333-3333-3333-3333-333333333333");
+        private static readonly Guid TheCouncil = Guid.Parse("55555555-5555-5555-5555-555555555555");
+        private static readonly Guid WardOne = Guid.Parse("77777777-7777-7777-7777-777777777771");
+        private static readonly Guid WardTwo = Guid.Parse("77777777-7777-7777-7777-777777777772");
+
+        /// <summary>
+        /// A municipality with two wards, a council, and both wards declared for it.
+        /// </summary>
+        /// <remarks>
+        /// The declaration is part of the fixture because councillors are shared across
+        /// councils now: what a council sees is decided by the municipal wards it has
+        /// declared, so without one nothing is visible. That is the behaviour, not a quirk of
+        /// the harness - there is a test below for exactly the undeclared case.
+        /// </remarks>
+        private static ServiceHarness AHarness(string signedInUser = "clerk@council.test", bool declareWards = true)
         {
             var harness = new ServiceHarness(signedInUser);
+
             harness.GivenAMunicipality();
+            harness.GivenAChief(TheChief, "Mofokeng");
+            harness.GivenACouncil(TheCouncil, "Bakoena", TheChief);
+            harness.GivenAWard(WardOne, 1, ServiceHarness.MunicipalityId);
+            harness.GivenAWard(WardTwo, 2, ServiceHarness.MunicipalityId);
+
+            if (declareWards)
+            {
+                harness.CouncilWards.DeclareAsync(TheCouncil, WardOne).GetAwaiter().GetResult();
+                harness.CouncilWards.DeclareAsync(TheCouncil, WardTwo).GetAwaiter().GetResult();
+            }
+
             return harness;
         }
 
@@ -38,7 +64,8 @@ namespace ForekBase.Tests.Municipal
             string fullName = "Nomsa",
             string lastName = "Dlamini",
             string idNumber = ValidId,
-            eCouncillorType type = eCouncillorType.WardCouncillor) => new()
+            eCouncillorType type = eCouncillorType.WardCouncillor,
+            Guid? wardId = null) => new()
             {
                 Title = eTitle.Ms,
                 FullName = fullName,
@@ -47,6 +74,10 @@ namespace ForekBase.Tests.Municipal
                 Gender = eGender.Female,
                 Race = eSouthAfricanRace.BlackAfrican,
                 CouncillorType = type,
+
+                // A ward councillor must hold a ward and a PR councillor must not, so the
+                // default follows the type rather than being set blindly.
+                WardId = type == eCouncillorType.WardCouncillor ? wardId ?? WardOne : null,
                 PartyAffiliation = "Independent Party",
                 ContactNumber = "0821234567",
                 Email = "nomsa@example.co.za",
@@ -208,8 +239,10 @@ namespace ForekBase.Tests.Municipal
 
             await harness.Councillors.AddCouncillorAsync(ACouncillor());
 
+            // On the other ward, so the ID number is what refuses this rather than the
+            // one-substantive-councillor-per-ward rule.
             var result = await harness.Councillors.AddCouncillorAsync(
-                ACouncillor(fullName: "Sipho", lastName: "Radebe"));
+                ACouncillor(fullName: "Sipho", lastName: "Radebe", wardId: WardTwo));
 
             Assert.True(result.IsError);
             Assert.Contains("already registered", result.Message);
@@ -229,8 +262,11 @@ namespace ForekBase.Tests.Municipal
 
             harness.GivenTheRecordIsClosed<Domain.Entities.Councillor>(Reload(harness, ValidId).Id);
 
+            // On the other ward: closing a councillor record does not yet end their ward
+            // assignment, so ward one is still held. Freeing the ward when a councillor
+            // leaves office is Phase C, with the status changes - recorded in the audit.
             var result = await harness.Councillors.AddCouncillorAsync(
-                ACouncillor(fullName: "Nomsa", lastName: "Dlamini"));
+                ACouncillor(fullName: "Nomsa", lastName: "Dlamini", wardId: WardTwo));
 
             Assert.False(result.IsError, result.Message);
             Assert.Equal(2, harness.Context.Councillor.Count(c => c.IdNumber == ValidId));
@@ -386,6 +422,7 @@ namespace ForekBase.Tests.Municipal
             edit.ContactNumber = "0837654321";
             edit.Email = "grace@example.co.za";
             edit.CouncillorType = eCouncillorType.PRCouncillor;
+            edit.WardId = null;
             edit.TermEndDate = new DateTime(2026, 11, 1);
 
             var result = await harness.Councillors.UpdateCouncillorAsync(edit);
@@ -410,12 +447,14 @@ namespace ForekBase.Tests.Municipal
 
             await harness.Councillors.AddCouncillorAsync(ACouncillor());
             var added = await harness.Councillors.AddCouncillorAsync(ACouncillor(
-                fullName: "Sipho", lastName: "Radebe", idNumber: OtherValidId));
+                fullName: "Sipho", lastName: "Radebe", idNumber: OtherValidId, wardId: WardTwo));
             Assert.False(added.IsError, added.Message);
 
             var second = Reload(harness, OtherValidId);
 
-            var edit = ACouncillor(fullName: "Sipho", lastName: "Radebe");
+            // Keeps Sipho on his own ward, so the ID number is what refuses this rather
+            // than the one-councillor-per-ward rule.
+            var edit = ACouncillor(fullName: "Sipho", lastName: "Radebe", wardId: WardTwo);
             edit.Id = second.Id;
 
             var result = await harness.Councillors.UpdateCouncillorAsync(edit);

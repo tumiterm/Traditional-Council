@@ -64,6 +64,12 @@ namespace ForekBase.Domain.Entities
         /// </summary>
         public Municipality Municipality { get; set; }
 
+        /// <summary>Councillors who represent this ward, past and present.</summary>
+        public ICollection<CouncillorWard> CouncillorAssignments { get; set; } = new List<CouncillorWard>();
+
+        /// <summary>Traditional councils whose communities fall within this ward.</summary>
+        public ICollection<TraditionalCouncilMunicipalWard> TraditionalCouncils { get; set; } = new List<TraditionalCouncilMunicipalWard>();
+
         #region IEntity
 
         /// <summary>

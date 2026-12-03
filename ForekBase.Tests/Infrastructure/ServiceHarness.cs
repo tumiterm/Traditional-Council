@@ -104,10 +104,18 @@ namespace ForekBase.Tests.Infrastructure
                 NullLogger<CouncillorService>.Instance,
                 mapper,
                 user);
+
+            CouncilWards = new CouncilMunicipalWardService(
+                unitOfWork,
+                NullLogger<CouncilMunicipalWardService>.Instance,
+                user);
         }
 
         /// <summary>Gets the councillor service.</summary>
         public ICouncillorService Councillors { get; }
+
+        /// <summary>Gets the service for the municipal wards a council declares.</summary>
+        public ICouncilMunicipalWardService CouncilWards { get; }
 
         /// <summary>
         /// Closes a record by clearing <c>IsActive</c>, as a status change would.

@@ -10,6 +10,7 @@ using ForekBase.Domain.Entities.Common;
 using System.ComponentModel.DataAnnotations;
 using ForekBase.Domain.Entities.Enums;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
 #endregion
 
@@ -93,7 +94,20 @@ namespace ForekBase.Domain.Entities
         public DateTime TermStartDate { get; set; }
         public DateTime? TermEndDate { get; set; }
         public eAppointmentStatus AppointmentStatus { get; set; }
-        public Guid ForcedWardFK { get; set; }
+        /// <summary>
+        /// The municipal electoral wards this councillor represents, past and present.
+        /// </summary>
+        public ICollection<CouncillorWard> WardAssignments { get; set; } = new List<CouncillorWard>();
+
+        // ForcedWardFK is gone.
+        //
+        // It was a non-nullable Guid with no foreign key and no navigation, so it could hold
+        // a ward in another municipality or a value that was not a ward at all - and being
+        // non-nullable, it forced every PR councillor to carry one. CouncillorWard replaces
+        // it with a real relationship that also records when an assignment began and ended.
+        //
+        // The migration backfills any value that points at a real ward into a CouncillorWard
+        // row before dropping the column, so no assignment is lost.
 
         #region IEntity
 

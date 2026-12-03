@@ -65,6 +65,22 @@ namespace ForekBase.Infrastructure.Data
             // private, so duplicating it per tenant would be wrong as well as wasteful.
             [typeof(Municipality)] = "Public government geography, shared across councils.",
             [typeof(Ward)] = "Public government geography, shared across councils.",
+
+            // --- shared public officeholders ---
+            // A municipal ward councillor commonly represents communities falling under more
+            // than one traditional council. Registering the same person once per council
+            // would duplicate them with no link between the copies, and their term history
+            // and referred matters would fragment across councils. So the councillor and the
+            // wards they hold are shared, like the geography they are elected to.
+            //
+            // Sharing them is not the same as showing them to everyone. Visibility is
+            // decided by TraditionalCouncilMunicipalWard, which IS tenant-scoped: a council
+            // declares the municipal wards its communities fall within, and sees the
+            // councillors representing those wards. CouncillorService applies that filter -
+            // it is not a query filter, because it depends on the tenant's declared wards
+            // rather than on a column.
+            [typeof(Councillor)] = "Public officeholder; represents communities across several councils. Visibility is scoped by TraditionalCouncilMunicipalWard.",
+            [typeof(CouncillorWard)] = "Joins a shared councillor to a shared ward; cannot belong to one council.",
         };
 
         /// <summary>

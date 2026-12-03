@@ -339,6 +339,7 @@ builder.Services.AddScoped<IOpportunityService, OpportunityService>();
 builder.Services.AddScoped<ICommunityMemberOpportunityService, CommunityMemberOpportunityService>();
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ICouncillorService, CouncillorService>();
+builder.Services.AddScoped<ICouncilMunicipalWardService, CouncilMunicipalWardService>();
 builder.Services.AddScoped<IUserAccountService, UserAccountService>();
 builder.Services.AddScoped<IPdfService, PdfService>();
 builder.Services.AddScoped<IChiefService, ChiefService>();

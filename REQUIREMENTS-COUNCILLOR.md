@@ -9,16 +9,20 @@ is stated. `Missing`: nothing in the codebase serves it.
 
 57 requirements, numbered in the order given.
 
-**Last updated** after Phase A, the councillor record, which closed requirements 1, 3, 4, 20,
-22 and 51, and moved 49, 50 and 57 forward - ward search and filtering wait on Phase B,
-because a ward assignment is not yet a real relationship. At the assessment it was 4 done,
-16 partial, 37 missing.
+**Last updated** after Phase B, which made the councillor a shared entity and gave the ward
+assignment a real relationship — closing requirements 9, 10, 19 and 21, and moving 23 forward.
+Phase A closed 1, 3, 4, 20, 22 and 51. At the assessment it was 4 done, 16 partial, 37 missing.
 
 | | Count | Share |
 | --- | --- | --- |
-| Done | 10 | 18% |
+| Done | 14 | 25% |
 | Partial | 14 | 25% |
-| Missing | 33 | 58% |
+| Missing | 29 | 51% |
+
+**The structural question is settled.** `Councillor` and `CouncillorWard` are shared across
+tenants; `TraditionalCouncilMunicipalWard` is tenant-scoped and decides which councillors a
+council sees. The existing `Ward` entity already *was* the shared `MunicipalWard` in that
+design, so no second entity was added.
 
 This is the thinnest module assessed so far. The reason is worth stating plainly: **about
 half of these requirements are not councillor features at all.** Requirements 33 to 43 are a
@@ -69,8 +73,8 @@ it submitted by GET against an action with no verb attribute.
 | --- | --- | --- | --- |
 | 7 | Distinguish Ward and PR Councillors | **Done** | `eCouncillorType`. |
 | 8 | Associate with province, district municipality and local or metropolitan municipality | **Partial** | `MunicipalityId` is a real foreign key, and the municipality carries `Province`, `DistrictName` and a `Category` that includes Metropolitan — so the chain exists. Nothing surfaces it, and nothing stops a councillor being attached to a district municipality where a local one is meant. |
-| 9 | Associate a Ward Councillor with a municipal electoral ward | **Partial** | `ForcedWardFK` holds a Guid with no foreign key behind it. It is not validated, not navigable, and may name a ward in a different municipality from the councillor's own. |
-| 10 | Register a PR Councillor without a ward | **Missing** | `ForcedWardFK` is non-nullable, so every PR councillor carries a ward id — in practice `Guid.Empty`. The column needs to become nullable and the rule "ward required for Ward Councillors, forbidden for PR" needs to exist. |
+| 9 | Associate a Ward Councillor with a municipal electoral ward | **Done** | `CouncillorWard`, a real relationship with effective dates. The ward must exist and be in the councillor's own municipality. *Phase B.* |
+| 10 | Register a PR Councillor without a ward | **Done** | A PR councillor holds no ward, and naming one is refused rather than ignored. *Phase B.* |
 | 11 | Political party or independent status | **Partial** | `PartyAffiliation` is a free string of unlimited length. "Independent" is a status, not a party, and nothing distinguishes it. |
 | 12 | Election or appointment date | **Partial** | `TermStartDate` is the nearest thing. An election date and a term start are not the same — a councillor elected in November may take office in December — and only one of them is recorded. |
 | 13 | Term commencement and expected expiry | **Done** | `TermStartDate` and a nullable `TermEndDate`. |
@@ -84,14 +88,14 @@ it submitted by GET against an action with no verb attribute.
 | 16 | Villages falling within more than one municipal electoral ward | **Missing** | Same join as 15, and it has to be many-to-many in both directions — a ward covers several villages, and a village can be split across wards. |
 | 17 | Distinguish municipal electoral wards from traditional wards | **Done** | Settled in Module 02 Phase A. `Ward` hangs off `Municipality`; a traditional ward is a `VillageSection` with `eVillageSectionType.TraditionalWard`. The jurisdiction screen says so on screen, because the application now has both. |
 | 18 | Identify the Ward Councillor responsible for a geographical area | **Missing** | Needs 15 and 16 first, then a lookup from village or section to ward to councillor. |
-| 19 | A Ward Councillor representing communities under different Traditional Councils | **Missing**, and structurally blocked | `Councillor` is **tenant-scoped** — it carries a `TenantId` and the global query filter. A councillor row therefore belongs to exactly one traditional council and cannot be seen by another, while `Ward` and `Municipality` are deliberately shared. This needs a decision, not code: see the open question below. |
+| 19 | A Ward Councillor representing communities under different Traditional Councils | **Done** | `Councillor` and `CouncillorWard` are shared; `TraditionalCouncilMunicipalWard` is tenant-scoped and decides what each council sees. *Verified: two councils declared the same ward and the councillor record stayed single.* *Phase B.* |
 
 ## Integrity
 
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
 | 20 | Prevent duplicate active councillor records | **Done** | `IX_Councillor_TenantId_IdNumber_Active`, unique, filtered on `IsActive = 1`. Filtered on purpose: the requirement forbids duplicate *active* records, not a second term, and a plain unique index would wrongly forbid the latter. *Phase A.* |
-| 21 | Prevent conflicting substantive Ward Councillor appointments in the same ward | **Missing** | Nothing checks it. Needs 9 fixed first, then a filtered unique index over active, substantive ward appointments — "substantive" so that an Acting councillor does not collide with the person they are standing in for. |
+| 21 | Prevent conflicting substantive Ward Councillor appointments in the same ward | **Done** | `IX_CouncillorWard_WardId_CurrentSubstantive`, unique, filtered on current, substantive and active - so an acting councillor does not collide with the officeholder. *Phase B.* |
 | 55 | Prevent permanent deletion of historical councillor records | **Partial** | True today only because **there is no delete at all** — by absence, not by design. Worth making deliberate when the status work lands. |
 
 ## Term changes and history
@@ -99,7 +103,7 @@ it submitted by GET against an action with no verb attribute.
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
 | 22 | Update personal and contact information | **Done** | `UpdateCouncillorAsync` and an edit form on the new list screen. The appointment status is deliberately not editable here - that is Phase C. *Phase A.* |
-| 23 | Record changes to ward assignment | **Missing** | Needs a history table; the current record holds one ward and no past. |
+| 23 | Record changes to ward assignment | **Partial** | A ward change ends the previous assignment rather than overwriting it, so the history exists. No screen shows it yet - that is Phase C. *Phase B.* |
 | 24 | Record changes to political affiliation | **Missing** | Floor-crossing is normal and the current record keeps only today's party. |
 | 25 | Record re-election or replacement | **Missing** | |
 | 26 | Record temporary or acting representation | **Partial** | `eAppointmentStatus.Acting` exists and nothing sets it or records who is being stood in for. |
@@ -198,7 +202,7 @@ actually work, which you know and I do not.
 | Phase | Covers | Reqs | Why here |
 | --- | --- | --- | --- |
 | **A. The councillor record** — *done* | Field lengths, SA ID validation, the unique index behind the duplicate check, the actor on the audit columns, the over-posted municipality, `GetAllCouncillorsAsync`, a by-id read that does not throw, update, and a list screen with search and filters | 1, 3, 4, 20, 22, 49, 50, 51, 56, 57 | **Start here.** The service cannot list councillors at all, so nothing downstream can be seen or tested. Everything else in this module reads from a councillor record that currently cannot be corrected, listed or trusted. |
-| **B. Ward and term** | `ForcedWardFK` becomes a real, nullable foreign key; ward required for Ward Councillors and forbidden for PR; the conflicting-appointment index; election date separated from term start; Term Expired derived from `TermEndDate` | 9, 10, 12, 21, 29 | Needs the question above answered first if it touches 19. |
+| **B. Ward and term** — *mostly done* | `ForcedWardFK` replaced by `CouncillorWard`; ward required for Ward Councillors and forbidden for PR; the conflicting-appointment index; councillors made shared with visibility scoped by declared wards | 9, 10, 19, 21 | **Two items remain**: the election date is still not separate from the term start (12), and Term Expired is still absent from the status list (29). Both are small and independent of the rest. |
 | **C. Status and history** | Status changes with a reason and a timestamp, acting appointments, a term/assignment history table, vacancies on the ward | 23, 24, 25, 26, 27, 28, 30, 31, 55 | The history table is what makes 30 and 31 possible; everything here writes to it. |
 | **D. Identity and documents** | Community member link, residential and office addresses, photograph, election documents, consolidated profile screen | 2, 5, 6, 14, 52 | Cheap once A is done, and `PlotDocument` plus `ImageUpload` are the patterns. |
 | **E. Municipal ward geography** | The ward-to-village-and-section map, many-to-many both ways, and the area-to-councillor lookup | 15, 16, 18 | Self-contained, and it unblocks 36 later. |

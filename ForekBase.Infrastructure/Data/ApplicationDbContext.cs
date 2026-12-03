@@ -101,6 +101,12 @@ namespace ForekBase.Infrastructure.Data
         /// </summary>
         public DbSet<Ward> Ward { get; set; }
 
+        /// <summary>Municipal ward assignments held by councillors, past and present.</summary>
+        public DbSet<CouncillorWard> CouncillorWards { get; set; }
+
+        /// <summary>Municipal wards a traditional council's communities fall within.</summary>
+        public DbSet<TraditionalCouncilMunicipalWard> TraditionalCouncilMunicipalWards { get; set; }
+
         /// <summary>
         /// Represents the collection of ward councillors.
         /// </summary>
@@ -487,13 +493,47 @@ namespace ForekBase.Infrastructure.Data
             // A filtered index needs QUOTED_IDENTIFIER ON for inserts, which EF Core always
             // sets but classic sqlcmd does not - the same caveat as Villages.Code and
             // PlotOccupant.
-            // Qualified, because inside this class `Councillor` is the DbSet property, not
-            // the entity type.
+            // At most one ACTIVE councillor per ID number. No longer scoped to a tenant:
+            // Councillor is shared now, so the same person must not be registered twice at
+            // all, which is the point of sharing them.
+            //
+            // Still filtered on IsActive, because the requirement forbids duplicate *active*
+            // records rather than a second term.
             modelBuilder.Entity<Councillor>()
-                .HasIndex(TenantModelConfiguration.TenantIdProperty, nameof(Domain.Entities.Councillor.IdNumber))
-                .HasDatabaseName("IX_Councillor_TenantId_IdNumber_Active")
+                .HasIndex(nameof(Domain.Entities.Councillor.IdNumber))
+                .HasDatabaseName("IX_Councillor_IdNumber_Active")
                 .IsUnique()
                 .HasFilter("[IsActive] = 1 AND [IdNumber] IS NOT NULL");
+
+            // Requirement 21: at most one CURRENT SUBSTANTIVE councillor per municipal ward.
+            // Filtered three ways, and each part earns its place:
+            //   EndedOn IS NULL   - a past assignment must not block the next one;
+            //   IsSubstantive = 1 - an acting councillor serves alongside a vacancy or a
+            //                       suspended officeholder, so they must not collide;
+            //   IsActive = 1      - a withdrawn assignment does not hold the ward.
+            modelBuilder.Entity<CouncillorWard>()
+                .HasIndex(nameof(CouncillorWard.WardId))
+                .HasDatabaseName("IX_CouncillorWard_WardId_CurrentSubstantive")
+                .IsUnique()
+                .HasFilter("[EndedOn] IS NULL AND [IsSubstantive] = 1 AND [IsActive] = 1");
+
+            modelBuilder.Entity<CouncillorWard>(e =>
+            {
+                e.HasOne(cw => cw.Councillor).WithMany(c => c.WardAssignments)
+                    .HasForeignKey(cw => cw.CouncillorId).OnDelete(DeleteBehavior.NoAction);
+
+                e.HasOne(cw => cw.Ward).WithMany(w => w.CouncillorAssignments)
+                    .HasForeignKey(cw => cw.WardId).OnDelete(DeleteBehavior.NoAction);
+            });
+
+            modelBuilder.Entity<TraditionalCouncilMunicipalWard>(e =>
+            {
+                e.HasOne(x => x.TraditionalCouncil).WithMany(c => c.MunicipalWards)
+                    .HasForeignKey(x => x.TraditionalCouncilId).OnDelete(DeleteBehavior.NoAction);
+
+                e.HasOne(x => x.Ward).WithMany(w => w.TraditionalCouncils)
+                    .HasForeignKey(x => x.WardId).OnDelete(DeleteBehavior.NoAction);
+            });
         }
 
         /// <inheritdoc />

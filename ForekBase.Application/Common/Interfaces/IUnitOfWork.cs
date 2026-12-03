@@ -245,6 +245,16 @@ namespace ForekBase.Application.Common.Interfaces
         IWardRepository Ward { get; }
 
         /// <summary>
+        /// Gets the repository for councillor ward assignments, past and present.
+        /// </summary>
+        IRepository<Domain.Entities.CouncillorWard> CouncillorWard { get; }
+
+        /// <summary>
+        /// Gets the repository for the municipal wards a traditional council declares.
+        /// </summary>
+        IRepository<Domain.Entities.TraditionalCouncilMunicipalWard> TraditionalCouncilMunicipalWard { get; }
+
+        /// <summary>
         /// Gets the repository for managing the Yard Burial-Approval related operations.
         /// </summary>
         IYardBurialApprovalRepository YardBurialApproval { get; }

@@ -917,9 +917,6 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
-                    b.Property<Guid>("ForcedWardFK")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<string>("FullName")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -954,9 +951,6 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<int>("Race")
                         .HasColumnType("int");
 
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<DateTime?>("TermEndDate")
                         .HasColumnType("datetime2");
 
@@ -971,16 +965,74 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("MunicipalityId");
-
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("TenantId", "IdNumber")
+                    b.HasIndex("IdNumber")
                         .IsUnique()
-                        .HasDatabaseName("IX_Councillor_TenantId_IdNumber_Active")
+                        .HasDatabaseName("IX_Councillor_IdNumber_Active")
                         .HasFilter("[IsActive] = 1 AND [IdNumber] IS NOT NULL");
 
+                    b.HasIndex("MunicipalityId");
+
                     b.ToTable("Councillor", "MasterData");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.CouncillorWard", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CouncillorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EndReason")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<DateTime?>("EndedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsSubstantive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("StartedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("WardId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WardId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CouncillorWard_WardId_CurrentSubstantive")
+                        .HasFilter("[EndedOn] IS NULL AND [IsSubstantive] = 1 AND [IsActive] = 1");
+
+                    b.HasIndex("CouncillorId", "WardId", "StartedOn")
+                        .IsUnique();
+
+                    b.ToTable("CouncillorWard", "Location");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.DeathReport", b =>
@@ -3289,6 +3341,59 @@ namespace ForekBase.Infrastructure.Migrations
                     b.ToTable("CouncilMembers", "MasterData");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.TraditionalCouncilMunicipalWard", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TraditionalCouncilId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("WardId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("WardId");
+
+                    b.HasIndex("TraditionalCouncilId", "WardId")
+                        .IsUnique();
+
+                    b.ToTable("TraditionalCouncilMunicipalWard", "MasterData");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.TraditionalCouncilOffice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3910,6 +4015,25 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("Municipality");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.CouncillorWard", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.Councillor", "Councillor")
+                        .WithMany("WardAssignments")
+                        .HasForeignKey("CouncillorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("ForekBase.Domain.Entities.Ward", "Ward")
+                        .WithMany("CouncillorAssignments")
+                        .HasForeignKey("WardId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Councillor");
+
+                    b.Navigation("Ward");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.DeathReport", b =>
                 {
                     b.HasOne("ForekBase.Domain.Entities.CommunityMember", "CommunityMember")
@@ -4443,6 +4567,25 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("TraditionalCouncil");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.TraditionalCouncilMunicipalWard", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.TraditionalCouncil", "TraditionalCouncil")
+                        .WithMany("MunicipalWards")
+                        .HasForeignKey("TraditionalCouncilId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("ForekBase.Domain.Entities.Ward", "Ward")
+                        .WithMany("TraditionalCouncils")
+                        .HasForeignKey("WardId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("TraditionalCouncil");
+
+                    b.Navigation("Ward");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.TraditionalCouncilOffice", b =>
                 {
                     b.HasOne("ForekBase.Domain.Entities.Address", "Address")
@@ -4563,6 +4706,11 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("GetBeneficiaries");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.Councillor", b =>
+                {
+                    b.Navigation("WardAssignments");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.DeathReport", b =>
                 {
                     b.Navigation("BurialRecord");
@@ -4660,6 +4808,8 @@ namespace ForekBase.Infrastructure.Migrations
                 {
                     b.Navigation("CouncilMembers");
 
+                    b.Navigation("MunicipalWards");
+
                     b.Navigation("Office");
 
                     b.Navigation("Villages");
@@ -4680,6 +4830,13 @@ namespace ForekBase.Infrastructure.Migrations
             modelBuilder.Entity("ForekBase.Domain.Entities.VillageSection", b =>
                 {
                     b.Navigation("Jurisdictions");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.Ward", b =>
+                {
+                    b.Navigation("CouncillorAssignments");
+
+                    b.Navigation("TraditionalCouncils");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.InitiationSchool", b =>

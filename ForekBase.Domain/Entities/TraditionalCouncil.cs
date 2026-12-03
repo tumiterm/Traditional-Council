@@ -167,6 +167,16 @@ namespace ForekBase.Domain.Entities
         public ICollection<Village> Villages { get; set; }
 
         /// <summary>
+        /// The municipal electoral wards this council's communities fall within.
+        /// </summary>
+        /// <remarks>
+        /// Declared, not derived: municipal ward boundaries and traditional boundaries need
+        /// not agree. This is what decides which of the shared councillor records this
+        /// council can see.
+        /// </remarks>
+        public ICollection<TraditionalCouncilMunicipalWard> MunicipalWards { get; set; } = new List<TraditionalCouncilMunicipalWard>();
+
+        /// <summary>
         /// Gets or sets the path or URL to the Traditional Council's logo. This property is optional.
         /// </summary>
         [MaxLength(256)]

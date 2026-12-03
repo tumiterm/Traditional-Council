@@ -103,9 +103,18 @@ namespace ForekBase.Domain.Entities.ViewModels
         public string? ContactNumber { get; set; }
 
         /// <summary>
-        /// Gets or sets the foreign key identifier for the ward the councillor is associated with.
+        /// The municipal electoral ward this councillor holds, where they hold one.
         /// </summary>
-        public Guid ForcedWardFK { get; set; }
+        /// <remarks>
+        /// Replaces <c>ForcedWardFK</c>, a non-nullable Guid with no foreign key behind it.
+        /// Nullable, because a PR councillor is elected across the whole municipality and
+        /// holds no ward - which the old column made impossible to express.
+        /// </remarks>
+        public Guid? WardId { get; set; }
+
+        /// <summary>The ward number, for display.</summary>
+        [BindNever]
+        public int? WardNumber { get; set; }
 
         /// <summary>
         /// Gets or sets the councillor's email address.

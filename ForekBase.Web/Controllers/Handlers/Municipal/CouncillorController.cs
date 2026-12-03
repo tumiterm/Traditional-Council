@@ -7,6 +7,7 @@
 
 #region Usings
 using ForekBase.Application.Service.Municipal;
+using ForekBase.Application.Service.TradCouncil;
 using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels;
 using Microsoft.AspNetCore.Mvc;
@@ -19,16 +20,72 @@ namespace ForekBase.Web.Controllers.Handlers.Municipal
         #region Private Fields
         private readonly ICouncillorService _councillorService;
         private readonly IMunicipalityService _municipalityService;
+        private readonly ICouncilMunicipalWardService _councilWardService;
+        private readonly IWardService _wardService;
+        private readonly ITraditionalCouncilService _councilService;
         private readonly IHttpContextAccessor _contextAccessor;
         private readonly ILogger<CouncillorController> _logger;
         #endregion
 
-        public CouncillorController(ICouncillorService councillorService, IMunicipalityService municipalityService, IHttpContextAccessor contextAccessor, ILogger<CouncillorController> logger)
+        public CouncillorController(
+            ICouncillorService councillorService,
+            IMunicipalityService municipalityService,
+            ICouncilMunicipalWardService councilWardService,
+            IWardService wardService,
+            ITraditionalCouncilService councilService,
+            IHttpContextAccessor contextAccessor,
+            ILogger<CouncillorController> logger)
         {
             _councillorService = councillorService;
             _municipalityService = municipalityService;
+            _councilWardService = councilWardService;
+            _wardService = wardService;
+            _councilService = councilService;
             _contextAccessor = contextAccessor;
             _logger = logger;
+        }
+
+        /// <summary>
+        /// Declares that this council's communities fall within a municipal ward.
+        /// </summary>
+        /// <param name="traditionalCouncilId">The council.</param>
+        /// <param name="wardId">The municipal electoral ward.</param>
+        /// <param name="notes">An optional note.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A redirect back to the councillor list.</returns>
+        /// <remarks>
+        /// Councillors are shared across councils, so this is what decides which of them this
+        /// council sees. Without at least one declared ward the list is empty - deliberately,
+        /// since the alternative is showing every councillor in the country.
+        /// </remarks>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeclareMunicipalWard(Guid traditionalCouncilId, Guid wardId, string notes, CancellationToken cancellationToken)
+        {
+            var response = await _councilWardService.DeclareAsync(traditionalCouncilId, wardId, notes, cancellationToken);
+
+            TempData[response.IsError ? "error" : "success"] =
+                response.IsError ? response.Message : "Municipal ward declared.";
+
+            return RedirectToAction(nameof(CouncillorList));
+        }
+
+        /// <summary>
+        /// Withdraws a declared municipal ward.
+        /// </summary>
+        /// <param name="id">The declaration's identifier.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A redirect back to the councillor list.</returns>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> WithdrawMunicipalWard(Guid id, CancellationToken cancellationToken)
+        {
+            var response = await _councilWardService.WithdrawAsync(id, cancellationToken);
+
+            TempData[response.IsError ? "error" : "success"] =
+                response.IsError ? response.Message : "Municipal ward withdrawn.";
+
+            return RedirectToAction(nameof(CouncillorList));
         }
 
         /// <summary>
@@ -65,6 +122,13 @@ namespace ForekBase.Web.Controllers.Handlers.Municipal
             ViewBag.StatusFilter = appointmentStatus;
             ViewBag.IncludeFormer = includeFormer;
             ViewBag.Municipalities = await _municipalityService.GetMunicipalitiesForSelectAsync(cancellationToken);
+
+            // The declared wards are on this screen because that is where their absence is
+            // felt: with none declared, the list above is empty and the reason is not
+            // otherwise visible anywhere.
+            ViewBag.DeclaredWards = await _councilWardService.GetDeclaredWardsAsync(cancellationToken);
+            ViewBag.AllWards = await _wardService.GetWardsForSelectAsync(cancellationToken);
+            ViewBag.Councils = await _councilService.GetTraditionalCouncilsForSelectAsync(cancellationToken);
 
             return View(councillors.ToList());
         }
