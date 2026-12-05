@@ -1,0 +1,268 @@
+# Module 05: Chief — requirements traceability
+
+Specification received 2026-12-05. Assessed against the code as at commit `eedfd9e`
+(Councillor Phase C).
+
+**Status key** — `Done`: works, and I have exercised it or it was verified in an earlier
+slice. `Partial`: something real is there but the requirement is not met as written; the gap
+is stated. `Missing`: nothing in the codebase serves it.
+
+96 requirements, numbered in the order given.
+
+| | Count | Share |
+| --- | --- | --- |
+| Done | 9 | 9% |
+| Partial | 30 | 31% |
+| Missing | 57 | 60% |
+
+**`ChiefService` has already had a pass**, unlike the services in the last three modules. It
+validates through `PersonValidation`, refuses a duplicate ID number, records the signed-in
+actor on create, update and deactivate, and deactivates rather than deleting. I drafted this
+assessment expecting the defects found everywhere else and had to correct it: the usual
+`"System"` actor, the no-op soft delete and the missing validation are all absent here. What
+it does not have is cancellation tokens, a unique index behind the duplicate check, any
+search, and any history.
+
+---
+
+## Read this before the table
+
+This is the largest specification so far and the most misleading to count. Three things are
+worth saying plainly.
+
+**1. A large part of it is not the Chief module.** Requirements 39–44 are the plot approval
+workflow (Module 01). 45–49 are dispute resolution. 50–52 are the levy module. 53–57 are a
+meeting register — **the third module to ask for one**. 58–62 overlap Module 04's referred
+matters almost exactly. Counted honestly, about 35 of these 96 belong somewhere else and will
+be built once for everybody or built three times badly.
+
+**2. A large part of what is left is already reachable**, because the jurisdiction chain
+exists. `TraditionalCouncil.ChiefId` is a unique foreign key, villages hang off the council,
+`VillageSection` and `HeadmanJurisdiction` hang off villages, and `Headsman.ChiefId` points
+back. So "the villages, sections and headmen under a chief" is a set of queries over
+relationships that are already there — not new structure. That makes requirements 20–25, 28
+and 32 much cheaper than their count suggests.
+
+**3. The status-and-history work is a pattern we have just built twice.** Requirements 26,
+27, 67–70 and 74–76 are the same shape as Councillor Phase C: a change table, a status with a
+required reason and an effective date, history that is appended and never edited. That came
+in at roughly one slice for councillors and should again.
+
+What is genuinely new and genuinely Chief: succession (71–73), delegation (34–37), leadership
+levels and higher authority (11, 12), and the signature control (63–65).
+
+---
+
+## The chief's record
+
+| # | Requirement | Status | Notes |
+| --- | --- | --- | --- |
+| 1 | Register a recognised Chief | **Partial** | `AddChiefAsync` validates through `PersonValidation`, refuses a duplicate ID number and records the signed-in actor. The gap is the database: `IDNumber` is indexed but **not uniquely**, so two concurrent registrations can both pass the check. |
+| 2 | Associate an existing community member with a Chief | **Missing** | No link between `Chief` and `CommunityMember`. |
+| 3 | Prevent duplication of personal information | **Missing** | Follows from 2. A chief who is also a resident is typed in twice today. |
+| 4 | Personal and contact information | **Partial** | Names, title, gender, tribe and biography are there. **There is no contact information at all** — no phone, no email. `Contact` exists to reuse. |
+| 5 | Identification number | **Partial** | `IDNumber`, 32 characters, held to the `PersonValidation` rules. Not uniquely indexed. |
+| 6 | Photograph | **Missing** | `ImageUpload.SaveAsync` is the checked helper to use. |
+| 7 | Official traditional title | **Done** | `eTitle` carries Chief, Kgoshi, Inkosi, Kgoshigadi, Inkhosi and Regent among others. |
+| 8 | Royal house or lineage | **Done** | `ClanName` and `Lineage`. `Lineage` has no length limit — `nvarchar(max)`. |
+| 9 | Residential address and official place of administration | **Missing** | No address. `Address` exists, and the council's `TraditionalCouncilOffice` is the natural "place of administration". |
+| 10 | Associate a Chief with a Traditional Council | **Done** | `TraditionalCouncil.ChiefId`, uniquely indexed — one chief per council, settled in Module 02 Phase B. |
+| 11 | Distinguish levels of traditional leadership | **Partial** | `eTitle` implies a level by title, which is not the same thing. There is no explicit rank, so nothing can order or compare them. |
+| 12 | Associate with a senior traditional leader or higher authority | **Missing** | No self-reference on `Chief`. A king or paramount chief above a senior traditional leader cannot be expressed. |
+| 13 | Recognition date and official recognition reference | **Partial** | `RecognitionDate` and `IsGovernmentRecognized` exist. **No recognition reference** — the proclamation or gazette number. The council has exactly this field already (`RecognitionReference`, Module 02 Phase B) and it should be the same shape. |
+| 14 | Authority responsible for recognising the Chief | **Missing** | |
+| 15 | Commencement date of leadership | **Done** | `InstalledDate`. |
+| 16 | Upload recognition certificates and supporting documents | **Missing** | `PlotDocument` is the pattern to copy. |
+| 17 | Appointments without a predetermined expiry | **Done** | There is no end date on `Chief`, so an open-ended appointment is the default — satisfied by absence, and worth keeping deliberately when 18 and 19 are built. |
+| 18 | Acting, temporary and regent arrangements | **Partial** | `eAppointmentStatus.Acting` exists and nothing sets it; `eTitle.Regent` exists. Neither records who is being stood in for, or until when. |
+| 19 | Commencement and expiry of temporary arrangements | **Missing** | Follows from 18. |
+
+## Jurisdiction
+
+The cheapest group in the module: the relationships are in place, the queries are not.
+
+| # | Requirement | Status | Notes |
+| --- | --- | --- | --- |
+| 20 | Define the geographical jurisdiction of a Chief | **Partial** | Derivable — chief → council → villages → sections — but nothing is stored or shown as "the chief's jurisdiction", and there is no boundary. |
+| 21 | Oversee multiple villages | **Done** | Through the council: `TraditionalCouncil.Villages`. |
+| 22 | Oversee multiple traditional wards and sections | **Partial** | `VillageSection` with `eVillageSectionType.TraditionalWard` exists (Module 02 Phase A). Reachable from the chief, but no query or screen does it. |
+| 23 | Oversee multiple headmen and headwomen | **Done** | `Chief.Headmen`, and `Headsman.ChiefId`. |
+| 24 | Jurisdiction over villages without appointed headmen | **Partial** | Possible since Module 02 Phase A — a village needs no headman — but nothing surfaces which villages have none. |
+| 25 | Identify all headmen reporting to a Chief | **Partial** | The relationship is there; no screen reads it from the chief's side. |
+| 26 | Prevent conflicting active leadership assignments for a position | **Missing** | Nothing stops two active chiefs for one council. The council's `ChiefId` is unique, which prevents one chief leading two councils — the opposite direction. |
+| 27 | Maintain historical records of jurisdiction changes | **Missing** | |
+| 28 | Chief views villages, wards and sections in their jurisdiction | **Partial** | The data is reachable; there is no such screen. |
+| 29 | Chief views community members in their jurisdiction | **Partial** | Reachable through village; no screen, and no scoping to the signed-in chief. |
+| 30 | Chief views families and households | **Partial** | Same. |
+| 31 | Chief views plots | **Partial** | Same. |
+| 32 | Chief views headmen under their leadership | **Partial** | Same. |
+
+**On 28–32**: each is a query that exists in some form elsewhere. What none of them has is the
+part that matters — *scoping to the signed-in chief*. That is requirement 80/93/94, below,
+and it is the same row-level authorisation gap recorded against Module 01's 91, Module 02's
+43 and Module 04's 47. **One piece of work closes all of them.** Until it exists, "the chief
+views X in their jurisdiction" means "anyone with the page can see X".
+
+## Delegation and recommendations
+
+| # | Requirement | Status | Notes |
+| --- | --- | --- | --- |
+| 33 | Record recommendations on recognising headmen | **Missing** | |
+| 34 | Assign administrative responsibilities to headmen | **Missing** | |
+| 35 | Delegate responsibilities to authorised individuals | **Missing** | |
+| 36 | Commencement and expiry of delegated responsibilities | **Missing** | |
+| 37 | Revoke delegated responsibilities | **Missing** | |
+| 38 | Review recommendations submitted by headmen | **Missing** | |
+
+Delegation (34–37) is a coherent, self-contained piece: a delegation with a holder, a scope, a
+start, an end and a revocation. It is also the thing requirement 81 depends on.
+
+## Approvals, disputes, levies — other modules
+
+| # | Requirement | Status | Notes |
+| --- | --- | --- | --- |
+| 39 | Review plot applications | **Missing** | There is no plot *application* at all — plots are created directly. This is Module 01's allocation workflow, not a chief feature. |
+| 40 | Approve or decline plot applications | **Missing** | As above. `YardBurialApproval` is the nearest precedent for an approval workflow and is the shape to copy. |
+| 41 | Review allocation, transfer and succession requests | **Partial** | `PlotTransaction` and `PlotHistory` record transfers that have happened; there is no request to review before they do. |
+| 42 | Approve or decline plot-related requests | **Missing** | |
+| 43 | Request additional information before deciding | **Missing** | |
+| 44 | Require a reason when declining | **Missing** | The yard burial approval already does exactly this and is the precedent. |
+| 45 | View disputes in the jurisdiction | **Partial** | `Dispute` and `Hearing` exist. No jurisdiction scoping, no chief-facing view. |
+| 46 | Review disputes escalated by headmen | **Missing** | There is no escalation path. |
+| 47 | Assign disputes for resolution | **Missing** | |
+| 48 | Participate in dispute resolution proceedings | **Missing** | |
+| 49 | Capture decisions, recommendations and outcomes | **Partial** | `Dispute.Verdict`, `DisciplinaryAction` and `Notes` hold an outcome. No recommendation, no participants. |
+| 50 | View levies, fees and charges in the jurisdiction | **Partial** | `Levy`, `CommunityMemberLevy` and `Payment` exist. No chief-facing view, no scoping. |
+| 51 | Consolidated collection and outstanding balance reports | **Missing** | |
+| 52 | Review levy exemption and adjustment requests | **Missing** | No exemption concept. |
+
+## Meetings, projects and engagements
+
+| # | Requirement | Status | Notes |
+| --- | --- | --- | --- |
+| 53 | Convene meetings with headmen, council members and community | **Missing** | |
+| 54 | Communicate announcements to communities | **Missing** | The notification pipeline is dead — senders registered and unused, a handler subscribed to an event nothing publishes. It needs repair before anything is built on it. |
+| 55 | Capture agendas, attendance, minutes and resolutions | **Missing** | **Third module to ask for this**, after Module 02 Phase E and Module 04. Build once. |
+| 56 | Assign responsibilities arising from meetings | **Missing** | Same action entity as Module 04's requirement 41. |
+| 57 | Monitor progress of assigned responsibilities | **Missing** | |
+| 58 | View community development projects in the jurisdiction | **Partial** | `Project` exists. No jurisdiction scoping, no chief-facing view. |
+| 59 | Identify and record development priorities | **Missing** | |
+| 60 | View service delivery concerns | **Missing** | This is Module 04's referred-matter tracker (35–43 there) seen from the other side. One tracker serves both. |
+| 61 | Engage with municipal councillors and stakeholders | **Missing** | Same. |
+| 62 | Maintain records of engagements with external stakeholders | **Missing** | Same. |
+
+## Documents and signature
+
+| # | Requirement | Status | Notes |
+| --- | --- | --- | --- |
+| 63 | Review and authorise official Traditional Council documents | **Missing** | |
+| 64 | Associate name, title and authorised signature with documents | **Missing** | |
+| 65 | Prevent unauthorised use of the signature and credentials | **Missing** | **See the note below — I would not build this as written.** |
+
+## Changes, succession and history
+
+The group that maps most directly onto work already done.
+
+| # | Requirement | Status | Notes |
+| --- | --- | --- | --- |
+| 66 | Update personal and contact information | **Partial** | `UpdateChiefAsync` works, validates and records the actor. Partial only because there is no contact information to update (requirement 4). |
+| 67 | Record changes to official title or leadership status | **Missing** | Same shape as `CouncillorChange`. |
+| 68 | Record retirement, resignation, suspension, removal or death | **Partial** | `eAppointmentStatus` carries all of them. Nothing sets them, and nothing records when or why. |
+| 69 | Effective date and supporting documentation for leadership changes | **Missing** | |
+| 70 | Record a vacant leadership position | **Missing** | Derivable the way a ward vacancy now is: a council whose chief has left office. |
+| 71 | Record the recognised successor | **Missing** | |
+| 72 | Succession information and supporting documentation | **Missing** | |
+| 73 | Distinguish a proposed successor from a recognised Chief | **Partial** | `eAppointmentStatus.AwaitingApproval` is close to "proposed" but nothing links a proposal to the position or the incumbent. |
+| 74 | Complete leadership and succession history of a position | **Missing** | |
+| 75 | Retain historical records of previous Chiefs and jurisdictions | **Missing** | |
+| 76 | Leadership statuses incl. Pending Recognition | **Partial** | Eight of the nine named statuses exist. **Pending Recognition is absent** — `AwaitingApproval` is the nearest and means something slightly different. |
+| 91 | Prevent permanent deletion of historical leadership records | **Done** | `DeleteChiefAsync` is a deactivation: it clears `IsActive`, records the actor and saves. Nothing is removed. Unlike several other services, this one does not call the repository soft delete whose only mutation is commented out. |
+
+## Access control
+
+| # | Requirement | Status | Notes |
+| --- | --- | --- | --- |
+| 77 | Create a system user account for a Chief | **Partial** | `UserAccount` and registration exist; nothing links a chief to one. |
+| 78 | Assign roles and permissions | **Partial** | `Role`, `RolePermission` and `ControllerAction` work. No chief role. |
+| 79 | Distinguish leadership authority from system administration | **Partial** | `eRole` has both Chief and Admin, so the distinction exists in name. Nothing enforces it. |
+| 80 | Prevent a Chief acting outside their jurisdiction or authority | **Missing** | Row-level authorisation. |
+| 81 | Prevent expired or revoked delegated permissions being used | **Missing** | Depends on 35–37. |
+| 82 | Restrict leadership permissions when a Chief ceases to hold office | **Missing** | Depends on 68 and 77. |
+| 83 | Preserve other valid roles when the appointment ends | **Missing** | Worth noting as a genuine subtlety: revoking "chief" must not revoke "community member". |
+| 92 | Prevent unauthorised changes to recognition, jurisdiction and status | **Missing** | Endpoint permissions only. |
+| 93 | Prevent unauthorised access to confidential leadership information | **Missing** | Row-level authorisation. |
+| 94 | Prevent a Chief accessing another Traditional Council's records | **Partial** | Tenant isolation already does this for a user signed in to one council (Module 02 slice 3, verified). What is missing is the finer scoping *within* a council. |
+
+## Search, listing and reporting
+
+| # | Requirement | Status | Notes |
+| --- | --- | --- | --- |
+| 84 | Search by name, title or jurisdiction | **Missing** | `GetAllChiefsAsync` returns everything with no search. |
+| 85 | Filter by status, jurisdiction and leadership type | **Missing** | |
+| 86 | View current and former Chiefs | **Missing** | No active/former distinction in any listing. |
+| 87 | Consolidated Chief profile | **Partial** | `TraditionalLeaderDetails` exists. How much it shows, and whether it covers jurisdiction, subordinates and documents, is Phase-level work. |
+| 88 | Chief dashboard | **Missing** | Depends on nearly everything above. Last, not first. |
+| 89 | Generate and export reports for the jurisdiction | **Missing** | Waits on the PDF library decision. |
+| 90 | Generate and export a traditional leadership register | **Missing** | Same. |
+| 95 | Complete audit trail of significant activities | **Partial** | Actor and timestamp for create and last-modify. No record of what changed or what it was before - closed by Phase B's change table. |
+| 96 | Record who performed each activity and when | **Done** | `GetActor()` is used on create, update and deactivate, so the signed-in user is recorded rather than `"System"`. |
+
+---
+
+## What I would push back on
+
+- **55 (meetings)** — the third module to ask. Building a chief-only meeting register means
+  building it three times and reconciling them. It should be one subsystem, specified once.
+- **60, 61, 62 (service delivery and stakeholder engagement)** — this is Module 04's referred
+  matter tracker viewed from the chief's side. One tracker, two views.
+- **39–44 (plot applications)** — there is no plot application in the system; plots are
+  created directly. This is Module 01's allocation workflow and should be built there, with
+  the chief as one approver. `YardBurialApproval` already shows the shape, including the
+  required decline reason that requirement 44 asks for.
+- **65 (prevent unauthorised use of the Chief's signature)** — I would not build this as
+  written, and not because it is hard. A stored signature image that the system applies to
+  documents is a forgery risk the moment anyone can reach it, and "prevent unauthorised use"
+  in an application that has no row-level authorisation yet is a promise the system cannot
+  keep. If the council wants signed documents, the honest options are a real digital
+  signature over the document, or printing for wet signature. Worth a conversation before
+  any of it is built.
+- **88 (dashboard)** — not an objection, a sequencing point: it reads from the plot, levy,
+  dispute and project work. Build it when there is something to put on it.
+
+## Proposed build order
+
+| Phase | Covers | Reqs | Why here |
+| --- | --- | --- | --- |
+| **A. The chief's record** | Contact details, recognition reference and recognising authority, the unique index behind the duplicate check, cancellation tokens, search and filters, a list showing current and former | 1, 4, 5, 13, 14, 84, 85, 86 | **Start here**, but it is a smaller phase than the councillor's was, because the service is already in good order. What is missing is the contact information, the recognition reference, the index behind the duplicate check, and any way to search. |
+| **B. Status, succession and history** | A change table, status with a reason and an effective date, Pending Recognition, vacancy, successors, leadership history | 26, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 91 | The Councillor Phase C pattern, applied again. The largest closable group in the module. |
+| **C. Jurisdiction views** | The chief's villages, sections, headmen, members, families and plots — read from the existing chain | 20, 22, 24, 25, 28, 29, 30, 31, 32 | Cheap: the relationships exist. Honest caveat — until Phase F these are visible to anyone who can reach the page. |
+| **D. Identity and documents** | Community member link, photograph, addresses, recognition certificates, consolidated profile | 2, 3, 6, 9, 16, 87 | `PlotDocument` and `ImageUpload` are the patterns. |
+| **E. Leadership structure** | Explicit leadership level, higher authority, acting and regent arrangements with dates | 11, 12, 18, 19 | Small, and 12 needs a decision: a self-reference on `Chief`, or a separate authority entity. |
+| **F. Row-level authorisation** | Scoping what a chief can read and approve | 29–32 properly, 80, 92, 93, 94 | **Shared with Module 01's 91, Module 02's 43 and Module 04's 47.** One piece of work; it gets more expensive every module that passes. |
+| **G. Delegation** | Delegations with scope, dates and revocation | 33, 34, 35, 36, 37, 38, 81 | Self-contained, and 81 depends on it. |
+| **H. Access control** | Chief user accounts, a chief role, revocation on leaving office that preserves other roles | 77, 78, 79, 82, 83 | After B and F. |
+| **I. Other modules' work** | Plot applications, disputes, levies, meetings, referrals, projects | 39–62 | Build in their own modules. |
+| **J. Documents, reporting, dashboard** | Document authorisation, exports, the dashboard | 63, 64, 65, 88, 89, 90 | Last. 65 needs the conversation above; 89 and 90 wait on the PDF decision. |
+
+### Recommendation
+
+**Phase B — status, succession and history.** Not Phase A, and that is a change from the last
+two modules.
+
+The reason is that `ChiefService` has already been through a pass, so Phase A is mostly a
+short list of missing fields: contact details, a recognition reference, the unique index, and
+search. Worth doing, but it is the smaller and less valuable half.
+
+Phase B is the larger one, and the pattern is already proven — `CouncillorChange`,
+`SetStatusAsync` with a required reason and an effective date, history that is appended and
+never edited. Twelve requirements close, including succession, which is the thing a
+traditional leadership register exists for and the only part of this module with no
+equivalent anywhere else in the system.
+
+If you would rather have the visible thing, **Phase C** is tempting: the jurisdiction views
+are nearly free because the chain already exists. My hesitation is that their value depends
+on Phase F — until row-level authorisation exists, "the chief views their jurisdiction" means
+anyone who can reach the page sees it.
+
+I would take **A and B together** if you want one slice: A is small enough that it does not
+really stand alone any more.
