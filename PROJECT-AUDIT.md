@@ -2544,3 +2544,122 @@ and row-level authorisation (47) — plus access control (44, 45, 48), documents
 
 Of those, **47 is shared with Module 01's requirement 91 and Module 02's requirement 43**:
 one piece of work serves all three, and it gets more expensive the longer it waits.
+
+## 2026-12-05 — Chief Phases A and B, built together (Module 05)
+
+Module 05 was assessed at 9 done, 30 partial, 57 missing of 96 requirements, with the honest
+note that about 35 of them belong to other modules. This slice took the two phases that are
+genuinely Chief — the leader's own record, and then standing, succession and history — and
+built them as one, because the second needs the first and the pattern was already settled by
+Councillor Phase C. The register now reads 24 done, 26 partial, 46 missing.
+
+### The chief's record could not be corrected
+
+`UpdateChiefAsync` existed, validated through `PersonValidation` and recorded the signed-in
+actor. It also had **no caller anywhere in the application**, and there was no edit form. So a
+misspelt name, a wrong ID number or a missing proclamation reference was permanent from the
+moment of registration. `DeleteChiefAsync` has no caller either; `SetStatusAsync` now covers
+what it was for, and better, because it records why.
+
+Four columns were in the same state from the other direction: `ContactNumber`, `Email`,
+`RecognitionReference` and `RecognisedBy` had been added to the entity and the view model
+earlier in this slice, and nothing wrote them. A column that can never hold anything is worse
+than an absent one — it reads as a feature in the schema and in every code review that looks
+only at the entity. They are now written on both the create and the edit path, and collected
+on both forms. `ClanName`, `Lineage`, `IsGovernmentRecognized` and `RecognitionDate` were on
+the view model and on no form at all, so every chief in the database has them null.
+
+### The edit form could retire a leader silently
+
+`UpdateChiefAsync` assigned `AppointmentStatus` straight from the posted view model. That
+meant the ordinary correction screen could record a leader as retired, dismissed or deceased
+with no reason, no effective date and nothing in the history — and because it did not touch
+`IsActive`, the retired leader went on appearing in the register as though serving, while
+still holding their ID number against a replacement.
+
+Standing is no longer a field on the edit form. It is a recorded change: `SetStatusAsync`,
+which requires a reason for anything that ends the term of office, takes an effective date
+separate from when the clerk typed it, writes an append-only `ChiefChange`, and sets
+`IsActive` to follow the standing. There is a test for the old behaviour specifically, and the
+HTTP pass posts `AppointmentStatus=2` to the edit form and confirms the leader is still
+active.
+
+A suspension deliberately does **not** end the term. A suspended leader still holds the
+position — which is precisely why a regent can be appointed alongside them — so suspending
+keeps them in the register with a Suspended badge. `eAppointmentStatus.PendingRecognition`
+was appended to the end of the enum (never inserted, which would silently renumber every
+stored status) and is not an ending either: it is a leader already serving while the province
+has yet to issue recognition.
+
+### Succession: proposed is not recognised
+
+`ChiefSuccession` hangs off the **council**, not the person, because the position outlives
+whoever holds it. A successor is recorded as `Proposed`; recognition is a separate, deliberate
+step that names the recognising authority and refuses to proceed without it. The status is
+`[BindNever]` on the view model *and* forced in the service, because conflating a name put
+forward with a recognised leader is exactly how a contested succession becomes a fact in the
+register. Posting `Status=1` to the propose form is verified to store `Proposed`.
+
+One pending proposal per position: two competing names at once is a dispute, and the register
+says so rather than quietly holding both. Settling one — recognised, declined or disputed —
+frees the position for another name, and a settled succession cannot be settled again.
+
+### A unique index that does not punish the dead
+
+`IDNumber` was indexed but not uniquely, so two concurrent registrations could both pass the
+service's duplicate check. It is now `IX_Chief_TenantId_IDNumber_Active`, unique and filtered
+on `IsActive = 1 AND IDNumber IS NOT NULL`. The filter matters: a leader who has left office
+must not hold their ID number hostage, because the same person can be recognised again, and a
+null ID (several seeded placeholder chiefs have one) must not collide. The service's own
+checks were widened to match the index — they were stricter than the database, which would
+have refused a legitimate re-registration with a message about a leader who left years ago.
+
+The migration carries guard SQL rather than a backfill: `THROW 50050` if two serving leaders
+already share an ID number, `THROW 50051` if a lineage is longer than the new 500-character
+limit. It refuses to run and says why, instead of surfacing as a duplicate-key error or
+silently truncating. Both guards were exercised on a fresh database built from the whole
+migration chain.
+
+### Tests
+
+28 new tests, 195 in the suite, all passing. Five mutations were applied to `ChiefService` at
+once to prove the suite bites:
+
+| Mutation | Caught by |
+| --- | --- |
+| Re-add `chief.AppointmentStatus = chiefViewModel.AppointmentStatus` to the edit path | `Correcting_a_record_cannot_quietly_end_a_leaders_term` |
+| Add `Suspended` to `EndsTenure` | `A_suspension_does_not_end_a_leaders_term` |
+| Take the successor's status from the posted model | `A_successor_is_recorded_as_proposed_whatever_was_posted` |
+| Drop `&& c.IsActive` from the duplicate-ID check | `A_former_leaders_id_number_is_free_again` |
+| Skip the title-change history write | `A_change_of_title_is_recorded` |
+
+Five mutations, five failures, each in the test written for it, and the other 190 stayed
+green. Reverted and re-run clean.
+
+### Verified over HTTP
+
+A throwaway database built from the whole migration chain, not `tms_local`, because the
+bootstrap seeder never resets an existing administrator's password and `tms_local` already
+has one. Registered a leader through the real form and confirmed all four previously-dead
+columns held their values; corrected the record and confirmed the title change reached the
+history and the display name; posted a retirement with no reason and got the refusal; posted
+a suspension and confirmed the leader still serves; proposed a successor with `Status=1` and
+confirmed it stored as proposed; was refused a second proposal, then refused recognition
+without an authority, then recognised properly; walked every filter; retired the leader, saw
+them leave the register and appear under `Former`, and re-registered the same ID number
+successfully. The throwaway database and twenty orphaned `tms_test_*` databases from earlier
+runs were dropped afterwards. `tms_local` was not opened.
+
+### Still open in this module
+
+The 46 that remain are mostly the three things flagged at assessment as not belonging here:
+the plot approval workflow (39–44), dispute resolution (45–49), levies (50–52), the **meeting
+register (53–57) — the third module to ask for one**, and Module 04's referred matters seen
+from the other side (58–62). What is genuinely Chief and still missing: delegation (34–37),
+leadership levels and higher authority (11, 12), the signature control (63–65), documents (16,
+69, 72), the community-member link (2, 3), address and photograph (6, 9), and acting or regent
+arrangements (18, 19).
+
+Requirements 80, 92 and 93 are row-level authorisation again — **shared with Module 01's 91,
+Module 02's 43 and Module 04's 47**. Four modules have now asked for it. It is the single
+largest piece of deferred work in the project and it gets more expensive every slice.

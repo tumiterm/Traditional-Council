@@ -124,6 +124,52 @@
                                 </select>
                                 <div class="invalid-feedback">Gender required</div>
                             </div>
+                            @*
+                                Clan, lineage, contact details and the recognition
+                                particulars were on the view model and the entity but on no
+                                form, so they could never be captured: every chief was saved
+                                with them null. Requirements 62, 63, 64 and 66.
+                            *@
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="ClanName">Clan name</label>
+                                <input asp-for="ClanName" maxlength="150" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="ContactNumber">Contact number</label>
+                                <input asp-for="ContactNumber" maxlength="30" class="form-control form-control-sm" />
+                                <span asp-validation-for="ContactNumber" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="Email">Email</label>
+                                <input asp-for="Email" type="email" maxlength="256" class="form-control form-control-sm" />
+                                <span asp-validation-for="Email" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6 d-flex align-items-end">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" asp-for="IsGovernmentRecognized" />
+                                    <label class="form-check-label small" asp-for="IsGovernmentRecognized">Government recognised</label>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="RecognitionDate">Recognised on</label>
+                                <input asp-for="RecognitionDate" type="date" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="RecognisedBy">Recognising authority</label>
+                                <input asp-for="RecognisedBy" maxlength="150" class="form-control form-control-sm" />
+                                <span asp-validation-for="RecognisedBy" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-12">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="RecognitionReference">Proclamation / notice reference</label>
+                                <input asp-for="RecognitionReference" maxlength="128" class="form-control form-control-sm" />
+                                <div class="form-text tiny text-muted">The document by which recognition was granted.</div>
+                                <span asp-validation-for="RecognitionReference" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-12">
+                                <label class="form-label small fw-semibold text-uppercase" asp-for="Lineage">Lineage</label>
+                                <textarea asp-for="Lineage" rows="2" maxlength="500" class="form-control form-control-sm"></textarea>
+                                <span asp-validation-for="Lineage" class="text-danger small"></span>
+                            </div>
                             <div class="col-md-6">
                                 <label class="form-label small fw-semibold text-uppercase">Estimated Age (Derived)</label>
                                 <input id="ageField" class="form-control form-control-sm bg-light" readonly />

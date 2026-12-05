@@ -510,11 +510,19 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("ContactNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<string>("CreatedBy")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
                     b.Property<string>("FullName")
                         .HasMaxLength(100)
@@ -541,7 +549,8 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("Lineage")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("ModifiedBy")
                         .HasColumnType("nvarchar(max)");
@@ -552,8 +561,16 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<string>("Name")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("RecognisedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
                     b.Property<DateTime?>("RecognitionDate")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("RecognitionReference")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
@@ -569,11 +586,154 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("IDNumber");
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "IDNumber")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Chief_TenantId_IDNumber_Active")
+                        .HasFilter("[IsActive] = 1 AND [IDNumber] IS NOT NULL");
+
+                    b.ToTable("Chief", "MasterData");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.ChiefChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ChangeType")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ChiefId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("EffectiveOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("PreviousValue")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("Chief", "MasterData");
+                    b.HasIndex("ChiefId", "EffectiveOn");
+
+                    b.ToTable("ChiefChange", "MasterData");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.ChiefSuccession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BasisOfClaim")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid?>("OutgoingChiefId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("ProposedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RecognisedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("RecognisedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("SuccessorChiefId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SuccessorName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TraditionalCouncilId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OutgoingChiefId");
+
+                    b.HasIndex("SuccessorChiefId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TraditionalCouncilId", "Status");
+
+                    b.ToTable("ChiefSuccession", "MasterData");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.CircumcisionInitiate", b =>
@@ -3968,6 +4128,42 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("Village");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.ChiefChange", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.Chief", "Chief")
+                        .WithMany("Changes")
+                        .HasForeignKey("ChiefId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Chief");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.ChiefSuccession", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.Chief", "OutgoingChief")
+                        .WithMany()
+                        .HasForeignKey("OutgoingChiefId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("ForekBase.Domain.Entities.Chief", "SuccessorChief")
+                        .WithMany()
+                        .HasForeignKey("SuccessorChiefId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("ForekBase.Domain.Entities.TraditionalCouncil", "TraditionalCouncil")
+                        .WithMany("Successions")
+                        .HasForeignKey("TraditionalCouncilId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("OutgoingChief");
+
+                    b.Navigation("SuccessorChief");
+
+                    b.Navigation("TraditionalCouncil");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.CircumcisionInitiate", b =>
                 {
                     b.HasOne("ForekBase.Domain.Entities.CommunityMember", "CommunityMember")
@@ -4766,6 +4962,8 @@ namespace ForekBase.Infrastructure.Migrations
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Chief", b =>
                 {
+                    b.Navigation("Changes");
+
                     b.Navigation("Headmen");
                 });
 
@@ -4883,6 +5081,8 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("MunicipalWards");
 
                     b.Navigation("Office");
+
+                    b.Navigation("Successions");
 
                     b.Navigation("Villages");
                 });

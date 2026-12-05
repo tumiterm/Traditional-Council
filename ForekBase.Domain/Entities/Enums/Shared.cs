@@ -51,7 +51,22 @@ namespace ForekBase.Domain.Entities.Enums
         /// </para>
         /// </remarks>
         [Display(Name = "Term Expired")]
-        TermExpired
+        TermExpired,
+
+        /// <summary>
+        /// Named as a leader but not yet officially recognised by the responsible authority.
+        /// </summary>
+        /// <remarks>
+        /// Module 05 requirement 76. Distinct from <see cref="AwaitingApproval"/>, which is
+        /// an appointment proposed inside the council: this one is a leader already serving
+        /// in practice while the province has yet to issue recognition, which is a common
+        /// and sometimes lengthy state for a traditional leader.
+        /// <para>
+        /// Appended, like TermExpired: the values are persisted as their ordinals.
+        /// </para>
+        /// </remarks>
+        [Display(Name = "Pending Recognition")]
+        PendingRecognition
     }
 
     #endregion
@@ -71,6 +86,44 @@ namespace ForekBase.Domain.Entities.Enums
         /// <summary>The councillor changed party, or became an independent.</summary>
         [Display(Name = "Political Affiliation")]
         PoliticalAffiliation
+    }
+    #endregion
+    #region Chief Change Type
+    /// <summary>
+    /// What a recorded change to a traditional leader was about.
+    /// </summary>
+    public enum eChiefChangeType
+    {
+        /// <summary>The leader's standing changed - suspended, retired, and so on.</summary>
+        Status,
+
+        /// <summary>The leader's official traditional title changed.</summary>
+        [Display(Name = "Official Title")]
+        Title
+    }
+    #endregion
+    #region Succession Status
+    /// <summary>
+    /// Where a named successor stands.
+    /// </summary>
+    /// <remarks>
+    /// Requirement 73 turns on this: a proposed successor and a recognised one are not the
+    /// same thing, and conflating them is how a disputed succession becomes a fact in the
+    /// record.
+    /// </remarks>
+    public enum eSuccessionStatus
+    {
+        /// <summary>Put forward by the royal house or family, not yet recognised.</summary>
+        Proposed,
+
+        /// <summary>Officially recognised by the responsible authority.</summary>
+        Recognised,
+
+        /// <summary>Not taken forward.</summary>
+        Declined,
+
+        /// <summary>Contested, and not settled.</summary>
+        Disputed
     }
     #endregion
     #region Burial Plot Status

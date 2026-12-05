@@ -177,6 +177,11 @@ namespace ForekBase.Domain.Entities
         public ICollection<TraditionalCouncilMunicipalWard> MunicipalWards { get; set; } = new List<TraditionalCouncilMunicipalWard>();
 
         /// <summary>
+        /// Named successors to this council's leadership position, past and proposed.
+        /// </summary>
+        public ICollection<ChiefSuccession> Successions { get; set; } = new List<ChiefSuccession>();
+
+        /// <summary>
         /// Gets or sets the path or URL to the Traditional Council's logo. This property is optional.
         /// </summary>
         [MaxLength(256)]

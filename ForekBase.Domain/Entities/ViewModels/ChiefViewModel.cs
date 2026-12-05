@@ -83,7 +83,26 @@ namespace ForekBase.Domain.Entities.ViewModels
         public bool IsGovernmentRecognized { get; set; }
         public DateTime? RecognitionDate { get; set; }
         public string ClanName { get; set; }
+        [StringLength(500, ErrorMessage = "A lineage may be at most 500 characters.")]
         public string Lineage { get; set; }
+
+        /// <summary>The chief's contact telephone number. Optional.</summary>
+        [StringLength(30, ErrorMessage = "A contact number may be at most 30 characters.")]
+        [Phone(ErrorMessage = "That does not look like a phone number.")]
+        public string? ContactNumber { get; set; }
+
+        /// <summary>The chief's email address. Optional.</summary>
+        [StringLength(256, ErrorMessage = "An email address may be at most 256 characters.")]
+        [EmailAddress(ErrorMessage = "That does not look like an email address.")]
+        public string? Email { get; set; }
+
+        /// <summary>The proclamation or notice that recognised the chief. Optional.</summary>
+        [StringLength(128, ErrorMessage = "A recognition reference may be at most 128 characters.")]
+        public string? RecognitionReference { get; set; }
+
+        /// <summary>The authority that granted recognition. Optional.</summary>
+        [StringLength(150, ErrorMessage = "A recognising authority may be at most 150 characters.")]
+        public string? RecognisedBy { get; set; }
         public eAppointmentStatus AppointmentStatus { get; set; }
 
         public Guid TribalAuthorityId { get; set; }

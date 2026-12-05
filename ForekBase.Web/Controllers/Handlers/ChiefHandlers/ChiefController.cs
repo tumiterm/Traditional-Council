@@ -6,6 +6,9 @@
 // Purpose:         Defines the ChiefController Class
 
 #region Usings
+using ForekBase.Application.Common.Utility;
+using ForekBase.Application.Service.TradCouncil;
+using ForekBase.Domain.Entities.Enums;
 using ForekBase.Application.Service.TraditionalLeaders;
 using ForekBase.Domain.Entities.ViewModels;
 using Microsoft.AspNetCore.Mvc;
@@ -29,6 +32,7 @@ public class ChiefController : Controller
     #region Private Fields
 
     private readonly IChiefService _chiefService;
+    private readonly ITraditionalCouncilService _councilService;
     private readonly ILogger<ChiefController> _logger;
 
     #endregion
@@ -39,8 +43,9 @@ public class ChiefController : Controller
     /// <param name="chiefService">Service for traditional leader operations.</param>
     /// <param name="logger">Logger for controller events.</param>
     /// <exception cref="ArgumentNullException">Thrown if any argument is null.</exception>
-    public ChiefController(IChiefService chiefService, ILogger<ChiefController> logger)
+    public ChiefController(IChiefService chiefService, ITraditionalCouncilService councilService, ILogger<ChiefController> logger)
     {
+        _councilService = councilService;
         _chiefService = chiefService ?? throw new ArgumentNullException(nameof(chiefService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
@@ -54,11 +59,127 @@ public class ChiefController : Controller
     /// Index.cshtml, so it could only ever fail to resolve a view. It now renders the
     /// details-free list the application was missing.
     /// </remarks>
+    /// <param name="search">Free text matched against name, surname, ID number and clan.</param>
+    /// <param name="appointmentStatus">Limit to one leadership status.</param>
+    /// <param name="title">Limit to one official title.</param>
+    /// <param name="includeFormer">Include leaders no longer serving.</param>
+    /// <param name="cancellationToken">A token to observe while waiting.</param>
     [HttpGet]
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(
+        string search,
+        eAppointmentStatus? appointmentStatus,
+        eTitle? title,
+        bool includeFormer = false,
+        CancellationToken cancellationToken = default)
     {
-        var chiefs = await _chiefService.GetAllChiefsAsync();
+        var chiefs = await _chiefService.GetAllChiefsAsync(
+            search, appointmentStatus, title, includeFormer, cancellationToken);
+
+        ViewBag.Search = search;
+        ViewBag.StatusFilter = appointmentStatus;
+        ViewBag.TitleFilter = title;
+        ViewBag.IncludeFormer = includeFormer;
+        ViewBag.Successions = await _chiefService.GetSuccessionsAsync(cancellationToken: cancellationToken);
+        ViewBag.Councils = await _councilService.GetTraditionalCouncilsForSelectAsync(cancellationToken);
+
         return View("Index", chiefs.ToList());
+    }
+
+    /// <summary>
+    /// Records a change in a traditional leader's standing.
+    /// </summary>
+    /// <param name="id">The leader's identifier.</param>
+    /// <param name="status">The standing to move them to.</param>
+    /// <param name="reason">Why. Required for anything that ends a term of office.</param>
+    /// <param name="effectiveOn">When it took effect.</param>
+    /// <param name="cancellationToken">A token to observe while waiting.</param>
+    /// <returns>A redirect back to the leadership list.</returns>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetStatus(Guid id, eAppointmentStatus status, string reason, DateTime? effectiveOn, CancellationToken cancellationToken)
+    {
+        var response = await _chiefService.SetStatusAsync(id, status, reason, effectiveOn, cancellationToken);
+
+        TempData[response.IsError ? "error" : "success"] =
+            response.IsError ? response.Message : $"Recorded as {status.GetDisplayName().ToLowerInvariant()}.";
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>
+    /// Puts a successor forward for a traditional leadership position.
+    /// </summary>
+    /// <param name="model">The succession details.</param>
+    /// <param name="cancellationToken">A token to observe while waiting.</param>
+    /// <returns>A redirect back to the leadership list.</returns>
+    /// <remarks>
+    /// A successor is recorded as <b>proposed</b>; recognition is a separate, deliberate
+    /// step, because a proposed successor and a recognised one are not the same thing.
+    /// </remarks>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ProposeSuccessor(ChiefSuccessionViewModel model, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["error"] = string.Join(" ", ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)
+                .Where(m => !string.IsNullOrWhiteSpace(m)));
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        var response = await _chiefService.ProposeSuccessorAsync(model, cancellationToken);
+
+        TempData[response.IsError ? "error" : "success"] =
+            response.IsError ? response.Message : "Successor recorded as proposed.";
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>
+    /// Settles a proposed succession: recognised, declined or disputed.
+    /// </summary>
+    /// <param name="id">The succession record's identifier.</param>
+    /// <param name="status">What was decided.</param>
+    /// <param name="recognisedBy">The authority that decided.</param>
+    /// <param name="successorChiefId">The successor's own chief record, where they have one.</param>
+    /// <param name="decidedOn">When it was decided.</param>
+    /// <param name="cancellationToken">A token to observe while waiting.</param>
+    /// <returns>A redirect back to the leadership list.</returns>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SettleSuccession(Guid id, eSuccessionStatus status, string recognisedBy, Guid? successorChiefId, DateTime? decidedOn, CancellationToken cancellationToken)
+    {
+        var response = await _chiefService.SettleSuccessionAsync(
+            id, status, recognisedBy, successorChiefId, decidedOn, cancellationToken);
+
+        TempData[response.IsError ? "error" : "success"] =
+            response.IsError ? response.Message : $"Succession recorded as {status.ToString().ToLowerInvariant()}.";
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>
+    /// Returns a traditional leader's recorded changes.
+    /// </summary>
+    /// <param name="id">The leader's identifier.</param>
+    /// <param name="cancellationToken">A token to observe while waiting.</param>
+    /// <returns>The history as JSON, for the screen to render.</returns>
+    [HttpGet]
+    public async Task<JsonResult> History(Guid id, CancellationToken cancellationToken)
+    {
+        var history = await _chiefService.GetHistoryAsync(id, cancellationToken);
+
+        return Json(history.Select(h => new
+        {
+            on = h.On.ToString("yyyy-MM-dd"),
+            what = h.What,
+            detail = h.Detail,
+            reason = h.Reason,
+            recordedBy = h.RecordedBy,
+        }));
     }
 
     /// <summary>
@@ -115,6 +236,46 @@ public class ChiefController : Controller
 
         TempData["success"] = "Traditional leader registered successfully.";
         return RedirectToAction(nameof(TraditionalLeaderDetails), new { chiefId = model.Id });
+    }
+
+    /// <summary>
+    /// Corrects a senior traditional leader's record.
+    /// </summary>
+    /// <param name="model">The amended details.</param>
+    /// <param name="cancellationToken">A token to observe while waiting.</param>
+    /// <returns>A redirect back to the leadership list.</returns>
+    /// <remarks>
+    /// <see cref="IChiefService.UpdateChiefAsync"/> existed but had no caller anywhere in the
+    /// application, and there is no edit form: once a traditional leader was registered, a
+    /// misspelt name, a wrong ID number or a missing proclamation reference could not be
+    /// corrected at all. Requirement 65.
+    /// </remarks>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(ChiefViewModel model, CancellationToken cancellationToken)
+    {
+        if (model == null || model.Id == Guid.Empty)
+        {
+            TempData["error"] = "No traditional leader was identified.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (!ModelState.IsValid)
+        {
+            TempData["error"] = string.Join(" ", ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)
+                .Where(m => !string.IsNullOrWhiteSpace(m)));
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        var response = await _chiefService.UpdateChiefAsync(model);
+
+        TempData[response.IsError ? "error" : "success"] =
+            response.IsError ? response.Message : "Traditional leader updated.";
+
+        return RedirectToAction(nameof(Index));
     }
 
     /// <summary>

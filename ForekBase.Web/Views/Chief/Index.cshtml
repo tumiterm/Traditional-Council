@@ -1,3 +1,5 @@
+@using ForekBase.Domain.Entities.Enums
+@using ForekBase.Domain.Entities.ViewModels
 @using ForekBase.Application.Common.Utility
 @model List<ForekBase.Domain.Entities.ViewModels.ChiefViewModel>
 
@@ -8,6 +10,14 @@
 *@
 @{
     var chiefs = Model ?? new List<ForekBase.Domain.Entities.ViewModels.ChiefViewModel>();
+    var search = ViewBag.Search as string;
+    var statusFilter = ViewBag.StatusFilter as eAppointmentStatus?;
+    var titleFilter = ViewBag.TitleFilter as eTitle?;
+    var includeFormer = ViewBag.IncludeFormer is bool f && f;
+    var successions = ViewBag.Successions as IEnumerable<ChiefSuccessionViewModel>
+        ?? Enumerable.Empty<ChiefSuccessionViewModel>();
+    var councils = ViewBag.Councils as IEnumerable<SelectViewModel>
+        ?? Enumerable.Empty<SelectViewModel>();
 }
 
 <section class="container-fluid py-4">
@@ -19,6 +29,47 @@
                     <i class="fa-solid fa-plus me-1"></i> Register
                 </a>
             </div>
+        </div>
+
+        <div class="card-body border-bottom">
+            @* Search and filters are applied in the database and carried in the query
+               string, so a filtered list can be bookmarked. Requirements 84, 85 and 86. *@
+            <form asp-action="Index" method="get" class="row g-2 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Search</label>
+                    <input name="search" value="@search" class="form-control form-control-sm"
+                           placeholder="Name, surname, ID number or clan" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Status</label>
+                    <select name="appointmentStatus" class="form-select form-select-sm">
+                        <option value="">All statuses</option>
+                        @foreach (var s in Enum.GetValues<eAppointmentStatus>())
+                        {
+                            <option value="@s" selected="@(statusFilter == s)">@s.GetDisplayName()</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Title</label>
+                    <select name="title" class="form-select form-select-sm">
+                        <option value="">All titles</option>
+                        @foreach (var t in Enum.GetValues<eTitle>())
+                        {
+                            <option value="@t" selected="@(titleFilter == t)">@t.GetDisplayName()</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <div class="form-check align-self-center">
+                        <input class="form-check-input" type="checkbox" name="includeFormer" value="true"
+                               id="includeFormer" @(includeFormer ? "checked" : "") />
+                        <label class="form-check-label small" for="includeFormer">Former</label>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-dark">Apply</button>
+                    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Clear</a>
+                </div>
+            </form>
         </div>
 
         <div class="card-body p-0">
@@ -69,20 +120,50 @@
                                         </span>
                                     </td>
                                     <td>
-                                        <span class="badge @(chief.IsActive ? "bg-success" : "bg-secondary")">
-                                            @(chief.IsActive ? "Active" : "Inactive")
-                                        </span>
+                                        @{
+                                            // The standing of the office, not merely whether the row is
+                                            // active: a retired leader and a suspended one are both
+                                            // "inactive" to the database and nothing alike in fact.
+                                            var standing = chief.AppointmentStatus switch
+                                            {
+                                                eAppointmentStatus.Active => "bg-success",
+                                                eAppointmentStatus.Suspended => "bg-warning text-dark",
+                                                eAppointmentStatus.PendingRecognition => "bg-info text-dark",
+                                                _ => "bg-secondary",
+                                            };
+                                        }
+                                        <span class="badge @standing">@chief.AppointmentStatus.GetDisplayName()</span>
+                                        @if (!chief.IsActive)
+                                        {
+                                            <span class="badge bg-dark">Former</span>
+                                        }
                                         @if (chief.IsGovernmentRecognized)
                                         {
                                             <span class="badge bg-info text-dark">Recognised</span>
                                         }
                                     </td>
                                     <td class="text-end">
-                                        <a asp-action="TraditionalLeaderDetails"
-                                           asp-route-chiefId="@chief.Id"
-                                           class="btn btn-outline-dark btn-sm">
-                                            <i class="fa-solid fa-circle-info me-1"></i> Open
-                                        </a>
+                                        <div class="btn-group btn-group-sm">
+                                            <a asp-action="TraditionalLeaderDetails"
+                                               asp-route-chiefId="@chief.Id"
+                                               class="btn btn-outline-dark btn-sm">
+                                                <i class="fa-solid fa-circle-info me-1"></i> Open
+                                            </a>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm"
+                                                    data-bs-toggle="modal" data-bs-target="#edit-@chief.Id">
+                                                <i class="fa-solid fa-pen me-1"></i> Edit
+                                            </button>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm"
+                                                    data-bs-toggle="modal" data-bs-target="#status-@chief.Id">
+                                                Record a change
+                                            </button>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm js-chief-history"
+                                                    data-chief="@chief.Id"
+                                                    data-name="@PersonValidation.ToDisplayName(chief)"
+                                                    data-bs-toggle="modal" data-bs-target="#chiefHistoryModal">
+                                                History
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             }
@@ -100,3 +181,456 @@
         </div>
     </div>
 </section>
+
+@*
+    Succession.
+
+    The point of this panel is requirement 73: a proposed successor and a recognised one are
+    not the same thing. Conflating them is how a contested succession quietly becomes a fact
+    in the register, so a successor is recorded as Proposed and recognition is a separate,
+    deliberate step with the recognising authority named.
+*@
+<section class="container-fluid pb-4">
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div>
+                <h3 class="h6 fw-semibold mb-0">
+                    <i class="fa-solid fa-crown me-2 text-warning"></i> Succession
+                </h3>
+                <p class="small text-muted mb-0">
+                    Named successors to each leadership position. A position belongs to the council,
+                    not to the person holding it.
+                </p>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#proposeSuccessorModal">
+                <i class="fa-solid fa-plus me-1"></i> Propose a successor
+            </button>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Position</th>
+                            <th>Successor</th>
+                            <th>Succeeding</th>
+                            <th>Basis</th>
+                            <th>Proposed</th>
+                            <th>Standing</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!successions.Any())
+                        {
+                            <tr>
+                                <td colspan="7" class="text-muted small text-center py-4">
+                                    No successors recorded.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach (var s in successions)
+                            {
+                                var badge = s.Status switch
+                                {
+                                    eSuccessionStatus.Recognised => "bg-success",
+                                    eSuccessionStatus.Proposed => "bg-warning text-dark",
+                                    eSuccessionStatus.Disputed => "bg-danger",
+                                    _ => "bg-secondary",
+                                };
+
+                                <tr>
+                                    <td><span class="small">@(s.TraditionalCouncilName ?? "—")</span></td>
+                                    <td><span class="small fw-semibold">@s.SuccessorName</span></td>
+                                    <td><span class="small">@(s.OutgoingChiefName ?? "—")</span></td>
+                                    <td><span class="small">@(string.IsNullOrWhiteSpace(s.BasisOfClaim) ? "—" : s.BasisOfClaim)</span></td>
+                                    <td><span class="small">@(s.ProposedOn?.ToString("yyyy-MM-dd"))</span></td>
+                                    <td>
+                                        <span class="badge @badge">@s.Status</span>
+                                        @if (s.RecognisedOn.HasValue)
+                                        {
+                                            <div class="text-muted" style="font-size:.7rem;">
+                                                @s.RecognisedOn.Value.ToString("yyyy-MM-dd")
+                                                @if (!string.IsNullOrWhiteSpace(s.RecognisedBy))
+                                                {
+                                                    <span>&middot; @s.RecognisedBy</span>
+                                                }
+                                            </div>
+                                        }
+                                    </td>
+                                    <td class="text-end">
+                                        @if (s.Status == eSuccessionStatus.Proposed)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-outline-dark"
+                                                    data-bs-toggle="modal" data-bs-target="#settle-@s.Id">
+                                                Settle
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">Settled</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="modal fade" id="proposeSuccessorModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form asp-action="ProposeSuccessor" asp-controller="Chief" method="post" class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Propose a successor</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted">
+                    Recorded as <strong>proposed</strong>. Recognition is a separate step, so that a
+                    name put forward is never mistaken for a recognised leader.
+                </p>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Leadership position (council)</label>
+                    <select name="TraditionalCouncilId" required class="form-select form-select-sm">
+                        <option value="">Select the council</option>
+                        @foreach (var c in councils)
+                        {
+                            <option value="@c.Id">@c.DisplayText</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Successor's name</label>
+                    <input name="SuccessorName" required maxlength="200" class="form-control form-control-sm" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Succeeding (optional)</label>
+                    <select name="OutgoingChiefId" class="form-select form-select-sm">
+                        <option value="">Position was vacant</option>
+                        @foreach (var chief in chiefs)
+                        {
+                            <option value="@chief.Id">@PersonValidation.ToDisplayName(chief)</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Basis of claim (optional)</label>
+                    <textarea name="BasisOfClaim" rows="2" maxlength="512" class="form-control form-control-sm"
+                              placeholder="The customary ground on which this person succeeds"></textarea>
+                </div>
+                <div>
+                    <label class="form-label small fw-semibold">Proposed on</label>
+                    <input name="ProposedOn" type="date" class="form-control form-control-sm"
+                           value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-sm">Record as proposed</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@foreach (var s in successions.Where(x => x.Status == eSuccessionStatus.Proposed))
+{
+    <div class="modal fade" id="settle-@s.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form asp-action="SettleSuccession" asp-controller="Chief" method="post" class="modal-content">
+                <input type="hidden" name="id" value="@s.Id" />
+                <div class="modal-header">
+                    <h5 class="modal-title">Settle the succession of @s.SuccessorName</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Decision</label>
+                        <select name="status" required class="form-select form-select-sm">
+                            <option value="@eSuccessionStatus.Recognised">Recognised</option>
+                            <option value="@eSuccessionStatus.Declined">Declined</option>
+                            <option value="@eSuccessionStatus.Disputed">Disputed</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Recognising authority</label>
+                        <input name="recognisedBy" maxlength="150" class="form-control form-control-sm"
+                               placeholder="Required when recognising" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Successor's leader record (optional)</label>
+                        <select name="successorChiefId" class="form-select form-select-sm">
+                            <option value="">Not yet registered as a leader</option>
+                            @foreach (var chief in chiefs)
+                            {
+                                <option value="@chief.Id">@PersonValidation.ToDisplayName(chief)</option>
+                            }
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label small fw-semibold">Decided on</label>
+                        <input name="decidedOn" type="date" class="form-control form-control-sm"
+                               value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Record decision</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+@* Status changes, one form per leader. Separate from the register form: a retirement,
+   suspension or death is a recorded event with a reason and a date. *@
+@foreach (var chief in chiefs)
+{
+    <div class="modal fade" id="status-@chief.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form asp-action="SetStatus" asp-controller="Chief" method="post" class="modal-content">
+                <input type="hidden" name="id" value="@chief.Id" />
+                <div class="modal-header">
+                    <h5 class="modal-title">Record a change for @PersonValidation.ToDisplayName(chief)</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted">
+                        Currently <strong>@chief.AppointmentStatus.GetDisplayName()</strong>.
+                        Retirement, resignation, dismissal or death ends the term and leaves the
+                        position vacant. A suspension does not — a suspended leader still holds the
+                        position, which is why a regent can be appointed alongside them.
+                    </p>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">New standing</label>
+                        <select name="status" required class="form-select form-select-sm">
+                            @foreach (var item in Html.GetEnumSelectList<eAppointmentStatus>())
+                            {
+                                <option value="@item.Value">@item.Text</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Effective from</label>
+                        <input name="effectiveOn" type="date" class="form-control form-control-sm"
+                               value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+                    </div>
+                    <div>
+                        <label class="form-label small fw-semibold">Reason</label>
+                        <textarea name="reason" rows="2" maxlength="512" class="form-control form-control-sm"
+                                  placeholder="Required when the term of office ends"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Record</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+<div class="modal fade" id="chiefHistoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="chiefHistoryTitle">History</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted">Nothing here is ever edited or removed.</p>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Date</th><th>What</th><th>Detail</th><th>Reason</th><th>Recorded by</th>
+                            </tr>
+                        </thead>
+                        <tbody id="chiefHistoryBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        const body = document.getElementById('chiefHistoryBody');
+        const title = document.getElementById('chiefHistoryTitle');
+
+        // textContent throughout: reasons are free text typed by clerks.
+        function row(cells, className) {
+            const tr = document.createElement('tr');
+            cells.forEach(function (text) {
+                const td = document.createElement('td');
+                td.textContent = text || '—';
+                if (className) { td.className = className; }
+                tr.appendChild(td);
+            });
+            return tr;
+        }
+
+        function message(text, className) {
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = 5;
+            td.className = className;
+            td.textContent = text;
+            tr.appendChild(td);
+            return tr;
+        }
+
+        document.querySelectorAll('.js-chief-history').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                title.textContent = 'History — ' + btn.dataset.name;
+                body.replaceChildren(message('Loading…', 'text-muted small'));
+
+                fetch('@Url.Action("History", "Chief")?id=' + encodeURIComponent(btn.dataset.chief))
+                    .then(function (r) { return r.json(); })
+                    .then(function (rows) {
+                        body.replaceChildren();
+
+                        if (!rows.length) {
+                            body.appendChild(message('Nothing recorded yet.', 'text-muted small'));
+                            return;
+                        }
+
+                        rows.forEach(function (h) {
+                            body.appendChild(row([h.on, h.what, h.detail, h.reason, h.recordedBy]));
+                        });
+                    })
+                    .catch(function () {
+                        body.replaceChildren(message('The history could not be loaded.', 'text-danger small'));
+                    });
+            });
+        });
+    })();
+</script>
+
+@*
+    Correcting a leader's record.
+
+    UpdateChiefAsync had no caller anywhere in the application and there was no edit form,
+    so a misspelt name or a wrong ID number was permanent. Requirement 65.
+
+    Appointment status is deliberately absent: it is not a field to be overwritten, it is a
+    recorded change with a reason and a date, and it has its own form.
+*@
+@foreach (var chief in chiefs)
+{
+    <div class="modal fade" id="edit-@chief.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <form asp-action="Edit" asp-controller="Chief" method="post" class="modal-content">
+                <input type="hidden" name="Id" value="@chief.Id" />
+                <div class="modal-header">
+                    <h5 class="modal-title">Edit @PersonValidation.ToDisplayName(chief)</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Title</label>
+                            <select name="Title" class="form-select form-select-sm">
+                                @foreach (var item in Html.GetEnumSelectList<eTitle>())
+                                {
+                                    <option value="@item.Value" selected="@(item.Value == ((int)chief.Title).ToString())">@item.Text</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Given name</label>
+                            <input name="FullName" required maxlength="100" class="form-control form-control-sm" value="@chief.FullName" />
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">Surname</label>
+                            <input name="LastName" required maxlength="100" class="form-control form-control-sm" value="@chief.LastName" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">ID number</label>
+                            <input name="IDNumber" maxlength="32" class="form-control form-control-sm" value="@chief.IDNumber" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Gender</label>
+                            <select name="Gender" class="form-select form-select-sm">
+                                @foreach (var item in Html.GetEnumSelectList<eGender>())
+                                {
+                                    <option value="@item.Value" selected="@(item.Value == ((int)chief.Gender).ToString())">@item.Text</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Tribe</label>
+                            <select name="Tribe" class="form-select form-select-sm">
+                                @foreach (var item in Html.GetEnumSelectList<eTribes>())
+                                {
+                                    <option value="@item.Value" selected="@(item.Value == ((int)chief.Tribe).ToString())">@item.Text</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Installed on</label>
+                            <input name="InstalledDate" type="date" class="form-control form-control-sm"
+                                   value="@(chief.InstalledDate == default ? string.Empty : chief.InstalledDate.ToString("yyyy-MM-dd"))" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Clan</label>
+                            <input name="ClanName" maxlength="150" class="form-control form-control-sm" value="@chief.ClanName" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Contact number</label>
+                            <input name="ContactNumber" maxlength="30" class="form-control form-control-sm" value="@chief.ContactNumber" />
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label small fw-semibold">Email</label>
+                            <input name="Email" type="email" maxlength="256" class="form-control form-control-sm" value="@chief.Email" />
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="IsGovernmentRecognized" value="true"
+                                       id="recognised-@chief.Id" @(chief.IsGovernmentRecognized ? "checked" : "") />
+                                <label class="form-check-label small" for="recognised-@chief.Id">Government recognised</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Recognised on</label>
+                            <input name="RecognitionDate" type="date" class="form-control form-control-sm"
+                                   value="@(chief.RecognitionDate?.ToString("yyyy-MM-dd"))" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Recognising authority</label>
+                            <input name="RecognisedBy" maxlength="150" class="form-control form-control-sm" value="@chief.RecognisedBy" />
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label small fw-semibold">Proclamation / notice reference</label>
+                            <input name="RecognitionReference" maxlength="128" class="form-control form-control-sm" value="@chief.RecognitionReference" />
+                            <div class="form-text tiny text-muted">
+                                The document by which recognition was granted. Requirement 64.
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label small fw-semibold">Lineage</label>
+                            <textarea name="Lineage" rows="2" maxlength="500" class="form-control form-control-sm">@chief.Lineage</textarea>
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label small fw-semibold">Biography</label>
+                            <textarea name="Biography" rows="4" maxlength="2500" class="form-control form-control-sm">@chief.Biography</textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Save changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}

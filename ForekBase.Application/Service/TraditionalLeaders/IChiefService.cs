@@ -6,6 +6,8 @@
 // Purpose:         Defines the IChiefService interface
 
 #region Usings
+using System.Threading;
+using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.ViewModels;
 using System;
@@ -53,7 +55,27 @@ namespace ForekBase.Application.Service.TraditionalLeaders
         /// <returns>
         /// A task that represents the asynchronous operation. The task result contains a collection of <see cref="ChiefViewModel"/>.
         /// </returns>
-        Task<IEnumerable<ChiefViewModel>> GetAllChiefsAsync();
+        Task<IEnumerable<ChiefViewModel>> GetAllChiefsAsync(
+            string search = null,
+            eAppointmentStatus? appointmentStatus = null,
+            eTitle? title = null,
+            bool includeFormer = false,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>Changes a leader's standing, recording why and when.</summary>
+        Task<ValidationResponse> SetStatusAsync(Guid id, eAppointmentStatus status, string reason, DateTime? effectiveOn = null, CancellationToken cancellationToken = default);
+
+        /// <summary>Puts a successor forward for a leadership position.</summary>
+        Task<ValidationResponse> ProposeSuccessorAsync(ChiefSuccessionViewModel model, CancellationToken cancellationToken = default);
+
+        /// <summary>Settles a proposed succession: recognised, declined or disputed.</summary>
+        Task<ValidationResponse> SettleSuccessionAsync(Guid id, eSuccessionStatus status, string recognisedBy, Guid? successorChiefId = null, DateTime? decidedOn = null, CancellationToken cancellationToken = default);
+
+        /// <summary>Returns a position's successions, newest first.</summary>
+        Task<IEnumerable<ChiefSuccessionViewModel>> GetSuccessionsAsync(Guid? traditionalCouncilId = null, CancellationToken cancellationToken = default);
+
+        /// <summary>Returns a leader's recorded changes, newest first.</summary>
+        Task<IEnumerable<ChiefHistoryEntryViewModel>> GetHistoryAsync(Guid id, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Retrieves a specific Chief by its unique identifier asynchronously.

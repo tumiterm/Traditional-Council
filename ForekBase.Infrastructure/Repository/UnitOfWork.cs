@@ -290,6 +290,10 @@ namespace ForekBase.Infrastructure.Repository
 
         public IRepository<Domain.Entities.CouncillorChange> CouncillorChange { get; private set; }
 
+        public IRepository<Domain.Entities.ChiefChange> ChiefChange { get; private set; }
+
+        public IRepository<Domain.Entities.ChiefSuccession> ChiefSuccession { get; private set; }
+
         public IRepository<Domain.Entities.TraditionalCouncilMunicipalWard> TraditionalCouncilMunicipalWard { get; private set; }
 
         /// <summary>
@@ -322,6 +326,8 @@ namespace ForekBase.Infrastructure.Repository
             Ward = new WardRepository(_db);
             CouncillorWard = new Repository<Domain.Entities.CouncillorWard>(_db);
             CouncillorChange = new Repository<Domain.Entities.CouncillorChange>(_db);
+            ChiefChange = new Repository<Domain.Entities.ChiefChange>(_db);
+            ChiefSuccession = new Repository<Domain.Entities.ChiefSuccession>(_db);
             TraditionalCouncilMunicipalWard = new Repository<Domain.Entities.TraditionalCouncilMunicipalWard>(_db);
             Headsmen = new HeadsmenRepository(db);
             VillageSection = new VillageSectionRepository(db);

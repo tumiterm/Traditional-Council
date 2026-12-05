@@ -22,8 +22,14 @@ namespace ForekBase.Domain.Entities
     /// Represents a Chief who oversees multiple villages.
     /// </summary>
     
+    /// <remarks>
+    /// <see cref="IDNumber"/> is uniquely indexed <b>over serving chiefs only</b> - see
+    /// <c>ApplicationDbContext</c>. Filtered rather than plain, for the same reason as the
+    /// councillor's: the service has always refused a duplicate ID number and nothing
+    /// enforced it, but a chief who has left office must not block a later record for the
+    /// same person.
+    /// </remarks>
     [Table("Chief", Schema = "MasterData")]
-    [Index(nameof(IDNumber))]
     public class Chief : IEntity, IPerson
 	{
         /// <summary>
@@ -83,7 +89,45 @@ namespace ForekBase.Domain.Entities
         /// <summary>
         /// The lineage or ancestral line associated with the chief.
         /// </summary>
+        [MaxLength(500)]
         public string Lineage { get; set; }
+
+        /// <summary>
+        /// Gets or sets the chief's contact telephone number. Optional.
+        /// </summary>
+        /// <remarks>
+        /// Requirement 4. A chief had <b>no contact information at all</b> - no number, no
+        /// address. Held inline, as the councillor's is, rather than through the `Contact`
+        /// entity: one person, one number, and a join buys nothing here.
+        /// </remarks>
+        [MaxLength(30)]
+        public string? ContactNumber { get; set; }
+
+        /// <summary>
+        /// Gets or sets the chief's email address. Optional.
+        /// </summary>
+        [MaxLength(256)]
+        public string? Email { get; set; }
+
+        /// <summary>
+        /// Gets or sets the reference of the instrument that recognised the chief - a
+        /// proclamation, gazette or departmental notice. Optional.
+        /// </summary>
+        /// <remarks>
+        /// Requirement 13. <see cref="RecognitionDate"/> recorded when recognition happened
+        /// and nothing recorded what it was. The same field, under the same name, is on
+        /// <see cref="TraditionalCouncil"/>.
+        /// </remarks>
+        [MaxLength(128)]
+        public string? RecognitionReference { get; set; }
+
+        /// <summary>
+        /// Gets or sets the authority that recognised the chief - the provincial department,
+        /// the premier's office, a royal house. Optional.
+        /// </summary>
+        /// <remarks>Requirement 14.</remarks>
+        [MaxLength(150)]
+        public string? RecognisedBy { get; set; }
 
         /// <summary>
         /// The current status of the chief's appointment.
@@ -94,6 +138,11 @@ namespace ForekBase.Domain.Entities
         /// A collection of headmen serving under the chief.
         /// </summary>
         public List<Headsman> Headmen { get; set; } = new();
+
+        /// <summary>
+        /// Every recorded change to this chief's standing or official title.
+        /// </summary>
+        public ICollection<ChiefChange> Changes { get; set; } = new List<ChiefChange>();
 
         /// <summary>
         /// Gets or sets the Tribe of the Chief.

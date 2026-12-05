@@ -9,6 +9,7 @@ using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Service;
 using ForekBase.Application.Service.Municipal;
 using ForekBase.Application.Service.TradCouncil;
+using ForekBase.Application.Service.TraditionalLeaders;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Enums;
 using ForekBase.Infrastructure.Data;
@@ -105,11 +106,20 @@ namespace ForekBase.Tests.Infrastructure
                 mapper,
                 user);
 
+            Chiefs = new ChiefService(
+                unitOfWork,
+                NullLogger<ChiefService>.Instance,
+                mapper,
+                user);
+
             CouncilWards = new CouncilMunicipalWardService(
                 unitOfWork,
                 NullLogger<CouncilMunicipalWardService>.Instance,
                 user);
         }
+
+        /// <summary>Gets the senior traditional leader service.</summary>
+        public IChiefService Chiefs { get; }
 
         /// <summary>Gets the councillor service.</summary>
         public ICouncillorService Councillors { get; }
@@ -320,6 +330,13 @@ namespace ForekBase.Tests.Infrastructure
 
                 // The same two village maps the application registers, so the tests exercise
                 // the real shapes rather than ones invented here.
+                // The same ignores the application registers for the chief map: the view
+                // model carries a TribalAuthorityId and a TraditionalCouncil that the
+                // entity has no counterpart for.
+                cfg.CreateMap<Chief, Domain.Entities.ViewModels.ChiefViewModel>()
+                    .ForMember(d => d.TribalAuthorityId, o => o.Ignore())
+                    .ForMember(d => d.TraditionalCouncil, o => o.Ignore());
+
                 cfg.CreateMap<Domain.Entities.Village, Domain.Entities.ViewModels.Village.VillageViewModel>();
                 cfg.CreateMap<Domain.Entities.ViewModels.Village.CreateVillageViewModel, Domain.Entities.Village>();
             })

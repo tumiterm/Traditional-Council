@@ -252,6 +252,12 @@ namespace ForekBase.Application.Common.Interfaces
         /// <summary>Gets the repository for recorded councillor changes.</summary>
         IRepository<Domain.Entities.CouncillorChange> CouncillorChange { get; }
 
+        /// <summary>Gets the repository for recorded traditional leader changes.</summary>
+        IRepository<Domain.Entities.ChiefChange> ChiefChange { get; }
+
+        /// <summary>Gets the repository for traditional leadership successions.</summary>
+        IRepository<Domain.Entities.ChiefSuccession> ChiefSuccession { get; }
+
         /// <summary>
         /// Gets the repository for the municipal wards a traditional council declares.
         /// </summary>

@@ -1,7 +1,7 @@
 # Module 05: Chief — requirements traceability
 
-Specification received 2026-12-05. Assessed against the code as at commit `eedfd9e`
-(Councillor Phase C).
+Specification received 2026-12-05. First assessed against the code as at commit `eedfd9e`
+(Councillor Phase C); statuses updated after Phases A and B.
 
 **Status key** — `Done`: works, and I have exercised it or it was verified in an earlier
 slice. `Partial`: something real is there but the requirement is not met as written; the gap
@@ -11,9 +11,14 @@ is stated. `Missing`: nothing in the codebase serves it.
 
 | | Count | Share |
 | --- | --- | --- |
-| Done | 9 | 9% |
-| Partial | 30 | 31% |
-| Missing | 57 | 60% |
+| Done | 24 | 25% |
+| Partial | 26 | 27% |
+| Missing | 46 | 48% |
+
+Was 9 / 30 / 57 when this was first assessed. The difference is Phase A and B, built together
+and committed as one slice: the chief's own record (contact details, the recognition
+reference and authority, a unique ID number, a way to correct a record at all) and then
+standing, succession and history.
 
 **`ChiefService` has already had a pass**, unlike the services in the last three modules. It
 validates through `PersonValidation`, refuses a duplicate ID number, records the signed-in
@@ -57,20 +62,20 @@ levels and higher authority (11, 12), and the signature control (63–65).
 
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
-| 1 | Register a recognised Chief | **Partial** | `AddChiefAsync` validates through `PersonValidation`, refuses a duplicate ID number and records the signed-in actor. The gap is the database: `IDNumber` is indexed but **not uniquely**, so two concurrent registrations can both pass the check. |
+| 1 | Register a recognised Chief | **Done** | `AddChiefAsync` validates through `PersonValidation` and records the signed-in actor, and the database now enforces the rule: `IX_Chief_TenantId_IDNumber_Active`, unique and filtered on `IsActive = 1 AND IDNumber IS NOT NULL`. Two concurrent registrations can no longer both pass. |
 | 2 | Associate an existing community member with a Chief | **Missing** | No link between `Chief` and `CommunityMember`. |
 | 3 | Prevent duplication of personal information | **Missing** | Follows from 2. A chief who is also a resident is typed in twice today. |
-| 4 | Personal and contact information | **Partial** | Names, title, gender, tribe and biography are there. **There is no contact information at all** — no phone, no email. `Contact` exists to reuse. |
-| 5 | Identification number | **Partial** | `IDNumber`, 32 characters, held to the `PersonValidation` rules. Not uniquely indexed. |
+| 4 | Personal and contact information | **Done** | `ContactNumber` and `Email` are now on the entity, the registration form and the edit form. They had been added to the view model in this slice but written by nothing, which would have been worse than absent. The residential address is requirement 9 and still missing. |
+| 5 | Identification number | **Done** | `IDNumber`, held to the `PersonValidation` rules and now uniquely indexed across serving leaders. A leader who has left office does not hold the number hostage — the index is filtered on `IsActive`, so the same person can be registered again, and that is covered by a test. |
 | 6 | Photograph | **Missing** | `ImageUpload.SaveAsync` is the checked helper to use. |
 | 7 | Official traditional title | **Done** | `eTitle` carries Chief, Kgoshi, Inkosi, Kgoshigadi, Inkhosi and Regent among others. |
-| 8 | Royal house or lineage | **Done** | `ClanName` and `Lineage`. `Lineage` has no length limit — `nvarchar(max)`. |
+| 8 | Royal house or lineage | **Done** | `ClanName` and `Lineage`, both captured on the form. `Lineage` is now `nvarchar(500)` rather than `nvarchar(max)`, with a migration guard that refuses to run rather than truncate. |
 | 9 | Residential address and official place of administration | **Missing** | No address. `Address` exists, and the council's `TraditionalCouncilOffice` is the natural "place of administration". |
 | 10 | Associate a Chief with a Traditional Council | **Done** | `TraditionalCouncil.ChiefId`, uniquely indexed — one chief per council, settled in Module 02 Phase B. |
 | 11 | Distinguish levels of traditional leadership | **Partial** | `eTitle` implies a level by title, which is not the same thing. There is no explicit rank, so nothing can order or compare them. |
 | 12 | Associate with a senior traditional leader or higher authority | **Missing** | No self-reference on `Chief`. A king or paramount chief above a senior traditional leader cannot be expressed. |
-| 13 | Recognition date and official recognition reference | **Partial** | `RecognitionDate` and `IsGovernmentRecognized` exist. **No recognition reference** — the proclamation or gazette number. The council has exactly this field already (`RecognitionReference`, Module 02 Phase B) and it should be the same shape. |
-| 14 | Authority responsible for recognising the Chief | **Missing** | |
+| 13 | Recognition date and official recognition reference | **Done** | `RecognitionDate`, `IsGovernmentRecognized` and now `RecognitionReference`, the same shape as the council field from Module 02 Phase B. |
+| 14 | Authority responsible for recognising the Chief | **Done** | `RecognisedBy`. |
 | 15 | Commencement date of leadership | **Done** | `InstalledDate`. |
 | 16 | Upload recognition certificates and supporting documents | **Missing** | `PlotDocument` is the pattern to copy. |
 | 17 | Appointments without a predetermined expiry | **Done** | There is no end date on `Chief`, so an open-ended appointment is the default — satisfied by absence, and worth keeping deliberately when 18 and 19 are built. |
@@ -165,17 +170,17 @@ The group that maps most directly onto work already done.
 
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
-| 66 | Update personal and contact information | **Partial** | `UpdateChiefAsync` works, validates and records the actor. Partial only because there is no contact information to update (requirement 4). |
-| 67 | Record changes to official title or leadership status | **Missing** | Same shape as `CouncillorChange`. |
-| 68 | Record retirement, resignation, suspension, removal or death | **Partial** | `eAppointmentStatus` carries all of them. Nothing sets them, and nothing records when or why. |
-| 69 | Effective date and supporting documentation for leadership changes | **Missing** | |
-| 70 | Record a vacant leadership position | **Missing** | Derivable the way a ward vacancy now is: a council whose chief has left office. |
-| 71 | Record the recognised successor | **Missing** | |
-| 72 | Succession information and supporting documentation | **Missing** | |
-| 73 | Distinguish a proposed successor from a recognised Chief | **Partial** | `eAppointmentStatus.AwaitingApproval` is close to "proposed" but nothing links a proposal to the position or the incumbent. |
-| 74 | Complete leadership and succession history of a position | **Missing** | |
-| 75 | Retain historical records of previous Chiefs and jurisdictions | **Missing** | |
-| 76 | Leadership statuses incl. Pending Recognition | **Partial** | Eight of the nine named statuses exist. **Pending Recognition is absent** — `AwaitingApproval` is the nearest and means something slightly different. |
+| 66 | Update personal and contact information | **Done** | `UpdateChiefAsync` validates, records the actor — and now has a caller. It had none anywhere in the application and there was no edit form, so a registered leader could not be corrected at all. There is an edit form on the register, and contact information to put in it. |
+| 67 | Record changes to official title or leadership status | **Done** | `ChiefChange`, append-only, with `eChiefChangeType.Status` and `.Title`. A status change goes through `SetStatusAsync`; a title change is recorded by the edit path. |
+| 68 | Record retirement, resignation, suspension, removal or death | **Done** | `SetStatusAsync`. Anything that ends the term of office **requires a reason** — a traditional leadership removal is more likely than most to be questioned later. A suspension does not require one, because it does not end the term. |
+| 69 | Effective date and supporting documentation for leadership changes | **Partial** | The effective date is there, separate from when the clerk typed it. Supporting documents are not — that is the same document-upload gap as 16 and 72. |
+| 70 | Record a vacant leadership position | **Done** | Derived, not stored: a status that ends the term clears `IsActive`, the leader leaves the register of serving leaders, and the council position has no serving incumbent. A vacancy is the absence of a serving leader, not a flag on a person. |
+| 71 | Record the recognised successor | **Done** | `ChiefSuccession`. The position is the council, not the person, so a succession survives the leader who held it. |
+| 72 | Succession information and supporting documentation | **Partial** | The basis of claim, the proposing and recognition dates, the recognising authority and free-text notes are all recorded. Documents are not. |
+| 73 | Distinguish a proposed successor from a recognised Chief | **Done** | A successor is recorded as `Proposed` and nothing posted to the form can change that — the service forces it as well as `[BindNever]`. Recognition is a separate, deliberate step that names the recognising authority. One pending proposal per position: two competing names are a dispute, and the register says so. |
+| 74 | Complete leadership and succession history of a position | **Partial** | Both halves exist — `ChiefChange` per leader, `ChiefSuccession` per position — and both are append-only. What is missing is one view that reads a position's leadership over time, which needs 12 (higher authority) to be worth building. |
+| 75 | Retain historical records of previous Chiefs and jurisdictions | **Done** | A leader who leaves office is deactivated, never removed, and their changes are never edited. They are visible under `Former`. |
+| 76 | Leadership statuses incl. Pending Recognition | **Done** | `eAppointmentStatus.PendingRecognition` appended at the end of the enum, so no stored ordinal moves. It does not end the term of office: it is a leader already serving while the province has yet to issue recognition. |
 | 91 | Prevent permanent deletion of historical leadership records | **Done** | `DeleteChiefAsync` is a deactivation: it clears `IsActive`, records the actor and saves. Nothing is removed. Unlike several other services, this one does not call the repository soft delete whose only mutation is commented out. |
 
 ## Access control
@@ -197,9 +202,9 @@ The group that maps most directly onto work already done.
 
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
-| 84 | Search by name, title or jurisdiction | **Missing** | `GetAllChiefsAsync` returns everything with no search. |
-| 85 | Filter by status, jurisdiction and leadership type | **Missing** | |
-| 86 | View current and former Chiefs | **Missing** | No active/former distinction in any listing. |
+| 84 | Search by name, title or jurisdiction | **Done** | `GetAllChiefsAsync` matches name, surname, ID number and clan **in the database**, not over a materialised list. Title is a filter of its own. Jurisdiction is requirement 85. |
+| 85 | Filter by status, jurisdiction and leadership type | **Partial** | Status and title filter, and both carry in the query string so a filtered register can be bookmarked. Jurisdiction does not — a chief has no jurisdiction of their own, it is the council's villages, so this needs a join through `TraditionalCouncil`. |
+| 86 | View current and former Chiefs | **Done** | Serving leaders by default; former leaders on request, badged as such. A register that mixes them cannot answer who holds the position today. |
 | 87 | Consolidated Chief profile | **Partial** | `TraditionalLeaderDetails` exists. How much it shows, and whether it covers jurisdiction, subordinates and documents, is Phase-level work. |
 | 88 | Chief dashboard | **Missing** | Depends on nearly everything above. Last, not first. |
 | 89 | Generate and export reports for the jurisdiction | **Missing** | Waits on the PDF library decision. |

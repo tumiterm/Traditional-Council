@@ -107,6 +107,12 @@ namespace ForekBase.Infrastructure.Data
         /// <summary>Recorded changes to a councillor's standing or party.</summary>
         public DbSet<CouncillorChange> CouncillorChanges { get; set; }
 
+        /// <summary>Recorded changes to a traditional leader's standing or title.</summary>
+        public DbSet<ChiefChange> ChiefChanges { get; set; }
+
+        /// <summary>Named successors to a traditional leadership position.</summary>
+        public DbSet<ChiefSuccession> ChiefSuccessions { get; set; }
+
         /// <summary>Municipal wards a traditional council's communities fall within.</summary>
         public DbSet<TraditionalCouncilMunicipalWard> TraditionalCouncilMunicipalWards { get; set; }
 
@@ -527,6 +533,34 @@ namespace ForekBase.Infrastructure.Data
 
                 e.HasOne(cw => cw.Ward).WithMany(w => w.CouncillorAssignments)
                     .HasForeignKey(cw => cw.WardId).OnDelete(DeleteBehavior.NoAction);
+            });
+
+            // At most one SERVING chief per ID number. Filtered like the councillor's: the
+            // service has always refused a duplicate and nothing enforced it, but a chief
+            // who has left office must not block a later record for the same person.
+            modelBuilder.Entity<Chief>()
+                .HasIndex(TenantModelConfiguration.TenantIdProperty, nameof(Domain.Entities.Chief.IDNumber))
+                .HasDatabaseName("IX_Chief_TenantId_IDNumber_Active")
+                .IsUnique()
+                .HasFilter("[IsActive] = 1 AND [IDNumber] IS NOT NULL");
+
+            modelBuilder.Entity<ChiefChange>()
+                .HasOne(c => c.Chief).WithMany(c => c.Changes)
+                .HasForeignKey(c => c.ChiefId).OnDelete(DeleteBehavior.NoAction);
+
+            // Every relationship NoAction: a succession record outlives the people in it,
+            // and three paths reach it (council, outgoing chief, successor), which SQL
+            // Server refuses to cascade anyway.
+            modelBuilder.Entity<ChiefSuccession>(e =>
+            {
+                e.HasOne(s => s.TraditionalCouncil).WithMany(c => c.Successions)
+                    .HasForeignKey(s => s.TraditionalCouncilId).OnDelete(DeleteBehavior.NoAction);
+
+                e.HasOne(s => s.OutgoingChief).WithMany()
+                    .HasForeignKey(s => s.OutgoingChiefId).OnDelete(DeleteBehavior.NoAction);
+
+                e.HasOne(s => s.SuccessorChief).WithMany()
+                    .HasForeignKey(s => s.SuccessorChiefId).OnDelete(DeleteBehavior.NoAction);
             });
 
             modelBuilder.Entity<CouncillorChange>()
