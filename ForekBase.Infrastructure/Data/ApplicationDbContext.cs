@@ -113,6 +113,11 @@ namespace ForekBase.Infrastructure.Data
         /// <summary>Named successors to a traditional leadership position.</summary>
         public DbSet<ChiefSuccession> ChiefSuccessions { get; set; }
 
+        /// <summary>
+        /// Gets or sets every change of hands of a council's leadership position.
+        /// </summary>
+        public DbSet<CouncilLeadershipChange> CouncilLeadershipChanges { get; set; }
+
         /// <summary>Municipal wards a traditional council's communities fall within.</summary>
         public DbSet<TraditionalCouncilMunicipalWard> TraditionalCouncilMunicipalWards { get; set; }
 
@@ -561,6 +566,30 @@ namespace ForekBase.Infrastructure.Data
 
                 e.HasOne(s => s.SuccessorChief).WithMany()
                     .HasForeignKey(s => s.SuccessorChiefId).OnDelete(DeleteBehavior.NoAction);
+            });
+
+            // One chief leads at most one council, but any number of councils may be vacant
+            // at once - so the uniqueness is over occupied seats only. This replaces the
+            // plain unique index that the [Index] attribute on TraditionalCouncil used to
+            // declare, which could not express the filter.
+            modelBuilder.Entity<Domain.Entities.TraditionalCouncil>()
+                .HasIndex(c => c.ChiefId)
+                .HasDatabaseName("IX_TraditionalCouncil_ChiefId_Occupied")
+                .IsUnique()
+                .HasFilter("[ChiefId] IS NOT NULL");
+
+            // NoAction throughout: the record outlives the people named in it, and two paths
+            // reach a chief, which SQL Server refuses to cascade anyway.
+            modelBuilder.Entity<CouncilLeadershipChange>(e =>
+            {
+                e.HasOne(c => c.TraditionalCouncil).WithMany(c => c.LeadershipChanges)
+                    .HasForeignKey(c => c.TraditionalCouncilId).OnDelete(DeleteBehavior.NoAction);
+
+                e.HasOne(c => c.OutgoingChief).WithMany()
+                    .HasForeignKey(c => c.OutgoingChiefId).OnDelete(DeleteBehavior.NoAction);
+
+                e.HasOne(c => c.IncomingChief).WithMany()
+                    .HasForeignKey(c => c.IncomingChiefId).OnDelete(DeleteBehavior.NoAction);
             });
 
             modelBuilder.Entity<CouncillorChange>()

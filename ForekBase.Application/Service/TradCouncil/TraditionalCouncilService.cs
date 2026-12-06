@@ -99,10 +99,15 @@ namespace ForekBase.Application.Service.TradCouncil
                 return new ValidationResponse("A council name is required");
             }
 
-            if (model.ChiefId == Guid.Empty)
+            // A council is established WITH a leader, even though the seat may fall vacant
+            // later. Written against null as well as Guid.Empty: ChiefId became nullable in
+            // Chief Phase C, and `== Guid.Empty` alone silently lets a null through.
+            if (model.ChiefId == null || model.ChiefId == Guid.Empty)
             {
                 return new ValidationResponse("A traditional leader must be selected");
             }
+
+            var chiefId = model.ChiefId.Value;
 
             var name = model.Name.Trim();
 
@@ -114,7 +119,7 @@ namespace ForekBase.Application.Service.TradCouncil
                 return new ValidationResponse($"A Traditional Council named '{name}' already exists");
             }
 
-            if (await _context.TraditionalCouncil.DoesEntityExistAsync<Domain.Entities.TraditionalCouncil>(c => c.ChiefId == model.ChiefId))
+            if (await _context.TraditionalCouncil.DoesEntityExistAsync<Domain.Entities.TraditionalCouncil>(c => c.ChiefId == chiefId))
             {
                 return new ValidationResponse("That traditional leader already leads another Traditional Council");
             }
@@ -144,7 +149,7 @@ namespace ForekBase.Application.Service.TradCouncil
                     Status = eCouncilStatus.Active,
                     IsActive = true,
                     Region = model.Region,
-                    ChiefId = model.ChiefId,
+                    ChiefId = chiefId,
                     MunicipalityId = model.MunicipalityId,
                     Province = model.Province,
                     District = model.District,

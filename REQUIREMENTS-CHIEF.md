@@ -11,14 +11,21 @@ is stated. `Missing`: nothing in the codebase serves it.
 
 | | Count | Share |
 | --- | --- | --- |
-| Done | 24 | 25% |
-| Partial | 26 | 27% |
-| Missing | 46 | 48% |
+| Done | 30 | 31% |
+| Partial | 22 | 23% |
+| Missing | 44 | 46% |
 
-Was 9 / 30 / 57 when this was first assessed. The difference is Phase A and B, built together
-and committed as one slice: the chief's own record (contact details, the recognition
-reference and authority, a unique ID number, a way to correct a record at all) and then
-standing, succession and history.
+Was 9 / 30 / 57 when this was first assessed, and 24 / 26 / 46 after Phases A and B. Three
+slices:
+
+- **A and B**, together: the chief's own record (contact details, the recognition reference
+  and authority, a unique ID number, a way to correct a record at all) and then standing,
+  succession and history.
+- **C**: the leadership position — vacating it, filling it, its own history — and the
+  jurisdiction read that hangs off it. Phase C also corrected two things A and B got wrong:
+  requirement 70 was claimed on the strength of a change to the *person* while the council
+  went on naming its departed leader, and `TermExpired` was missing from the set of statuses
+  that end a term.
 
 **`ChiefService` has already had a pass**, unlike the services in the last three modules. It
 validates through `PersonValidation`, refuses a duplicate ID number, records the signed-in
@@ -84,29 +91,35 @@ levels and higher authority (11, 12), and the signature control (63–65).
 
 ## Jurisdiction
 
-The cheapest group in the module: the relationships are in place, the queries are not.
+The cheapest group in the module: the relationships are in place, the queries are not. Built
+in Phase C, and it was as cheap as this said — a projection over `Chief` → `TraditionalCouncil`
+→ `Village` → `VillageSection` and `Headsman` → `HeadmanJurisdiction`, with no new structure
+except the leadership history the position needed anyway.
 
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
-| 20 | Define the geographical jurisdiction of a Chief | **Partial** | Derivable — chief → council → villages → sections — but nothing is stored or shown as "the chief's jurisdiction", and there is no boundary. |
+| 20 | Define the geographical jurisdiction of a Chief | **Partial** | Now read and shown from the leader's own side: the council they hold, its villages, and each village's sections and traditional wards. Still partial because there is no *boundary* — the jurisdiction is a set of named places, not geometry, so nothing can answer whether a point falls inside it. |
 | 21 | Oversee multiple villages | **Done** | Through the council: `TraditionalCouncil.Villages`. |
-| 22 | Oversee multiple traditional wards and sections | **Partial** | `VillageSection` with `eVillageSectionType.TraditionalWard` exists (Module 02 Phase A). Reachable from the chief, but no query or screen does it. |
+| 22 | Oversee multiple traditional wards and sections | **Done** | Counted and listed per village on the leader's screen, with traditional wards distinguished from plain sections. |
 | 23 | Oversee multiple headmen and headwomen | **Done** | `Chief.Headmen`, and `Headsman.ChiefId`. |
-| 24 | Jurisdiction over villages without appointed headmen | **Partial** | Possible since Module 02 Phase A — a village needs no headman — but nothing surfaces which villages have none. |
-| 25 | Identify all headmen reporting to a Chief | **Partial** | The relationship is there; no screen reads it from the chief's side. |
-| 26 | Prevent conflicting active leadership assignments for a position | **Missing** | Nothing stops two active chiefs for one council. The council's `ChiefId` is unique, which prevents one chief leading two councils — the opposite direction. |
-| 27 | Maintain historical records of jurisdiction changes | **Missing** | |
-| 28 | Chief views villages, wards and sections in their jurisdiction | **Partial** | The data is reachable; there is no such screen. |
+| 24 | Jurisdiction over villages without appointed headmen | **Done** | The jurisdiction read names them and the screen flags them in a warning. An unattended village used to be indistinguishable from an attended one. |
+| 25 | Identify all headmen reporting to a Chief | **Done** | Read from the leader's side, each with the villages they hold a jurisdiction in. A headman holding two sections of one village counts once in that village, which has a test of its own. |
+| 26 | Prevent conflicting active leadership assignments for a position | **Done** | `InstallLeaderAsync` refuses an occupied seat and says to end the incumbent's term first — the only order that leaves a record of their leaving. Behind it, a unique index filtered on occupied seats, so two concurrent installations cannot both pass. **My first assessment of this row was wrong**: the council has a single `ChiefId` column, so two chiefs for one council was never possible. The real conflict was the opposite one — the seat could not be released at all. |
+| 27 | Maintain historical records of jurisdiction changes | **Done** | `CouncilLeadershipChange`, append-only, hanging off the position rather than the person: vacated, installed or handover, each with its reason and effective date. |
+| 28 | Chief views villages, wards and sections in their jurisdiction | **Partial** | The screen exists now. Partial for one reason only: it is not scoped to the signed-in chief, so anyone with the page sees any leader's jurisdiction. That is 80/93/94 below. |
 | 29 | Chief views community members in their jurisdiction | **Partial** | Reachable through village; no screen, and no scoping to the signed-in chief. |
 | 30 | Chief views families and households | **Partial** | Same. |
 | 31 | Chief views plots | **Partial** | Same. |
-| 32 | Chief views headmen under their leadership | **Partial** | Same. |
+| 32 | Chief views headmen under their leadership | **Partial** | Same: the screen reads them and names their villages; nothing scopes it to the signed-in leader. |
 
 **On 28–32**: each is a query that exists in some form elsewhere. What none of them has is the
 part that matters — *scoping to the signed-in chief*. That is requirement 80/93/94, below,
 and it is the same row-level authorisation gap recorded against Module 01's 91, Module 02's
 43 and Module 04's 47. **One piece of work closes all of them.** Until it exists, "the chief
 views X in their jurisdiction" means "anyone with the page can see X".
+
+Phase C built the screens for 28 and 32 and left both Partial for exactly that reason. The
+jurisdiction view is correct and complete; it is simply not anyone's in particular.
 
 ## Delegation and recommendations
 
@@ -174,11 +187,11 @@ The group that maps most directly onto work already done.
 | 67 | Record changes to official title or leadership status | **Done** | `ChiefChange`, append-only, with `eChiefChangeType.Status` and `.Title`. A status change goes through `SetStatusAsync`; a title change is recorded by the edit path. |
 | 68 | Record retirement, resignation, suspension, removal or death | **Done** | `SetStatusAsync`. Anything that ends the term of office **requires a reason** — a traditional leadership removal is more likely than most to be questioned later. A suspension does not require one, because it does not end the term. |
 | 69 | Effective date and supporting documentation for leadership changes | **Partial** | The effective date is there, separate from when the clerk typed it. Supporting documents are not — that is the same document-upload gap as 16 and 72. |
-| 70 | Record a vacant leadership position | **Done** | Derived, not stored: a status that ends the term clears `IsActive`, the leader leaves the register of serving leaders, and the council position has no serving incumbent. A vacancy is the absence of a serving leader, not a flag on a person. |
+| 70 | Record a vacant leadership position | **Done** | **This was only half true when Phase B claimed it.** Ending a term cleared `IsActive` on the person, but `TraditionalCouncil.ChiefId` was required, so the council went on naming its departed leader — who therefore kept the entire jurisdiction. Phase C makes the column nullable, vacates the seat when a term ends, and shows every vacancy on the register. A vacancy is still the absence of a serving leader rather than a flag, but now the position itself knows about it. |
 | 71 | Record the recognised successor | **Done** | `ChiefSuccession`. The position is the council, not the person, so a succession survives the leader who held it. |
 | 72 | Succession information and supporting documentation | **Partial** | The basis of claim, the proposing and recognition dates, the recognising authority and free-text notes are all recorded. Documents are not. |
 | 73 | Distinguish a proposed successor from a recognised Chief | **Done** | A successor is recorded as `Proposed` and nothing posted to the form can change that — the service forces it as well as `[BindNever]`. Recognition is a separate, deliberate step that names the recognising authority. One pending proposal per position: two competing names are a dispute, and the register says so. |
-| 74 | Complete leadership and succession history of a position | **Partial** | Both halves exist — `ChiefChange` per leader, `ChiefSuccession` per position — and both are append-only. What is missing is one view that reads a position's leadership over time, which needs 12 (higher authority) to be worth building. |
+| 74 | Complete leadership and succession history of a position | **Done** | `CouncilLeadershipChange` is the missing half this row named when it was first assessed. A position's history now reads newest first, naming who left, who arrived, why and when, alongside its proposed and recognised successions. |
 | 75 | Retain historical records of previous Chiefs and jurisdictions | **Done** | A leader who leaves office is deactivated, never removed, and their changes are never edited. They are visible under `Former`. |
 | 76 | Leadership statuses incl. Pending Recognition | **Done** | `eAppointmentStatus.PendingRecognition` appended at the end of the enum, so no stored ordinal moves. It does not end the term of office: it is a leader already serving while the province has yet to issue recognition. |
 | 91 | Prevent permanent deletion of historical leadership records | **Done** | `DeleteChiefAsync` is a deactivation: it clears `IsActive`, records the actor and saves. Nothing is removed. Unlike several other services, this one does not call the repository soft delete whose only mutation is commented out. |

@@ -18,6 +18,8 @@
         ?? Enumerable.Empty<ChiefSuccessionViewModel>();
     var councils = ViewBag.Councils as IEnumerable<SelectViewModel>
         ?? Enumerable.Empty<SelectViewModel>();
+    var vacantPositions = ViewBag.VacantPositions as IEnumerable<SelectViewModel>
+        ?? Enumerable.Empty<SelectViewModel>();
 }
 
 <section class="container-fluid py-4">
@@ -190,6 +192,107 @@
     in the register, so a successor is recorded as Proposed and recognition is a separate,
     deliberate step with the recognising authority named.
 *@
+
+@*
+    Vacant leadership positions.
+
+    Requirement 70. After Phase B a vacancy was true and visible nowhere: the council could
+    not release its leader, because ChiefId was required, so a retired chief went on holding
+    the seat and the whole jurisdiction beneath it. Installing a leader is now the only way
+    the seat changes hands — the council's own edit form has never touched it.
+*@
+@if (vacantPositions.Any())
+{
+    <section class="container-fluid pb-4">
+        <div class="card border-0 shadow-sm border-start border-4 border-warning">
+            <div class="card-header bg-white d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                    <h3 class="h6 fw-semibold mb-0">
+                        <i class="fa-solid fa-chair me-2 text-warning"></i>
+                        Vacant leadership positions
+                        <span class="badge bg-warning text-dark ms-1">@vacantPositions.Count()</span>
+                    </h3>
+                    <p class="small text-muted mb-0">
+                        A council with no serving leader. Its villages, sections and headmen
+                        follow the position, so they are unattended until it is filled.
+                    </p>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Council</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var position in vacantPositions)
+                            {
+                                <tr>
+                                    <td><span class="small fw-semibold">@position.DisplayText</span></td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-sm btn-outline-dark"
+                                                data-bs-toggle="modal" data-bs-target="#install-@position.Id">
+                                            Install a leader
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @foreach (var position in vacantPositions)
+    {
+        <div class="modal fade" id="install-@position.Id" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <form asp-action="InstallLeader" asp-controller="Chief" method="post" class="modal-content">
+                    <input type="hidden" name="traditionalCouncilId" value="@position.Id" />
+                    <div class="modal-header">
+                        <h5 class="modal-title">Install a leader at @position.DisplayText</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted">
+                            Only a serving leader can be installed, and a leader may hold one
+                            position at a time. Recognising a successor installs them
+                            automatically where they already have a leader record.
+                        </p>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Leader</label>
+                            <select name="chiefId" required class="form-select form-select-sm">
+                                <option value="">Select the leader</option>
+                                @foreach (var chief in chiefs.Where(c => c.IsActive))
+                                {
+                                    <option value="@chief.Id">@PersonValidation.ToDisplayName(chief)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Effective from</label>
+                            <input name="effectiveOn" type="date" class="form-control form-control-sm"
+                                   value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div>
+                            <label class="form-label small fw-semibold">Reason</label>
+                            <textarea name="reason" rows="2" maxlength="512" class="form-control form-control-sm"
+                                      placeholder="How this leader comes to hold the position"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Install</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
+}
 <section class="container-fluid pb-4">
     <div class="card border-0 shadow-sm">
         <div class="card-header bg-white d-flex flex-wrap align-items-center justify-content-between gap-2">

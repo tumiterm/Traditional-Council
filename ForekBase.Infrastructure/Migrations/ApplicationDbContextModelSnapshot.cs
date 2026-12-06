@@ -1051,6 +1051,66 @@ namespace ForekBase.Infrastructure.Migrations
                     b.ToTable("Contacts", "MasterData");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.CouncilLeadershipChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("EffectiveOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("IncomingChiefId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("OutgoingChiefId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TraditionalCouncilId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IncomingChiefId");
+
+                    b.HasIndex("OutgoingChiefId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TraditionalCouncilId", "EffectiveOn");
+
+                    b.ToTable("CouncilLeadershipChange", "MasterData");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.Councillor", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3391,7 +3451,7 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<Guid>("ChiefId")
+                    b.Property<Guid?>("ChiefId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("ContactId")
@@ -3469,7 +3529,9 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ChiefId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("IX_TraditionalCouncil_ChiefId_Occupied")
+                        .HasFilter("[ChiefId] IS NOT NULL");
 
                     b.HasIndex("ContactId");
 
@@ -4259,6 +4321,31 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("Opportunity");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.CouncilLeadershipChange", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.Chief", "IncomingChief")
+                        .WithMany()
+                        .HasForeignKey("IncomingChiefId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("ForekBase.Domain.Entities.Chief", "OutgoingChief")
+                        .WithMany()
+                        .HasForeignKey("OutgoingChiefId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("ForekBase.Domain.Entities.TraditionalCouncil", "TraditionalCouncil")
+                        .WithMany("LeadershipChanges")
+                        .HasForeignKey("TraditionalCouncilId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("IncomingChief");
+
+                    b.Navigation("OutgoingChief");
+
+                    b.Navigation("TraditionalCouncil");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.Councillor", b =>
                 {
                     b.HasOne("ForekBase.Domain.Entities.Municipality", "Municipality")
@@ -4783,9 +4870,7 @@ namespace ForekBase.Infrastructure.Migrations
                 {
                     b.HasOne("ForekBase.Domain.Entities.Chief", "Chief")
                         .WithMany()
-                        .HasForeignKey("ChiefId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("ChiefId");
 
                     b.HasOne("ForekBase.Domain.Entities.Contact", "Contact")
                         .WithMany()
@@ -5077,6 +5162,8 @@ namespace ForekBase.Infrastructure.Migrations
             modelBuilder.Entity("ForekBase.Domain.Entities.TraditionalCouncil", b =>
                 {
                     b.Navigation("CouncilMembers");
+
+                    b.Navigation("LeadershipChanges");
 
                     b.Navigation("MunicipalWards");
 

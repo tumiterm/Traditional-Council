@@ -491,6 +491,16 @@ namespace ForekBase.Application.Service.TraditionalLeaders
                     },
                     cancellationToken: cancellationToken);
 
+                // The position itself falls vacant. Phase B stopped at the person, which left
+                // the council still naming a retired chief as its leader - so the retired
+                // chief kept the council's whole jurisdiction and no successor could be
+                // installed, because ChiefId was both required and unique. Requirement 70 is
+                // only true once this happens.
+                if (EndsTenure(status))
+                {
+                    await VacatePositionAsync(chief, Trimmed(reason), effective, actor, cancellationToken);
+                }
+
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
                 _logger.LogInformation(
@@ -659,6 +669,30 @@ namespace ForekBase.Application.Service.TraditionalLeaders
 
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
+                // Recognition is what puts a successor in the seat - but only when they have
+                // a leader record to install and the seat is actually empty. A recognised
+                // successor with no record of their own is recognised and nothing more,
+                // which is a real state: the register says who will lead, and they are
+                // registered as a leader afterwards.
+                if (status == eSuccessionStatus.Recognised && successorChiefId.HasValue)
+                {
+                    var installed = await InstallLeaderAsync(
+                        succession.TraditionalCouncilId,
+                        successorChiefId.Value,
+                        $"Recognised as successor by {Trimmed(recognisedBy) ?? "the recognising authority"}.",
+                        succession.RecognisedOn,
+                        cancellationToken);
+
+                    if (installed.IsError)
+                    {
+                        // The recognition stands; the installation did not. Said plainly,
+                        // because leaving the clerk to discover that the seat never changed
+                        // hands is worse than a long message.
+                        return new ValidationResponse(
+                            $"Recognition was recorded, but the leadership position was not filled: {installed.Message}");
+                    }
+                }
+
                 _logger.LogInformation(
                     "Succession {SuccessionId} for council {CouncilId} recorded as {Status} by {Actor}.",
                     succession.Id,
@@ -747,6 +781,364 @@ namespace ForekBase.Application.Service.TraditionalLeaders
         }
 
         /// <summary>
+        /// Installs a traditional leader into a council's leadership position.
+        /// </summary>
+        /// <param name="traditionalCouncilId">The council whose position is being filled.</param>
+        /// <param name="chiefId">The leader to install.</param>
+        /// <param name="reason">Why. Recorded on the position's history.</param>
+        /// <param name="effectiveOn">When it took effect. Defaults to today.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A <see cref="ValidationResponse"/> describing the outcome.</returns>
+        /// <remarks>
+        /// <para>
+        /// Requirement 26, enforced rather than assumed: the seat must be <b>vacant</b>. An
+        /// occupied seat is refused and the clerk is told to end the incumbent's term first,
+        /// which is the only honest order - a handover that silently displaced a serving
+        /// chief would leave no record of their leaving.
+        /// </para>
+        /// <para>
+        /// Before this existed there was <b>no way at all</b> to change who leads a council:
+        /// the create path set <c>ChiefId</c> once and the update path never touched it.
+        /// </para>
+        /// </remarks>
+        public async Task<ValidationResponse> InstallLeaderAsync(
+            Guid traditionalCouncilId,
+            Guid chiefId,
+            string reason,
+            DateTime? effectiveOn = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (traditionalCouncilId == Guid.Empty)
+            {
+                return new ValidationResponse("A traditional council must be selected.");
+            }
+
+            if (chiefId == Guid.Empty)
+            {
+                return new ValidationResponse("A traditional leader must be selected.");
+            }
+
+            try
+            {
+                var council = await _unitOfWork.TraditionalCouncil
+                    .GetEntityAsync<Domain.Entities.TraditionalCouncil>(
+                        c => c.Id == traditionalCouncilId,
+                        asNoTracking: false,
+                        cancellationToken: cancellationToken);
+
+                if (council == null)
+                {
+                    return new ValidationResponse("That traditional council could not be found.");
+                }
+
+                if (council.ChiefId != null)
+                {
+                    return new ValidationResponse(
+                        "That leadership position is already held. Record the serving leader's retirement, resignation or removal first, which vacates it.");
+                }
+
+                var chief = await _unitOfWork.Chief.GetEntityAsync<Chief>(
+                    c => c.Id == chiefId, cancellationToken: cancellationToken);
+
+                if (chief == null)
+                {
+                    return new ValidationResponse("Traditional leader not found.");
+                }
+
+                if (!chief.IsActive || EndsTenure(chief.AppointmentStatus))
+                {
+                    return new ValidationResponse(
+                        $"{PersonValidation.ToDisplayName(chief)} is recorded as {chief.AppointmentStatus.GetDisplayName().ToLowerInvariant()} and cannot be installed into a leadership position.");
+                }
+
+                // One chief, one council. Also a filtered unique index, so two concurrent
+                // installations cannot both pass this check.
+                var leadsAnother = await _unitOfWork.TraditionalCouncil
+                    .DoesEntityExistAsync<Domain.Entities.TraditionalCouncil>(
+                        c => c.ChiefId == chiefId && c.Id != traditionalCouncilId, cancellationToken);
+
+                if (leadsAnother)
+                {
+                    return new ValidationResponse(
+                        $"{PersonValidation.ToDisplayName(chief)} already leads another traditional council.");
+                }
+
+                var actor = GetActor();
+                var effective = (effectiveOn ?? DateTime.UtcNow).Date;
+
+                council.ChiefId = chiefId;
+                council.ModifiedBy = actor;
+                council.ModifiedOn = DateTime.UtcNow;
+
+                await _unitOfWork.CouncilLeadershipChange.CreateEntityAsync(
+                    new CouncilLeadershipChange
+                    {
+                        Id = Guid.NewGuid(),
+                        TraditionalCouncilId = council.Id,
+                        IncomingChiefId = chiefId,
+                        Reason = Trimmed(reason),
+                        EffectiveOn = effective,
+                        Name = $"Installed {PersonValidation.ToDisplayName(chief)}",
+                        CreatedBy = actor,
+                        ModifiedBy = actor,
+                    },
+                    cancellationToken: cancellationToken);
+
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+                _logger.LogInformation(
+                    "Traditional leader {Name} installed as leader of council {CouncilId} by {Actor}.",
+                    PersonValidation.ToDisplayName(chief),
+                    council.Id,
+                    actor);
+
+                return new ValidationResponse();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to install a leader into council {CouncilId}.", traditionalCouncilId);
+                return new ValidationResponse("An unexpected error occurred while installing the traditional leader.");
+            }
+        }
+
+        /// <summary>
+        /// Returns what a traditional leader is in charge of.
+        /// </summary>
+        /// <param name="chiefId">The leader's identifier.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>The jurisdiction, or <see langword="null"/> if there is no such leader.</returns>
+        /// <remarks>
+        /// Requirements 20, 22, 24, 25, 28 and 32. A projection over relationships that were
+        /// already in place - chief to council, council to villages, villages to sections,
+        /// headmen to jurisdictions - which is why this group was the cheapest in the module.
+        /// A leader holding no position returns an empty jurisdiction rather than null, so a
+        /// screen can say so plainly.
+        /// </remarks>
+        public async Task<ChiefJurisdictionViewModel> GetJurisdictionAsync(
+            Guid chiefId, CancellationToken cancellationToken = default)
+        {
+            if (chiefId == Guid.Empty)
+            {
+                return null;
+            }
+
+            try
+            {
+                var chief = await _unitOfWork.Chief.GetEntityAsync<Chief>(
+                    c => c.Id == chiefId, cancellationToken: cancellationToken);
+
+                if (chief == null)
+                {
+                    return null;
+                }
+
+                var jurisdiction = new ChiefJurisdictionViewModel
+                {
+                    ChiefId = chief.Id,
+                    ChiefName = PersonValidation.ToDisplayName(chief),
+                };
+
+                var council = await _unitOfWork.TraditionalCouncil
+                    .GetEntityAsync<Domain.Entities.TraditionalCouncil>(
+                        c => c.ChiefId == chiefId, cancellationToken: cancellationToken);
+
+                if (council == null)
+                {
+                    // Holds no position: no jurisdiction of their own, by definition.
+                    return jurisdiction;
+                }
+
+                jurisdiction = jurisdiction with
+                {
+                    TraditionalCouncilId = council.Id,
+                    TraditionalCouncilName = council.Name,
+                };
+
+                var villages = await _unitOfWork.Village.GetAllAsync<Village>(
+                    filter: v => v.TraditionalCouncilId == council.Id && v.IsActive,
+                    includes: "Sections,HeadmanJurisdictions",
+                    sort: q => q.OrderBy(v => v.Name),
+                    cancellationToken: cancellationToken);
+
+                var headmen = await _unitOfWork.Headsmen.GetAllAsync<Headsman>(
+                    filter: h => h.ChiefId == chiefId,
+                    includes: "Jurisdictions",
+                    sort: q => q.OrderBy(h => h.LastName).ThenBy(h => h.FullName),
+                    cancellationToken: cancellationToken);
+
+                var villageNames = (villages ?? new List<Village>())
+                    .ToDictionary(v => v.Id, v => v.Name);
+
+                return jurisdiction with
+                {
+                    Villages = (villages ?? new List<Village>())
+                        .Select(v => new JurisdictionVillageViewModel
+                        {
+                            Id = v.Id,
+                            Name = v.Name,
+                            SectionCount = v.Sections?.Count(s => s.IsActive) ?? 0,
+                            TraditionalWardCount = v.Sections?.Count(
+                                s => s.IsActive && s.SectionType == eVillageSectionType.TraditionalWard) ?? 0,
+
+                            // Distinct: a headman holding two sections of one village is one
+                            // headman in that village, not two.
+                            HeadmanCount = v.HeadmanJurisdictions?
+                                .Where(j => j.IsActive)
+                                .Select(j => j.HeadsmanId)
+                                .Distinct()
+                                .Count() ?? 0,
+                        })
+                        .ToList(),
+
+                    Headmen = (headmen ?? new List<Headsman>())
+                        .Select(h => new JurisdictionHeadmanViewModel
+                        {
+                            Id = h.Id,
+                            Name = PersonValidation.ToDisplayName(h),
+                            Standing = h.AppointmentStatus.GetDisplayName(),
+                            Villages = (h.Jurisdictions ?? new List<HeadmanJurisdiction>())
+                                .Where(j => j.IsActive && villageNames.ContainsKey(j.VillageId))
+                                .Select(j => villageNames[j.VillageId])
+                                .Distinct()
+                                .OrderBy(n => n)
+                                .ToList(),
+                        })
+                        .ToList(),
+                };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to read the jurisdiction of traditional leader {ChiefId}.", chiefId);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Returns a council leadership position's history, newest first.
+        /// </summary>
+        /// <param name="traditionalCouncilId">The council.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <remarks>Requirements 27 and 74.</remarks>
+        public async Task<IEnumerable<CouncilLeadershipEntryViewModel>> GetLeadershipHistoryAsync(
+            Guid traditionalCouncilId, CancellationToken cancellationToken = default)
+        {
+            if (traditionalCouncilId == Guid.Empty)
+            {
+                return Enumerable.Empty<CouncilLeadershipEntryViewModel>();
+            }
+
+            var changes = await _unitOfWork.CouncilLeadershipChange.GetAllAsync<CouncilLeadershipChange>(
+                filter: c => c.TraditionalCouncilId == traditionalCouncilId,
+                includes: "OutgoingChief,IncomingChief",
+                cancellationToken: cancellationToken);
+
+            if (changes == null || changes.Count == 0)
+            {
+                return Enumerable.Empty<CouncilLeadershipEntryViewModel>();
+            }
+
+            return changes
+                .OrderByDescending(c => c.EffectiveOn)
+                .Select(c => new CouncilLeadershipEntryViewModel
+                {
+                    On = c.EffectiveOn,
+                    What = (c.OutgoingChiefId, c.IncomingChiefId) switch
+                    {
+                        (not null, not null) => "Handover",
+                        (not null, null) => "Vacated",
+                        (null, not null) => "Installed",
+                        _ => "Recorded",
+                    },
+                    OutgoingChiefName = c.OutgoingChief == null
+                        ? null
+                        : PersonValidation.ToDisplayName(c.OutgoingChief),
+                    IncomingChiefName = c.IncomingChief == null
+                        ? null
+                        : PersonValidation.ToDisplayName(c.IncomingChief),
+                    Reason = c.Reason,
+                    RecordedBy = c.CreatedBy,
+                })
+                .ToList();
+        }
+
+        /// <summary>
+        /// Returns the leadership positions with no serving leader.
+        /// </summary>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <remarks>
+        /// Requirement 70 from the other side: a vacancy is the absence of a serving leader,
+        /// and this is what makes it visible rather than merely true.
+        /// </remarks>
+        public async Task<IEnumerable<SelectViewModel>> GetVacantPositionsAsync(
+            CancellationToken cancellationToken = default)
+        {
+            var vacant = await _unitOfWork.TraditionalCouncil
+                .GetAllAsync<Domain.Entities.TraditionalCouncil>(
+                    filter: c => c.ChiefId == null && c.IsActive,
+                    sort: q => q.OrderBy(c => c.Name),
+                    cancellationToken: cancellationToken);
+
+            return vacant == null || vacant.Count == 0
+                ? Enumerable.Empty<SelectViewModel>()
+                : vacant.Select(c => new SelectViewModel { Id = c.Id, DisplayText = c.Name }).ToList();
+        }
+
+        /// <summary>
+        /// Vacates the leadership position this chief holds, if any.
+        /// </summary>
+        /// <param name="chief">The outgoing leader.</param>
+        /// <param name="reason">Why they are leaving, carried from the status change.</param>
+        /// <param name="effective">When it takes effect, carried from the status change.</param>
+        /// <param name="actor">The acting user, for the audit columns.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <remarks>
+        /// Does not save: the caller commits the status change, the chief's history and this
+        /// in one transaction, so a vacancy can never be recorded without the change that
+        /// caused it.
+        /// </remarks>
+        private async Task VacatePositionAsync(
+            Chief chief,
+            string reason,
+            DateTime effective,
+            string actor,
+            CancellationToken cancellationToken)
+        {
+            var council = await _unitOfWork.TraditionalCouncil
+                .GetEntityAsync<Domain.Entities.TraditionalCouncil>(
+                    c => c.ChiefId == chief.Id,
+                    asNoTracking: false,
+                    cancellationToken: cancellationToken);
+
+            if (council == null)
+            {
+                return;
+            }
+
+            council.ChiefId = null;
+            council.ModifiedBy = actor;
+            council.ModifiedOn = DateTime.UtcNow;
+
+            await _unitOfWork.CouncilLeadershipChange.CreateEntityAsync(
+                new CouncilLeadershipChange
+                {
+                    Id = Guid.NewGuid(),
+                    TraditionalCouncilId = council.Id,
+                    OutgoingChiefId = chief.Id,
+                    Reason = reason,
+                    EffectiveOn = effective,
+                    Name = $"Vacated by {PersonValidation.ToDisplayName(chief)}",
+                    CreatedBy = actor,
+                    ModifiedBy = actor,
+                },
+                cancellationToken: cancellationToken);
+
+            _logger.LogInformation(
+                "Council {CouncilId} leadership position vacated by {Name}.",
+                council.Id,
+                PersonValidation.ToDisplayName(chief));
+        }
+
+        /// <summary>
         /// Indicates whether a standing ends a traditional leader's term of office.
         /// </summary>
         /// <remarks>
@@ -754,12 +1146,20 @@ namespace ForekBase.Application.Service.TraditionalLeaders
         /// which is precisely why a regent or acting leader can be appointed alongside them.
         /// Pending Recognition is not an ending either - it is a leader already serving while
         /// the province has yet to issue recognition.
+        /// <para>
+        /// Term Expired <b>is</b> an ending, added here in Phase C. It was left out when this
+        /// was first written because it exists for councillors, whose terms have an end date,
+        /// and a chief's appointment has none (requirement 17). But a clerk can pick it from
+        /// the dropdown, and leaving it out meant a leader recorded as term-expired kept the
+        /// seat and the jurisdiction. A term that has run out has ended.
+        /// </para>
         /// </remarks>
         private static bool EndsTenure(eAppointmentStatus status)
             => status is eAppointmentStatus.Resigned
                 or eAppointmentStatus.Retired
                 or eAppointmentStatus.Deceased
-                or eAppointmentStatus.Dismissed;
+                or eAppointmentStatus.Dismissed
+                or eAppointmentStatus.TermExpired;
 
         /// <summary>Returns <paramref name="value"/> trimmed, or null when it holds nothing.</summary>
         private static string Trimmed(string value)

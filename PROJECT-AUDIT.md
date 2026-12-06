@@ -2663,3 +2663,158 @@ arrangements (18, 19).
 Requirements 80, 92 and 93 are row-level authorisation again — **shared with Module 01's 91,
 Module 02's 43 and Module 04's 47**. Four modules have now asked for it. It is the single
 largest piece of deferred work in the project and it gets more expensive every slice.
+
+## 2026-12-06 — Chief Phase C: the leadership position, and what it governs
+
+Phases A and B fixed the chief's record and the chief's standing. Phase C is about the
+**position** — which is a different thing, outlives whoever holds it, and turned out to be
+where the real defect was. Module 05 moves from 24 / 26 / 46 to 30 / 22 / 44 of 96.
+
+### What Phase B got wrong
+
+Phase B recorded requirement 70, "record a vacant leadership position", as Done, on this
+reasoning: a status that ends the term clears `IsActive`, the leader drops out of the register
+of serving leaders, so the position has no serving incumbent. That is true about the *person*
+and says nothing about the *position*.
+
+`TraditionalCouncil.ChiefId` was a required, uniquely-indexed column. So:
+
+- ending a chief's term left the council still naming them as its leader;
+- the retired chief therefore kept the council's entire jurisdiction — every village, section
+  and headman beneath it;
+- a successor could not be installed, because the column was both required and unique;
+- and the council's own update path has **never** touched `ChiefId`, so there was no way to
+  change who leads a council by any route at all.
+
+This was not hypothetical. `tms_local` held it: *Bakoena Traditional Council*, led on paper by
+*Kgosi Lerato Mofokeng*, `AppointmentStatus = Retired`. Checked before writing a line of this
+slice, and it is the reason the slice is shaped the way it is.
+
+A claim about one entity is not a claim about its neighbours. Phase B's test asserted that
+retiring a leader emptied the register; it did not ask what the council thought.
+
+### The position can now be vacant, and can change hands
+
+`ChiefId` is nullable. The unique index becomes
+`IX_TraditionalCouncil_ChiefId_Occupied`, filtered on `ChiefId IS NOT NULL` — one chief leads
+one council, and any number of councils may be vacant at once, which a plain unique index on a
+required column could not express.
+
+`SetStatusAsync` now vacates the seat as part of the same transaction that ends the term, so a
+vacancy can never be recorded without the change that caused it. `InstallLeaderAsync` is the
+only way a seat is filled. It refuses an occupied one and says to end the incumbent's term
+first, because a handover that silently displaced a serving chief would leave no record of
+their leaving — that is requirement 26, enforced rather than assumed.
+
+Recognising a successor who has a leader record installs them. Where the seat cannot be
+filled, the recognition still stands and the clerk is told so in the same breath, rather than
+left to discover that nothing changed hands.
+
+`CouncilLeadershipChange` is append-only and hangs off the position. Outgoing set and incoming
+null is a vacating; the reverse is an installation; both set is a handover. That is
+requirement 27, and it is the half requirement 74 said was missing.
+
+### Term Expired did not end a term
+
+`EndsTenure` listed Resigned, Retired, Deceased and Dismissed. `TermExpired` was absent — it
+was added for councillors, whose terms have an end date, and a chief's appointment has none
+(requirement 17). But it is in the dropdown, so a clerk could record a leader as term-expired
+and that leader kept the seat, the jurisdiction and their ID number. A term that has run out
+has ended. Added, with a test.
+
+### The jurisdiction read
+
+Requirements 20, 22, 24, 25, 28 and 32, and the assessment was right that this was the
+cheapest group in the module: `Chief` → `TraditionalCouncil` → `Village` → `VillageSection`,
+and `Headsman` → `HeadmanJurisdiction`, were all in place and nothing read them from the
+leader's side. `GetJurisdictionAsync` is a projection, not new structure.
+
+It shows the council, its villages with their section and traditional-ward counts, the headmen
+with the villages each holds, and — requirement 24 — the villages with **no** headman, which
+were previously indistinguishable from attended ones. A headman holding two sections of one
+village counts once in that village; getting that wrong would double the count for any village
+that had been carefully subdivided, so it has its own test.
+
+A leader holding no seat gets an empty jurisdiction rather than an error, and the screen says
+why. The jurisdiction follows the position: install a successor and it is theirs, not the
+retired leader's. Also tested.
+
+**Neither screen is scoped to the signed-in chief**, so 28 and 32 stay Partial. That is the
+row-level authorisation gap, now recorded against four modules.
+
+### Migration
+
+Nullable widening and a filtered index are both safe, so there is no guard on the way up — but
+there is a **backfill**, because the data this change exists for is already wrong. Councils
+whose named leader has an ends-tenure status are vacated, and each gets a
+`CouncilLeadershipChange` row attributed to `Migration (Chief Phase C)` with a reason, so the
+correction is visible rather than silent.
+
+The `Down` guard throws 50060: making the column required again cannot work while a seat is
+empty, and emptying seats is the point of the migration. Said in words rather than left to
+surface as a failed `ALTER COLUMN`.
+
+### Tests
+
+23 new tests, 218 in the suite, all passing. Seven mutations applied to `ChiefService` at once
+produced 15 failures, each targeted mutation caught by the test written for it:
+
+| Mutation | Caught by |
+| --- | --- |
+| Don't vacate the seat when a term ends | `Ending_a_leaders_term_vacates_the_position_they_held` |
+| Drop `TermExpired` from `EndsTenure` | `A_term_that_expired_vacates_the_position` |
+| Allow installing over an occupied seat | `A_leader_cannot_be_installed_over_a_serving_one` |
+| Don't install on recognition | `Recognising_a_successor_installs_them_into_the_position` |
+| Drop `.Distinct()` from the headman counts | `A_headman_over_two_sections_of_one_village_counts_once` |
+| Drop the `IsActive` filter on villages | `Closed_villages_and_withdrawn_jurisdictions_are_left_out` |
+| Allow one chief to hold two positions | `A_leader_cannot_hold_two_positions` |
+
+Reverted and re-run clean at 218.
+
+### Verified over HTTP
+
+The migration was tested the way it will actually run: a throwaway database brought up to the
+*previous* migration, seeded with the exact broken shape (one council led by a retired chief,
+one properly led), then migrated. The retired leader's council was vacated with a history row
+naming them; the properly-led council was untouched. Rolling back then threw 50060 as
+intended.
+
+Then the application, on a second throwaway database: registered two leaders, gave one a
+council with two villages, two sections and a headman, and loaded the jurisdiction panel — two
+villages, two sections, one headman, and *Qholaqhoe* flagged as having none. Retired that
+leader: the seat vacated, the vacancy panel appeared on the register, and the retired leader's
+page now says they hold no position. Tried to reinstate them (refused — recorded as retired),
+installed the other leader (accepted), watched the vacancy panel clear, read the position
+history and got both events newest-first with their reasons, and confirmed the jurisdiction
+had moved to the new leader. Finally tried to install a third leader over the serving one and
+was refused.
+
+Both throwaway databases and the orphaned `tms_test_*` databases were dropped afterwards.
+**`tms_local` was read once, to confirm the defect, and never written.**
+
+### A mistake worth recording
+
+While updating `REQUIREMENTS-CHIEF.md` I wrote a shell loop with `IFS='|'` to rewrite table
+rows, and it overwrote all 96 rows with one of them. Restored with `git checkout --` from the
+Phase A/B commit and redone with the editor, one row at a time. This is the fourth time in
+this project that clever in-place text manipulation from the shell has damaged a file, against
+zero times for the editing tool. The rule is now simple: structured files get edited, not
+scripted.
+
+### Still open in this module
+
+44 remain, still mostly the modules this one borrows: the plot workflow (39–44), dispute
+resolution (45–49), levies (50–52), the meeting register (53–57) and Module 04's referred
+matters (58–62).
+
+Genuinely Chief and still missing, in the order I would take them:
+
+1. **Acting and regent arrangements (18, 19)** — the natural Phase D. It pairs with the
+   suspension that Phase B deliberately left non-terminal: a suspended leader keeps the seat,
+   which is precisely when a regent is needed, and nothing can express that yet.
+2. **Leadership levels and higher authority (11, 12)** — no explicit rank and no
+   self-reference, so a king above a senior traditional leader cannot be stated.
+3. **Documents (16, 69, 72)** — three rows waiting on one upload pattern.
+4. **The community-member link (2, 3)**, address and photograph (6, 9).
+
+And row-level authorisation (80, 92, 93), which four modules have now asked for.

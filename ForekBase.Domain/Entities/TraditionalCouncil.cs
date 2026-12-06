@@ -31,13 +31,15 @@ namespace ForekBase.Domain.Entities
     /// <c>TenantId</c> property here — application code must not be able to set it.
     /// </para>
     /// <para>
-    /// <see cref="ChiefId"/> is uniquely indexed: a chief leads exactly one council. The
-    /// reference number and the name are uniquely indexed per tenant, in
-    /// <c>ApplicationDbContext</c>, because the index needs the shadow tenant column.
+    /// <see cref="ChiefId"/> is uniquely indexed <b>over occupied positions only</b> — a
+    /// chief leads exactly one council, but any number of councils may be vacant at once, so
+    /// the index is filtered on <c>ChiefId IS NOT NULL</c> and lives in
+    /// <c>ApplicationDbContext</c> with the others. The reference number and the name are
+    /// uniquely indexed per tenant, there too, because those indexes need the shadow tenant
+    /// column.
     /// </para>
     /// </remarks>
     [Table("TraditionalCouncil", Schema = "MasterData")]
-    [Index(nameof(ChiefId), IsUnique = true)]
     public class TraditionalCouncil : IEntity
     {
         /// <summary>
@@ -130,14 +132,40 @@ namespace ForekBase.Domain.Entities
         public Municipality Municipality { get; set; }
 
         /// <summary>
-        /// Gets or sets the unique identifier of the associated chief.
+        /// Gets or sets the identifier of the chief who holds this council's leadership
+        /// position, or <see langword="null"/> while the position is vacant.
         /// </summary>
-        public Guid ChiefId { get; set; }
+        /// <remarks>
+        /// <para>
+        /// Nullable since Chief Phase C. It was required, which meant <b>the position could
+        /// not be vacated</b>: ending a chief's term of office left the council still naming
+        /// them as its leader, so a retired chief kept the council's jurisdiction and a
+        /// recognised successor could not be installed. The development database had exactly
+        /// this — a council led, on paper, by a retired chief.
+        /// </para>
+        /// <para>
+        /// A council is still established <i>with</i> a leader; it is only later that the
+        /// seat can fall empty. See <c>IChiefService.InstallLeaderAsync</c>, which is the
+        /// only way the seat changes hands, and <see cref="LeadershipChanges"/>, which
+        /// records every time it does.
+        /// </para>
+        /// </remarks>
+        public Guid? ChiefId { get; set; }
 
         /// <summary>
-        /// Gets or sets the chief associated with the Traditional Council.
+        /// Gets or sets the chief holding this council's leadership position, if any.
         /// </summary>
         public Chief Chief { get; set; }
+
+        /// <summary>
+        /// Every time this council's leadership position changed hands or fell vacant.
+        /// </summary>
+        /// <remarks>
+        /// Requirements 27 and 74: the history belongs to the <b>position</b>, which outlives
+        /// whoever holds it, so it cannot hang off a chief. Append-only.
+        /// </remarks>
+        public ICollection<CouncilLeadershipChange> LeadershipChanges { get; set; }
+            = new List<CouncilLeadershipChange>();
 
         /// <summary>
         /// Gets or sets the specific region within the province where the Traditional Council operates (e.g., Ehlanzeni).

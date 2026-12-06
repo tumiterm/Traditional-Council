@@ -224,6 +224,97 @@ namespace ForekBase.Tests.Infrastructure
             => Context.Villages.AsNoTracking().Single(v => v.Name == name);
 
         /// <summary>
+        /// Adds a village under a traditional council, for the jurisdiction tests.
+        /// </summary>
+        /// <param name="id">The village's identifier.</param>
+        /// <param name="name">The village's name.</param>
+        /// <param name="councilId">The council it falls under.</param>
+        /// <returns>The village's identifier.</returns>
+        /// <remarks>
+        /// Arranged on the context rather than through <see cref="Villages"/>: these tests
+        /// are about reading the jurisdiction chain, and the village service's own rules are
+        /// covered by the village tests.
+        /// </remarks>
+        public Guid GivenAVillage(Guid id, string name, Guid councilId)
+        {
+            Context.Add(new Domain.Entities.Village
+            {
+                Id = id,
+                Name = name,
+                TraditionalCouncilId = councilId,
+                IsActive = true,
+            });
+
+            Context.SaveChanges();
+            Context.ChangeTracker.Clear();
+
+            return id;
+        }
+
+        /// <summary>
+        /// Adds a section or traditional ward to a village.
+        /// </summary>
+        /// <param name="id">The section's identifier.</param>
+        /// <param name="villageId">The village it divides.</param>
+        /// <param name="name">The section's name.</param>
+        /// <param name="sectionType">Whether it is a plain section or a traditional ward.</param>
+        /// <returns>The section's identifier.</returns>
+        public Guid GivenASection(
+            Guid id,
+            Guid villageId,
+            string name,
+            eVillageSectionType sectionType = eVillageSectionType.Section)
+        {
+            Context.Add(new VillageSection
+            {
+                Id = id,
+                VillageId = villageId,
+                SectionName = name,
+                Name = name,
+                SectionType = sectionType,
+                IsActive = true,
+            });
+
+            Context.SaveChanges();
+            Context.ChangeTracker.Clear();
+
+            return id;
+        }
+
+        /// <summary>
+        /// Gives a headman a jurisdiction over a village, or over one section of it.
+        /// </summary>
+        /// <param name="headsmanId">The headman.</param>
+        /// <param name="villageId">The village.</param>
+        /// <param name="villageSectionId">The section, where the jurisdiction is narrower.</param>
+        /// <returns>The jurisdiction's identifier.</returns>
+        public Guid GivenAHeadmanJurisdiction(Guid headsmanId, Guid villageId, Guid? villageSectionId = null)
+        {
+            var id = Guid.NewGuid();
+
+            Context.Add(new HeadmanJurisdiction
+            {
+                Id = id,
+                HeadsmanId = headsmanId,
+                VillageId = villageId,
+                VillageSectionId = villageSectionId,
+                Name = "Jurisdiction",
+                IsActive = true,
+            });
+
+            Context.SaveChanges();
+            Context.ChangeTracker.Clear();
+
+            return id;
+        }
+
+        /// <summary>Reads a council back from the database, untracked, by identifier.</summary>
+        /// <param name="id">The council's identifier.</param>
+        /// <returns>The stored council.</returns>
+        public Domain.Entities.TraditionalCouncil ReloadCouncil(Guid id)
+            => Context.TraditionalCouncil.AsNoTracking().Single(c => c.Id == id);
+
+        /// <summary>
         /// Adds a chief, so a council has someone to be led by.
         /// </summary>
         /// <param name="id">The chief's identifier.</param>

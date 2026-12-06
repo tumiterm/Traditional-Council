@@ -115,7 +115,18 @@ namespace ForekBase.Domain.Entities.ViewModels.TradCouncil
         [StringLength(128, ErrorMessage = "A district may be at most 128 characters.")]
         public string? District { get; set; }
         public Guid MunicipalityId { get; set; }
-        public Guid ChiefId { get; set; }
+
+        /// <summary>
+        /// Gets or sets the chief holding this council's leadership position, or null while
+        /// the position is vacant.
+        /// </summary>
+        /// <remarks>
+        /// Required when establishing a council and nullable thereafter: ending a leader's
+        /// term vacates the seat. The seat changes hands only through
+        /// <c>IChiefService.InstallLeaderAsync</c>, never through the council edit form,
+        /// which has never touched this field.
+        /// </remarks>
+        public Guid? ChiefId { get; set; }
 
         [BindNever]
         public Chief Chief { get; set; }

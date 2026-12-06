@@ -78,6 +78,27 @@ namespace ForekBase.Application.Service.TraditionalLeaders
         Task<IEnumerable<ChiefHistoryEntryViewModel>> GetHistoryAsync(Guid id, CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Installs a leader into a council's leadership position, which must be vacant.
+        /// </summary>
+        Task<ValidationResponse> InstallLeaderAsync(Guid traditionalCouncilId, Guid chiefId, string reason, DateTime? effectiveOn = null, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Returns what a leader is in charge of: the council they lead, its villages, their
+        /// sections and the headmen beneath them.
+        /// </summary>
+        Task<ChiefJurisdictionViewModel> GetJurisdictionAsync(Guid chiefId, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Returns a council leadership position's history, newest first.
+        /// </summary>
+        Task<IEnumerable<CouncilLeadershipEntryViewModel>> GetLeadershipHistoryAsync(Guid traditionalCouncilId, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Returns the council leadership positions that currently have no serving leader.
+        /// </summary>
+        Task<IEnumerable<SelectViewModel>> GetVacantPositionsAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Retrieves a specific Chief by its unique identifier asynchronously.
         /// </summary>
         /// <param name="Id">The unique identifier of the Chief.</param>

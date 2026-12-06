@@ -82,7 +82,61 @@ public class ChiefController : Controller
         ViewBag.Successions = await _chiefService.GetSuccessionsAsync(cancellationToken: cancellationToken);
         ViewBag.Councils = await _councilService.GetTraditionalCouncilsForSelectAsync(cancellationToken);
 
+        // Requirement 70. A vacancy was true after Phase B and visible nowhere; the council
+        // still named its departed leader, because the column could not be null.
+        ViewBag.VacantPositions = await _chiefService.GetVacantPositionsAsync(cancellationToken);
+
         return View("Index", chiefs.ToList());
+    }
+
+    /// <summary>
+    /// Installs a traditional leader into a vacant council leadership position.
+    /// </summary>
+    /// <param name="traditionalCouncilId">The council whose position is being filled.</param>
+    /// <param name="chiefId">The leader to install.</param>
+    /// <param name="reason">Why.</param>
+    /// <param name="effectiveOn">When it took effect.</param>
+    /// <param name="cancellationToken">A token to observe while waiting.</param>
+    /// <returns>A redirect back to the leadership list.</returns>
+    /// <remarks>
+    /// This lives on the chief's controller rather than the council's because the clerk doing
+    /// it is working from the register of leaders, and because the council's own update path
+    /// has never touched <c>ChiefId</c> — which is why, before this, who leads a council
+    /// could not be changed at all.
+    /// </remarks>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> InstallLeader(Guid traditionalCouncilId, Guid chiefId, string reason, DateTime? effectiveOn, CancellationToken cancellationToken)
+    {
+        var response = await _chiefService.InstallLeaderAsync(
+            traditionalCouncilId, chiefId, reason, effectiveOn, cancellationToken);
+
+        TempData[response.IsError ? "error" : "success"] =
+            response.IsError ? response.Message : "Traditional leader installed into the leadership position.";
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>
+    /// Returns a council leadership position's history.
+    /// </summary>
+    /// <param name="traditionalCouncilId">The council.</param>
+    /// <param name="cancellationToken">A token to observe while waiting.</param>
+    /// <returns>The history as JSON, for the screen to render.</returns>
+    [HttpGet]
+    public async Task<JsonResult> LeadershipHistory(Guid traditionalCouncilId, CancellationToken cancellationToken)
+    {
+        var history = await _chiefService.GetLeadershipHistoryAsync(traditionalCouncilId, cancellationToken);
+
+        return Json(history.Select(h => new
+        {
+            on = h.On.ToString("yyyy-MM-dd"),
+            what = h.What,
+            outgoing = h.OutgoingChiefName,
+            incoming = h.IncomingChiefName,
+            reason = h.Reason,
+            recordedBy = h.RecordedBy,
+        }));
     }
 
     /// <summary>
@@ -304,6 +358,10 @@ public class ChiefController : Controller
             TempData["error"] = "That traditional leader could not be found.";
             return RedirectToAction(nameof(Index));
         }
+
+        // Requirements 20, 22, 24, 25, 28 and 32: what this leader is actually in charge of.
+        // The relationships were all in place; nothing read them from the chief's side.
+        ViewBag.Jurisdiction = await _chiefService.GetJurisdictionAsync(chiefId);
 
         return View(chief);
     }
