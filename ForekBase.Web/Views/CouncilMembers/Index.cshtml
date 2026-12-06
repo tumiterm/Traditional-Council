@@ -59,10 +59,26 @@
             <form asp-action="Index" method="get" class="row g-2 align-items-end">
                 <div class="col-md-3">
                     <label class="form-label small fw-semibold">Traditional Council</label>
-                    <select name="councilId" class="form-select form-select-sm" asp-items="councils"
-                            onchange="this.form.submit()">
-                        <option value="">All councils</option>
-                    </select>
+                    @* Phase H. The condition is "one council on offer", not "confined": it is
+                       true for a clerk the query filter leaves only their own council, and
+                       equally true for a tenant that has one council at all. In both cases a
+                       choice between that council and "All councils" is a choice between two
+                       spellings of the same thing, so it is shown as a label. The council is
+                       still carried in the query string, so a filtered register can be
+                       bookmarked or sent to someone, as it always could. *@
+                    @if (councils.Count == 1)
+                    {
+                        <input type="hidden" name="councilId" value="@councils[0].Value" />
+                        <div class="form-control form-control-sm bg-light text-truncate"
+                             title="@councils[0].Text">@councils[0].Text</div>
+                    }
+                    else
+                    {
+                        <select name="councilId" class="form-select form-select-sm" asp-items="councils"
+                                onchange="this.form.submit()">
+                            <option value="">All councils</option>
+                        </select>
+                    }
                 </div>
                 <div class="col-md-3">
                     <label class="form-label small fw-semibold">Search</label>

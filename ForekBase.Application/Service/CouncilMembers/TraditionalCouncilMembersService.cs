@@ -108,6 +108,7 @@ namespace ForekBase.Application.Service.CouncilMembers
         private readonly IUnitOfWork _context;
         private readonly ILogger<TraditionalCouncilMembersService> _logger;
         private readonly ICurrentUserContext _currentUser;
+        private readonly ICouncilContext _councilContext;
 
         #endregion
 
@@ -117,14 +118,20 @@ namespace ForekBase.Application.Service.CouncilMembers
         /// <param name="context">The unit of work for data access and persistence.</param>
         /// <param name="logger">The logger instance.</param>
         /// <param name="currentUser">Supplies the acting user for the audit columns.</param>
+        /// <param name="councilContext">
+        /// The council a confined user is held to. Optional: when it is absent the service
+        /// behaves as it did before Phase H, which keeps every existing caller working.
+        /// </param>
         public TraditionalCouncilMembersService(
             IUnitOfWork context,
             ILogger<TraditionalCouncilMembersService> logger,
-            ICurrentUserContext currentUser)
+            ICurrentUserContext currentUser,
+            ICouncilContext councilContext = null)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
+            _councilContext = councilContext;
         }
 
         #region Registration
@@ -144,6 +151,18 @@ namespace ForekBase.Application.Service.CouncilMembers
             if (shape.IsError)
             {
                 return shape;
+            }
+
+            // Phase H. Before the lookup below, which is council-filtered and would otherwise
+            // report another council as "not found". The save would be refused regardless -
+            // ApplicationDbContext.RefuseCouncilEscape is what guarantees that - but it throws,
+            // and this says what happened in words a clerk can act on.
+            var outsideScope = CouncilScope.Refuse(
+                _councilContext, model.TraditionalCouncilId, "members");
+
+            if (outsideScope != null)
+            {
+                return outsideScope;
             }
 
             try
@@ -875,6 +894,22 @@ namespace ForekBase.Application.Service.CouncilMembers
             Guid id, CancellationToken cancellationToken = default)
         {
             if (id == Guid.Empty)
+            {
+                return Enumerable.Empty<CouncilMembershipChangeViewModel>();
+            }
+
+            // The membership is resolved first, and not for tidiness. The change table hangs
+            // off a membership and carries no council of its own, so querying it straight by
+            // membership identifier never passed through the membership's filters - and a
+            // Phase H test caught exactly that: a clerk confined to one council could not open
+            // another council's member but could still read their whole history, which names
+            // the positions they held, who suspended them and why. Going through the parent is
+            // what makes "reached through an entity that is already filtered" true rather than
+            // merely plausible. GetMemberResponsibilitiesAsync already did this; this did not.
+            var member = await _context.CouncilMembers.GetEntityAsync<TraditionalCouncilMembers>(
+                m => m.Id == id, cancellationToken: cancellationToken);
+
+            if (member == null)
             {
                 return Enumerable.Empty<CouncilMembershipChangeViewModel>();
             }
@@ -1809,27 +1844,55 @@ namespace ForekBase.Application.Service.CouncilMembers
         /// <param name="cancellationToken">A token to observe while waiting.</param>
         /// <returns>The reference, or a failure when none could be generated.</returns>
         /// <remarks>
+        /// <para>
         /// The same approach as the council's reference number, and for the same reason: the
         /// unique index is the backstop, so if two registrations generate the same reference
         /// the second save is refused rather than quietly duplicating it.
+        /// </para>
+        /// <para>
+        /// <b>Council filtering is suppressed for the whole of this, and it has to be.</b> The
+        /// unique index is <c>(TenantId, MembershipReference)</c> — the reference is unique per
+        /// tenant, and a tenant holds many councils. Once Phase H confined a clerk to their own
+        /// council, both the count and the collision check below could only see that council,
+        /// so a clerk whose council held one member generated TCM-00002 while another council
+        /// in the same tenant already had it, all 25 candidates looked free, and the save was
+        /// refused by the index as "an unexpected error". That is ordinary registration failing
+        /// outright, and it was found by driving the screen rather than by any test: a test
+        /// would have had to arrange two councils whose reference numbers overlap, which is
+        /// precisely the case nobody thinks to arrange.
+        /// </para>
+        /// <para>
+        /// The <i>tenant</i> filter is deliberately left in place, because the tenant is the
+        /// uniqueness domain. This is the first concrete reason the two suppressions had to be
+        /// separate things rather than one shared flag.
+        /// </para>
         /// </remarks>
         private async Task<(ValidationResponse Response, string Value)> ResolveReferenceAsync(
             CancellationToken cancellationToken)
         {
-            var existing = await _context.CouncilMembers.CountAsync<TraditionalCouncilMembers>(
-                cancellationToken: cancellationToken);
+            var suppression = _councilContext?.SuppressFilter();
 
-            for (var attempt = 1; attempt <= 25; attempt++)
+            try
             {
-                var candidate = $"{ReferencePrefix}-{existing + attempt:00000}";
+                var existing = await _context.CouncilMembers.CountAsync<TraditionalCouncilMembers>(
+                    cancellationToken: cancellationToken);
 
-                var taken = await _context.CouncilMembers.DoesEntityExistAsync<TraditionalCouncilMembers>(
-                    m => m.MembershipReference == candidate, cancellationToken);
-
-                if (!taken)
+                for (var attempt = 1; attempt <= 25; attempt++)
                 {
-                    return (null, candidate);
+                    var candidate = $"{ReferencePrefix}-{existing + attempt:00000}";
+
+                    var taken = await _context.CouncilMembers.DoesEntityExistAsync<TraditionalCouncilMembers>(
+                        m => m.MembershipReference == candidate, cancellationToken);
+
+                    if (!taken)
+                    {
+                        return (null, candidate);
+                    }
                 }
+            }
+            finally
+            {
+                suppression?.Dispose();
             }
 
             _logger.LogError("Could not generate a free membership reference after 25 attempts.");

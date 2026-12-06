@@ -61,6 +61,7 @@ namespace ForekBase.Application.Service.CouncilMembers
         private readonly IUnitOfWork _context;
         private readonly ILogger<CouncilComplianceService> _logger;
         private readonly ICurrentUserContext _currentUser;
+        private readonly ICouncilContext _councilContext;
 
         #endregion
 
@@ -70,14 +71,20 @@ namespace ForekBase.Application.Service.CouncilMembers
         /// <param name="context">The unit of work for data access and persistence.</param>
         /// <param name="logger">The logger instance.</param>
         /// <param name="currentUser">Supplies the acting user for the audit columns.</param>
+        /// <param name="councilContext">
+        /// The council a confined user is held to. Optional: when it is absent the service
+        /// behaves as it did before Phase H, which keeps every existing caller working.
+        /// </param>
         public CouncilComplianceService(
             IUnitOfWork context,
             ILogger<CouncilComplianceService> logger,
-            ICurrentUserContext currentUser)
+            ICurrentUserContext currentUser,
+            ICouncilContext councilContext = null)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
+            _councilContext = councilContext;
         }
 
         #region The requirements
@@ -144,6 +151,18 @@ namespace ForekBase.Application.Service.CouncilMembers
             if (model.TraditionalCouncilId == Guid.Empty)
             {
                 return new ValidationResponse("The traditional council was not supplied.");
+            }
+
+            // Phase H. Checked before the lookup below, which is council-filtered and would
+            // otherwise report another council as "not found" - true from where the user
+            // stands, but it reads like a missing record rather than a refusal, and someone
+            // would reasonably go looking for the record.
+            var outsideScope = CouncilScope.Refuse(
+                _councilContext, model.TraditionalCouncilId, "composition requirements");
+
+            if (outsideScope != null)
+            {
+                return outsideScope;
             }
 
             var council = await _context.TraditionalCouncil.GetEntityAsync<Domain.Entities.TraditionalCouncil>(

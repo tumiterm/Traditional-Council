@@ -3800,3 +3800,139 @@ bar, and it is Phase H — shared with Module 01's 91, Module 02's 43, Module 04
 Doing step 1 converts Phase H from a five-module cliff into a recipe, and closes the worst of
 the exposure in the module most likely to be demonstrated. It gets more expensive every module
 that passes, which is now five.
+
+## Phase H, first half: a user now belongs to a council (2026-12-06)
+
+The section above says what was wrong. This is what was built, and what it does not yet cover.
+
+**The missing fact, recorded.** `UserAccount` gains a nullable `TraditionalCouncilId`. Nullable
+because **null means "not confined to one council"**, which is exactly what the administrators
+who exist today are — so the migration backfills nothing and changes no behaviour on its own.
+Confinement begins when somebody assigns a council to an account. The alternative, guessing
+each account's council from its tenant, is only correct in a tenant holding one council and
+would have confined administrators by accident in every tenant holding more.
+
+**The claim.** `ICouncilContext` / `CouncilContext` read a `councilId` claim, minted at sign-in
+beside the existing `tenantId` one and **only when the account has a council** — writing an
+empty Guid instead of omitting the claim would have confined every administrator to a council
+that does not exist and emptied the application for them.
+
+**Reads: a conjunct on the existing filter, not a filter of its own.** EF Core 8 allows an
+entity type exactly one query filter, and a second `HasQueryFilter` call replaces the first
+*silently*. A council filter added as its own configuration would therefore have discarded
+tenant isolation altogether — a much larger hole than the one being closed. So the council
+predicate is ANDed into `TenantModelConfiguration`'s filter, and the two scopes compose:
+suppressing one does not lift the other, which is also why `ICouncilFilterSource.IsSuppressed`
+is implemented explicitly rather than sharing the tenant's property.
+
+`CouncilModelConfiguration` holds the list, and **it is an allow-list, which is deliberately the
+opposite of the tenant exemption deny-list.** Tenant isolation can fail safe by scoping
+everything unnamed, because a tenant is a hard boundary. Council scoping cannot: most entities
+have no council column, and two of the ones that matter are reached indirectly — a resident's
+council follows their village, and a chief's council is recorded the other way round, on
+`TraditionalCouncil.ChiefId`. So entities are opted in once both the column and the meaning
+have been checked. This slice lists Module 03's seven, including `TraditionalCouncil` itself
+keyed on its own primary key, without which a confined clerk would still be offered every
+council in the register's picker and would select one only to be shown an empty screen.
+
+**Writes: refused, not filtered, and not stamped.** EF Core does not apply query filters to
+inserts, and an update can move a row between councils, so the filter alone would have let a
+form post write into another council and then merely hidden the result from the person who
+wrote it — leaving that council holding a record nobody there created, which is worse than
+refusing. `ApplicationDbContext.RefuseCouncilEscape` checks both `Added` and `Modified`, and
+for a modified row the **original** value as well as the new one: taking one of this council's
+rows out is as much an escape as reaching into another's. The council is deliberately *not*
+stamped the way the tenant is — a tenant is implicit in who you are, while a council is a
+choice the form makes among several a user may legitimately have, so the right answer to a
+wrong one is to refuse it and say so, not to silently rewrite what was asked for.
+
+**Two mechanisms, and the honest division of labour between them.** The save-time refusal is
+the guarantee: central, unbypassable, and it covers every entity and every module. What it
+cannot do is explain itself — it throws, and a service's generic catch reports "an unexpected
+error occurred", which is both unhelpful and untrue of the most expected outcome there is. So
+`CouncilScope.Refuse` is checked first on the two write paths a form post carries a council
+into, and gives a sentence a clerk can act on. Belt and braces, with the braces holding.
+
+**What the tests found that the design had assumed.** `GetMembershipHistoryAsync` queried the
+change table straight by membership identifier, so it never passed through the membership's
+filters: a confined clerk could not open another council's member but could read their entire
+history — the positions they held, who suspended them, and why. The change table carries no
+council of its own, and the plan had written it off as "reached through an entity that is
+already filtered", which was true of `GetMemberResponsibilitiesAsync` and simply not true
+here. It now resolves the membership first. **Every child table reached by a parent's
+identifier needs that check written, not assumed**, and that is the generalisable lesson of
+this phase rather than anything about the filter itself.
+
+**What this does not cover, stated plainly.**
+
+- **Module 03 only.** Modules 01, 02, 04 and 05 are additions to one dictionary, which is the
+  point of proving it here first, but they are not done. `Village` would scope cleanly and was
+  left out precisely because four modules read it.
+- **`CouncilPosition` cannot be scoped** — it is configured per tenant and has no council
+  column. A test pins that as a decision rather than an oversight.
+- **Nothing assigns a council to an account yet.** There is no screen for it; it is a column
+  and a claim. Until an administrator sets it, every account behaves exactly as before, which
+  is why this is safe to land and also why it closes nothing on its own in production.
+- **`AppointmentType` under-reporting and the other Phase E caveats are untouched.** This phase
+  is about who may see a record, not what the record says.
+
+### Phase H verification, and the two things it found
+
+**Tests.** 23 new tests in `CouncilScopeTests`, 448 passing overall. **28 single mutations**, run
+one at a time; 27 caught, and the honest accounting of the rest matters more than the number:
+
+- **Five survived the first pass, and every one was a real gap in the tests, not an equivalence.**
+  The save-time refusal was never exercised for *inserts* at all — the service's own friendly
+  check refused first, so the guarantee behind it was untested; the composition requirements were
+  protected only by the council lookup, so removing them from the confined list changed nothing;
+  the history test seeded no member in the clerk's own council, so a lookup that ignored its
+  identifier entirely found nobody and the test passed for the wrong reason; the original-value
+  check had no case only it could catch; and both suppression paths were untested because the
+  test fake never suppressed. All five now have tests, and all five mutations are caught.
+- **One survives and is left to survive.** `IsScoped`'s `?? false` can be mutated to `?? true`
+  with no observable effect, because when no council context is supplied the suppression
+  property is already true and satisfies the filter alone. That is a genuine equivalence, and
+  the code now says so rather than leaving a reader to think both guards are load-bearing.
+- **Three "caught" results in the first sweep were the sweep's own fault.** The driver split its
+  mutation list on `|`, and three mutations contained `||`, so they were mangled into code that
+  did not compile and scored as catches. Re-run with another separator, two of them survived and
+  exposed the suppression gap above. **A build failure is not a catch, and a mutation harness
+  that cannot tell the difference will quietly flatter the suite.**
+
+**HTTP.** All of it driven against a throwaway `tms_httph`: the migration applied on the real
+startup path with its verification SQL passing and its objects confirmed in `sys.columns`,
+`sys.foreign_keys` and `sys.indexes`; a confined clerk's register opens on their own council and
+shows one council in place of the picker; naming the other council in the query string returns
+nothing; the other council's member cannot be opened by identifier; both cross-council writes are
+refused by name — "You can only record members for your own traditional council" and the same for
+composition requirements — with nothing written; and unconfining the account restores all three
+members, both councils and the "All councils" option.
+
+**It found two things the tests could not.**
+
+1. **A confined clerk could not register a member at all** whenever the next membership
+   reference was already taken by a council they cannot see. The reference is unique per
+   *tenant*, but the count it is derived from and the collision check both became
+   council-filtered, so a clerk whose council held one member generated `TCM-00002` while
+   another council already had it, all 25 candidates looked free, and the unique index refused
+   the save as "an unexpected error occurred". Ordinary registration, broken outright, by a
+   change that was only supposed to restrict reading. `ResolveReferenceAsync` now suppresses
+   **council** filtering only — the tenant filter stays, because the tenant is the uniqueness
+   domain — and that is the first concrete reason the two suppressions had to be separate things
+   rather than one shared flag. There is now a test that arranges two councils with overlapping
+   numbering, and it fails without the fix.
+2. **Assigning a council does not take effect until the user signs in again.** The claim lives
+   in the cookie, so a session that was already open keeps the access it had. Confirmed
+   deliberately: with the council set in the database, the old cookie still listed the other
+   council's member; the new sign-in did not. That is acceptable for *granting* a council and
+   **not** acceptable as a way to *revoke* access, and it needs a decision when accounts get a
+   screen — the options are refreshing the claim per request from the database, or signing the
+   user out when their council changes.
+
+**A process note, since it cost twenty minutes.** The app was restarted twice against a stale
+`ForekBase.Application.dll`: `dotnet build` on the web project reported success without copying
+the rebuilt dependency, because the mutation sweep's own builds had left the timestamps looking
+newer than the restored source. The fix appeared not to work and was nearly reverted. **When an
+HTTP result contradicts a passing test, check what the running process is actually made of
+before doubting the code** — comparing the assembly timestamps in `bin` against the source was
+what settled it.

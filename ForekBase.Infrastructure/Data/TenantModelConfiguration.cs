@@ -85,17 +85,28 @@ namespace ForekBase.Infrastructure.Data
         };
 
         /// <summary>
-        /// Adds the tenant column, index and query filter to every non-exempt entity.
+        /// Adds the tenant column, index and query filter to every non-exempt entity, and the
+        /// council conjunct to those entities <see cref="CouncilModelConfiguration"/> confines.
         /// </summary>
         /// <param name="modelBuilder">The model being built.</param>
         /// <param name="tenantFilter">
         /// Expression producing the tenant to filter on, and whether filtering is suppressed.
         /// Supplied by the context so the values are read per query rather than baked in.
         /// </param>
-        internal static void ApplyTenantIsolation(ModelBuilder modelBuilder, ITenantFilterSource tenantFilter)
+        /// <param name="councilFilter">
+        /// Supplies the council a confined user is held to. Applied here rather than in a
+        /// configuration of its own because EF Core 8 allows an entity type exactly one query
+        /// filter: a second <c>HasQueryFilter</c> call replaces the first silently, so a
+        /// council filter added separately would have discarded tenant isolation altogether.
+        /// </param>
+        internal static void ApplyTenantIsolation(
+            ModelBuilder modelBuilder,
+            ITenantFilterSource tenantFilter,
+            ICouncilFilterSource councilFilter)
         {
             ArgumentNullException.ThrowIfNull(modelBuilder);
             ArgumentNullException.ThrowIfNull(tenantFilter);
+            ArgumentNullException.ThrowIfNull(councilFilter);
 
             foreach (var entityType in modelBuilder.Model.GetEntityTypes().ToList())
             {
@@ -114,7 +125,7 @@ namespace ForekBase.Infrastructure.Data
                 // or the filter turns every read into a scan.
                 builder.HasIndex(TenantIdProperty);
 
-                builder.HasQueryFilter(BuildFilter(clrType, tenantFilter));
+                builder.HasQueryFilter(BuildFilter(clrType, tenantFilter, councilFilter));
             }
 
             // UserAccount has a real, nullable TenantId. Filter on that instead, so an
@@ -142,11 +153,19 @@ namespace ForekBase.Infrastructure.Data
         /// for the given entity type.
         /// </summary>
         /// <remarks>
+        /// <para>
         /// Built as an expression tree because the entity type is only known at runtime.
         /// The filter reads <paramref name="source"/> rather than capturing a tenant value,
         /// so the single cached model serves every request with its own tenant.
+        /// </para>
+        /// <para>
+        /// For a council-scoped entity the council conjunct is <b>ANDed</b> on, so the two
+        /// scopes compose rather than compete: a confined clerk must satisfy both, and
+        /// suppressing one does not lift the other.
+        /// </para>
         /// </remarks>
-        private static LambdaExpression BuildFilter(Type clrType, ITenantFilterSource source)
+        private static LambdaExpression BuildFilter(
+            Type clrType, ITenantFilterSource source, ICouncilFilterSource councilSource)
         {
             var entity = Expression.Parameter(clrType, "e");
 
@@ -162,7 +181,13 @@ namespace ForekBase.Infrastructure.Data
             var suppressed = Expression.Property(sourceConstant, nameof(ITenantFilterSource.IsSuppressed));
             var currentTenant = Expression.Property(sourceConstant, nameof(ITenantFilterSource.TenantId));
 
-            var body = Expression.OrElse(suppressed, Expression.Equal(tenantColumn, currentTenant));
+            Expression body = Expression.OrElse(suppressed, Expression.Equal(tenantColumn, currentTenant));
+
+            if (CouncilModelConfiguration.TryBuildCouncilPredicate(
+                    clrType, entity, councilSource, out var councilPredicate))
+            {
+                body = Expression.AndAlso(body, councilPredicate);
+            }
 
             return Expression.Lambda(body, entity);
         }

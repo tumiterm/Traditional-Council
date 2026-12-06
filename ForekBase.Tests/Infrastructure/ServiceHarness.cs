@@ -54,6 +54,8 @@ namespace ForekBase.Tests.Infrastructure
         private const string Server = @"(localdb)\MSSQLLocalDB";
 
         private readonly string _databaseName;
+        private readonly FakeCouncilContext _councilContext = new();
+        private readonly FakeTenantContext _tenantContext = new(TenantId);
         private bool _disposed;
 
         /// <summary>The tenant every row in this harness belongs to.</summary>
@@ -72,7 +74,7 @@ namespace ForekBase.Tests.Infrastructure
                 .UseSqlServer($"Server={Server};Database={_databaseName};Trusted_Connection=True;TrustServerCertificate=True")
                 .Options;
 
-            Context = new ApplicationDbContext(options, new FakeTenantContext(TenantId));
+            Context = new ApplicationDbContext(options, _tenantContext, _councilContext);
             Context.Database.EnsureCreated();
 
             var unitOfWork = new UnitOfWork(Context);
@@ -123,7 +125,8 @@ namespace ForekBase.Tests.Infrastructure
             CouncilMembers = new TraditionalCouncilMembersService(
                 unitOfWork,
                 NullLogger<TraditionalCouncilMembersService>.Instance,
-                user);
+                user,
+                _councilContext);
 
             Headsmen = new HeadsmenService(
                 unitOfWork,
@@ -139,7 +142,8 @@ namespace ForekBase.Tests.Infrastructure
             Compliance = new CouncilComplianceService(
                 unitOfWork,
                 NullLogger<CouncilComplianceService>.Instance,
-                user);
+                user,
+                _councilContext);
         }
 
         /// <summary>Gets the council position and responsibility service.</summary>
@@ -184,6 +188,27 @@ namespace ForekBase.Tests.Infrastructure
 
             Context.SaveChanges();
             Context.ChangeTracker.Clear();
+        }
+
+        /// <summary>
+        /// Opens a second context on the same database with no council context supplied at
+        /// all, which is how the EF design-time tooling and the migrations construct one.
+        /// </summary>
+        /// <returns>A context the caller disposes.</returns>
+        /// <remarks>
+        /// Not the same as <see cref="Unconfine"/>, which supplies a context that reports no
+        /// council. This supplies none, and the distinction is the whole point: if the absent
+        /// case were treated as "confined to nothing in particular" it would compare every row
+        /// against an empty council, match none, and migrations would run against what looks
+        /// like an empty database. A mutation of that default survived until this existed.
+        /// </remarks>
+        public ApplicationDbContext OpenContextWithoutCouncilContext()
+        {
+            var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+                .UseSqlServer($"Server={Server};Database={_databaseName};Trusted_Connection=True;TrustServerCertificate=True")
+                .Options;
+
+            return new ApplicationDbContext(options, new FakeTenantContext(TenantId));
         }
 
         /// <summary>Gets the municipality service.</summary>
@@ -704,23 +729,133 @@ namespace ForekBase.Tests.Infrastructure
             })
             .CreateMapper();
 
+        /// <summary>
+        /// Confines everything that follows to one council, as a signed-in clerk with a
+        /// <c>councilId</c> claim is confined.
+        /// </summary>
+        /// <param name="councilId">The council to confine to.</param>
+        /// <remarks>
+        /// Separate from the constructor because a test has to seed both councils' records
+        /// before it can show that one of them becomes unreachable, and seeding runs as an
+        /// administrator would. The context reads this on every query and every save, so the
+        /// switch takes effect immediately and no new context is needed.
+        /// </remarks>
+        public void ConfineTo(Guid councilId) => _councilContext.CouncilId = councilId;
+
+        /// <summary>
+        /// Lifts the confinement, leaving the harness acting as an unconfined administrator.
+        /// </summary>
+        public void Unconfine() => _councilContext.CouncilId = null;
+
+        /// <summary>
+        /// Suppresses council filtering until the handle is disposed, as seeding and the
+        /// migrations do.
+        /// </summary>
+        public IDisposable SuppressCouncilFiltering() => _councilContext.SuppressFilter();
+
+        /// <summary>
+        /// Suppresses tenant filtering until the handle is disposed, as sign-in does when it
+        /// has to find a user before any tenant is known.
+        /// </summary>
+        public IDisposable SuppressTenantFiltering() => _tenantContext.SuppressFilter();
+
         /// <summary>Supplies a fixed tenant, as the request-scoped one would.</summary>
+        /// <remarks>
+        /// Suppression is counted, as the request-scoped one is. It was a no-op, which meant
+        /// a test could not tell apart "the tenant filter was lifted" from "the tenant filter
+        /// never applied" — and Phase H needs exactly that distinction to show that lifting
+        /// the tenant filter leaves a council confinement standing.
+        /// </remarks>
         private sealed class FakeTenantContext : ITenantContext
         {
             private readonly Guid _tenantId;
+            private int _suppressionDepth;
 
             public FakeTenantContext(Guid tenantId) => _tenantId = tenantId;
 
             public Guid? CurrentTenantId => _tenantId;
 
-            public bool IsFilterSuppressed => false;
+            public bool IsFilterSuppressed => _suppressionDepth > 0;
 
-            public IDisposable SuppressFilter() => new NoOp();
-
-            private sealed class NoOp : IDisposable
+            public IDisposable SuppressFilter()
             {
+                _suppressionDepth++;
+                return new Handle(this);
+            }
+
+            private sealed class Handle : IDisposable
+            {
+                private readonly FakeTenantContext _owner;
+                private bool _disposed;
+
+                public Handle(FakeTenantContext owner) => _owner = owner;
+
                 public void Dispose()
                 {
+                    if (_disposed)
+                    {
+                        return;
+                    }
+
+                    _disposed = true;
+
+                    if (_owner._suppressionDepth > 0)
+                    {
+                        _owner._suppressionDepth--;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Supplies the council a confined user is held to, and lets a test change it.
+        /// </summary>
+        /// <remarks>
+        /// Suppression is real here, and counted as the request-scoped one is. It was a no-op
+        /// at first, on the reasoning that a test suppressing its way past the confinement
+        /// would be testing nothing — which was wrong twice over: it left the suppression
+        /// path itself untested, and it left untested the claim that suppressing the tenant
+        /// filter does not lift the council confinement. Two mutations survived on that, and
+        /// both are now caught.
+        /// </remarks>
+        private sealed class FakeCouncilContext : ICouncilContext
+        {
+            private int _suppressionDepth;
+
+            public Guid? CouncilId { get; set; }
+
+            public Guid? CurrentCouncilId => CouncilId;
+
+            public bool IsCouncilScoped => CouncilId != null;
+
+            public bool IsFilterSuppressed => _suppressionDepth > 0;
+
+            public IDisposable SuppressFilter()
+            {
+                _suppressionDepth++;
+                return new Handle(this);
+            }
+
+            private sealed class Handle : IDisposable
+            {
+                private readonly FakeCouncilContext _owner;
+                private bool _disposed;
+
+                public Handle(FakeCouncilContext owner) => _owner = owner;
+
+                public void Dispose()
+                {
+                    if (_disposed)
+                    {
+                        return;
+                    }
+
+                    _disposed = true;
+
+                    if (_owner._suppressionDepth > 0)
+                    {
+                        _owner._suppressionDepth--;
+                    }
                 }
             }
         }

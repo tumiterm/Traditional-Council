@@ -84,6 +84,20 @@ namespace ForekBase.Domain.Entities.Authentication
         public Tenant? Tenant { get; set; }
         public bool IsActive { get; set; } = true; // used to count licensed seats
 
+        /// <summary>
+        /// Gets or sets the traditional council this account is confined to, or
+        /// <see langword="null"/> when the account is not confined to one.
+        /// </summary>
+        /// <remarks>
+        /// Phase H. The tenant above is a licensing concept and holds many councils, so it
+        /// could never answer whose council a user belongs to - and nothing else recorded it,
+        /// which is why every screen took the council from the query string and trusted it.
+        /// Null means the account is not confined to one council, which is what an
+        /// administrator is; a value confines that account's reads and writes to that council.
+        /// </remarks>
+        [Display(Name = "Traditional Council")]
+        public Guid? TraditionalCouncilId { get; set; }
+
         #region IEntity
 
         /// <summary>

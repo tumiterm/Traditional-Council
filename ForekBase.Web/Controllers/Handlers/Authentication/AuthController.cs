@@ -458,6 +458,15 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
                 new(AuthConstants.CustomCookieClaim, AuthConstants.CustomCookieClaimValue)
             };
 
+            // Phase H. Only minted when the account is confined to a council. An absent claim
+            // means "not confined", which is what an administrator is - so writing an empty
+            // Guid here instead of omitting the claim would have confined every administrator
+            // to a council that does not exist and emptied the application for them.
+            if (userAccountViewModel.TraditionalCouncilId is Guid councilId && councilId != Guid.Empty)
+            {
+                claims.Add(new Claim("councilId", councilId.ToString()));
+            }
+
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
             var principal = new ClaimsPrincipal(identity);
 

@@ -385,6 +385,12 @@ builder.Services.AddScoped<ICurrentUserContext, CurrentUserContext>();
 // to build its global query filters and to stamp new rows, so without it every council
 // could read every other council's data.
 builder.Services.AddScoped<ITenantContext, TenantContext>();
+
+// Phase H. Resolves the council a confined user is held to, which the tenant above cannot
+// answer: a tenant is a licensing boundary and holds many councils, so tenant isolation
+// stopped one customer reading another's and did nothing about a clerk of one council
+// reading another council's inside the same tenant.
+builder.Services.AddScoped<ICouncilContext, CouncilContext>();
 builder.Services.AddHostedService<ProductKeyHousekeepingHostedService>();
 
 // MUST be a singleton: it caches the permission graph in instance fields, so a scoped

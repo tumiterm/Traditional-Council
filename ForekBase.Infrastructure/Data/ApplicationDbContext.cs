@@ -25,9 +25,10 @@ using System.Threading.Tasks;
 
 namespace ForekBase.Infrastructure.Data
 {
-    public class ApplicationDbContext : DbContext, ITenantFilterSource
+    public class ApplicationDbContext : DbContext, ITenantFilterSource, ICouncilFilterSource
     {
         private readonly ITenantContext _tenantContext;
+        private readonly ICouncilContext _councilContext;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ApplicationDbContext"/> class.
@@ -38,11 +39,18 @@ namespace ForekBase.Infrastructure.Data
         /// tooling and migrations can construct the context without a request in scope; when it
         /// is absent, tenant filtering is suppressed rather than matching nothing.
         /// </param>
+        /// <param name="councilContext">
+        /// Supplies the council a confined user is held to. Optional for the same reason, and
+        /// when it is absent the operation is treated as not confined to one council — which is
+        /// the right default here, unlike the tenant, because confinement is opt-in per account.
+        /// </param>
         public ApplicationDbContext(
             DbContextOptions<ApplicationDbContext> options,
-            ITenantContext tenantContext = null) : base(options)
+            ITenantContext tenantContext = null,
+            ICouncilContext councilContext = null) : base(options)
         {
             _tenantContext = tenantContext;
+            _councilContext = councilContext;
         }
 
         /// <summary>
@@ -59,6 +67,42 @@ namespace ForekBase.Infrastructure.Data
         /// migration case. A request always has one, so a signed-in user can never reach this.
         /// </remarks>
         public bool IsSuppressed => _tenantContext == null || _tenantContext.IsFilterSuppressed;
+
+        /// <summary>
+        /// Gets the council a confined user is held to. Only read when <see cref="IsScoped"/>
+        /// is true, so it never has to stand in for "no council".
+        /// </summary>
+        public Guid CouncilId => _councilContext?.CurrentCouncilId ?? Guid.Empty;
+
+        /// <summary>
+        /// Gets a value indicating whether this operation is confined to one council.
+        /// </summary>
+        /// <remarks>
+        /// False when no council context was supplied, and false for an account with no
+        /// council. Both are "not confined", which is what an administrator is.
+        /// <para>
+        /// The <c>?? false</c> is belt to the braces below and no test can tell the
+        /// difference: when there is no council context, <c>ICouncilFilterSource.IsSuppressed</c>
+        /// is already true and satisfies the filter on its own. A mutation to <c>?? true</c>
+        /// therefore survives, and it survives because it is equivalent rather than because
+        /// anything is untested. It is left as <c>false</c> because that is what the absent
+        /// case means, and a reader should not have to work out that the other guard happens
+        /// to cover it.
+        /// </para>
+        /// </remarks>
+        public bool IsScoped => _councilContext?.IsCouncilScoped ?? false;
+
+        /// <summary>
+        /// Gets a value indicating whether council filtering is suppressed for this operation.
+        /// </summary>
+        /// <remarks>
+        /// Implemented explicitly, and separately from <see cref="IsSuppressed"/>, so that the
+        /// two scopes cannot be lifted by accident together: a seeding path that suppresses the
+        /// tenant filter to write across tenants has no business also lifting the council
+        /// confinement, and one shared property would have done exactly that.
+        /// </remarks>
+        bool ICouncilFilterSource.IsSuppressed
+            => _councilContext == null || _councilContext.IsFilterSuppressed;
 
         #region DbSets
 
@@ -491,7 +535,7 @@ namespace ForekBase.Infrastructure.Data
             // Applied last, so it sees every entity the configuration above has produced.
             // Adds the shadow TenantId column, its index, and the global query filter to
             // every entity that is not on the documented exemption list.
-            TenantModelConfiguration.ApplyTenantIsolation(modelBuilder, this);
+            TenantModelConfiguration.ApplyTenantIsolation(modelBuilder, this, this);
 
             // After tenant isolation, because these indexes include the shadow TenantId
             // column that it adds. Two councils in different tenants may share a name or a
@@ -935,6 +979,7 @@ namespace ForekBase.Infrastructure.Data
         public override int SaveChanges(bool acceptAllChangesOnSuccess)
         {
             StampTenantOnNewEntities();
+            RefuseCouncilEscape();
             return base.SaveChanges(acceptAllChangesOnSuccess);
         }
 
@@ -944,7 +989,82 @@ namespace ForekBase.Infrastructure.Data
             CancellationToken cancellationToken = default)
         {
             StampTenantOnNewEntities();
+            RefuseCouncilEscape();
             return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        /// <summary>
+        /// Refuses a write that would put a row in, or take a row out of, a council other than
+        /// the one the signed-in user is confined to.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// This is the other half of <see cref="CouncilModelConfiguration"/>, and the half that
+        /// is easy to forget: EF Core does not apply query filters to inserts, and an update
+        /// may move a row between councils. Without this, a confined clerk could still post
+        /// another council's identifier into any of the module's forms and have it written —
+        /// the filter would merely hide the row from them afterwards, which is worse than
+        /// refusing it, because the other council would be left holding a record nobody there
+        /// created.
+        /// </para>
+        /// <para>
+        /// The council is not stamped the way the tenant is. A tenant is implicit in who you
+        /// are, so stamping it is the only way to get it right; a council is a choice the form
+        /// makes among several a user may legitimately have, so the right treatment of a wrong
+        /// one is to refuse it and say so, not to silently rewrite what was asked for.
+        /// </para>
+        /// <para>
+        /// Both <see cref="EntityState.Added"/> and <see cref="EntityState.Modified"/> are
+        /// checked, and for a modified row the original value is checked too: moving one of
+        /// this council's rows out is as much an escape as reaching into another council's.
+        /// </para>
+        /// </remarks>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when a confined operation writes outside its council.
+        /// </exception>
+        private void RefuseCouncilEscape()
+        {
+            if (!IsScoped || ((ICouncilFilterSource)this).IsSuppressed)
+            {
+                return;
+            }
+
+            var councilId = CouncilId;
+
+            foreach (var entry in ChangeTracker.Entries().ToList())
+            {
+                if (entry.State != EntityState.Added && entry.State != EntityState.Modified)
+                {
+                    continue;
+                }
+
+                var propertyName = CouncilModelConfiguration.GetCouncilProperty(entry.Metadata.ClrType);
+
+                if (propertyName == null)
+                {
+                    continue;
+                }
+
+                var property = entry.Property(propertyName);
+
+                Refuse(entry.Metadata.ClrType.Name, property.CurrentValue, councilId);
+
+                if (entry.State == EntityState.Modified)
+                {
+                    Refuse(entry.Metadata.ClrType.Name, property.OriginalValue, councilId);
+                }
+            }
+
+            static void Refuse(string entityName, object value, Guid councilId)
+            {
+                if (value is Guid written && written != councilId)
+                {
+                    throw new InvalidOperationException(
+                        $"Cannot write a {entityName} belonging to council {written} while " +
+                        $"signed in to council {councilId}. The request named a council the " +
+                        "signed-in account is not a member of.");
+                }
+            }
         }
 
         /// <summary>

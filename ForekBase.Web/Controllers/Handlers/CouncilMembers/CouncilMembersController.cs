@@ -6,6 +6,7 @@
 // Purpose:         Defines the CouncilMembersController
 
 #region Usings
+using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Common.Utility;
 using ForekBase.Application.Service.Community;
 using ForekBase.Application.Service.CouncilMembers;
@@ -42,6 +43,7 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
         private readonly ICouncilComplianceService _complianceService;
         private readonly ITraditionalCouncilService _councilService;
         private readonly ICommunityMembersService _communityMembersService;
+        private readonly ICouncilContext _councilContext;
         private readonly ILogger<CouncilMembersController> _logger;
 
         #endregion
@@ -54,6 +56,7 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
         /// <param name="complianceService">Service for composition requirements. Requirement 67.</param>
         /// <param name="councilService">Service for traditional council operations.</param>
         /// <param name="communityMembersService">Service for community member operations.</param>
+        /// <param name="councilContext">The council a confined user is held to. Phase H.</param>
         /// <param name="logger">Logger instance for controller events.</param>
         public CouncilMembersController(
             ITraditionalCouncilMembersService councilMembersService,
@@ -61,6 +64,7 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
             ICouncilComplianceService complianceService,
             ITraditionalCouncilService councilService,
             ICommunityMembersService communityMembersService,
+            ICouncilContext councilContext,
             ILogger<CouncilMembersController> logger)
         {
             _councilMembersService = councilMembersService ?? throw new ArgumentNullException(nameof(councilMembersService));
@@ -68,6 +72,7 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
             _complianceService = complianceService ?? throw new ArgumentNullException(nameof(complianceService));
             _councilService = councilService ?? throw new ArgumentNullException(nameof(councilService));
             _communityMembersService = communityMembersService ?? throw new ArgumentNullException(nameof(communityMembersService));
+            _councilContext = councilContext ?? throw new ArgumentNullException(nameof(councilContext));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
@@ -94,6 +99,13 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
             eCouncilTermFilter termFilter = eCouncilTermFilter.Any,
             CancellationToken cancellationToken = default)
         {
+            // Phase H. A confined clerk has exactly one council, so asking them to pick it
+            // out of a list of one before the screen shows them anything would be theatre.
+            // Everything below is confined by the query filters whatever is passed here; this
+            // only decides what the register opens on, which for a clerk is their own council
+            // and for an administrator is still every council in the tenant.
+            councilId ??= _councilContext.CurrentCouncilId;
+
             var members = await _councilMembersService.GetMembersAsync(
                 councilId,
                 search,

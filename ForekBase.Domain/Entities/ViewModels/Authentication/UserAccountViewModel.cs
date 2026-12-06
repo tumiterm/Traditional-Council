@@ -80,5 +80,16 @@ namespace ForekBase.Domain.Entities.ViewModels.Authentication
         public Guid TenantId { get; set; }
         public Tenant Tenant { get; set; }
         public bool IsActive { get; set; } = true; // used to count licensed seats
+
+        /// <summary>
+        /// Gets or sets the traditional council this account is confined to, or
+        /// <see langword="null"/> when it is not confined to one.
+        /// </summary>
+        /// <remarks>
+        /// Phase H. Carried here so sign-in can mint the <c>councilId</c> claim the query
+        /// filters read; see <c>ICouncilContext</c>.
+        /// </remarks>
+        [Display(Name = "Traditional Council")]
+        public Guid? TraditionalCouncilId { get; set; }
     }
 }
