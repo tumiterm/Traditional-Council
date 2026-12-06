@@ -3144,3 +3144,53 @@ No screen for any of it yet — `SetStatusAsync` and `GetHistoryAsync` have no c
 or view, so the standing can be changed correctly but only through the service. `Views/Headsmen`
 has one file, `Index.cshtml`. That is the next piece, and it is deliberately not bundled here:
 this commit is the correctness fix, and the screens are a slice of their own.
+
+## 2026-12-06 — Headman screens
+
+The standing and history landed in the previous commit with no way to reach them: a clerk
+could not end a tenure correctly because the only path was the service. This is that screen.
+
+- `SetStatus` and `History` actions on `HeadsmenController`, both antiforgery-protected,
+  validation failures reported as TempData rather than thrown.
+- The register now shows the standing by its **display name** on a badge that means something
+  — green for serving, amber for suspended, grey with a "Former" tag for a tenure that has
+  ended. It was the raw enum name on a grey badge for everyone, so a retired headman looked
+  identical to a serving one.
+- A "Change standing" modal, offered only for headmen who are actually serving, which **says
+  out loud** that ending a tenure releases every jurisdiction and needs a reason — rather than
+  letting the clerk discover it afterwards. A suspension says the opposite, for the same
+  reason.
+- A read-only history panel, loaded from the JSON endpoint, with the reason, the authority,
+  the effective date and who recorded it.
+- The footer counts serving and former separately instead of a bare total.
+
+### Two things found while building it
+
+**`HeadsmenViewModel.Chief` is a `Chief` entity on a model that two POST actions bind.** The
+same over-posting vector found on three other view models. Nothing was exploitable because the
+service has only ever assigned `ChiefId`, but the property was bindable, so a crafted post
+could push a whole chief graph into the model. `[BindNever]` on it, and on `Jurisdictions` and
+the new `IsActive`.
+
+**`IsActive` was never projected.** The register listed every headman and had no way to tell a
+serving one from a departed one, because the column never reached the view model. That is why
+the badge was uniform grey.
+
+### A runtime error caught before it shipped
+
+I first wrote the script as `@section Scripts { … }`. `_Layout.cshtml` defines **no** Scripts
+section, and a section that is declared but never rendered throws at runtime — and Razor
+compiles clean, so the build said nothing. Every other view in this project puts its script
+inline inside the section element; this one now does too. Worth remembering: a green build is
+not evidence that a view renders.
+
+### Verification
+
+Over HTTP against a throwaway database: the register renders one serving headman with a
+"Change standing" button and one former with none and no jurisdictions; ending a tenure with
+no reason is refused and leaves the headman serving; with a reason it retires them, releases
+the village, and writes both the status and the jurisdiction rows with the authority and the
+effective date; the history endpoint returns both. Suite unchanged at 304 — this commit adds
+no service behaviour, only the way to reach it.
+
+`tms_local` untouched.

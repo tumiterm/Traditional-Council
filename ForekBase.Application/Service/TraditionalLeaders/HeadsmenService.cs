@@ -227,6 +227,11 @@ namespace ForekBase.Application.Service.TraditionalLeaders
                     LastName = hm.LastName,
                     IDNumber = hm.IDNumber,
                     AppointmentStatus = hm.AppointmentStatus,
+
+                    // Projected so the register can tell a serving headman from a departed
+                    // one. It listed every headman with no way to distinguish them, because
+                    // this was never carried through.
+                    IsActive = hm.IsActive,
                     Chief = hm.Chief,
                     ChiefId = hm.ChiefId,
                     // The areas this headman covers, read off the jurisdiction rows rather

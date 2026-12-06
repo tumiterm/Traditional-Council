@@ -1,12 +1,38 @@
 @using ForekBase.Application.Common.Utility
+@using ForekBase.Domain.Entities.Enums
 @model List<ForekBase.Domain.Entities.ViewModels.TraditionalLeaders.HeadsmenViewModel>
 
 @*
     This view did not exist. HeadsmenController had a single action, and that one only
     created headmen, so there was no way to see who had been captured.
+
+    It now also carries the standing: a headman's tenure can be ended here, with a reason
+    and an authority, which releases their jurisdictions and writes the history. Before
+    this the only route to a standing was the edit form, which moved the column alone.
 *@
 @{
     var headsmen = Model ?? new List<ForekBase.Domain.Entities.ViewModels.TraditionalLeaders.HeadsmenViewModel>();
+
+    var serving = headsmen.Count(h => h.IsActive);
+    var former = headsmen.Count - serving;
+
+    // The seven the service accepts. Anything else is refused, so offering it would be
+    // offering a choice that cannot be taken.
+    var standings = new[]
+    {
+        eAppointmentStatus.Active,
+        eAppointmentStatus.Suspended,
+        eAppointmentStatus.Resigned,
+        eAppointmentStatus.Retired,
+        eAppointmentStatus.TermExpired,
+        eAppointmentStatus.Dismissed,
+        eAppointmentStatus.Deceased,
+    };
+
+    string BadgeFor(ForekBase.Domain.Entities.ViewModels.TraditionalLeaders.HeadsmenViewModel h)
+        => h.IsActive
+            ? (h.AppointmentStatus == eAppointmentStatus.Suspended ? "bg-warning text-dark" : "bg-success")
+            : "bg-secondary";
 }
 
 <section class="container-fluid py-4">
@@ -30,14 +56,15 @@
                             <th>Senior traditional leader</th>
                             <th>Appointed</th>
                             <th>Jurisdiction</th>
-                            <th>Status</th>
+                            <th>Standing</th>
+                            <th class="text-end pe-3">&nbsp;</th>
                         </tr>
                     </thead>
                     <tbody>
                         @if (headsmen.Count == 0)
                         {
                             <tr>
-                                <td colspan="6" class="text-center py-5">
+                                <td colspan="7" class="text-center py-5">
                                     <p class="fw-semibold mb-1">No headmen captured yet.</p>
                                     <p class="small text-muted mb-0">They are captured on the initial setup screen.</p>
                                 </td>
@@ -88,15 +115,49 @@
                                             }
                                         }
                                     </td>
-                                    <td><span class="badge bg-secondary">@headsman.AppointmentStatus</span></td>
+                                    <td>
+                                        @* Was the raw enum name on a grey badge for everyone,
+                                           so a retired headman looked the same as a serving
+                                           one. *@
+                                        <span class="badge @BadgeFor(headsman)">@headsman.AppointmentStatus.GetDisplayName()</span>
+                                        @if (!headsman.IsActive)
+                                        {
+                                            <span class="badge bg-dark-subtle text-dark ms-1">Former</span>
+                                        }
+                                    </td>
+                                    <td class="text-end pe-3">
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-secondary mb-0 js-history"
+                                                data-id="@headsman.Id"
+                                                data-name="@PersonValidation.ToDisplayName(headsman)"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#headmanHistoryModal">
+                                            History
+                                        </button>
+                                        @if (headsman.IsActive)
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-dark mb-0 js-standing"
+                                                    data-id="@headsman.Id"
+                                                    data-name="@PersonValidation.ToDisplayName(headsman)"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#headmanStandingModal">
+                                                Change standing
+                                            </button>
+                                        }
+                                    </td>
                                 </tr>
                             }
                         }
                     </tbody>
                     <tfoot>
                         <tr>
-                            <td colspan="6" class="pe-4 py-3 text-end">
-                                <strong class="small">@headsmen.Count headm@(headsmen.Count == 1 ? "an" : "en")</strong>
+                            <td colspan="7" class="pe-4 py-3 text-end">
+                                <strong class="small">@serving serving</strong>
+                                @if (former > 0)
+                                {
+                                    <span class="small text-muted">, @former former</span>
+                                }
                             </td>
                         </tr>
                     </tfoot>
@@ -104,4 +165,185 @@
             </div>
         </div>
     </div>
+
+    @* ------------------------------------------------------------------------------
+       Record a change in standing. Ending a tenure releases the headman's
+       jurisdictions, which the form says out loud rather than leaving the clerk to
+       discover it afterwards.
+       ------------------------------------------------------------------------------ *@
+    <div class="modal fade" id="headmanStandingModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form asp-action="SetStatus" asp-controller="Headsmen" method="post" class="modal-content">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" id="standingHeadmanId" />
+
+                <div class="modal-header">
+                    <h6 class="modal-title mb-0">Record a change in standing</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body">
+                    <p class="small text-muted">
+                        For <strong id="standingHeadmanName"></strong>.
+                    </p>
+
+                    <div class="mb-3">
+                        <label class="form-label small">Standing</label>
+                        <select name="status" id="standingStatus" class="form-control" required>
+                            @foreach (var standing in standings)
+                            {
+                                <option value="@standing">@standing.GetDisplayName()</option>
+                            }
+                        </select>
+                        <small class="text-muted d-block mt-1" id="standingWarning"></small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small">Reason</label>
+                        <textarea name="reason" class="form-control" rows="2"
+                                  placeholder="Required when the tenure ends."></textarea>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small">Effective on</label>
+                            <input type="date" name="effectiveOn" class="form-control"
+                                   max="@DateTime.UtcNow.Date.ToString("yyyy-MM-dd")" />
+                            <small class="text-muted">Defaults to today. Cannot be in the future.</small>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small">Authority</label>
+                            <input type="text" name="authority" class="form-control" maxlength="256"
+                                   placeholder="e.g. Kgosi Mofokeng, decision of 12 Oct 2026" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-outline-secondary mb-0" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm bg-gradient-dark mb-0">Record</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @* ------------------------------------------------------------------------------
+       The recorded history. Read-only: nothing here is ever edited or deleted.
+       ------------------------------------------------------------------------------ *@
+    <div class="modal fade" id="headmanHistoryModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title mb-0">History — <span id="historyHeadmanName"></span></h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>What</th>
+                                    <th>From</th>
+                                    <th>To</th>
+                                    <th>Reason</th>
+                                    <th>Authority</th>
+                                    <th>Effective</th>
+                                    <th>Recorded by</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyRows">
+                                <tr><td colspan="7" class="text-center py-4 small text-muted">Loading…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    @* Inline rather than a @@section Scripts block: _Layout.cshtml defines no Scripts
+       section, and a section that is declared but never rendered throws at runtime. Every
+       other view in the project puts its script here, inside the section element. *@
+    <script>
+        (function () {
+            // The statuses that end a tenure. Kept in step with EndsTenure in HeadsmenService;
+            // this only drives the warning text, never the decision, which the service makes.
+            var ending = ['Resigned', 'Retired', 'Deceased', 'Dismissed', 'TermExpired'];
+
+            function escapeHtml(value) {
+                return (value === null || value === undefined || value === '')
+                    ? '—'
+                    : String(value).replace(/[&<>"']/g, function (c) {
+                        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+                    });
+            }
+
+            document.querySelectorAll('.js-standing').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    document.getElementById('standingHeadmanId').value = button.dataset.id;
+                    document.getElementById('standingHeadmanName').textContent = button.dataset.name;
+                });
+            });
+
+            var status = document.getElementById('standingStatus');
+            var warning = document.getElementById('standingWarning');
+
+            function describe() {
+                if (!status || !warning) { return; }
+
+                if (ending.indexOf(status.value) !== -1) {
+                    warning.textContent =
+                        'This ends the tenure. Every jurisdiction this headman holds will be released, '
+                        + 'and a reason is required.';
+                    warning.className = 'text-danger d-block mt-1';
+                } else if (status.value === 'Suspended') {
+                    warning.textContent =
+                        'A suspension does not end the tenure: the headman keeps their jurisdictions.';
+                    warning.className = 'text-warning d-block mt-1';
+                } else {
+                    warning.textContent = '';
+                }
+            }
+
+            if (status) {
+                status.addEventListener('change', describe);
+                describe();
+            }
+
+            document.querySelectorAll('.js-history').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    var rows = document.getElementById('historyRows');
+                    document.getElementById('historyHeadmanName').textContent = button.dataset.name;
+                    rows.innerHTML = '<tr><td colspan="7" class="text-center py-4 small text-muted">Loading…</td></tr>';
+
+                    fetch('@Url.Action("History", "Headsmen")?id=' + encodeURIComponent(button.dataset.id))
+                        .then(function (response) { return response.ok ? response.json() : []; })
+                        .then(function (changes) {
+                            if (!changes.length) {
+                                rows.innerHTML =
+                                    '<tr><td colspan="7" class="text-center py-4 small text-muted">'
+                                    + 'Nothing recorded yet.</td></tr>';
+                                return;
+                            }
+
+                            rows.innerHTML = changes.map(function (c) {
+                                return '<tr>'
+                                    + '<td class="small fw-semibold">' + escapeHtml(c.what) + '</td>'
+                                    + '<td class="small">' + escapeHtml(c.previous) + '</td>'
+                                    + '<td class="small">' + escapeHtml(c.now) + '</td>'
+                                    + '<td class="small">' + escapeHtml(c.reason) + '</td>'
+                                    + '<td class="small">' + escapeHtml(c.authority) + '</td>'
+                                    + '<td class="small">' + escapeHtml(c.effectiveOn) + '</td>'
+                                    + '<td class="small">' + escapeHtml(c.recordedBy) + '</td>'
+                                    + '</tr>';
+                            }).join('');
+                        })
+                        .catch(function () {
+                            rows.innerHTML =
+                                '<tr><td colspan="7" class="text-center py-4 small text-danger">'
+                                + 'The history could not be loaded.</td></tr>';
+                        });
+                });
+            });
+        })();
+    </script>
 </section>

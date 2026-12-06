@@ -5,7 +5,9 @@
 // Purpose:         Defines the HeadsmenController Class
 
 #region Usings
+using ForekBase.Application.Common.Utility;
 using ForekBase.Application.Service.TraditionalLeaders;
+using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels.TraditionalLeaders;
 using Microsoft.AspNetCore.Mvc;
 using System.Linq;
@@ -143,6 +145,73 @@ namespace ForekBase.Web.Controllers.Handlers.Induna
                     : "Headman updated.";
 
             return RedirectToAction(nameof(Index));
+        }
+
+        /// <summary>
+        /// Records a change in a headman's standing.
+        /// </summary>
+        /// <param name="id">The headman.</param>
+        /// <param name="status">The standing to record.</param>
+        /// <param name="reason">Why. Required when the standing ends the tenure.</param>
+        /// <param name="effectiveOn">When it took effect.</param>
+        /// <param name="authority">Under whose authority.</param>
+        /// <returns>A redirect back to the register.</returns>
+        /// <remarks>
+        /// There was no way to do this from a screen. The only route to a headman's standing
+        /// was the edit form, which moved the column and nothing else - no reason, no
+        /// release of the jurisdictions, no history. That path is closed and this is the
+        /// replacement.
+        /// </remarks>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetStatus(
+            Guid id,
+            eAppointmentStatus status,
+            string reason,
+            DateTime? effectiveOn,
+            string authority)
+        {
+            if (id == Guid.Empty)
+            {
+                TempData["error"] = "No headman was specified.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var response = await _headsmenService.SetStatusAsync(id, status, reason, effectiveOn, authority);
+
+            TempData[response.IsError ? "error" : "success"] =
+                response.IsError
+                    ? response.Message ?? "Unable to record the change."
+                    : $"Recorded as {status.GetDisplayName().ToLowerInvariant()}.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        /// <summary>
+        /// Returns a headman's recorded history.
+        /// </summary>
+        /// <param name="id">The headman.</param>
+        /// <returns>The history, as JSON for the register's history panel.</returns>
+        [HttpGet]
+        public async Task<IActionResult> History(Guid id)
+        {
+            if (id == Guid.Empty)
+            {
+                return BadRequest("No headman was specified.");
+            }
+
+            var history = await _headsmenService.GetHistoryAsync(id);
+
+            return Json(history.Select(c => new
+            {
+                what = c.What,
+                previous = c.PreviousValue,
+                now = c.NewValue,
+                reason = c.Reason,
+                authority = c.Authority,
+                effectiveOn = c.EffectiveOn.ToString("dd MMM yyyy"),
+                recordedBy = c.RecordedBy,
+            }));
         }
 
         #region Private
