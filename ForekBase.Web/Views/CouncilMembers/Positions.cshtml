@@ -1,0 +1,314 @@
+@using ForekBase.Domain.Entities.ViewModels
+@model List<ForekBase.Domain.Entities.ViewModels.CouncilPositionViewModel>
+
+@*
+    Requirement 9: the council positions are to be configurable. The table alone does not
+    make them configurable to anybody who is not a developer, which is why this screen
+    exists at all - and why the table was not worth adding without it.
+
+    Requirement 24 lives here too: a position's responsibilities belong to the position, so
+    whoever holds it inherits them. The ones given to a person in particular (requirement 18)
+    are on the member's own screen.
+*@
+@{
+    var positions = Model ?? new List<CouncilPositionViewModel>();
+    var includeRetired = ViewBag.IncludeRetired is bool r && r;
+}
+
+<section class="container-fluid py-4">
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3 d-flex justify-content-between align-items-center px-3">
+                <h6 class="text-white text-capitalize mb-0">Council Positions</h6>
+                <div class="d-flex gap-2">
+                    <a asp-action="Index" class="btn btn-sm btn-outline-light mb-0">
+                        <i class="fa-solid fa-users me-1"></i> Membership register
+                    </a>
+                    <button type="button" class="btn btn-sm btn-light mb-0"
+                            onclick="editPosition(null)">
+                        <i class="fa-solid fa-plus me-1"></i> Add a position
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-body border-bottom py-3">
+            <form asp-action="Positions" method="get" class="d-flex align-items-center gap-3">
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" name="includeRetired" value="true"
+                           id="includeRetired" checked="@includeRetired" onchange="this.form.submit()" />
+                    <label class="form-check-label small" for="includeRetired">
+                        Show positions taken out of use
+                    </label>
+                </div>
+                <span class="text-sm text-secondary mb-0">
+                    @positions.Count @(positions.Count == 1 ? "position" : "positions")
+                </span>
+            </form>
+        </div>
+
+        <div class="card-body px-0 pt-0 pb-2">
+            @if (positions.Count == 0)
+            {
+                <p class="text-sm text-secondary px-4 py-4 mb-0">
+                    No council positions are configured.
+                </p>
+            }
+            else
+            {
+                <div class="table-responsive p-0">
+                    <table class="table align-items-center mb-0">
+                        <thead>
+                            <tr>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-4">Position</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Occupancy</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Held by</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Responsibilities</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Order</th>
+                                <th class="text-secondary opacity-7"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var position in positions)
+                            {
+                                var current = position.Responsibilities.Where(x => x.IsCurrent).ToList();
+
+                                <tr>
+                                    <td class="ps-4">
+                                        <h6 class="mb-0 text-sm">@position.Name</h6>
+                                        @if (position.IsSystem)
+                                        {
+                                            <span class="text-xs text-secondary">Standard position</span>
+                                        }
+                                        @if (!position.IsActive)
+                                        {
+                                            <span class="badge badge-sm bg-gradient-secondary ms-1">Out of use</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (position.IsSingleOccupant)
+                                        {
+                                            <span class="badge badge-sm bg-gradient-info">One holder</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-xs text-secondary">Several holders</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="text-sm">@position.CurrentHolders</span>
+                                    </td>
+                                    <td>
+                                        @if (current.Count == 0)
+                                        {
+                                            <span class="text-xs text-secondary">None recorded</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-xs">@current.Count recorded</span>
+                                            <ul class="mb-0 ps-3 text-xs text-secondary">
+                                                @foreach (var duty in current.Take(3))
+                                                {
+                                                    <li>@duty.Description</li>
+                                                }
+                                            </ul>
+                                        }
+                                    </td>
+                                    <td><span class="text-xs text-secondary">@position.DisplayOrder</span></td>
+                                    <td class="text-end pe-4">
+                                        <button type="button" class="btn btn-link text-dark px-2 mb-0"
+                                                title="Edit"
+                                                onclick="editPosition(@Html.Raw(Json.Serialize(position)))">
+                                            <i class="fa-solid fa-pen-to-square"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-link text-dark px-2 mb-0"
+                                                title="Responsibilities"
+                                                onclick="addDuty('@position.Id', '@position.Name')">
+                                            <i class="fa-solid fa-list-check"></i>
+                                        </button>
+                                        <form asp-action="SetPositionAvailability" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@position.Id" />
+                                            <input type="hidden" name="available" value="@((!position.IsActive).ToString().ToLowerInvariant())" />
+                                            <input type="hidden" name="includeRetired" value="@includeRetired.ToString().ToLowerInvariant()" />
+                                            <button type="submit" class="btn btn-link text-dark px-2 mb-0"
+                                                    title="@(position.IsActive ? "Take out of use" : "Make available")">
+                                                <i class="fa-solid @(position.IsActive ? "fa-ban" : "fa-rotate-left")"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+
+                                @if (current.Count > 0)
+                                {
+                                    <tr class="bg-light">
+                                        <td colspan="6" class="ps-4 py-2">
+                                            <table class="table table-sm mb-0">
+                                                <tbody>
+                                                    @foreach (var duty in current)
+                                                    {
+                                                        <tr>
+                                                            <td class="text-xs">
+                                                                @duty.Description
+                                                                @if (!string.IsNullOrWhiteSpace(duty.Detail))
+                                                                {
+                                                                    <div class="text-secondary">@duty.Detail</div>
+                                                                }
+                                                            </td>
+                                                            <td class="text-xs text-secondary text-end">
+                                                                From @duty.AssignedOn.ToString("dd MMM yyyy")
+                                                            </td>
+                                                            <td class="text-end" style="width:3rem">
+                                                                <form asp-action="EndResponsibility" method="post" class="d-inline">
+                                                                    @Html.AntiForgeryToken()
+                                                                    <input type="hidden" name="id" value="@duty.Id" />
+                                                                    <button type="submit" class="btn btn-link text-dark px-1 mb-0"
+                                                                            title="End this responsibility">
+                                                                        <i class="fa-solid fa-xmark"></i>
+                                                                    </button>
+                                                                </form>
+                                                            </td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    @* Create and correct. A seeded position's name and occupancy rule are refused by the
+       service, because stored memberships point at it by ordinal; the form says so rather
+       than letting the save come back as an error. *@
+    <div class="modal fade" id="positionModal" tabindex="-1">
+        <div class="modal-dialog">
+            <form asp-action="SavePosition" method="post" class="modal-content">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="Id" id="positionId" />
+                <input type="hidden" name="includeRetired" value="@includeRetired.ToString().ToLowerInvariant()" />
+
+                <div class="modal-header">
+                    <h6 class="modal-title" id="positionModalTitle">Add a position</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Name</label>
+                        <input name="Name" id="positionName" class="form-control form-control-sm"
+                               maxlength="120" required />
+                        <div class="form-text text-xs" id="positionSystemNote" hidden>
+                            This is one of the standard council positions. Its name and occupancy rule
+                            cannot be changed, because recorded memberships refer to it.
+                        </div>
+                    </div>
+                    <div class="mb-3 form-check form-switch">
+                        <input class="form-check-input" type="checkbox" name="IsSingleOccupant"
+                               value="true" id="positionSingle" />
+                        <label class="form-check-label small" for="positionSingle">
+                            Only one member may hold this at a time
+                        </label>
+                        @* A disabled checkbox posts nothing, which would reach the service as a
+                           request to turn single occupancy off and be refused. This carries the
+                           position's own value while the switch is locked. *@
+                        <input type="hidden" name="IsSingleOccupant" id="positionSingleLocked" disabled />
+                    </div>
+                    <div class="mb-3 form-check form-switch">
+                        <input class="form-check-input" type="checkbox" name="IsActive"
+                               value="true" id="positionActive" checked />
+                        <label class="form-check-label small" for="positionActive">
+                            Available for appointment
+                        </label>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label small fw-semibold">Display order</label>
+                        <input type="number" name="DisplayOrder" id="positionOrder"
+                               class="form-control form-control-sm" min="0" max="999" value="0" />
+                        <div class="form-text text-xs">
+                            Where the position sits in a council's composition. The standard positions
+                            are numbered in tens, so a new one can slot between two of them.
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm bg-gradient-dark">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @* Requirement 24. A responsibility of the position, which whoever holds it inherits. *@
+    <div class="modal fade" id="dutyModal" tabindex="-1">
+        <div class="modal-dialog">
+            <form asp-action="SaveResponsibility" method="post" class="modal-content">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="positionId" id="dutyPositionId" />
+
+                <div class="modal-header">
+                    <h6 class="modal-title">Responsibility of <span id="dutyPositionName"></span></h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">What is to be done</label>
+                        <input name="Description" class="form-control form-control-sm"
+                               maxlength="300" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Detail</label>
+                        <textarea name="Detail" class="form-control form-control-sm" rows="3"
+                                  maxlength="1000"></textarea>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label small fw-semibold">From</label>
+                        <input type="date" name="AssignedOn" class="form-control form-control-sm"
+                               value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm bg-gradient-dark">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @* Inline, because _Layout renders no Scripts section - a declared one would throw at
+       runtime while compiling clean. *@
+    <script>
+        function editPosition(position) {
+            var isNew = !position;
+
+            document.getElementById('positionModalTitle').textContent =
+                isNew ? 'Add a position' : 'Edit ' + position.name;
+            document.getElementById('positionId').value = isNew ? '' : position.id;
+            document.getElementById('positionName').value = isNew ? '' : position.name;
+            document.getElementById('positionName').readOnly = !isNew && position.isSystem;
+            var locked = !isNew && position.isSystem;
+
+            document.getElementById('positionSingle').checked = !isNew && position.isSingleOccupant;
+            document.getElementById('positionSingle').disabled = locked;
+            document.getElementById('positionSingleLocked').disabled = !locked;
+            document.getElementById('positionSingleLocked').value =
+                locked && position.isSingleOccupant ? 'true' : 'false';
+            document.getElementById('positionActive').checked = isNew || position.isActive;
+            document.getElementById('positionOrder').value = isNew ? 0 : position.displayOrder;
+            document.getElementById('positionSystemNote').hidden = isNew || !position.isSystem;
+
+            new bootstrap.Modal(document.getElementById('positionModal')).show();
+        }
+
+        function addDuty(positionId, positionName) {
+            document.getElementById('dutyPositionId').value = positionId;
+            document.getElementById('dutyPositionName').textContent = positionName;
+
+            new bootstrap.Modal(document.getElementById('dutyModal')).show();
+        }
+    </script>
+</section>

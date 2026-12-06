@@ -1,0 +1,381 @@
+@using ForekBase.Domain.Entities.ViewModels
+@model ForekBase.Domain.Entities.ViewModels.CouncilMemberResponsibilitiesViewModel
+
+@*
+    What this member is answerable for. Requirements 18 and 24 are only useful together:
+    nobody asks "what does the secretary do" and "what has this person been given"
+    separately, they ask what this member is responsible for, which is both - so the two
+    arrive in one list, each saying where it comes from.
+
+    Requirements 19, 39 and 40 are the other half: the additional and acting positions a
+    member holds beside their substantive seat, with the dates that bound them.
+*@
+@{
+    var positions = ViewBag.Positions as List<CouncilPositionViewModel>
+        ?? new List<CouncilPositionViewModel>();
+    var held = Model.Positions ?? new List<CouncilMemberPositionViewModel>();
+    var duties = Model.Responsibilities ?? new List<CouncilResponsibilityViewModel>();
+    var current = held.Where(h => h.IsCurrent).ToList();
+    var past = held.Where(h => !h.IsCurrent).ToList();
+    var lapsed = held.Where(h => h.HasLapsed).ToList();
+}
+
+<section class="container-fluid py-4">
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3 d-flex justify-content-between align-items-center px-3">
+                <div>
+                    <h6 class="text-white text-capitalize mb-0">@Model.MemberName</h6>
+                    <span class="text-white text-xs opacity-8">Positions and responsibilities</span>
+                </div>
+                <div class="d-flex gap-2">
+                    <a asp-action="Details" asp-route-id="@Model.TraditionalCouncilMemberId"
+                       class="btn btn-sm btn-outline-light mb-0">
+                        <i class="fa-solid fa-id-card me-1"></i> Membership
+                    </a>
+                    <button type="button" class="btn btn-sm btn-light mb-0"
+                            data-bs-toggle="modal" data-bs-target="#assignModal">
+                        <i class="fa-solid fa-plus me-1"></i> Add a position
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-body">
+            @if (lapsed.Count > 0)
+            {
+                @* Requirement 40. An acting appointment nobody closed is somebody exercising a
+                   position they are no longer entitled to, which is worth saying out loud. *@
+                <div class="alert alert-warning text-white text-sm" role="alert">
+                    <strong>@lapsed.Count acting @(lapsed.Count == 1 ? "appointment has" : "appointments have")
+                        run past the end date.</strong>
+                    End @(lapsed.Count == 1 ? "it" : "them") or extend the arrangement.
+                </div>
+            }
+
+            <h6 class="text-sm mb-2">Positions held</h6>
+
+            @if (current.Count == 0)
+            {
+                <p class="text-xs text-secondary">No current positions are recorded.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-items-center mb-0">
+                        <thead>
+                            <tr>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Position</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Capacity</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">From</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Until</th>
+                                <th class="text-secondary opacity-7"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var holding in current)
+                            {
+                                <tr>
+                                    <td><span class="text-sm">@holding.PositionName</span></td>
+                                    <td>
+                                        @if (holding.IsSubstantive)
+                                        {
+                                            <span class="badge badge-sm bg-gradient-dark">Substantive</span>
+                                        }
+                                        else if (holding.IsActing)
+                                        {
+                                            <span class="badge badge-sm bg-gradient-warning">Acting</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge badge-sm bg-gradient-info">Additional</span>
+                                        }
+                                        @if (holding.HasLapsed)
+                                        {
+                                            <span class="badge badge-sm bg-gradient-danger ms-1">Lapsed</span>
+                                        }
+                                    </td>
+                                    <td><span class="text-xs">@holding.HeldFrom.ToString("dd MMM yyyy")</span></td>
+                                    <td>
+                                        <span class="text-xs">
+                                            @(holding.HeldUntil?.ToString("dd MMM yyyy") ?? "—")
+                                        </span>
+                                    </td>
+                                    <td class="text-end">
+                                        @if (holding.IsSubstantive)
+                                        {
+                                            @* The substantive seat mirrors the membership's own
+                                               column, so it moves through a change of position -
+                                               which records the move in the member's history. *@
+                                            <a asp-action="Details" asp-route-id="@Model.TraditionalCouncilMemberId"
+                                               class="text-xs">Change on the membership</a>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-link text-dark px-2 mb-0"
+                                                    title="End this position"
+                                                    onclick="endHolding('@holding.Id', '@holding.PositionName')">
+                                                <i class="fa-solid fa-xmark"></i>
+                                            </button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            @if (past.Count > 0)
+            {
+                <h6 class="text-sm mb-2 mt-4">Positions previously held</h6>
+                <ul class="list-group list-group-flush">
+                    @foreach (var holding in past)
+                    {
+                        <li class="list-group-item px-0 py-2 border-0">
+                            <span class="text-sm">@holding.What</span>
+                            <span class="text-xs text-secondary">
+                                @holding.HeldFrom.ToString("dd MMM yyyy")
+                                to @(holding.HeldUntil?.ToString("dd MMM yyyy") ?? "—")
+                            </span>
+                            @if (!string.IsNullOrWhiteSpace(holding.EndReason))
+                            {
+                                <div class="text-xs text-secondary">@holding.EndReason</div>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header pb-0 d-flex justify-content-between align-items-center">
+            <div>
+                <h6 class="mb-0">Responsibilities</h6>
+                <p class="text-xs text-secondary mb-0">
+                    What comes with the positions held, and what was given to this member in particular.
+                </p>
+            </div>
+            <button type="button" class="btn btn-sm bg-gradient-dark mb-0"
+                    data-bs-toggle="modal" data-bs-target="#memberDutyModal">
+                <i class="fa-solid fa-plus me-1"></i> Give a responsibility
+            </button>
+        </div>
+        <div class="card-body">
+            @if (duties.Count == 0)
+            {
+                <p class="text-xs text-secondary mb-0">No responsibilities are recorded.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-items-center mb-0">
+                        <thead>
+                            <tr>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Responsibility</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Source</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">From</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Until</th>
+                                <th class="text-secondary opacity-7"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var duty in duties)
+                            {
+                                <tr>
+                                    <td>
+                                        <span class="text-sm">@duty.Description</span>
+                                        @if (!string.IsNullOrWhiteSpace(duty.Detail))
+                                        {
+                                            <div class="text-xs text-secondary">@duty.Detail</div>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (duty.Source == "Position")
+                                        {
+                                            <span class="badge badge-sm bg-gradient-secondary">Comes with the position</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge badge-sm bg-gradient-info">Given to this member</span>
+                                        }
+                                    </td>
+                                    <td><span class="text-xs">@duty.AssignedOn.ToString("dd MMM yyyy")</span></td>
+                                    <td>
+                                        <span class="text-xs">
+                                            @(duty.EndedOn?.ToString("dd MMM yyyy") ?? "—")
+                                        </span>
+                                    </td>
+                                    <td class="text-end">
+                                        @if (duty.Source == "Position")
+                                        {
+                                            @* It belongs to the position, not to this person.
+                                               Ending it here would take it from whoever holds the
+                                               position next as well. *@
+                                            <a asp-action="Positions" class="text-xs">Edit on the position</a>
+                                        }
+                                        else if (duty.IsCurrent)
+                                        {
+                                            <form asp-action="EndResponsibility" method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@duty.Id" />
+                                                <input type="hidden" name="memberId" value="@Model.TraditionalCouncilMemberId" />
+                                                <button type="submit" class="btn btn-link text-dark px-2 mb-0"
+                                                        title="End this responsibility">
+                                                    <i class="fa-solid fa-xmark"></i>
+                                                </button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    @* Requirements 19, 39 and 40. An acting appointment must carry an end date, which the
+       form requires as the service does. *@
+    <div class="modal fade" id="assignModal" tabindex="-1">
+        <div class="modal-dialog">
+            <form asp-action="AssignPosition" method="post" class="modal-content">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.TraditionalCouncilMemberId" />
+
+                <div class="modal-header">
+                    <h6 class="modal-title">Add a position for @Model.MemberName</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Position</label>
+                        <select name="positionId" class="form-select form-select-sm" required>
+                            <option value="">Select a position</option>
+                            @foreach (var position in positions)
+                            {
+                                <option value="@position.Id">@position.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3 form-check form-switch">
+                        <input class="form-check-input" type="checkbox" name="isActing" value="true"
+                               id="isActing" onchange="actingChanged()" />
+                        <label class="form-check-label small" for="isActing">
+                            Held in an acting capacity
+                        </label>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">From</label>
+                            <input type="date" name="heldFrom" class="form-control form-control-sm"
+                                   value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">
+                                Until <span id="untilRequired" class="text-danger" hidden>*</span>
+                            </label>
+                            <input type="date" name="heldUntil" id="heldUntil"
+                                   class="form-control form-control-sm" />
+                            <div class="form-text text-xs" id="actingNote" hidden>
+                                An acting appointment needs an end date. Acting without one is simply
+                                holding the position.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm bg-gradient-dark">Record</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @* Requirement 18. Given to this member, not to the position. *@
+    <div class="modal fade" id="memberDutyModal" tabindex="-1">
+        <div class="modal-dialog">
+            <form asp-action="SaveResponsibility" method="post" class="modal-content">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="memberId" value="@Model.TraditionalCouncilMemberId" />
+
+                <div class="modal-header">
+                    <h6 class="modal-title">Give @Model.MemberName a responsibility</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">What is to be done</label>
+                        <input name="Description" class="form-control form-control-sm"
+                               maxlength="300" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Detail</label>
+                        <textarea name="Detail" class="form-control form-control-sm" rows="3"
+                                  maxlength="1000"></textarea>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label small fw-semibold">From</label>
+                        <input type="date" name="AssignedOn" class="form-control form-control-sm"
+                               value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm bg-gradient-dark">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="endHoldingModal" tabindex="-1">
+        <div class="modal-dialog">
+            <form asp-action="EndHolding" method="post" class="modal-content">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.TraditionalCouncilMemberId" />
+                <input type="hidden" name="holdingId" id="endHoldingId" />
+
+                <div class="modal-header">
+                    <h6 class="modal-title">End <span id="endHoldingName"></span></h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Why it ended</label>
+                        <textarea name="reason" class="form-control form-control-sm" rows="2"
+                                  maxlength="512"></textarea>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label small fw-semibold">Date</label>
+                        <input type="date" name="endedOn" class="form-control form-control-sm"
+                               value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm bg-gradient-dark">End</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @* Inline, because _Layout renders no Scripts section. *@
+    <script>
+        function actingChanged() {
+            var acting = document.getElementById('isActing').checked;
+
+            document.getElementById('heldUntil').required = acting;
+            document.getElementById('untilRequired').hidden = !acting;
+            document.getElementById('actingNote').hidden = !acting;
+        }
+
+        function endHolding(holdingId, positionName) {
+            document.getElementById('endHoldingId').value = holdingId;
+            document.getElementById('endHoldingName').textContent = positionName;
+
+            new bootstrap.Modal(document.getElementById('endHoldingModal')).show();
+        }
+    </script>
+</section>

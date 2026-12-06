@@ -3194,3 +3194,138 @@ effective date; the history endpoint returns both. Suite unchanged at 304 — th
 no service behaviour, only the way to reach it.
 
 `tms_local` untouched.
+
+---
+
+## Module 03 Phase C — configurable positions, multiple positions, responsibilities
+
+Requirements 9, 10, 11, 18, 19, 24, 39 and 40. Eight closed, and the module moves from
+31 Done / 15 Partial / 31 Missing to **39 / 14 / 24** of 77.
+
+### What the module could not do
+
+- The positions were an **enum**, so requirement 9 — that they be configurable — could not be
+  met without a deployment, and requirement 24 could not be met at all, because an enum
+  member carries no responsibilities.
+- A member held **exactly one** position, because it was a column. So requirement 19 had no
+  answer, and requirements 39 and 40 — acting appointments, with commencement and expiry —
+  had nowhere to live. Two positions would have meant two membership rows, which collides
+  with requirement 21's rule that one person has one current membership.
+- Requirements 10 and 11 were simply absent. Every member looked the same however they came
+  to hold their seat.
+
+### The design, and the reversal in the middle of it
+
+I began by moving occupancy wholly onto the new join table, and reversed. The reason is
+worth keeping, because it will come up again:
+
+> Single occupancy (requirement 20) is guaranteed by a **filtered unique index**, and a
+> filtered index cannot reference another table. The rule can therefore only be expressed
+> over values the indexed row carries itself.
+
+Rewriting the occupancy path would have put 46 Phase A and B tests at risk and traded a
+database-level guarantee for a service-level check. So:
+
+- `TraditionalCouncilMembers.Position` **stays authoritative** for the substantive seat, with
+  `IX_CouncilMembers_Council_Position_Occupied` untouched.
+- Every substantive seat is **mirrored** into `CouncilMemberPosition`, which carries
+  denormalised `TraditionalCouncilId` and `IsSingleOccupant` for its own filtered unique
+  index to read. The mirror is what lets an additional or acting holding be checked against a
+  substantive one in one place.
+- `CouncilPosition.LegacyOrdinal` ties each seeded position back to the enum member stored
+  memberships hold.
+
+The cost is two things that have to agree. `MirrorSubstantiveAsync` writes the column and the
+mirror in the same save; the migration verifies they agree before it finishes; and a position
+added after deployment has no ordinal, so it can be held as an additional position but not as
+a substantive seat. `CouncilPositionRules.SeededPositions` is now the single list the
+migration, the startup seeder and the tests work from, so the rows and the enum cannot drift.
+
+`ICouncilPositionService` is a service of its own rather than more methods on
+`TraditionalCouncilMembersService`. A membership is about a person — who they are, whether
+they are serving. This is about the structure of the council — what positions exist, what each
+carries, who holds what. Different subjects, different lifetimes, and the membership service
+is already the largest in the codebase.
+
+### Three real bugs, two of them found only by verification
+
+**1. A check constraint that is not valid T-SQL.** I wrote the "exactly one owner" rule the
+readable way:
+
+```
+([CouncilPositionId] IS NULL) <> ([TraditionalCouncilMemberId] IS NULL)
+```
+
+SQL Server has no boolean value type: `IS NULL` yields a *predicate*, which cannot be compared
+to another predicate. This is a syntax error at `CREATE TABLE`, so it broke `EnsureCreated`
+and **all 34 new tests failed identically** — and it would have broken the migration. It is
+now a sum of `CASE` expressions. The tests caught this one before anything else did.
+
+**2. A startup seeder that could not see the tenant it was seeding for.** Positions are
+per-tenant; the migration seeds every tenant that exists when it runs, and
+`EnsureCouncilPositionsAsync` was added so that a tenant created later still gets them. I
+called it *before* `SaveChangesAsync`, so on the first run of an empty database it read the
+tenants back out of the database and the brand-new default tenant — sitting unsaved in the
+change tracker — was invisible to it. The log said `council positions seeded: 0` on a database
+that had just created a tenant with none. No test caught this; the startup log did. Moved
+after the save: `Seeded 7 council positions across 2 tenants`, and `0` on the next boot.
+
+**3. A resigned member still acting as chairperson for four more months.**
+`ReleasePositionsAsync` closed holdings matching `HeldUntil IS NULL`. An acting appointment
+**always** has an end date — that is requirement 39's whole point — so the release walked
+straight past it. Over HTTP, a secretary who resigned on 5 December was left acting as
+chairperson until 31 March. The filter is now `HeldUntil IS NULL OR HeldUntil > endedOn`, so a
+later date is brought forward to the departure; a holding that already ended is left alone,
+because its own date and reason are the record of what happened. Both cases now have tests,
+and the first one fails when the old filter is put back.
+
+The second and third are the ones worth noting: the unit tests were green and the suite
+mutation-tested when both were present. Verification found them, not the tests.
+
+### The migration
+
+`20261206084301_CouncilPositionsAndResponsibilities`, hand-finished after scaffolding (and
+scaffolded only after a successful build, per the earlier lesson — only the snapshot changed,
+no committed migration was touched).
+
+Three refusal guards before anything runs: `THROW 50090` if any of the three tables already
+exists, `50091` if `CouncilMembers` is missing its `Position` or `TenantId`, `50092` if
+`Authentication.Tenant` is absent. Then the schema, then the seed of the seven positions
+across every tenant, then the mirror of every **serving** member's substantive seat — former
+members are deliberately left out, or a departed member would be put back on the composition
+holding a single-occupant seat.
+
+Then four verification guards, which are the point of the exercise: every tenant holding
+memberships has all seven seeded positions (`50093`); every current membership has exactly one
+open substantive holding (`50094`); no open holding disagrees with its position about single
+occupancy (`50095`); no holding is scoped to a different council or tenant than its membership
+(`50096`).
+
+### Verification
+
+Applied to a throwaway seeded at the previous migration with two serving members and one
+resigned. The backfill mirrored both serving seats with their real appointment dates
+(2024-01-15, 2024-02-01), mirrored the resigned treasurer nowhere — `0` holdings for former
+members — and all four verification guards passed. `THROW 50090` fires when re-run against the
+same schema. The constraint is stored in its valid form and the three filtered unique indexes
+are in place.
+
+Over HTTP, signed in, against that database: the positions screen renders all seven as
+standard, five marked one-holder; a council's own position is added and listed; a duplicate
+name is refused with the message reaching the screen intact; an additional position is
+recorded; the chairpersonship is refused to a second member and names the holder; acting with
+no end date is refused; acting **while** the chair is substantively held is accepted, and the
+screen shows Substantive, Additional and Acting side by side; a responsibility of the position
+and one of the person both appear on the member's screen, each labelled by source; retiring a
+position that is still held is refused and says by how many; ending the substantive holding
+from the holdings screen is refused and points at the membership; a change of position closes
+the old mirror with a reason and opens the new one; and a resignation closes both the
+substantive seat and the acting one on the departure date.
+
+Suite **304 → 339**, all passing. Twelve deliberate mutations: ten caught at once, and the two
+survivors each exposed something real — an untested fallback (the substantive seat held without
+a mirror, which the mirror normally answers for) and a test that passed only because the check
+constraint was doing the service's job. Both now covered and both proven to bite.
+
+`tms_local` untouched; it is still at `CouncilLeadershipVacancy` and will apply both pending
+migrations, with their guards, the first time the app runs against it.

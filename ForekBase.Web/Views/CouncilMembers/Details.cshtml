@@ -28,10 +28,19 @@
                         @Model.Position.GetDisplayName() · @Model.TraditionalCouncilName · @Model.MembershipReference
                     </span>
                 </div>
-                <a asp-action="Index" asp-route-councilId="@Model.TraditionalCouncilId"
-                   class="btn btn-sm btn-outline-light mb-0">
-                    <i class="fa-solid fa-arrow-left me-1"></i> Register
-                </a>
+                <div class="d-flex gap-2">
+                    @* Requirements 18, 19, 24, 39 and 40 - a page of its own, because what a
+                       member holds and is answerable for is a different question from who they
+                       are and whether they are serving. *@
+                    <a asp-action="Responsibilities" asp-route-id="@Model.Id"
+                       class="btn btn-sm btn-outline-light mb-0">
+                        <i class="fa-solid fa-list-check me-1"></i> Positions &amp; duties
+                    </a>
+                    <a asp-action="Index" asp-route-councilId="@Model.TraditionalCouncilId"
+                       class="btn btn-sm btn-outline-light mb-0">
+                        <i class="fa-solid fa-arrow-left me-1"></i> Register
+                    </a>
+                </div>
             </div>
         </div>
 
@@ -115,6 +124,12 @@
 
                         <dt class="col-5 text-muted">Appointment reference</dt>
                         <dd class="col-7">@(Model.AppointmentReference ?? "—")</dd>
+
+                        <dt class="col-5 text-muted">Appointment type</dt>
+                        <dd class="col-7">@Model.AppointmentType.GetDisplayName()</dd>
+
+                        <dt class="col-5 text-muted">Appointment method</dt>
+                        <dd class="col-7">@(Model.AppointmentMethod ?? "—")</dd>
 
                         <dt class="col-5 text-muted">Last changed</dt>
                         <dd class="col-7">@Model.ModifiedOn.ToString("yyyy-MM-dd") by @Model.ModifiedBy</dd>
@@ -313,6 +328,23 @@
                         <label class="form-label small fw-semibold">Appointment reference</label>
                         <input name="AppointmentReference" value="@Model.AppointmentReference"
                                class="form-control form-control-sm" />
+                    </div>
+                    @* Requirements 10 and 11. Correctable particulars - unlike the position and
+                       the standing, which have their own forms because each writes history. *@
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Appointment type</label>
+                        <select name="AppointmentType" class="form-select form-select-sm">
+                            @foreach (var t in Enum.GetValues<eCouncilAppointmentType>())
+                            {
+                                <option value="@t" selected="@(Model.AppointmentType == t)">@t.GetDisplayName()</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold">Appointment method</label>
+                        <input name="AppointmentMethod" value="@Model.AppointmentMethod"
+                               maxlength="256" class="form-control form-control-sm"
+                               placeholder="e.g. Elected at the community meeting of 12 March 2024" />
                     </div>
                     <div class="col-12">
                         <label class="form-label small fw-semibold">Notes</label>

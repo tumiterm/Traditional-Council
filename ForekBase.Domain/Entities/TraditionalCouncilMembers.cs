@@ -157,10 +157,68 @@ namespace ForekBase.Domain.Entities
         public string? Notes { get; set; }
 
         /// <summary>
-        /// Gets or sets the position the member holds on the council.
+        /// Gets or sets the member's substantive position on the council.
         /// </summary>
-        /// <remarks>Requirement 8. Changed only through the service, which records it.</remarks>
+        /// <remarks>
+        /// <para>
+        /// Requirement 8. Still authoritative for the member's <b>substantive</b> seat, and
+        /// still backed by the filtered unique index that enforces requirement 20. Phase C
+        /// deliberately left this alone: that guarantee was proved in Phase B, and moving it
+        /// onto a configurable row would have meant giving up a database-level guarantee for
+        /// a service-level check, because a filtered index cannot read another table.
+        /// </para>
+        /// <para>
+        /// What Phase C added is <see cref="Positions"/>, for the additional and acting
+        /// positions a member may also hold (requirements 19, 39, 40). The substantive seat is
+        /// mirrored there too, so additional and acting holdings are checked against it in one
+        /// place. The service writes this column and that mirror row together.
+        /// </para>
+        /// <para>
+        /// A position added after deployment has no enum member. Such a position can only be
+        /// held as an additional one, and the screens read its real name from
+        /// <see cref="CouncilMemberPosition"/> - which is why the configurable table carries
+        /// <see cref="CouncilPosition.LegacyOrdinal"/>, to say which of the seeded positions
+        /// maps onto which enum member.
+        /// </para>
+        /// </remarks>
         public eTraditionalCouncilMemberPosition Position { get; set; }
+
+        /// <summary>
+        /// Gets or sets how the member came to hold their seat.
+        /// </summary>
+        /// <remarks>
+        /// Requirement 10. Elected, appointed, designated or ex officio - a distinction the
+        /// record could not make at all, so every member looked the same however they got
+        /// there.
+        /// </remarks>
+        public eCouncilAppointmentType AppointmentType { get; set; }
+
+        /// <summary>
+        /// Gets or sets the method through which the member was appointed or elected.
+        /// </summary>
+        /// <remarks>
+        /// Requirement 11, and distinct from <see cref="AppointmentType"/>: the type says
+        /// which of the four routes it was, this says how it was actually done - "elected at
+        /// the community meeting of 12 March 2024", "nominated by the ward committee". Free
+        /// text, because the routes a council uses are not a list anyone can close.
+        /// </remarks>
+        [MaxLength(256)]
+        public string? AppointmentMethod { get; set; }
+
+        /// <summary>Gets or sets the positions this member holds, or has held.</summary>
+        /// <remarks>Requirements 19, 39 and 40. The substantive one is cached on
+        /// <see cref="Position"/>.</remarks>
+        public ICollection<CouncilMemberPosition> Positions { get; set; }
+            = new List<CouncilMemberPosition>();
+
+        /// <summary>Gets or sets the responsibilities given to this member in particular.</summary>
+        /// <remarks>
+        /// Requirement 18. Their position's own responsibilities (requirement 24) are not
+        /// here - they hang off <see cref="CouncilPosition"/>, because they belong to the
+        /// position rather than the person.
+        /// </remarks>
+        public ICollection<CouncilResponsibility> Responsibilities { get; set; }
+            = new List<CouncilResponsibility>();
 
         /// <summary>
         /// Gets or sets the member's own contact details, for a member who is not a

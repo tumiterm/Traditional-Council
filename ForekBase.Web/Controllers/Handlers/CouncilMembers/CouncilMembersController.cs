@@ -38,6 +38,7 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
         #region Private Fields
 
         private readonly ITraditionalCouncilMembersService _councilMembersService;
+        private readonly ICouncilPositionService _positionService;
         private readonly ITraditionalCouncilService _councilService;
         private readonly ICommunityMembersService _communityMembersService;
         private readonly ILogger<CouncilMembersController> _logger;
@@ -48,16 +49,19 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
         /// Initializes a new instance of the <see cref="CouncilMembersController"/> class.
         /// </summary>
         /// <param name="councilMembersService">Service for council membership operations.</param>
+        /// <param name="positionService">Service for positions and responsibilities.</param>
         /// <param name="councilService">Service for traditional council operations.</param>
         /// <param name="communityMembersService">Service for community member operations.</param>
         /// <param name="logger">Logger instance for controller events.</param>
         public CouncilMembersController(
             ITraditionalCouncilMembersService councilMembersService,
+            ICouncilPositionService positionService,
             ITraditionalCouncilService councilService,
             ICommunityMembersService communityMembersService,
             ILogger<CouncilMembersController> logger)
         {
             _councilMembersService = councilMembersService ?? throw new ArgumentNullException(nameof(councilMembersService));
+            _positionService = positionService ?? throw new ArgumentNullException(nameof(positionService));
             _councilService = councilService ?? throw new ArgumentNullException(nameof(councilService));
             _communityMembersService = communityMembersService ?? throw new ArgumentNullException(nameof(communityMembersService));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -284,6 +288,229 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
 
             return RedirectToAction(nameof(Details), new { id });
         }
+
+        #region Positions
+
+        /// <summary>
+        /// Maintains the council positions.
+        /// </summary>
+        /// <param name="includeRetired">Whether positions taken out of use are shown.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>The position maintenance screen.</returns>
+        /// <remarks>
+        /// Requirements 9 and 24. The table on its own would not make positions configurable
+        /// to anyone who is not a developer; this screen is what does.
+        /// </remarks>
+        [HttpGet]
+        public async Task<IActionResult> Positions(
+            bool includeRetired = false, CancellationToken cancellationToken = default)
+        {
+            ViewBag.IncludeRetired = includeRetired;
+
+            var positions = await _positionService.GetPositionsAsync(includeRetired, cancellationToken);
+
+            return View(positions.ToList());
+        }
+
+        /// <summary>
+        /// Creates or corrects a council position.
+        /// </summary>
+        /// <param name="model">The position.</param>
+        /// <param name="includeRetired">The filter to return to.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A redirect back to the position screen.</returns>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SavePosition(
+            CouncilPositionViewModel model,
+            bool includeRetired,
+            CancellationToken cancellationToken)
+        {
+            if (!ModelState.IsValid)
+            {
+                TempData["error"] = FirstModelError();
+                return RedirectToAction(nameof(Positions), new { includeRetired });
+            }
+
+            var response = await _positionService.SavePositionAsync(model, cancellationToken);
+
+            TempData[response.IsError ? "error" : "success"] =
+                response.IsError
+                    ? response.Message
+                    : $"{model.Name} saved.";
+
+            return RedirectToAction(nameof(Positions), new { includeRetired });
+        }
+
+        /// <summary>
+        /// Takes a position out of use, or puts it back.
+        /// </summary>
+        /// <param name="id">The position.</param>
+        /// <param name="available">Whether it is offered for new appointments.</param>
+        /// <param name="includeRetired">The filter to return to.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A redirect back to the position screen.</returns>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetPositionAvailability(
+            Guid id,
+            bool available,
+            bool includeRetired,
+            CancellationToken cancellationToken)
+        {
+            var response = await _positionService.SetPositionAvailabilityAsync(
+                id, available, cancellationToken);
+
+            TempData[response.IsError ? "error" : "success"] =
+                response.IsError
+                    ? response.Message
+                    : available ? "Position available for appointment." : "Position taken out of use.";
+
+            return RedirectToAction(nameof(Positions), new { includeRetired });
+        }
+
+        /// <summary>
+        /// Shows the positions a member holds and what they are answerable for.
+        /// </summary>
+        /// <param name="id">The membership's identifier.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>The member's positions and responsibilities.</returns>
+        /// <remarks>Requirements 18, 19, 24, 39 and 40.</remarks>
+        [HttpGet]
+        public async Task<IActionResult> Responsibilities(Guid id, CancellationToken cancellationToken)
+        {
+            var model = await _positionService.GetMemberResponsibilitiesAsync(id, cancellationToken);
+
+            if (model == null)
+            {
+                TempData["error"] = "Council member not found.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            ViewBag.Positions = (await _positionService.GetPositionsAsync(false, cancellationToken)).ToList();
+
+            return View(model);
+        }
+
+        /// <summary>
+        /// Gives a member an additional or acting position.
+        /// </summary>
+        /// <param name="id">The membership's identifier.</param>
+        /// <param name="positionId">The position.</param>
+        /// <param name="isActing">Whether they hold it in an acting capacity.</param>
+        /// <param name="heldFrom">When they took it.</param>
+        /// <param name="heldUntil">When it ends.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A redirect back to the member's positions.</returns>
+        /// <remarks>Requirements 19, 39 and 40.</remarks>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AssignPosition(
+            Guid id,
+            Guid positionId,
+            bool isActing,
+            DateTime? heldFrom,
+            DateTime? heldUntil,
+            CancellationToken cancellationToken)
+        {
+            var response = await _positionService.AssignPositionAsync(
+                id, positionId, isActing, heldFrom, heldUntil, cancellationToken);
+
+            TempData[response.IsError ? "error" : "success"] =
+                response.IsError ? response.Message : "Position recorded.";
+
+            return RedirectToAction(nameof(Responsibilities), new { id });
+        }
+
+        /// <summary>
+        /// Ends a position a member holds.
+        /// </summary>
+        /// <param name="id">The membership's identifier, for the redirect.</param>
+        /// <param name="holdingId">The holding to end.</param>
+        /// <param name="reason">Why it ended.</param>
+        /// <param name="endedOn">When.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A redirect back to the member's positions.</returns>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EndHolding(
+            Guid id,
+            Guid holdingId,
+            string reason,
+            DateTime? endedOn,
+            CancellationToken cancellationToken)
+        {
+            var response = await _positionService.EndHoldingAsync(
+                holdingId, reason, endedOn, cancellationToken);
+
+            TempData[response.IsError ? "error" : "success"] =
+                response.IsError ? response.Message : "Position ended.";
+
+            return RedirectToAction(nameof(Responsibilities), new { id });
+        }
+
+        /// <summary>
+        /// Records a responsibility against a position or a member.
+        /// </summary>
+        /// <param name="model">The responsibility.</param>
+        /// <param name="positionId">The position it belongs to, if any.</param>
+        /// <param name="memberId">The member it belongs to, if any.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A redirect back to wherever the responsibility was recorded.</returns>
+        /// <remarks>Requirements 18 and 24.</remarks>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveResponsibility(
+            CouncilResponsibilityViewModel model,
+            Guid? positionId,
+            Guid? memberId,
+            CancellationToken cancellationToken)
+        {
+            if (!ModelState.IsValid)
+            {
+                TempData["error"] = FirstModelError();
+            }
+            else
+            {
+                var response = await _positionService.SaveResponsibilityAsync(
+                    model, positionId, memberId, cancellationToken);
+
+                TempData[response.IsError ? "error" : "success"] =
+                    response.IsError ? response.Message : "Responsibility saved.";
+            }
+
+            return memberId != null && memberId != Guid.Empty
+                ? RedirectToAction(nameof(Responsibilities), new { id = memberId })
+                : RedirectToAction(nameof(Positions));
+        }
+
+        /// <summary>
+        /// Ends a responsibility.
+        /// </summary>
+        /// <param name="id">The responsibility.</param>
+        /// <param name="memberId">The member to return to, where there is one.</param>
+        /// <param name="endedOn">When it ended.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A redirect back to wherever the responsibility was ended.</returns>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EndResponsibility(
+            Guid id,
+            Guid? memberId,
+            DateTime? endedOn,
+            CancellationToken cancellationToken)
+        {
+            var response = await _positionService.EndResponsibilityAsync(id, endedOn, cancellationToken);
+
+            TempData[response.IsError ? "error" : "success"] =
+                response.IsError ? response.Message : "Responsibility ended.";
+
+            return memberId != null && memberId != Guid.Empty
+                ? RedirectToAction(nameof(Responsibilities), new { id = memberId })
+                : RedirectToAction(nameof(Positions));
+        }
+
+        #endregion
 
         #region Helpers
 

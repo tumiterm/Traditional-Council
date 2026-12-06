@@ -1111,6 +1111,91 @@ namespace ForekBase.Infrastructure.Migrations
                     b.ToTable("CouncilLeadershipChange", "MasterData");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.CouncilMemberPosition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CouncilPositionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EndReason")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<DateTime>("HeldFrom")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("HeldUntil")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActing")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsSingleOccupant")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsSubstantive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TraditionalCouncilId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TraditionalCouncilMemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CouncilPositionId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TraditionalCouncilMemberId", "HeldFrom");
+
+                    b.HasIndex("TraditionalCouncilMemberId", "IsSubstantive")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CouncilMemberPosition_Member_Substantive")
+                        .HasFilter("[HeldUntil] IS NULL AND [IsActive] = 1 AND [IsSubstantive] = 1");
+
+                    b.HasIndex("TenantId", "TraditionalCouncilId", "CouncilPositionId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CouncilMemberPosition_Council_Position_Occupied")
+                        .HasFilter("[HeldUntil] IS NULL AND [IsActive] = 1 AND [IsSingleOccupant] = 1 AND [IsActing] = 0");
+
+                    b.HasIndex("TraditionalCouncilMemberId", "CouncilPositionId", "IsActing")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CouncilMemberPosition_Member_Position_Held")
+                        .HasFilter("[HeldUntil] IS NULL AND [IsActive] = 1");
+
+                    b.ToTable("CouncilMemberPosition", "MasterData");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.CouncilMembershipChange", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1174,6 +1259,127 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasIndex("TraditionalCouncilMemberId", "EffectiveOn");
 
                     b.ToTable("CouncilMembershipChange", "MasterData");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.CouncilPosition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsSingleOccupant")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsSystem")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("LegacyOrdinal")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CouncilPosition_TenantId_Name");
+
+                    b.ToTable("CouncilPosition", "MasterData");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.CouncilResponsibility", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AssignedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CouncilPositionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("EndedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("TraditionalCouncilMemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CouncilPositionId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TraditionalCouncilMemberId");
+
+                    b.ToTable("CouncilResponsibility", "MasterData", t =>
+                        {
+                            t.HasCheckConstraint("CK_CouncilResponsibility_OneParent", "(CASE WHEN [CouncilPositionId] IS NULL THEN 0 ELSE 1 END + CASE WHEN [TraditionalCouncilMemberId] IS NULL THEN 0 ELSE 1 END) = 1");
+                        });
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Councillor", b =>
@@ -3701,9 +3907,16 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<DateTime>("AppointmentDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("AppointmentMethod")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
                     b.Property<string>("AppointmentReference")
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
+
+                    b.Property<int>("AppointmentType")
+                        .HasColumnType("int");
 
                     b.Property<Guid?>("CommunityMemberId")
                         .HasColumnType("uniqueidentifier");
@@ -4530,6 +4743,25 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("TraditionalCouncil");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.CouncilMemberPosition", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.CouncilPosition", "CouncilPosition")
+                        .WithMany("Holders")
+                        .HasForeignKey("CouncilPositionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("ForekBase.Domain.Entities.TraditionalCouncilMembers", "TraditionalCouncilMember")
+                        .WithMany("Positions")
+                        .HasForeignKey("TraditionalCouncilMemberId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("CouncilPosition");
+
+                    b.Navigation("TraditionalCouncilMember");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.CouncilMembershipChange", b =>
                 {
                     b.HasOne("ForekBase.Domain.Entities.TraditionalCouncilMembers", "TraditionalCouncilMember")
@@ -4537,6 +4769,23 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasForeignKey("TraditionalCouncilMemberId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.Navigation("TraditionalCouncilMember");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.CouncilResponsibility", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.CouncilPosition", "CouncilPosition")
+                        .WithMany("Responsibilities")
+                        .HasForeignKey("CouncilPositionId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("ForekBase.Domain.Entities.TraditionalCouncilMembers", "TraditionalCouncilMember")
+                        .WithMany("Responsibilities")
+                        .HasForeignKey("TraditionalCouncilMemberId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("CouncilPosition");
 
                     b.Navigation("TraditionalCouncilMember");
                 });
@@ -5265,6 +5514,13 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("GetBeneficiaries");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.CouncilPosition", b =>
+                {
+                    b.Navigation("Holders");
+
+                    b.Navigation("Responsibilities");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.Councillor", b =>
                 {
                     b.Navigation("Changes");
@@ -5385,6 +5641,10 @@ namespace ForekBase.Infrastructure.Migrations
             modelBuilder.Entity("ForekBase.Domain.Entities.TraditionalCouncilMembers", b =>
                 {
                     b.Navigation("Changes");
+
+                    b.Navigation("Positions");
+
+                    b.Navigation("Responsibilities");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.User", b =>

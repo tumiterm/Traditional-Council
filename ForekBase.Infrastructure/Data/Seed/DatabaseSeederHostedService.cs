@@ -12,6 +12,7 @@ using ForekBase.Domain.Entities.Authentication;
 using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.Permissions;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -122,6 +123,12 @@ namespace ForekBase.Infrastructure.Data.Seed
                     }
                 }
 
+                // After the save, not before. This reads the tenants back out of the database
+                // to seed positions per tenant, so a tenant still sitting unsaved in the
+                // change tracker is invisible to it - which is exactly the tenant that needs
+                // them, on the first run of an empty database.
+                var positionsAdded = await EnsureCouncilPositionsAsync(scope).ConfigureAwait(false);
+
                 // Grants just changed, so drop the cached permission graph.
                 if (grantsAdded > 0 || adminCreated || tenantCreated)
                 {
@@ -130,8 +137,9 @@ namespace ForekBase.Infrastructure.Data.Seed
 
                 _logger.LogInformation(
                     "Database seeding complete. Default tenant created: {TenantCreated}, " +
-                    "grants added to {Role}: {Grants}, bootstrap administrator created: {AdminCreated}.",
-                    tenantCreated, SuperAdminRoleName, grantsAdded, adminCreated);
+                    "grants added to {Role}: {Grants}, bootstrap administrator created: {AdminCreated}, " +
+                    "council positions seeded: {Positions}.",
+                    tenantCreated, SuperAdminRoleName, grantsAdded, adminCreated, positionsAdded);
             }
             catch (Exception ex)
             {
@@ -172,6 +180,104 @@ namespace ForekBase.Infrastructure.Data.Seed
 
             _logger.LogInformation("Created default unlicensed tenant {TenantId}.", tenantId);
             return true;
+        }
+
+        /// <summary>
+        /// Ensures every tenant has the standard council positions.
+        /// </summary>
+        /// <param name="scope">The scope seeding runs in.</param>
+        /// <returns>How many position rows were added.</returns>
+        /// <remarks>
+        /// <para>
+        /// Module 03 requirement 9 made positions configurable rows, and the migration that
+        /// introduced them seeded every tenant that existed at the time. A tenant created
+        /// afterwards would have none, so its council members' substantive seats could not be
+        /// mirrored and its position screen would be empty - which is why this runs on every
+        /// boot rather than once.
+        /// </para>
+        /// <para>
+        /// Written against the context rather than the unit of work because the tenant
+        /// discriminator is a shadow property and this has to set it per row, for tenants
+        /// other than the one the request belongs to. Seeding already runs inside
+        /// <c>SuppressFilter</c>, which is what permits that.
+        /// </para>
+        /// </remarks>
+        private async Task<int> EnsureCouncilPositionsAsync(IServiceScope scope)
+        {
+            var db = scope.ServiceProvider.GetService<ApplicationDbContext>();
+
+            if (db == null)
+            {
+                return 0;
+            }
+
+            var tenantIds = await db.Tenants.Select(t => t.Id).ToListAsync().ConfigureAwait(false);
+
+            if (tenantIds.Count == 0)
+            {
+                return 0;
+            }
+
+            var existing = await db.CouncilPositions
+                .Where(p => p.LegacyOrdinal != null)
+                .Select(p => new
+                {
+                    p.LegacyOrdinal,
+                    TenantId = EF.Property<Guid>(p, "TenantId"),
+                })
+                .ToListAsync()
+                .ConfigureAwait(false);
+
+            var held = existing
+                .Select(p => (p.TenantId, p.LegacyOrdinal))
+                .ToHashSet();
+
+            var added = 0;
+            var timestamp = DateTime.UtcNow;
+
+            foreach (var tenantId in tenantIds)
+            {
+                foreach (var (position, name, order) in CouncilPositionRules.SeededPositions)
+                {
+                    var ordinal = (int)position;
+
+                    if (held.Contains((tenantId, (int?)ordinal)))
+                    {
+                        continue;
+                    }
+
+                    var row = new CouncilPosition
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = name,
+                        IsSingleOccupant = position.IsSingleOccupant(),
+                        DisplayOrder = order,
+                        IsSystem = true,
+                        LegacyOrdinal = ordinal,
+                        IsActive = true,
+                        CreatedBy = SeedActor,
+                        CreatedOn = timestamp,
+                        ModifiedBy = SeedActor,
+                        ModifiedOn = timestamp,
+                    };
+
+                    var entry = await db.CouncilPositions.AddAsync(row).ConfigureAwait(false);
+                    entry.Property("TenantId").CurrentValue = tenantId;
+
+                    added++;
+                }
+            }
+
+            if (added > 0)
+            {
+                await db.SaveChangesAsync().ConfigureAwait(false);
+
+                _logger.LogInformation(
+                    "Seeded {Count} council positions across {Tenants} tenants.",
+                    added, tenantIds.Count);
+            }
+
+            return added;
         }
 
         /// <summary>

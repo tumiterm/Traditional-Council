@@ -113,6 +113,21 @@ namespace ForekBase.Domain.Entities.ViewModels
         [Display(Name = "Position")]
         public eTraditionalCouncilMemberPosition Position { get; set; }
 
+        /// <summary>Gets or sets how the member came to hold their seat.</summary>
+        /// <remarks>Requirement 10.</remarks>
+        [Display(Name = "Appointment Type")]
+        public eCouncilAppointmentType AppointmentType { get; set; }
+
+        /// <summary>Gets or sets the method through which the member was appointed or elected.</summary>
+        /// <remarks>
+        /// Requirement 11. Free text, because the routes a council uses are not a list anyone
+        /// can close - "elected at the community meeting of 12 March 2024" is the answer, and no
+        /// dropdown holds it.
+        /// </remarks>
+        [StringLength(256, ErrorMessage = "An appointment method cannot be longer than 256 characters.")]
+        [Display(Name = "Appointment Method")]
+        public string AppointmentMethod { get; set; }
+
         /// <summary>Gets or sets the member's own contact number.</summary>
         [StringLength(20, ErrorMessage = "A contact number cannot be longer than 20 characters.")]
         [Display(Name = "Contact Number")]

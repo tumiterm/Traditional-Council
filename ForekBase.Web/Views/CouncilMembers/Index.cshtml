@@ -30,13 +30,19 @@
         <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
             <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3 d-flex justify-content-between align-items-center px-3">
                 <h6 class="text-white text-capitalize mb-0">Traditional Council Membership Register</h6>
-                @if (canRegister)
-                {
-                    <button type="button" class="btn btn-sm btn-outline-light mb-0"
-                            data-bs-toggle="modal" data-bs-target="#registerMemberModal">
-                        <i class="fa-solid fa-user-plus me-1"></i> Appoint a member
-                    </button>
-                }
+                <div class="d-flex gap-2">
+                    @* Requirement 9. The positions are rows a council maintains itself now. *@
+                    <a asp-action="Positions" class="btn btn-sm btn-outline-light mb-0">
+                        <i class="fa-solid fa-sitemap me-1"></i> Positions
+                    </a>
+                    @if (canRegister)
+                    {
+                        <button type="button" class="btn btn-sm btn-light mb-0"
+                                data-bs-toggle="modal" data-bs-target="#registerMemberModal">
+                            <i class="fa-solid fa-user-plus me-1"></i> Appoint a member
+                        </button>
+                    }
+                </div>
             </div>
         </div>
 
@@ -423,6 +429,23 @@
                             <label class="form-label small fw-semibold">Appointment reference</label>
                             <input name="AppointmentReference" class="form-control form-control-sm"
                                    placeholder="Resolution or letter reference" />
+                        </div>
+                        @* Requirements 10 and 11. The record could make neither distinction, so
+                           every member looked the same however they came to hold their seat. *@
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Appointment type</label>
+                            <select name="AppointmentType" class="form-select form-select-sm">
+                                @foreach (var t in Enum.GetValues<eCouncilAppointmentType>())
+                                {
+                                    <option value="@t">@t.GetDisplayName()</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label small fw-semibold">Appointment method</label>
+                            <input name="AppointmentMethod" class="form-control form-control-sm"
+                                   maxlength="256"
+                                   placeholder="e.g. Elected at the community meeting of 12 March 2024" />
                         </div>
                         <div class="col-12">
                             <label class="form-label small fw-semibold">Notes</label>

@@ -180,6 +180,8 @@ namespace ForekBase.Application.Service.CouncilMembers
                     TermEnd = model.TermEnd?.Date,
                     AppointingAuthority = Trimmed(model.AppointingAuthority),
                     AppointmentReference = Trimmed(model.AppointmentReference),
+                    AppointmentType = model.AppointmentType,
+                    AppointmentMethod = Trimmed(model.AppointmentMethod),
                     Notes = Trimmed(model.Notes),
                     CreatedBy = actor,
                     CreatedOn = timestamp,
@@ -223,6 +225,8 @@ namespace ForekBase.Application.Service.CouncilMembers
                     label: $"Appointed as {model.Position.GetDisplayName()}",
                     actor: actor,
                     cancellationToken: cancellationToken);
+
+                await MirrorSubstantiveAsync(member, actor, cancellationToken);
 
                 await _context.SaveChangesAsync(cancellationToken);
 
@@ -313,6 +317,11 @@ namespace ForekBase.Application.Service.CouncilMembers
                 member.AppointmentDate = model.AppointmentDate.Date;
                 member.AppointingAuthority = Trimmed(model.AppointingAuthority);
                 member.AppointmentReference = Trimmed(model.AppointmentReference);
+
+                // Requirements 10 and 11. Correctable particulars, unlike the position and the
+                // standing, which have their own methods because each of those writes history.
+                member.AppointmentType = model.AppointmentType;
+                member.AppointmentMethod = Trimmed(model.AppointmentMethod);
                 member.Notes = Trimmed(model.Notes);
                 member.ModifiedBy = actor;
                 member.ModifiedOn = DateTime.UtcNow;
@@ -446,6 +455,19 @@ namespace ForekBase.Application.Service.CouncilMembers
                     actor,
                     cancellationToken);
 
+                // A membership that has ended holds no positions. Leaving them open would
+                // keep a departed member on the composition and, worse, hold a single-occupant
+                // position against whoever actually serves in it now.
+                if (!member.IsActive)
+                {
+                    await ReleasePositionsAsync(
+                        member.Id,
+                        effective,
+                        $"Membership ended ({status.GetDisplayName().ToLowerInvariant()}).",
+                        actor,
+                        cancellationToken);
+                }
+
                 await _context.SaveChangesAsync(cancellationToken);
 
                 _logger.LogInformation(
@@ -533,6 +555,12 @@ namespace ForekBase.Application.Service.CouncilMembers
                     label: $"{previous.GetDisplayName()} to {position.GetDisplayName()}",
                     actor: actor,
                     cancellationToken: cancellationToken);
+
+                // The column and its mirror move together or the two disagree, and a
+                // disagreement would let the same position be one member's substantive seat
+                // and another's additional one with neither index able to see the clash.
+                await MirrorSubstantiveAsync(
+                    member, actor, cancellationToken, effectiveOn: (effectiveOn ?? DateTime.UtcNow).Date);
 
                 await _context.SaveChangesAsync(cancellationToken);
 
@@ -916,6 +944,18 @@ namespace ForekBase.Application.Service.CouncilMembers
                 return new ValidationResponse("A valid council position must be selected.");
             }
 
+            // Requirement 10. An undefined ordinal reaches here only from a tampered form, but
+            // storing it would show the member with no appointment route at all.
+            if (!Enum.IsDefined(typeof(eCouncilAppointmentType), model.AppointmentType))
+            {
+                return new ValidationResponse("A valid appointment type must be selected.");
+            }
+
+            if (Trimmed(model.AppointmentMethod)?.Length > 256)
+            {
+                return new ValidationResponse("An appointment method cannot be longer than 256 characters.");
+            }
+
             if (model.AppointmentDate == default)
             {
                 return new ValidationResponse("An appointment or election date is required.");
@@ -1165,6 +1205,152 @@ namespace ForekBase.Application.Service.CouncilMembers
                 cancellationToken: cancellationToken);
         }
 
+        /// <summary>
+        /// Keeps <see cref="CouncilMemberPosition"/> in step with the member's substantive seat.
+        /// </summary>
+        /// <param name="member">The membership, whose <c>Position</c> is already set.</param>
+        /// <param name="actor">The acting user.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <param name="effectiveOn">When the seat was taken. Defaults to the appointment date.</param>
+        /// <remarks>
+        /// <para>
+        /// Phase C added configurable positions and the additional and acting positions a
+        /// member may hold (requirements 9, 19, 39, 40). Single occupancy, though, is
+        /// guaranteed by a filtered unique index over the membership's own <c>Position</c>
+        /// column, and a filtered index cannot read another table - so the rule can only be
+        /// enforced against rows that carry the flag themselves. The substantive seat is
+        /// therefore mirrored into a holding row, which is what lets an additional or acting
+        /// appointment be checked against it in one place.
+        /// </para>
+        /// <para>
+        /// Deliberately does not save, for the same reason <see cref="AppendChangeAsync"/>
+        /// does not: the column and the mirror have to land together or neither. A position
+        /// added after deployment has no enum member and so has no mirror to write; such a
+        /// position is held as an additional one, which is exactly why the configurable table
+        /// carries a legacy ordinal.
+        /// </para>
+        /// </remarks>
+        private async Task MirrorSubstantiveAsync(
+            TraditionalCouncilMembers member,
+            string actor,
+            CancellationToken cancellationToken,
+            DateTime? effectiveOn = null)
+        {
+            var ordinal = (int)member.Position;
+
+            var position = await _context.CouncilPosition.GetEntityAsync<CouncilPosition>(
+                p => p.LegacyOrdinal == ordinal, cancellationToken: cancellationToken);
+
+            var held = (effectiveOn ?? member.AppointmentDate).Date;
+            var timestamp = DateTime.UtcNow;
+
+            var open = await _context.CouncilMemberPosition.GetAllAsync<CouncilMemberPosition>(
+                filter: h => h.TraditionalCouncilMemberId == member.Id
+                    && h.IsSubstantive
+                    && h.IsActive
+                    && h.HeldUntil == null,
+                asNoTracking: false,
+                cancellationToken: cancellationToken);
+
+            // The index allows only one open substantive holding, but checking before closing
+            // anything means a re-run of the same seat leaves the record untouched rather than
+            // ending the holding and opening an identical one a moment later.
+            if (position != null && open.Any(h => h.CouncilPositionId == position.Id))
+            {
+                return;
+            }
+
+            foreach (var previous in open)
+            {
+                previous.HeldUntil = held;
+                previous.EndReason = position == null
+                    ? "Moved to a position that is not one of the standard ones."
+                    : $"Moved to {position.Name}.";
+                previous.ModifiedBy = actor;
+                previous.ModifiedOn = timestamp;
+
+                await _context.CouncilMemberPosition.UpdateEntityAsync(
+                    previous, cancellationToken: cancellationToken);
+            }
+
+            if (position == null)
+            {
+                _logger.LogWarning(
+                    "No configurable position carries the ordinal {Ordinal}, so the substantive " +
+                    "seat of member {MemberId} was not mirrored.",
+                    ordinal, member.Id);
+
+                return;
+            }
+
+            await _context.CouncilMemberPosition.CreateEntityAsync(
+                new CouncilMemberPosition
+                {
+                    Id = Guid.NewGuid(),
+                    TraditionalCouncilMemberId = member.Id,
+                    CouncilPositionId = position.Id,
+                    TraditionalCouncilId = member.TraditionalCouncilId,
+                    IsSingleOccupant = position.IsSingleOccupant,
+                    IsSubstantive = true,
+                    IsActing = false,
+                    HeldFrom = held,
+                    Name = position.Name,
+                    CreatedBy = actor,
+                    CreatedOn = timestamp,
+                    ModifiedBy = actor,
+                    ModifiedOn = timestamp,
+                },
+                cancellationToken: cancellationToken);
+        }
+
+        /// <summary>Closes every position a member still holds.</summary>
+        /// <param name="memberId">The membership.</param>
+        /// <param name="endedOn">The date the holdings end.</param>
+        /// <param name="reason">Why they ended.</param>
+        /// <param name="actor">The acting user.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <remarks>
+        /// <para>
+        /// Deliberately does not save, for the same reason as its neighbours. This is the
+        /// council-member twin of the headman jurisdiction release: when somebody stops
+        /// serving, what they held has to be let go in the same breath, or the register shows
+        /// a departed member still occupying a seat.
+        /// </para>
+        /// <para>
+        /// A holding whose end date falls <i>after</i> the departure is brought forward rather
+        /// than left alone. An acting appointment carries an end date by design (requirement
+        /// 39), so a filter on <c>HeldUntil IS NULL</c> alone would walk straight past it and
+        /// leave a resigned member acting in a position for months afterwards.
+        /// </para>
+        /// </remarks>
+        private async Task ReleasePositionsAsync(
+            Guid memberId,
+            DateTime endedOn,
+            string reason,
+            string actor,
+            CancellationToken cancellationToken)
+        {
+            var holdings = await _context.CouncilMemberPosition.GetAllAsync<CouncilMemberPosition>(
+                filter: h => h.TraditionalCouncilMemberId == memberId
+                    && h.IsActive
+                    && (h.HeldUntil == null || h.HeldUntil > endedOn),
+                asNoTracking: false,
+                cancellationToken: cancellationToken);
+
+            var timestamp = DateTime.UtcNow;
+
+            foreach (var holding in holdings)
+            {
+                holding.HeldUntil = endedOn;
+                holding.EndReason = reason;
+                holding.ModifiedBy = actor;
+                holding.ModifiedOn = timestamp;
+
+                await _context.CouncilMemberPosition.UpdateEntityAsync(
+                    holding, cancellationToken: cancellationToken);
+            }
+        }
+
         /// <summary>Builds the contact details of a member who is not a registered resident.</summary>
         /// <param name="model">The posted membership.</param>
         /// <param name="actor">The acting user.</param>
@@ -1302,6 +1488,8 @@ namespace ForekBase.Application.Service.CouncilMembers
                 HasExpiredTerm = member.TermEnd != null && member.TermEnd < DateTime.UtcNow.Date,
                 AppointingAuthority = member.AppointingAuthority,
                 AppointmentReference = member.AppointmentReference,
+                AppointmentType = member.AppointmentType,
+                AppointmentMethod = member.AppointmentMethod,
                 Notes = member.Notes,
                 ContactNumber = member.CommunityMember?.ContactDetails?.PrimaryCellphoneNumber
                                 ?? member.ContactDetails?.PrimaryCellphoneNumber,

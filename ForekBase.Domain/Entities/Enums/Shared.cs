@@ -788,6 +788,35 @@ namespace ForekBase.Domain.Entities.Enums
         DeputySecretary,
     }
     #endregion
+    #region Council Appointment Type
+    /// <summary>
+    /// How a council member came to hold their seat.
+    /// </summary>
+    /// <remarks>
+    /// Requirement 10. Ordinals are stored, so append only - never insert.
+    /// </remarks>
+    public enum eCouncilAppointmentType
+    {
+        /// <summary>Chosen by a vote of the community or a body representing it.</summary>
+        Elected,
+
+        /// <summary>Appointed by a senior traditional leader or other authority.</summary>
+        Appointed,
+
+        /// <summary>
+        /// Designated to the council by another structure that holds the right to send a
+        /// member - a ward committee or a recognised organisation, for instance.
+        /// </summary>
+        Designated,
+
+        /// <summary>
+        /// Holds the seat by virtue of another office, not by election or appointment to this
+        /// council. The seat follows the office, so it ends when that office does.
+        /// </summary>
+        [Display(Name = "Ex Officio")]
+        ExOfficio,
+    }
+    #endregion
     #region Council Membership Change Type
     /// <summary>
     /// What a recorded change to a council membership was about.

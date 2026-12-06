@@ -267,6 +267,15 @@ namespace ForekBase.Application.Common.Interfaces
         /// <summary>Gets the repository for recorded council membership changes.</summary>
         IRepository<Domain.Entities.CouncilMembershipChange> CouncilMembershipChange { get; }
 
+        /// <summary>Gets the repository for configurable council positions.</summary>
+        IRepository<Domain.Entities.CouncilPosition> CouncilPosition { get; }
+
+        /// <summary>Gets the repository for positions held by members.</summary>
+        IRepository<Domain.Entities.CouncilMemberPosition> CouncilMemberPosition { get; }
+
+        /// <summary>Gets the repository for position and member responsibilities.</summary>
+        IRepository<Domain.Entities.CouncilResponsibility> CouncilResponsibility { get; }
+
         /// <summary>
         /// Gets the repository for the municipal wards a traditional council declares.
         /// </summary>

@@ -20,6 +20,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using System;
 using System.Linq;
+using System.Collections.Generic;
 
 using System.Security.Claims;
 #endregion
@@ -129,7 +130,15 @@ namespace ForekBase.Tests.Infrastructure
                 NullLogger<HeadsmenService>.Instance,
                 mapper,
                 user);
+
+            Positions = new CouncilPositionService(
+                unitOfWork,
+                NullLogger<CouncilPositionService>.Instance,
+                user);
         }
+
+        /// <summary>Gets the council position and responsibility service.</summary>
+        public ICouncilPositionService Positions { get; }
 
         /// <summary>Gets the senior traditional leader service.</summary>
         public IChiefService Chiefs { get; }
@@ -379,6 +388,88 @@ namespace ForekBase.Tests.Infrastructure
             Context.ChangeTracker.Clear();
 
             return id;
+        }
+
+        /// <summary>
+        /// Seeds the seven standard council positions, as the migration and the startup
+        /// seeder do.
+        /// </summary>
+        /// <returns>The positions by their enum member, for a test that needs one by name.</returns>
+        /// <remarks>
+        /// The harness builds its database with <c>EnsureCreated</c> rather than by migrating,
+        /// so nothing seeds these. They are read from <see cref="CouncilPositionRules"/>, the
+        /// same list the migration and the seeder work from, which is what keeps the three in
+        /// step.
+        /// </remarks>
+        public Dictionary<eTraditionalCouncilMemberPosition, Guid> GivenTheCouncilPositions()
+        {
+            var map = new Dictionary<eTraditionalCouncilMemberPosition, Guid>();
+
+            foreach (var (position, name, order) in CouncilPositionRules.SeededPositions)
+            {
+                var id = Guid.NewGuid();
+
+                Context.Add(new CouncilPosition
+                {
+                    Id = id,
+                    Name = name,
+                    IsSingleOccupant = position.IsSingleOccupant(),
+                    DisplayOrder = order,
+                    IsSystem = true,
+                    LegacyOrdinal = (int)position,
+                    IsActive = true,
+                });
+
+                map[position] = id;
+            }
+
+            Context.SaveChanges();
+            Context.ChangeTracker.Clear();
+
+            return map;
+        }
+
+        /// <summary>Adds a council position a council created for itself.</summary>
+        /// <param name="name">The position's name.</param>
+        /// <param name="isSingleOccupant">Whether only one member may hold it.</param>
+        /// <returns>The position's identifier.</returns>
+        /// <remarks>
+        /// No legacy ordinal, because requirement 9 positions have no enum member - which is
+        /// the whole reason they can only be held as additional positions.
+        /// </remarks>
+        public Guid GivenACouncilPosition(string name, bool isSingleOccupant = false)
+        {
+            var id = Guid.NewGuid();
+
+            Context.Add(new CouncilPosition
+            {
+                Id = id,
+                Name = name,
+                IsSingleOccupant = isSingleOccupant,
+                DisplayOrder = 500,
+                IsSystem = false,
+                LegacyOrdinal = null,
+                IsActive = true,
+            });
+
+            Context.SaveChanges();
+            Context.ChangeTracker.Clear();
+
+            return id;
+        }
+
+        /// <summary>Reads a member's position holdings as they are stored.</summary>
+        /// <param name="memberId">The membership.</param>
+        /// <returns>The holdings, oldest first.</returns>
+        public List<CouncilMemberPosition> ReloadHoldings(Guid memberId)
+        {
+            Context.ChangeTracker.Clear();
+
+            return Context.Set<CouncilMemberPosition>()
+                .Where(h => h.TraditionalCouncilMemberId == memberId)
+                .OrderBy(h => h.HeldFrom)
+                .ThenBy(h => h.CreatedOn)
+                .ToList();
         }
 
         /// <summary>

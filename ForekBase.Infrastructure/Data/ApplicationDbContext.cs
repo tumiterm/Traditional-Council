@@ -125,6 +125,15 @@ namespace ForekBase.Infrastructure.Data
         /// <summary>How a council membership's standing, position or term came to be what it is.</summary>
         public DbSet<CouncilMembershipChange> CouncilMembershipChanges { get; set; }
 
+        /// <summary>The positions a council member may hold. Requirement 9.</summary>
+        public DbSet<CouncilPosition> CouncilPositions { get; set; }
+
+        /// <summary>Positions held by members, including acting ones. Requirements 19, 39, 40.</summary>
+        public DbSet<CouncilMemberPosition> CouncilMemberPositions { get; set; }
+
+        /// <summary>Responsibilities of a position or a member. Requirements 18 and 24.</summary>
+        public DbSet<CouncilResponsibility> CouncilResponsibilities { get; set; }
+
         /// <summary>Municipal wards a traditional council's communities fall within.</summary>
         public DbSet<TraditionalCouncilMunicipalWard> TraditionalCouncilMunicipalWards { get; set; }
 
@@ -663,6 +672,107 @@ namespace ForekBase.Infrastructure.Data
                 .HasDatabaseName("IX_CouncilMembers_Council_Position_Occupied")
                 .IsUnique()
                 .HasFilter($"[IsActive] = 1 AND [Position] IN ({singleOccupant})");
+
+            // ----------------------------------------------------------------------------
+            // Phase C. A member may now hold more than one position (requirement 19) and the
+            // positions themselves are configurable rows rather than enum members
+            // (requirement 9). That raised a problem worth stating, because the answer looks
+            // like belt and braces and is not.
+            //
+            // Single occupancy is guaranteed by a FILTERED UNIQUE INDEX, and a filtered index
+            // cannot read another table. So the rule cannot be expressed over a configurable
+            // CouncilPosition row at all; it can only be expressed over a flag denormalised
+            // onto whatever row the index covers.
+            //
+            // The member's Position column therefore stays authoritative for the SUBSTANTIVE
+            // seat, with the index above untouched - that is the rule Phase B proved, and
+            // rewriting it would have put a signed-off guarantee at risk for no gain. Every
+            // substantive seat is also MIRRORED into CouncilMemberPosition, so additional and
+            // acting holdings are enforced against substantive ones in the same place.
+            //
+            // The two indexes encode the same rule, so a violation of one is a violation of
+            // the other; they can only disagree if Position and the member's substantive
+            // holding drift apart, which the service writes together and the migration has a
+            // guard for.
+            //
+            // Acting holdings are excluded from occupancy. Somebody acts in a position
+            // precisely when its substantive holder cannot serve - a suspension, usually - so
+            // an acting row must not collide with the substantive one it covers for
+            // (requirements 39, 40).
+            // ----------------------------------------------------------------------------
+            modelBuilder.Entity<CouncilMemberPosition>()
+                .HasIndex(
+                    TenantModelConfiguration.TenantIdProperty,
+                    nameof(CouncilMemberPosition.TraditionalCouncilId),
+                    nameof(CouncilMemberPosition.CouncilPositionId))
+                .HasDatabaseName("IX_CouncilMemberPosition_Council_Position_Occupied")
+                .IsUnique()
+                .HasFilter(
+                    "[HeldUntil] IS NULL AND [IsActive] = 1 AND [IsSingleOccupant] = 1 AND [IsActing] = 0");
+
+            // A member holds at most one substantive position at a time. Without this, two
+            // substantive rows could disagree about what the cached Position column should
+            // say, and nothing would reveal which was right.
+            modelBuilder.Entity<CouncilMemberPosition>()
+                .HasIndex(
+                    nameof(CouncilMemberPosition.TraditionalCouncilMemberId),
+                    nameof(CouncilMemberPosition.IsSubstantive))
+                .HasDatabaseName("IX_CouncilMemberPosition_Member_Substantive")
+                .IsUnique()
+                .HasFilter("[HeldUntil] IS NULL AND [IsActive] = 1 AND [IsSubstantive] = 1");
+
+            // The same member must not hold the same position twice at once, acting or not.
+            modelBuilder.Entity<CouncilMemberPosition>()
+                .HasIndex(
+                    nameof(CouncilMemberPosition.TraditionalCouncilMemberId),
+                    nameof(CouncilMemberPosition.CouncilPositionId),
+                    nameof(CouncilMemberPosition.IsActing))
+                .HasDatabaseName("IX_CouncilMemberPosition_Member_Position_Held")
+                .IsUnique()
+                .HasFilter("[HeldUntil] IS NULL AND [IsActive] = 1");
+
+            modelBuilder.Entity<CouncilMemberPosition>(e =>
+            {
+                e.HasOne(p => p.TraditionalCouncilMember).WithMany(m => m.Positions)
+                    .HasForeignKey(p => p.TraditionalCouncilMemberId)
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                e.HasOne(p => p.CouncilPosition).WithMany(p => p.Holders)
+                    .HasForeignKey(p => p.CouncilPositionId)
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+
+            // A position's name is its identity on screen, so two positions in one tenant
+            // must not share one. Not filtered on IsActive: a retired position keeps its
+            // name, because memberships still refer to it.
+            modelBuilder.Entity<CouncilPosition>()
+                .HasIndex(TenantModelConfiguration.TenantIdProperty, nameof(CouncilPosition.Name))
+                .HasDatabaseName("IX_CouncilPosition_TenantId_Name")
+                .IsUnique();
+
+            // Requirements 18 and 24 in one table, so a member's effective responsibilities
+            // are one query. Exactly one parent must be set; the check constraint is what
+            // stops a row that belongs to both or neither, which no amount of service code
+            // can guarantee on its own.
+            modelBuilder.Entity<CouncilResponsibility>(e =>
+            {
+                e.HasOne(r => r.CouncilPosition).WithMany(p => p.Responsibilities)
+                    .HasForeignKey(r => r.CouncilPositionId)
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                e.HasOne(r => r.TraditionalCouncilMember).WithMany(m => m.Responsibilities)
+                    .HasForeignKey(r => r.TraditionalCouncilMemberId)
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                // Written as a sum of CASE expressions rather than the obvious
+                // "(a IS NULL) <> (b IS NULL)", because SQL Server has no boolean value type:
+                // IS NULL yields a predicate, which cannot be compared to another predicate.
+                // The readable form is a syntax error, and it fails at CREATE TABLE.
+                e.ToTable(t => t.HasCheckConstraint(
+                    "CK_CouncilResponsibility_OneParent",
+                    "(CASE WHEN [CouncilPositionId] IS NULL THEN 0 ELSE 1 END"
+                    + " + CASE WHEN [TraditionalCouncilMemberId] IS NULL THEN 0 ELSE 1 END) = 1"));
+            });
 
             // Requirement 21, both ways this system knows a person: the resident they are
             // linked to, and - for a member who is not on the residents' register - their
