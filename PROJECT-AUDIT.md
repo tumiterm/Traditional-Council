@@ -3329,3 +3329,147 @@ constraint was doing the service's job. Both now covered and both proven to bite
 
 `tms_local` untouched; it is still at `CouncilLeadershipVacancy` and will apply both pending
 migrations, with their guards, the first time the app runs against it.
+
+---
+
+## Module 03 Phase D — place, office, and a leader who also serves (requirements 7, 25, 28)
+
+Three requirements, six nullable columns on `TraditionalCouncilMembers`, and two rules that
+had to be settled before any of it could be written down.
+
+### The association is not the residence
+
+Requirement 7 asks that a member be associated with a village, section or ward. The obvious
+reading is wrong. `CommunityMember` already carries a **required** `VillageId` and `WardId` —
+where the person lives — and requirement 3 says a person's particulars live in one place.
+So the temptation was to read the member's village off their resident record and call 7 done.
+
+It is a different fact. A resident of Ga-Mphahlele may perfectly well be the council's member
+*for* Ga-Molepo; councils allocate members to areas, and the allocation is a decision the
+council makes, not a consequence of where somebody sleeps. Treating them as one would assert
+something nobody at the council ever said, and it would also leave requirement 67 ("one member
+per village") nothing to count, since it would be counting residences.
+
+So the membership carries its own `VillageId`, `VillageSectionId` and `WardId`, the profile
+shows them **beside** the residence with both labelled and a note when they differ, and the
+migration performs **no backfill**. That last point is the one worth keeping: a backfill would
+have written a claim into every existing row, and afterwards nothing could distinguish a
+village the council chose from a village copied in by a migration.
+
+### Three identity sources, not two
+
+Requirement 28 — a traditional leader may also serve as a member — was marked Partial on the
+grounds that "nothing forbids it". That was true and useless: the only way to record it was to
+type the chief's name and identification number into the membership by hand, producing a second
+version of a person the system already held, which is exactly what requirement 3 forbids. The
+requirements file also said 28 would need `Chief.CommunityMemberId` from Module 05. It did not.
+The membership points at the `Chief` row directly, so the leader's particulars are read from the
+record that owns them without Module 05 having to link a chief to a resident first.
+
+The membership is now held by exactly one of three things — a registered resident, the council's
+senior traditional leader, or one of his headmen:
+
+```
+CK_CouncilMembers_OneIdentitySource
+(CASE WHEN [CommunityMemberId] IS NULL THEN 0 ELSE 1 END
+ + CASE WHEN [ChiefId]          IS NULL THEN 0 ELSE 1 END
+ + CASE WHEN [HeadsmanId]       IS NULL THEN 0 ELSE 1 END) <= 1
+```
+
+`<= 1` and not `= 1`, because a member who is on no register and holds no leadership is still a
+member and still carries their own particulars. The sum-of-`CASE` form is the lesson from Phase
+C: SQL Server has no boolean value type, so `(a IS NULL) <> (b IS NULL)` is a syntax error.
+
+Everything that follows from "one identity source" was then applied consistently:
+
+- **Particulars.** The block that writes `FullName`, `LastName`, `IDNumber`, contact details and
+  address now runs only when there is no identity source *at all*. A chief's ID number is no more
+  welcome on the membership than a resident's.
+- **Duplicates.** `FindActiveMembershipAsync` gained the two leader keys, so a leader gets the
+  same one-current-membership-per-council guarantee a resident and an identification number
+  already had, backed by `IX_CouncilMembers_Council_Chief_Active` and
+  `IX_CouncilMembers_Council_Headsman_Active` (both filtered unique on `IsActive = 1`).
+- **Who holds the seat is not a correction.** The edit path already pinned the council, the
+  resident link and the position against the stored row; the leader link joined them. Swapping
+  one leader for another on a standing membership is a different person serving on the council,
+  with the first person's appointment history still attached.
+- **The leader must be the council's own.** The chief must be the one the council's record points
+  at; a headman must serve under that chief and must still be in office.
+
+### One query behind both the picker and the refusal
+
+The place and leader choices come from `GetPlaceChoicesAsync` **on the membership service**, not
+from the village, ward, office and leadership services. That is not where they naturally live,
+and it is deliberate: the service refuses a village of another council, a section of another
+village, an undeclared ward, an office of another council and a leader outside the council's own
+leadership. A picker filled from anywhere else can offer a choice the save then refuses, which
+reads to the user as the system being broken.
+
+Where the two sides were tempted to disagree, the choice was made explicitly rather than left to
+drift:
+
+- **An inactive chief** is offered and accepted. The council's own `ChiefId` is the authority on
+  who its senior traditional leader is, so neither side filters on `Chief.IsActive`.
+- **A headman who has left office** is left out of the picker *and* refused by the service. The
+  refusal was added to match the picker, not the other way round.
+
+A ward also has no name of its own — `Ward` carries `Number` and `MunicipalityId`, no `Name` —
+so it is rendered as "Ward 7, Lepelle-Nkumpi"; "Ward 7" alone is ambiguous across municipalities.
+
+### Verification
+
+The migration (`20261206132553_CouncilMemberPlacesAndLeaders`) was applied to a throwaway seeded
+at the previous migration, with two councils, two villages, a section, a declared and an
+undeclared ward, an office, a chief, a headman and a serving member. Three guards refuse a
+half-applied or mismatched schema (`50100`–`50102`) and three verify what was built
+(`50103`–`50105`); `THROW 50101` was confirmed to fire on a re-run.
+
+Ten inserts were then run against that database directly, to prove the rules live in the
+database and not only in the service. The first attempt **proved nothing**: it used positions 2
+and 6, both single-occupant, so every refusal came from Phase B's occupancy index rather than
+from anything new — two of the checks were passing for the wrong reason, which only showed up
+because the error message was printed rather than assumed. Re-run on position 0 (Ordinary
+Council Member, which admits several), each refusal named its own rule: both leaders at once →
+`CK_CouncilMembers_OneIdentitySource`; a section with no village →
+`CK_CouncilMembers_SectionNeedsVillage`; the same chief twice →
+`IX_CouncilMembers_Council_Chief_Active`; the same headman twice →
+`IX_CouncilMembers_Council_Headsman_Active`. The chief on another council, a departed membership
+alongside a current one, and a section with its own village were all correctly accepted. A
+village belonging to another council was **accepted by the database**, as expected — a foreign
+key only says the village exists — which is why the service has to refuse it.
+
+Over HTTP, signed in, on a second throwaway: all six pickers render; the undeclared ward is
+absent from the ward list while the declared one shows with its municipality; both leaders are
+offered, each labelled; a member is registered with village, section, ward and office; the chief
+and a headman are each registered as members with no particulars of their own; a second
+membership for the chief is refused by name; a section of the wrong village, a section with no
+village and an undeclared ward are each refused by their own message; two leaders at once and a
+leader alongside typed particulars are both refused. The three profiles show the right badge
+("Senior Traditional Leader", "Headman", none) and the right area block. A correction moved a
+member's village, section and ward and cleared the office — and the same post carried a crafted
+`HeadsmanId`, which was **ignored**, with no Headman badge appearing: the pinning holds through
+the real form.
+
+Suite **341 → 372**, all passing. Thirteen deliberate mutations, eleven caught at once. Of the
+remaining two, one was a mistake in how I batched them rather than a survivor: disabling the
+chief duplicate check looked uncaught only because another mutation in the same batch allowed
+the chief's ID number onto the membership, so the ID-number check caught the duplicate instead.
+Isolated, it fails, and the failure message is itself informative — `"An unexpected error
+occurred while record…"` — confirming that the filtered index is the backstop while the service
+check is what produces a refusal a user can read. **The lesson: mutations whose targets are not
+provably disjoint must be run one at a time.**
+
+The one genuine survivor was a weak test. Removing the leader link from the fields the edit path
+pins left the stored columns untouched — they are never written on a correction — but resolved
+the member's **displayed name** from the leader in the post, so the membership would have read
+"Mr Lerato Lerato" while the chief still held the seat: a record contradicting itself. The test
+now asserts the stored name and has been proven to fail without the pinning.
+
+`tms_local` untouched throughout; both throwaways dropped afterwards, and it remains the only
+`tms*` database on the instance. It is still at `CouncilLeadershipVacancy` and will apply all
+three pending migrations, with their guards, the first time the app runs against it.
+
+Requirement 26 (membership versus employment at an office) is **still Missing** and was not
+touched. Requirement 25 gives the membership side; the employment side needs an employment
+record of its own — a post, an appointment, a contract — and inventing one would be guessing at
+a module nobody has specified.

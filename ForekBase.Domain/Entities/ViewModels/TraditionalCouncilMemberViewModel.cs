@@ -198,6 +198,70 @@ namespace ForekBase.Domain.Entities.ViewModels
         [BindNever]
         public bool IsRegisteredResident { get; set; }
 
+        /// <summary>Gets or sets the village the member is associated with on the council.</summary>
+        /// <remarks>Requirement 7. Not where they live; see the entity.</remarks>
+        [Display(Name = "Village")]
+        public Guid? VillageId { get; set; }
+
+        /// <summary>Gets or sets the section or traditional ward within that village.</summary>
+        [Display(Name = "Section / Traditional Ward")]
+        public Guid? VillageSectionId { get; set; }
+
+        /// <summary>Gets or sets the municipal ward the member is associated with.</summary>
+        [Display(Name = "Municipal Ward")]
+        public Guid? WardId { get; set; }
+
+        /// <summary>Gets or sets the Traditional Council Office the member is based at.</summary>
+        /// <remarks>Requirement 25.</remarks>
+        [Display(Name = "Council Office")]
+        public Guid? TraditionalCouncilOfficeId { get; set; }
+
+        /// <summary>Gets or sets the senior traditional leader who holds this membership.</summary>
+        /// <remarks>Requirement 28.</remarks>
+        [Display(Name = "Senior Traditional Leader")]
+        public Guid? ChiefId { get; set; }
+
+        /// <summary>Gets or sets the headman who holds this membership.</summary>
+        /// <remarks>Requirement 28.</remarks>
+        [Display(Name = "Headman")]
+        public Guid? HeadsmanId { get; set; }
+
+        /// <summary>Gets or sets the associated village's name, for display.</summary>
+        [BindNever]
+        public string VillageName { get; set; }
+
+        /// <summary>Gets or sets the associated section's name, for display.</summary>
+        [BindNever]
+        public string VillageSectionName { get; set; }
+
+        /// <summary>Gets or sets the associated ward, for display.</summary>
+        [BindNever]
+        public string WardName { get; set; }
+
+        /// <summary>Gets or sets the office's name, for display.</summary>
+        [BindNever]
+        public string OfficeName { get; set; }
+
+        /// <summary>
+        /// Gets or sets the village the member actually <b>lives</b> in, where they are a
+        /// registered resident.
+        /// </summary>
+        /// <remarks>
+        /// Shown beside <see cref="VillageName"/> rather than merged with it. The council
+        /// association and the residence are different facts, and a screen that showed only
+        /// one of them would imply they are the same.
+        /// </remarks>
+        [BindNever]
+        public string ResidentialVillageName { get; set; }
+
+        /// <summary>
+        /// Gets or sets how this member holds their seat as a traditional leader, where they
+        /// do - "Senior Traditional Leader" or "Headman".
+        /// </summary>
+        /// <remarks>Requirement 28. Null for a member who is not a traditional leader.</remarks>
+        [BindNever]
+        public string LeaderRole { get; set; }
+
         /// <summary>
         /// Gets or sets the identification number on display, from whichever source holds it.
         /// </summary>

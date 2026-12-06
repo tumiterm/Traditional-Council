@@ -90,7 +90,7 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
             var members = await _councilMembersService.GetMembersAsync(
                 councilId, search, position, status, includeFormer, cancellationToken);
 
-            await PopulateChoicesAsync(councilId, cancellationToken);
+            await PopulateChoicesAsync(councilId, null, cancellationToken);
 
             ViewBag.CouncilId = councilId;
             ViewBag.Search = search;
@@ -129,6 +129,11 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
             }
 
             ViewBag.History = (await _councilMembersService.GetMembershipHistoryAsync(id, cancellationToken)).ToList();
+
+            // The edit modal corrects the member's village, section, ward and office, so it
+            // needs this council's choices. The membership itself is excluded so that the
+            // traditional leader already on it is still listed.
+            await PopulateChoicesAsync(member.TraditionalCouncilId, member.Id, cancellationToken);
 
             return View(member);
         }
@@ -518,8 +523,13 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
         /// Fills the dropdowns the register and its forms need.
         /// </summary>
         /// <param name="councilId">The council currently selected, if any.</param>
+        /// <param name="excluding">
+        /// A membership being edited, so that the traditional leader already on it is still
+        /// offered by the leader picker.
+        /// </param>
         /// <param name="cancellationToken">A token to observe while waiting.</param>
-        private async Task PopulateChoicesAsync(Guid? councilId, CancellationToken cancellationToken)
+        private async Task PopulateChoicesAsync(
+            Guid? councilId, Guid? excluding, CancellationToken cancellationToken)
         {
             var councils = await _councilService.GetTraditionalCouncilsAsync();
 
@@ -543,6 +553,17 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
                 })
                 .OrderBy(x => x.Text)
                 .ToList();
+
+            // Requirements 7, 25 and 28. A village, section, ward, office or leader is only
+            // valid for the council it belongs to, so there is nothing to offer until a
+            // council is known. The register modal only appears once one is selected and
+            // posts to that council, and the edit modal is already on a membership, so both
+            // forms get their choices here - no second request on change, because the council
+            // cannot change under either of them.
+            ViewBag.Places = councilId != null && councilId != Guid.Empty
+                ? await _councilMembersService.GetPlaceChoicesAsync(
+                    councilId.Value, excluding, cancellationToken)
+                : new CouncilMemberPlaceChoicesViewModel();
         }
 
         /// <summary>Returns the first model binding error, for a redirect message.</summary>

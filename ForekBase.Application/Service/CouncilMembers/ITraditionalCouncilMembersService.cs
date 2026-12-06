@@ -206,5 +206,26 @@ namespace ForekBase.Application.Service.CouncilMembers
         /// <remarks>The part of requirement 66 this module can answer on its own.</remarks>
         Task<CouncilCompositionViewModel> GetCompositionAsync(
             Guid traditionalCouncilId, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Retrieves the villages, sections, wards, offices and traditional leaders a
+        /// membership of one council may be associated with.
+        /// </summary>
+        /// <param name="traditionalCouncilId">The council to look at.</param>
+        /// <param name="excluding">
+        /// A membership whose own leader is to be offered even though it is taken, so that
+        /// editing a membership does not drop the leader already on it.
+        /// </param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>The choices, empty when there is no such council.</returns>
+        /// <remarks>
+        /// Requirements 7, 25 and 28. These come from here, and not from the village, ward,
+        /// office and leadership services, so that the pickers can only offer what the save
+        /// will accept.
+        /// </remarks>
+        Task<CouncilMemberPlaceChoicesViewModel> GetPlaceChoicesAsync(
+            Guid traditionalCouncilId,
+            Guid? excluding = null,
+            CancellationToken cancellationToken = default);
     }
 }

@@ -164,7 +164,7 @@ measurement of anything; it is presented to the user as though it were.
 | 4 | Personal and contact information | **Done** | `ApplyContactDetailsAsync` writes the `ContactDetails` child and the form collects it. A resident's contact details are read from their record instead. |
 | 5 | Identification number or alternative identification reference | **Done** | `IDNumber` (SA identity number, Luhn-checked, with the foreign-passport escape `PersonValidation` already provides) plus `MembershipReference` — a `TCM-00001`-style reference generated per tenant and unique by index. A member who is not a registered resident has both. |
 | 6 | Residential address | **Done** | `ApplyAddressAsync`, collected on the form. A resident's address comes from their record. |
-| 7 | Associate with village, section or ward | **Missing** | No village, section or ward on the member. `Village`, `VillageSection` and `Ward` all exist and are reachable from the council. |
+| 7 | Associate with village, section or ward | **Done** | Phase D. `VillageId`, `VillageSectionId` and `WardId` on the membership, all three optional, each validated against the council: the village must belong to this council, the section to that village (checked against the section's own record, not the posted pair), and the ward must be one the council has declared through `TraditionalCouncilMunicipalWard` — not merely any ward in the municipality. A check constraint refuses a section with no village, so the pair cannot be half-recorded even by a crafted post. **This is deliberately not a copy of where the member lives**: a resident of one village may well be the council's member for another, and the profile shows both, labelled, with a note when they differ. Merging them would assert something nobody at the council said. This also gives requirement 67 something to count against. Exercised over HTTP: a section of the wrong village, a section with no village and an undeclared ward were each refused by their own message. |
 | 8 | Assign a position to a council member | **Done** | `Position` is captured, written, validated against the enum, and now rendered by its display name everywhere it appears. |
 | 9 | Configure available council positions | **Done** | Phase C. `CouncilPosition` is a per-tenant table with a maintenance screen (`CouncilMembers/Positions`): a council adds, renames, reorders and retires its own positions without a deployment. The seven the enum carried are seeded as system positions, each with a `LegacyOrdinal` tying it to the enum member stored memberships hold; their name and occupancy rule are protected, their order and availability are not. A position is retired rather than deleted, and only when nobody holds it. |
 | 10 | Distinguish elected, appointed, designated and ex officio members | **Done** | Phase C. `eCouncilAppointmentType` (Elected, Appointed, Designated, Ex Officio) on the membership, collected at registration, correctable on the profile, shown on the profile, and refused when the posted ordinal is not one of the four. |
@@ -187,10 +187,10 @@ measurement of anything; it is presented to the user as though it were.
 | 22 | Assign members to committees and subcommittees | **Missing** | No committee entity anywhere in the codebase — I searched for it. |
 | 23 | Designate committee chairpersons and other committee positions | **Missing** | Follows 22. |
 | 24 | Responsibilities associated with each council position | **Done** | Phase C. The same `CouncilResponsibility` table, keyed on the position instead of the person — whoever holds the position inherits them, and a member's screen says so rather than letting them be ended for one holder. A check constraint allows exactly one owner per row, so a responsibility cannot belong to both or neither. |
-| 25 | Associate a member with a Traditional Council Office | **Missing** | Both ends exist, no join. See point 6. |
-| 26 | Distinguish membership from employment at a Traditional Council Office | **Missing** | There is no employment record in the system, so the distinction is not made — it is vacuous. Needs a decision; see below. |
+| 25 | Associate a member with a Traditional Council Office | **Done** | Phase D. `TraditionalCouncilOfficeId` on the membership, optional, refused when the office belongs to another council. Collected at registration and correctable on the profile, because which office a member works from is a fact a council revises. |
+| 26 | Distinguish membership from employment at a Traditional Council Office | **Missing** | There is no employment record in the system, so the distinction is not made — it is vacuous. **Phase D did not change this.** Requirement 25 now associates a member with an office, which is the membership side; the employment side would need an employment record of its own (a post, an appointment, a salary, a contract), and inventing one would be guessing at a module nobody has specified. Still needs a decision; see below. |
 | 27 | Distinguish membership from traditional leadership appointments | **Done** | `Chief`, `Headsman` and `TraditionalCouncilMembers` are separate tables with separate lifecycles, and nothing conflates them. Satisfied structurally. |
-| 28 | Allow a traditional leader to also serve as a member | **Partial** | Nothing forbids it, so it is possible. But `Chief` has no `CommunityMemberId` (Module 05 requirement 2, also Missing) and the member has no `ChiefId`, so the same person becomes two unrelated records and the system cannot tell. |
+| 28 | Allow a traditional leader to also serve as a member | **Done** | Phase D. `ChiefId` and `HeadsmanId` on the membership. The membership is now held by exactly one of three things — a registered resident, the council's senior traditional leader, or one of his headmen — enforced by `CK_CouncilMembers_OneIdentitySource` as well as by the service, which names all three in its refusal. A leader's name, identification number and contact details are read from their leadership record and **never copied onto the membership**, which is requirement 3's reasoning applied to a leader: previously the only way to record this was to type the chief's particulars in by hand, creating a second version of a person the system already held. The leader must be the council's own: the chief must be the one the council's record points at, and a headman must serve under that chief and still be in office. `IX_CouncilMembers_Council_Chief_Active` and `IX_CouncilMembers_Council_Headsman_Active`, both filtered unique, give a leader the same one-current-membership guarantee a resident and an identification number already had. Who holds a membership is **not** a correction — a different person serving is a new appointment — and the edit path pins the leader link together with the resident link and the position; a crafted post adding a leader to a standing membership was ignored over HTTP. The profile says which kind of leader, because that is why the membership carries no particulars of its own. |
 
 ## User accounts, permissions and authority
 
@@ -318,7 +318,7 @@ one, 67 cannot be built at all and 41 cannot be finished.
 | **A. The record and a working service** ✅ **built** | Validation, the signed-in actor, a duplicate check that looks at members, cancellation tokens, the read and update paths, contact details and address actually written, ID number / membership reference, appointing authority and appointment reference, term-date sanity, positions | 1, 2, 3, 4, 5, 6, 9, 12, 13, 14, 35, 76, 77 | **Start here, and there is no alternative.** Four of five methods throw; a member cannot be read or corrected; the only guard queries the wrong table. Nothing else in the module can be built on that. All closed except 9, which stays Partial by the decision above. |
 | **B. Status, history and the vacant seat** ✅ **built** | `eAppointmentStatus` on the member, a `CouncilMembershipChange` table, resignation / retirement / death / suspension / removal / reinstatement with reasons, vacancies, replacements, expired terms, single-occupant and duplicate-membership rules | 20, 21, 36, 37, 38, 41–49, 51, 64, 65, 71, 72, 74 | The largest closable group — twenty requirements — and the pattern is proven three times over (`CouncillorChange`, `ChiefChange`, `CouncilLeadershipChange`). Closed except 41 (needs decision 3), 46 (procedure), 47 (documents), 48 and 74 (authorisation). 62 came free with the register. |
 | **C. Appointment detail** ✅ **built** | Appointment type, method, configurable positions with a maintenance screen, multiple and acting positions with dates, responsibilities of a position and of a person | 9, 10, 11, 18, 19, 24, 39, 40 | All eight closed. It was not "columns and one join table": three tables, two screens, and the mirror that requirement 20's filtered index forced. See decision 1. |
-| **D. Place and office** | Village / section / ward association, the Council Office link, the leader-is-also-a-member link | 7, 25, 28 | The relationships all exist at the other end; this is wiring. 28 also needs `Chief.CommunityMemberId`, which is Module 05 Phase D. |
+| **D. Place and office** ✅ **built** | Village / section / ward association, the Council Office link, the leader-is-also-a-member link | 7, 25, 28 | All three closed. It was not quite "wiring": the association had to be kept distinct from the member's residence, and 28 needed the membership's identity to become one-of-three rather than one-or-none. **It did not need `Chief.CommunityMemberId`** after all — the membership points at the `Chief` row directly, so the leader's particulars are read from the record that owns them without Module 05 having to link a chief to a resident first. 26 stays Missing: there is still no employment record to distinguish membership from. |
 | **E. Search, filters, register, statistics** | Search by name, ID and reference; filters; demographics; the consolidated profile | 62, 63, 66, 70 | Needs A, B and C to have something to search and show. Also where the invented "stability" bar goes. |
 | **F. Committees** | Committees, subcommittees, committee positions | 22, 23 | Self-contained and genuinely new. Fine to defer. |
 | **G. Accounts and permissions** | Member user accounts, roles, approval authority, revocation on leaving or suspension | 29, 30, 32, 33, 52 | After B, because what is revoked depends on status. 31 is already satisfied and must stay so. |
@@ -327,10 +327,39 @@ one, 67 cannot be built at all and 41 cannot be finished.
 
 ### Where this leaves the module
 
-A and B were built together, as you asked, and C followed. Of 77 requirements: **39 Done, 14
-Partial, 24 Missing** (A and B left it at 31 / 15 / 31; C closed 9, 10, 11, 18, 19, 24, 39
-and 40). Nothing was marked Done that I have not either exercised over HTTP or covered with
-a test that I then broke on purpose to prove it bites.
+A and B were built together, as you asked, then C, then D. Of 77 requirements: **42 Done, 13
+Partial, 22 Missing** (A and B left it at 31 / 15 / 31; C closed 9, 10, 11, 18, 19, 24, 39
+and 40; D closed 7, 25 and 28). Nothing was marked Done that I have not either exercised
+over HTTP or covered with a test that I then broke on purpose to prove it bites.
+
+Phase D's own count: six columns, two check constraints, two filtered unique indexes, 31
+tests, thirteen deliberate mutations. Eleven were caught at once. Of the other two, one was
+a batching mistake of mine rather than a survivor — disabling the chief duplicate check
+looked uncaught only because a second mutation in the same batch let the chief's ID number
+be copied onto the membership, so the ID-number check caught the duplicate instead; isolated,
+it fails as it should, and the failure message confirms the filtered index is the backstop
+while the service check is what produces a readable refusal. The one real survivor was a
+weak test, not weak code: removing the leader link from the fields the edit path pins left
+the stored columns untouched (they are never written on a correction) but resolved the
+member's **displayed name** from the leader named in the post, so the membership would have
+read "Mr Lerato Lerato" while the chief still held the seat. The test now asserts the name
+and has been proven to fail without the pinning.
+
+Two decisions worth recording, both visible in the code:
+
+- **The association is not the residence.** A member's village, section and ward are the area
+  they answer for *on the council*. `CommunityMember` already carries a required village and
+  ward — where they live. These are different facts, and the profile shows both rather than
+  one: a resident of Ga-Mphahlele may be the council's member for Ga-Molepo, and no backfill
+  copied residences into the new columns, because that would have put a claim in every row
+  that nobody made and that would afterwards be indistinguishable from a deliberate one.
+- **The pickers come from the membership service, not from the village, ward, office and
+  leadership services.** `GetPlaceChoicesAsync` answers the same question `ValidatePlacesAsync`
+  refuses on, from the same queries, so a choice that is offered is a choice the save accepts.
+  Where the two were tempted to differ — an inactive chief — the choice was made explicitly
+  and commented: the council's own `ChiefId` is the authority on who its leader is, so neither
+  side filters on it, while a headman who has left office is left out of the picker *and*
+  refused by the service.
 
 Phase C's own count: three tables, two screens, 37 tests, twelve deliberate mutations. Ten
 mutations were caught at once; the two survivors each exposed something real — an untested

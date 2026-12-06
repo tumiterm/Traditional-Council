@@ -221,6 +221,112 @@ namespace ForekBase.Domain.Entities
             = new List<CouncilResponsibility>();
 
         /// <summary>
+        /// Gets or sets the village this membership is associated with on the council.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Requirement 7, and deliberately <b>not</b> a copy of where the member lives. A
+        /// registered resident's residential village is a required column on
+        /// <see cref="CommunityMember"/> and stays there, which is requirement 3. This is the
+        /// village the member is associated with <i>on the council</i> - the one they were
+        /// drawn from or speak for - and the two are different facts: a member who moves house
+        /// does not thereby stop representing the village that appointed them.
+        /// </para>
+        /// <para>
+        /// Optional, because a council may associate its members with wards instead, or with
+        /// nowhere in particular. The village must belong to this membership's council; the
+        /// service enforces that, because a member of one council associated with another
+        /// council's village is not a thing that can be true.
+        /// </para>
+        /// </remarks>
+        public Guid? VillageId { get; set; }
+
+        /// <summary>Gets or sets the village this membership is associated with.</summary>
+        public Village Village { get; set; }
+
+        /// <summary>
+        /// Gets or sets the section or traditional ward within the village.
+        /// </summary>
+        /// <remarks>
+        /// Requirement 7's finer grain. Meaningless without <see cref="VillageId"/>, and the
+        /// service refuses a section whose village is not the one named - the section already
+        /// knows which village it belongs to, so the two can be checked against each other
+        /// rather than trusted.
+        /// </remarks>
+        public Guid? VillageSectionId { get; set; }
+
+        /// <summary>Gets or sets the section this membership is associated with.</summary>
+        public VillageSection VillageSection { get; set; }
+
+        /// <summary>
+        /// Gets or sets the municipal ward this membership is associated with.
+        /// </summary>
+        /// <remarks>
+        /// Requirement 7's third kind of place, and a municipal one rather than a traditional
+        /// one. The ward must be among the council's own municipal wards, which
+        /// <see cref="TraditionalCouncilMunicipalWard"/> records; otherwise a member could be
+        /// put in a ward their council has nothing to do with.
+        /// </remarks>
+        public Guid? WardId { get; set; }
+
+        /// <summary>Gets or sets the municipal ward this membership is associated with.</summary>
+        public Ward Ward { get; set; }
+
+        /// <summary>
+        /// Gets or sets the Traditional Council Office this member is based at.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Requirement 25. Both ends existed and there was no join at all. The office must
+        /// belong to this membership's council.
+        /// </para>
+        /// <para>
+        /// This is an <b>association</b>, not employment. Requirement 26 asks that the two be
+        /// distinguished, and there is still no employment record anywhere in the system to
+        /// distinguish from - so the distinction is made here only in that this column says
+        /// what it is and nothing more.
+        /// </para>
+        /// </remarks>
+        public Guid? TraditionalCouncilOfficeId { get; set; }
+
+        /// <summary>Gets or sets the office this member is based at.</summary>
+        public TraditionalCouncilOffice TraditionalCouncilOffice { get; set; }
+
+        /// <summary>
+        /// Gets or sets the senior traditional leader who holds this membership.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Requirement 28. Nothing ever forbade a traditional leader also serving on the
+        /// council, so it was possible - but the same person became two unrelated records and
+        /// the system could not tell. This is the link that lets it tell, and it makes the
+        /// leader's record the source of their name, exactly as
+        /// <see cref="CommunityMemberId"/> does for a resident.
+        /// </para>
+        /// <para>
+        /// At most one of this and <see cref="HeadsmanId"/> is set, and neither may be set
+        /// alongside <see cref="CommunityMemberId"/> or the membership's own particulars: one
+        /// person, one account of their name. The chief must be the council's own.
+        /// </para>
+        /// </remarks>
+        public Guid? ChiefId { get; set; }
+
+        /// <summary>Gets or sets the senior traditional leader who holds this membership.</summary>
+        public Chief Chief { get; set; }
+
+        /// <summary>
+        /// Gets or sets the headman who holds this membership.
+        /// </summary>
+        /// <remarks>
+        /// Requirement 28, the other kind of traditional leader. The headman must serve under
+        /// the council's chief, which is the only relationship a headman has to a council.
+        /// </remarks>
+        public Guid? HeadsmanId { get; set; }
+
+        /// <summary>Gets or sets the headman who holds this membership.</summary>
+        public Headsman Headsman { get; set; }
+
+        /// <summary>
         /// Gets or sets the member's own contact details, for a member who is not a
         /// registered resident.
         /// </summary>

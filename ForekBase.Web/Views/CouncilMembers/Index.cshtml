@@ -23,6 +23,8 @@
     var statusFilter = ViewBag.Status as eAppointmentStatus?;
     var includeFormer = ViewBag.IncludeFormer is bool f && f;
     var canRegister = councilId != null && councilId != Guid.Empty;
+    var places = ViewBag.Places as CouncilMemberPlaceChoicesViewModel
+        ?? new CouncilMemberPlaceChoicesViewModel();
 }
 
 <section class="container-fluid py-4">
@@ -318,7 +320,7 @@
 
                 <div class="modal-body">
                     <div class="row g-3">
-                        <div class="col-md-8">
+                        <div class="col-md-5">
                             <label class="form-label small fw-semibold">Registered community member</label>
                             <select name="CommunityMemberId" id="residentSelect" class="form-select form-select-sm"
                                     asp-items="residents">
@@ -329,7 +331,37 @@
                                 contact details and address in one place — their community record.
                             </div>
                         </div>
+                        @* Requirement 28. A traditional leader may also serve on the council.
+                           The chief and the headmen are stored in different columns, so the
+                           form posts whichever applies through the hidden inputs below - the
+                           user chooses a person, not a column. *@
                         <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Traditional leader</label>
+                            <select id="leaderSelect" class="form-select form-select-sm">
+                                <option value="">Not a traditional leader</option>
+                                @foreach (var l in places.Leaders)
+                                {
+                                    <option value="@l.Id" data-chief="@(l.IsSeniorTraditionalLeader ? "1" : "0")">
+                                        @l.DisplayText@(l.IsSeniorTraditionalLeader ? " — senior traditional leader" : " — headman")
+                                    </option>
+                                }
+                            </select>
+                            <input type="hidden" name="ChiefId" id="chiefId" />
+                            <input type="hidden" name="HeadsmanId" id="headsmanId" />
+                            <div class="form-text">
+                                @if (places.Leaders.Count == 0)
+                                {
+                                    <text>
+                                        This council has no leader on record who is not already a member.
+                                    </text>
+                                }
+                                else
+                                {
+                                    <text>Their particulars stay on their leadership record.</text>
+                                }
+                            </div>
+                        </div>
+                        <div class="col-md-3">
                             <label class="form-label small fw-semibold">Position</label>
                             <select name="Position" id="positionSelect" class="form-select form-select-sm" required>
                                 @foreach (var p in Enum.GetValues<eTraditionalCouncilMemberPosition>())
@@ -339,6 +371,69 @@
                             </select>
                         </div>
                     </div>
+
+                    @* Requirements 7 and 25. Where on the ground this member answers for, and
+                       which council office they work from. The village here is NOT a copy of
+                       where they live - a resident of one village may well be the council's
+                       member for another - so the profile shows both, labelled. *@
+                    <fieldset class="border rounded p-3 mt-3">
+                        <legend class="float-none w-auto px-2 small fw-semibold text-muted">
+                            Area and office on the council
+                        </legend>
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Village</label>
+                                <select name="VillageId" id="villageSelect" class="form-select form-select-sm">
+                                    <option value="">Not recorded</option>
+                                    @foreach (var v in places.Villages)
+                                    {
+                                        <option value="@v.Id">@v.DisplayText</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Section / traditional ward</label>
+                                <select name="VillageSectionId" id="sectionSelect" class="form-select form-select-sm">
+                                    <option value="">Not recorded</option>
+                                    @foreach (var s in places.Sections)
+                                    {
+                                        <option value="@s.Id" data-village="@s.VillageId">@s.DisplayText</option>
+                                    }
+                                </select>
+                                <div class="form-text">Choose the village first.</div>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Municipal ward</label>
+                                <select name="WardId" class="form-select form-select-sm">
+                                    <option value="">Not recorded</option>
+                                    @foreach (var w in places.Wards)
+                                    {
+                                        <option value="@w.Id">@w.DisplayText</option>
+                                    }
+                                </select>
+                                @if (places.Wards.Count == 0)
+                                {
+                                    <div class="form-text">
+                                        No municipal ward is recorded against this council yet.
+                                    </div>
+                                }
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Council office</label>
+                                <select name="TraditionalCouncilOfficeId" class="form-select form-select-sm">
+                                    <option value="">Not recorded</option>
+                                    @foreach (var o in places.Offices)
+                                    {
+                                        <option value="@o.Id">@o.DisplayText</option>
+                                    }
+                                </select>
+                                @if (places.Offices.Count == 0)
+                                {
+                                    <div class="form-text">This council has no office on record yet.</div>
+                                }
+                            </div>
+                        </div>
+                    </fieldset>
 
                     <fieldset id="ownParticulars" class="border rounded p-3 mt-3">
                         <legend class="float-none w-auto px-2 small fw-semibold text-muted">
@@ -470,18 +565,71 @@
         (function () {
             const resident = document.getElementById('residentSelect');
             const particulars = document.getElementById('ownParticulars');
+            const leader = document.getElementById('leaderSelect');
+            const chiefId = document.getElementById('chiefId');
+            const headsmanId = document.getElementById('headsmanId');
 
-            // The service refuses a membership that names a resident and also carries its own
-            // particulars, so the form says which one applies rather than letting someone
-            // fill both in and be told afterwards.
+            // A membership is held by one person. The service refuses a post that names more
+            // than one of a resident, a chief and a headman, and refuses own particulars
+            // alongside any of them, so the form says which one applies rather than letting
+            // somebody fill in two and be told afterwards.
             function sync() {
-                const linked = resident.value !== '';
-                particulars.disabled = linked;
-                particulars.classList.toggle('opacity-50', linked);
+                const hasResident = resident.value !== '';
+                const hasLeader = leader.value !== '';
+                const known = hasResident || hasLeader;
+
+                particulars.disabled = known;
+                particulars.classList.toggle('opacity-50', known);
+
+                leader.disabled = hasResident;
+                resident.disabled = hasLeader;
+
+                // The leader select is not itself posted: a disabled control sends nothing,
+                // and the chief and the headman are different columns. These two hidden
+                // inputs carry whichever was chosen, and are cleared when it was not.
+                const option = hasLeader ? leader.options[leader.selectedIndex] : null;
+                const isChief = option !== null && option.getAttribute('data-chief') === '1';
+
+                chiefId.value = isChief ? leader.value : '';
+                headsmanId.value = hasLeader && !isChief ? leader.value : '';
             }
 
             resident.addEventListener('change', sync);
+            leader.addEventListener('change', sync);
             sync();
+
+            // Requirement 7. A section belongs to one village, and the service refuses a
+            // section that is not of the village named, so only that village's sections are
+            // offered - and the section is dropped when the village changes under it.
+            const village = document.getElementById('villageSelect');
+            const section = document.getElementById('sectionSelect');
+
+            function syncSections() {
+                let keep = false;
+
+                Array.from(section.options).forEach(function (option) {
+                    if (option.value === '') {
+                        return;
+                    }
+
+                    const belongs = option.getAttribute('data-village') === village.value;
+                    option.hidden = !belongs;
+                    option.disabled = !belongs;
+
+                    if (belongs && option.selected) {
+                        keep = true;
+                    }
+                });
+
+                if (!keep) {
+                    section.value = '';
+                }
+
+                section.disabled = village.value === '';
+            }
+
+            village.addEventListener('change', syncSections);
+            syncSections();
 
             // "Appoint" on a vacant office opens the same form with that office selected.
             document.querySelectorAll('[data-position]').forEach(function (button) {

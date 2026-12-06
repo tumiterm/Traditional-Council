@@ -16,6 +16,8 @@
         eAppointmentStatus.Resigned, eAppointmentStatus.Retired, eAppointmentStatus.Deceased,
         eAppointmentStatus.Dismissed, eAppointmentStatus.TermExpired,
     };
+    var places = ViewBag.Places as CouncilMemberPlaceChoicesViewModel
+        ?? new CouncilMemberPlaceChoicesViewModel();
 }
 
 <section class="container-fluid py-4">
@@ -60,6 +62,13 @@
                 @if (Model.IsRegisteredResident)
                 {
                     <span class="badge bg-info text-dark">On the residents' register</span>
+                }
+                @* Requirement 28. A traditional leader serving on the council is worth saying
+                   on the badge line: it is why this membership carries no particulars of its
+                   own and cannot be reassigned to somebody else. *@
+                @if (Model.LeaderRole != null)
+                {
+                    <span class="badge bg-dark">@Model.LeaderRole</span>
                 }
             </div>
 
@@ -133,6 +142,43 @@
 
                         <dt class="col-5 text-muted">Last changed</dt>
                         <dd class="col-7">@Model.ModifiedOn.ToString("yyyy-MM-dd") by @Model.ModifiedBy</dd>
+                    </dl>
+                </div>
+
+                @* Requirements 7 and 25. The village the member answers for on the council is
+                   shown apart from the village they live in, and both are labelled. Merging
+                   them would assert that a council member always represents their own
+                   village, which is not true and which nobody at the council said. *@
+                <div class="col-12">
+                    <h6 class="fw-semibold">Area and office</h6>
+                    <dl class="row small mb-0">
+                        <dt class="col-md-3 col-5 text-muted">Village on the council</dt>
+                        <dd class="col-md-3 col-7">@(Model.VillageName ?? "—")</dd>
+
+                        <dt class="col-md-3 col-5 text-muted">Section / traditional ward</dt>
+                        <dd class="col-md-3 col-7">@(Model.VillageSectionName ?? "—")</dd>
+
+                        <dt class="col-md-3 col-5 text-muted">Municipal ward</dt>
+                        <dd class="col-md-3 col-7">@(Model.WardName ?? "—")</dd>
+
+                        <dt class="col-md-3 col-5 text-muted">Council office</dt>
+                        <dd class="col-md-3 col-7">@(Model.OfficeName ?? "—")</dd>
+
+                        @if (Model.IsRegisteredResident)
+                        {
+                            <dt class="col-md-3 col-5 text-muted">Village they live in</dt>
+                            <dd class="col-md-9 col-7">
+                                @(Model.ResidentialVillageName ?? "—")
+                                @if (Model.ResidentialVillageName != null
+                                     && Model.VillageName != null
+                                     && Model.ResidentialVillageName != Model.VillageName)
+                                {
+                                    <span class="text-xs text-muted">
+                                        (different from the village they answer for)
+                                    </span>
+                                }
+                            </dd>
+                        }
                     </dl>
                 </div>
             </div>
@@ -240,7 +286,18 @@
             </div>
 
             <div class="modal-body">
-                @if (Model.IsRegisteredResident)
+                @if (Model.LeaderRole != null)
+                {
+                    @* Requirement 28, and requirement 3's reasoning applied to a leader. *@
+                    <div class="alert alert-info small">
+                        This membership is held by the council's @Model.LeaderRole.ToLower(), so
+                        their name, identification number and contact details are corrected on
+                        their leadership record — not here. Who holds the seat cannot be changed
+                        either: a different person serving on the council is a new appointment,
+                        not a correction.
+                    </div>
+                }
+                else if (Model.IsRegisteredResident)
                 {
                     <div class="alert alert-info small">
                         This member is on the residents' register, so their name, identification
@@ -351,6 +408,59 @@
                         <textarea name="Notes" class="form-control form-control-sm" rows="2">@Model.Notes</textarea>
                     </div>
                 </div>
+
+                @* Requirements 7 and 25. Correctable here, unlike who holds the seat: a
+                   village renamed or a member moved to the satellite office is a correction,
+                   a different person serving is not. *@
+                <fieldset class="border rounded p-3 mt-3">
+                    <legend class="float-none w-auto px-2 small fw-semibold text-muted">
+                        Area and office on the council
+                    </legend>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Village</label>
+                            <select name="VillageId" id="editVillage" class="form-select form-select-sm">
+                                <option value="">Not recorded</option>
+                                @foreach (var v in places.Villages)
+                                {
+                                    <option value="@v.Id" selected="@(Model.VillageId == v.Id)">@v.DisplayText</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Section / traditional ward</label>
+                            <select name="VillageSectionId" id="editSection" class="form-select form-select-sm">
+                                <option value="">Not recorded</option>
+                                @foreach (var s in places.Sections)
+                                {
+                                    <option value="@s.Id" data-village="@s.VillageId"
+                                            selected="@(Model.VillageSectionId == s.Id)">@s.DisplayText</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Municipal ward</label>
+                            <select name="WardId" class="form-select form-select-sm">
+                                <option value="">Not recorded</option>
+                                @foreach (var w in places.Wards)
+                                {
+                                    <option value="@w.Id" selected="@(Model.WardId == w.Id)">@w.DisplayText</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Council office</label>
+                            <select name="TraditionalCouncilOfficeId" class="form-select form-select-sm">
+                                <option value="">Not recorded</option>
+                                @foreach (var o in places.Offices)
+                                {
+                                    <option value="@o.Id"
+                                            selected="@(Model.TraditionalCouncilOfficeId == o.Id)">@o.DisplayText</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                </fieldset>
 
                 <div class="alert alert-light border small mt-3 mb-0">
                     The position, the standing and the term of office are changed through their
@@ -520,3 +630,43 @@
         </form>
     </div>
 </div>
+
+<script>
+    (function () {
+        // Requirement 7. A section belongs to one village, and the service refuses a section
+        // that is not of the village named, so only that village's sections are offered.
+        const village = document.getElementById('editVillage');
+        const section = document.getElementById('editSection');
+
+        if (village === null || section === null) {
+            return;
+        }
+
+        function syncSections() {
+            let keep = false;
+
+            Array.from(section.options).forEach(function (option) {
+                if (option.value === '') {
+                    return;
+                }
+
+                const belongs = option.getAttribute('data-village') === village.value;
+                option.hidden = !belongs;
+                option.disabled = !belongs;
+
+                if (belongs && option.selected) {
+                    keep = true;
+                }
+            });
+
+            if (!keep) {
+                section.value = '';
+            }
+
+            section.disabled = village.value === '';
+        }
+
+        village.addEventListener('change', syncSections);
+        syncSections();
+    })();
+</script>

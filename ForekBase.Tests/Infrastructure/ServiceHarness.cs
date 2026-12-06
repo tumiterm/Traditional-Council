@@ -606,6 +606,28 @@ namespace ForekBase.Tests.Infrastructure
             return id;
         }
 
+        /// <summary>Adds a Traditional Council Office to a council.</summary>
+        /// <param name="id">The office's identifier.</param>
+        /// <param name="councilId">The council it belongs to.</param>
+        /// <param name="name">The office's name.</param>
+        /// <returns>The office's identifier.</returns>
+        /// <remarks>Requirement 25.</remarks>
+        public Guid GivenAnOffice(Guid id, Guid councilId, string name)
+        {
+            Context.Add(new TraditionalCouncilOffice
+            {
+                Id = id,
+                TraditionalCouncilId = councilId,
+                Name = name,
+                IsActive = true,
+            });
+
+            Context.SaveChanges();
+            Context.ChangeTracker.Clear();
+
+            return id;
+        }
+
         /// <summary>Reads a council back from the database, untracked.</summary>
         /// <param name="name">The council's name.</param>
         /// <returns>The stored council, or null.</returns>

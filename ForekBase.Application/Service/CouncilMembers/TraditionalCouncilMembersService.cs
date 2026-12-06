@@ -54,8 +54,16 @@ namespace ForekBase.Application.Service.CouncilMembers
         private const string ReferencePrefix = "TCM";
 
         /// <summary>Navigations a membership needs to be displayed.</summary>
+        /// <remarks>
+        /// <c>CommunityMember.Village</c> is where the member actually lives, which the
+        /// profile shows beside the village they answer for on the council (requirement 7) -
+        /// two different facts, and a screen showing one of them would imply they are the
+        /// same. <c>Ward.Municipality</c> is loaded because a ward is a number inside a
+        /// municipality and has no name without it.
+        /// </remarks>
         private const string MemberIncludes =
-            "TraditionalCouncil,CommunityMember,ContactDetails,Address";
+            "TraditionalCouncil,CommunityMember,CommunityMember.Village,ContactDetails,Address,"
+            + "Village,VillageSection,Ward,Ward.Municipality,TraditionalCouncilOffice,Chief,Headsman";
 
         /// <summary>
         /// The standings a council membership may hold.
@@ -138,12 +146,26 @@ namespace ForekBase.Application.Service.CouncilMembers
                 }
 
                 var duplicate = await FindActiveMembershipAsync(
-                    model.TraditionalCouncilId, model.CommunityMemberId, identity.IdNumber, null, cancellationToken);
+                    model.TraditionalCouncilId,
+                    model.CommunityMemberId,
+                    model.ChiefId,
+                    model.HeadsmanId,
+                    identity.IdNumber,
+                    null,
+                    cancellationToken);
 
                 if (duplicate != null)
                 {
                     return new ValidationResponse(
                         $"{duplicate.Name} already holds a current membership of {council.Name}.");
+                }
+
+                var places = await ValidatePlacesAsync(
+                    model, model.TraditionalCouncilId, cancellationToken);
+
+                if (places.IsError)
+                {
+                    return places;
                 }
 
                 var occupied = await FindPositionHolderAsync(
@@ -171,6 +193,12 @@ namespace ForekBase.Application.Service.CouncilMembers
                     Id = Guid.NewGuid(),
                     TraditionalCouncilId = model.TraditionalCouncilId,
                     CommunityMemberId = model.CommunityMemberId,
+                    ChiefId = Identifier(model.ChiefId),
+                    HeadsmanId = Identifier(model.HeadsmanId),
+                    VillageId = Identifier(model.VillageId),
+                    VillageSectionId = Identifier(model.VillageSectionId),
+                    WardId = Identifier(model.WardId),
+                    TraditionalCouncilOfficeId = Identifier(model.TraditionalCouncilOfficeId),
                     MembershipReference = reference.Value,
                     Name = identity.DisplayName,
                     Position = model.Position,
@@ -191,11 +219,13 @@ namespace ForekBase.Application.Service.CouncilMembers
                     Version = "1.0.0",
                 };
 
-                // Own particulars only for a member who is not on the residents' register.
-                // For a registered resident these stay null on purpose: the resident record
-                // is the single place their name, ID, contact details and address live, which
-                // is requirement 3.
-                if (model.CommunityMemberId == null)
+                // Own particulars only for a member this system knows nowhere else. Where
+                // the membership names a registered resident, or a traditional leader
+                // (requirement 28), these stay null on purpose: that record is the single
+                // place their name, ID, contact details and address live, which is
+                // requirement 3. Copying a chief's ID number onto his council membership
+                // would be the same duplication by another route.
+                if (member.CommunityMemberId == null && member.ChiefId == null && member.HeadsmanId == null)
                 {
                     member.FullName = Trimmed(model.FullName);
                     member.LastName = Trimmed(model.LastName);
@@ -278,10 +308,16 @@ namespace ForekBase.Application.Service.CouncilMembers
                 // The council a membership belongs to is not a correction. Moving a member to
                 // another council is a new appointment there and a departure from this one,
                 // and quietly reassigning the row would take the appointment history with it.
+                // Who holds the seat is pinned for the same reason, and that now means the
+                // traditional leader link as well as the resident one (requirement 28):
+                // swapping one chief for another on a standing membership is not a typo being
+                // put right, it is a different person serving on the council.
                 model = model with
                 {
                     TraditionalCouncilId = member.TraditionalCouncilId,
                     CommunityMemberId = member.CommunityMemberId,
+                    ChiefId = member.ChiefId,
+                    HeadsmanId = member.HeadsmanId,
                     Position = member.Position,
                 };
 
@@ -302,13 +338,27 @@ namespace ForekBase.Application.Service.CouncilMembers
                 if (member.CommunityMemberId == null && identity.IdNumber != member.IDNumber)
                 {
                     var clash = await FindActiveMembershipAsync(
-                        member.TraditionalCouncilId, null, identity.IdNumber, member.Id, cancellationToken);
+                        member.TraditionalCouncilId,
+                        null,
+                        null,
+                        null,
+                        identity.IdNumber,
+                        member.Id,
+                        cancellationToken);
 
                     if (clash != null)
                     {
                         return new ValidationResponse(
                             $"{clash.Name} already holds a current membership with identification number '{identity.IdNumber}'.");
                     }
+                }
+
+                var places = await ValidatePlacesAsync(
+                    model, member.TraditionalCouncilId, cancellationToken);
+
+                if (places.IsError)
+                {
+                    return places;
                 }
 
                 var actor = GetActor();
@@ -323,10 +373,20 @@ namespace ForekBase.Application.Service.CouncilMembers
                 member.AppointmentType = model.AppointmentType;
                 member.AppointmentMethod = Trimmed(model.AppointmentMethod);
                 member.Notes = Trimmed(model.Notes);
+
+                // Requirements 7 and 25. Where on the ground the member answers for, and
+                // which office they work from, are facts about the appointment that a council
+                // revises - a village renamed, a member moved to the satellite office - so
+                // unlike the identity and the seat they are correctable here.
+                member.VillageId = Identifier(model.VillageId);
+                member.VillageSectionId = Identifier(model.VillageSectionId);
+                member.WardId = Identifier(model.WardId);
+                member.TraditionalCouncilOfficeId = Identifier(model.TraditionalCouncilOfficeId);
+
                 member.ModifiedBy = actor;
                 member.ModifiedOn = DateTime.UtcNow;
 
-                if (member.CommunityMemberId == null)
+                if (member.CommunityMemberId == null && member.ChiefId == null && member.HeadsmanId == null)
                 {
                     member.FullName = Trimmed(model.FullName);
                     member.LastName = Trimmed(model.LastName);
@@ -921,6 +981,168 @@ namespace ForekBase.Application.Service.CouncilMembers
             };
         }
 
+        /// <inheritdoc />
+        public async Task<CouncilMemberPlaceChoicesViewModel> GetPlaceChoicesAsync(
+            Guid traditionalCouncilId,
+            Guid? excluding = null,
+            CancellationToken cancellationToken = default)
+        {
+            var choices = new CouncilMemberPlaceChoicesViewModel
+            {
+                TraditionalCouncilId = traditionalCouncilId,
+            };
+
+            if (traditionalCouncilId == Guid.Empty)
+            {
+                return choices;
+            }
+
+            var council = await _context.TraditionalCouncil.GetEntityAsync<Domain.Entities.TraditionalCouncil>(
+                c => c.Id == traditionalCouncilId, cancellationToken: cancellationToken);
+
+            if (council == null)
+            {
+                return choices;
+            }
+
+            var villages = (await _context.Village.GetAllAsync<Village>(
+                filter: v => v.TraditionalCouncilId == traditionalCouncilId && v.IsActive,
+                asNoTracking: true,
+                cancellationToken: cancellationToken)) ?? new List<Village>();
+
+            var villageIds = villages.Select(v => v.Id).ToList();
+
+            var sections = villageIds.Count == 0
+                ? new List<VillageSection>()
+                : (await _context.VillageSection.GetAllAsync<VillageSection>(
+                    filter: s => villageIds.Contains(s.VillageId) && s.IsActive,
+                    asNoTracking: true,
+                    cancellationToken: cancellationToken)) ?? new List<VillageSection>();
+
+            // The wards a council covers are recorded against the council, not derived from
+            // its villages, so this is the only list that answers requirement 7's ward.
+            var covered = (await _context.TraditionalCouncilMunicipalWard
+                .GetAllAsync<TraditionalCouncilMunicipalWard>(
+                    filter: w => w.TraditionalCouncilId == traditionalCouncilId && w.IsActive,
+                    includes: "Ward,Ward.Municipality",
+                    asNoTracking: true,
+                    cancellationToken: cancellationToken)) ?? new List<TraditionalCouncilMunicipalWard>();
+
+            var offices = (await _context.Office.GetAllAsync<TraditionalCouncilOffice>(
+                filter: o => o.TraditionalCouncilId == traditionalCouncilId && o.IsActive,
+                asNoTracking: true,
+                cancellationToken: cancellationToken)) ?? new List<TraditionalCouncilOffice>();
+
+            choices = choices with
+            {
+                Villages = villages
+                    .Select(v => new SelectViewModel { Id = v.Id, DisplayText = v.Name })
+                    .OrderBy(v => v.DisplayText)
+                    .ToList(),
+                Sections = sections
+                    .Select(s => new CouncilMemberSectionChoiceViewModel
+                    {
+                        Id = s.Id,
+                        DisplayText = s.SectionName ?? s.Name,
+                        VillageId = s.VillageId,
+                    })
+                    .OrderBy(s => s.DisplayText)
+                    .ToList(),
+                Wards = covered
+                    .Where(w => w.Ward != null)
+                    .Select(w => new SelectViewModel { Id = w.WardId, DisplayText = DescribeWard(w.Ward) })
+                    .OrderBy(w => w.DisplayText)
+                    .ToList(),
+                Offices = offices
+                    .Select(o => new SelectViewModel { Id = o.Id, DisplayText = o.Name })
+                    .OrderBy(o => o.DisplayText)
+                    .ToList(),
+                Leaders = await GetLeaderChoicesAsync(council, excluding, cancellationToken),
+            };
+
+            return choices;
+        }
+
+        /// <summary>
+        /// Returns the traditional leaders who may hold a membership of one council.
+        /// </summary>
+        /// <param name="council">The council.</param>
+        /// <param name="excluding">A membership whose own leader is still to be offered.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>The council's senior traditional leader and his headmen.</returns>
+        /// <remarks>
+        /// Requirement 28. A leader already holding a current membership of this council is
+        /// left out: the filtered unique indexes would refuse a second one, so offering them
+        /// would be offering a refusal. The membership being edited is the exception - its own
+        /// leader has to stay in the list or the form would appear to have lost him.
+        /// </remarks>
+        private async Task<IReadOnlyList<CouncilMemberLeaderChoiceViewModel>> GetLeaderChoicesAsync(
+            Domain.Entities.TraditionalCouncil council,
+            Guid? excluding,
+            CancellationToken cancellationToken)
+        {
+            var leaders = new List<CouncilMemberLeaderChoiceViewModel>();
+
+            if (council.ChiefId == null)
+            {
+                return leaders;
+            }
+
+            // Not filtered on IsActive. The council's own ChiefId is the authority on who its
+            // senior traditional leader is, and ResolveLeaderIdentityAsync accepts him on
+            // exactly that basis - so filtering here would offer less than the save accepts,
+            // which is the one way these two are allowed to differ and the one way they
+            // must not.
+            var chief = await _context.Chief.GetEntityAsync<Chief>(
+                c => c.Id == council.ChiefId, cancellationToken: cancellationToken);
+
+            if (chief == null)
+            {
+                return leaders;
+            }
+
+            var headmen = (await _context.Headsmen.GetAllAsync<Headsman>(
+                filter: h => h.ChiefId == chief.Id && h.IsActive,
+                asNoTracking: true,
+                cancellationToken: cancellationToken)) ?? new List<Headsman>();
+
+            var taken = (await _context.CouncilMembers.GetAllAsync<TraditionalCouncilMembers>(
+                filter: m => m.TraditionalCouncilId == council.Id
+                             && m.IsActive
+                             && (m.ChiefId != null || m.HeadsmanId != null)
+                             && (excluding == null || m.Id != excluding),
+                asNoTracking: true,
+                cancellationToken: cancellationToken)) ?? new List<TraditionalCouncilMembers>();
+
+            var seated = taken
+                .SelectMany(m => new[] { m.ChiefId, m.HeadsmanId })
+                .Where(id => id != null)
+                .Select(id => id.Value)
+                .ToHashSet();
+
+            if (!seated.Contains(chief.Id))
+            {
+                leaders.Add(new CouncilMemberLeaderChoiceViewModel
+                {
+                    Id = chief.Id,
+                    DisplayText = PersonValidation.ToDisplayName(chief),
+                    IsSeniorTraditionalLeader = true,
+                });
+            }
+
+            leaders.AddRange(headmen
+                .Where(h => !seated.Contains(h.Id))
+                .Select(h => new CouncilMemberLeaderChoiceViewModel
+                {
+                    Id = h.Id,
+                    DisplayText = PersonValidation.ToDisplayName(h),
+                    IsSeniorTraditionalLeader = false,
+                })
+                .OrderBy(h => h.DisplayText));
+
+            return leaders;
+        }
+
         #endregion
 
         #region Helpers
@@ -997,7 +1219,29 @@ namespace ForekBase.Application.Service.CouncilMembers
                 || !string.IsNullOrWhiteSpace(model.LastName)
                 || !string.IsNullOrWhiteSpace(model.IDNumber);
 
-            if (model.CommunityMemberId != null && model.CommunityMemberId != Guid.Empty)
+            var hasResident = model.CommunityMemberId != null && model.CommunityMemberId != Guid.Empty;
+            var hasChief = model.ChiefId != null && model.ChiefId != Guid.Empty;
+            var hasHeadman = model.HeadsmanId != null && model.HeadsmanId != Guid.Empty;
+
+            // Requirement 28 added a third identity source, which means three ways to end up
+            // with two accounts of one person's name instead of one.
+            if (new[] { hasResident, hasChief, hasHeadman }.Count(x => x) > 1)
+            {
+                return (
+                    new ValidationResponse(
+                        "A membership is held by one person. Name the registered resident, the senior "
+                        + "traditional leader, or the headman - not more than one of them."),
+                    null,
+                    null);
+            }
+
+            if (hasChief || hasHeadman)
+            {
+                return await ResolveLeaderIdentityAsync(
+                    model, hasChief, hasOwnParticulars, cancellationToken);
+            }
+
+            if (hasResident)
             {
                 if (hasOwnParticulars)
                 {
@@ -1025,8 +1269,8 @@ namespace ForekBase.Application.Service.CouncilMembers
             {
                 return (
                     new ValidationResponse(
-                        "Select the registered community member being appointed, or capture the member's "
-                        + "name and identification number."),
+                        "Select the registered community member or traditional leader being appointed, "
+                        + "or capture the member's name and identification number."),
                     null,
                     null);
             }
@@ -1048,6 +1292,203 @@ namespace ForekBase.Application.Service.CouncilMembers
         }
 
         /// <summary>
+        /// Works out who the member is from the traditional leader's own record.
+        /// </summary>
+        /// <param name="model">The posted membership.</param>
+        /// <param name="isChief">Whether the leader is the senior traditional leader.</param>
+        /// <param name="hasOwnParticulars">Whether the post also carried a name of its own.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>The resolved display name and identification number, or a failure.</returns>
+        /// <remarks>
+        /// Requirement 28. The leader must belong to this council: the chief is the council's
+        /// own, and a headman's only relationship to a council is that he serves under its
+        /// chief. Without those checks the link would be a free-text join - one council's
+        /// membership pointing at another's leader - which is worse than no link, because it
+        /// would read as authoritative.
+        /// </remarks>
+        private async Task<(ValidationResponse Response, string DisplayName, string IdNumber)> ResolveLeaderIdentityAsync(
+            TraditionalCouncilMemberViewModel model,
+            bool isChief,
+            bool hasOwnParticulars,
+            CancellationToken cancellationToken)
+        {
+            if (hasOwnParticulars)
+            {
+                return (
+                    new ValidationResponse(
+                        "This membership is held by a traditional leader, so their name and identification "
+                        + "number come from their own record. Leave those fields empty, or clear the leader "
+                        + "to capture the details here."),
+                    null,
+                    null);
+            }
+
+            var council = await _context.TraditionalCouncil.GetEntityAsync<Domain.Entities.TraditionalCouncil>(
+                c => c.Id == model.TraditionalCouncilId, cancellationToken: cancellationToken);
+
+            if (council == null)
+            {
+                return (new ValidationResponse("The traditional council was not found."), null, null);
+            }
+
+            if (isChief)
+            {
+                var chief = await _context.Chief.GetEntityAsync<Chief>(
+                    c => c.Id == model.ChiefId, cancellationToken: cancellationToken);
+
+                if (chief == null)
+                {
+                    return (new ValidationResponse("The senior traditional leader was not found."), null, null);
+                }
+
+                if (council.ChiefId != chief.Id)
+                {
+                    return (
+                        new ValidationResponse(
+                            $"{chief.Name} is not the senior traditional leader of {council.Name}, so they "
+                            + "cannot hold a membership of it as one."),
+                        null,
+                        null);
+                }
+
+                return (new ValidationResponse(), PersonValidation.ToDisplayName(chief), chief.IDNumber);
+            }
+
+            var headman = await _context.Headsmen.GetEntityAsync<Headsman>(
+                h => h.Id == model.HeadsmanId, cancellationToken: cancellationToken);
+
+            if (headman == null)
+            {
+                return (new ValidationResponse("The headman was not found."), null, null);
+            }
+
+            if (council.ChiefId == null || headman.ChiefId != council.ChiefId)
+            {
+                return (
+                    new ValidationResponse(
+                        $"That headman does not serve under the senior traditional leader of {council.Name}, "
+                        + "so they cannot hold a membership of it as one."),
+                    null,
+                    null);
+            }
+
+            // A headman who has left office is not appointed to the council as a headman.
+            // GetLeaderChoicesAsync leaves such a headman out of the picker, and the two have
+            // to agree, or the picker offers what the save refuses.
+            if (!headman.IsActive)
+            {
+                return (
+                    new ValidationResponse(
+                        $"{PersonValidation.ToDisplayName(headman)} no longer serves as a headman, so they "
+                        + "cannot be appointed to the council as one."),
+                    null,
+                    null);
+            }
+
+            return (new ValidationResponse(), PersonValidation.ToDisplayName(headman), headman.IDNumber);
+        }
+
+        /// <summary>
+        /// Checks the places and the office a membership is associated with, and that each one
+        /// belongs where the membership does.
+        /// </summary>
+        /// <param name="model">The posted membership.</param>
+        /// <param name="councilId">The council the membership is on.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A <see cref="ValidationResponse"/> describing the outcome.</returns>
+        /// <remarks>
+        /// Requirements 7 and 25. All four are optional, and the point of the method is that
+        /// an association which is <i>set</i> has to make sense: a village of this council, a
+        /// section of that village, a ward the council actually covers, an office of this
+        /// council. A dropdown filters these on screen, but a posted form is not a dropdown.
+        /// </remarks>
+        private async Task<ValidationResponse> ValidatePlacesAsync(
+            TraditionalCouncilMemberViewModel model,
+            Guid councilId,
+            CancellationToken cancellationToken)
+        {
+            if (model.VillageSectionId != null && model.VillageSectionId != Guid.Empty
+                && (model.VillageId == null || model.VillageId == Guid.Empty))
+            {
+                return new ValidationResponse(
+                    "A section belongs to a village, so name the village as well.");
+            }
+
+            if (model.VillageId != null && model.VillageId != Guid.Empty)
+            {
+                var village = await _context.Village.GetEntityAsync<Village>(
+                    v => v.Id == model.VillageId, cancellationToken: cancellationToken);
+
+                if (village == null)
+                {
+                    return new ValidationResponse("The village was not found.");
+                }
+
+                if (village.TraditionalCouncilId != councilId)
+                {
+                    return new ValidationResponse(
+                        $"{village.Name} belongs to another traditional council, so a member of this one "
+                        + "cannot be associated with it.");
+                }
+            }
+
+            if (model.VillageSectionId != null && model.VillageSectionId != Guid.Empty)
+            {
+                var section = await _context.VillageSection.GetEntityAsync<VillageSection>(
+                    s => s.Id == model.VillageSectionId, cancellationToken: cancellationToken);
+
+                if (section == null)
+                {
+                    return new ValidationResponse("The section was not found.");
+                }
+
+                // The section already knows its village, so the two are checked against each
+                // other rather than the posted pair being trusted.
+                if (section.VillageId != model.VillageId)
+                {
+                    return new ValidationResponse(
+                        $"{section.SectionName} is not a section of the village named.");
+                }
+            }
+
+            if (model.WardId != null && model.WardId != Guid.Empty)
+            {
+                var covered = await _context.TraditionalCouncilMunicipalWard
+                    .DoesEntityExistAsync<TraditionalCouncilMunicipalWard>(
+                        w => w.TraditionalCouncilId == councilId
+                            && w.WardId == model.WardId
+                            && w.IsActive,
+                        cancellationToken);
+
+                if (!covered)
+                {
+                    return new ValidationResponse(
+                        "That municipal ward is not one this traditional council covers. Record the ward "
+                        + "against the council first.");
+                }
+            }
+
+            if (model.TraditionalCouncilOfficeId != null && model.TraditionalCouncilOfficeId != Guid.Empty)
+            {
+                var office = await _context.Office.GetEntityAsync<TraditionalCouncilOffice>(
+                    o => o.Id == model.TraditionalCouncilOfficeId, cancellationToken: cancellationToken);
+
+                if (office == null)
+                {
+                    return new ValidationResponse("The council office was not found.");
+                }
+
+                if (office.TraditionalCouncilId != councilId)
+                {
+                    return new ValidationResponse(
+                        $"{office.Name} belongs to another traditional council.");
+                }
+            }
+
+            return new ValidationResponse();
+        }
+
+        /// <summary>
         /// Finds a current membership of the same council held by the same person.
         /// </summary>
         /// <param name="councilId">The council.</param>
@@ -1058,14 +1499,17 @@ namespace ForekBase.Application.Service.CouncilMembers
         /// <returns>The clashing membership, or null.</returns>
         /// <remarks>
         /// Requirement 21, and the thing the old misdirected check was reaching for. Matched
-        /// on the resident link where there is one and on the identification number where
-        /// there is not, because those are the two ways this system knows a person. Both are
-        /// also enforced by filtered unique indexes, so two concurrent registrations cannot
-        /// both pass this check and then both save.
+        /// on whichever identity source the membership carries - the resident link, the
+        /// senior traditional leader, the headman - and on the identification number when it
+        /// carries none of them, because those are the ways this system knows a person. Each
+        /// is also enforced by a filtered unique index, so two concurrent registrations
+        /// cannot both pass this check and then both save.
         /// </remarks>
         private async Task<TraditionalCouncilMembers> FindActiveMembershipAsync(
             Guid councilId,
             Guid? communityMemberId,
+            Guid? chiefId,
+            Guid? headsmanId,
             string idNumber,
             Guid? excluding,
             CancellationToken cancellationToken)
@@ -1075,6 +1519,26 @@ namespace ForekBase.Application.Service.CouncilMembers
                 return await _context.CouncilMembers.GetEntityAsync<TraditionalCouncilMembers>(
                     m => m.TraditionalCouncilId == councilId
                          && m.CommunityMemberId == communityMemberId
+                         && m.IsActive
+                         && (excluding == null || m.Id != excluding),
+                    cancellationToken: cancellationToken);
+            }
+
+            if (chiefId != null && chiefId != Guid.Empty)
+            {
+                return await _context.CouncilMembers.GetEntityAsync<TraditionalCouncilMembers>(
+                    m => m.TraditionalCouncilId == councilId
+                         && m.ChiefId == chiefId
+                         && m.IsActive
+                         && (excluding == null || m.Id != excluding),
+                    cancellationToken: cancellationToken);
+            }
+
+            if (headsmanId != null && headsmanId != Guid.Empty)
+            {
+                return await _context.CouncilMembers.GetEntityAsync<TraditionalCouncilMembers>(
+                    m => m.TraditionalCouncilId == councilId
+                         && m.HeadsmanId == headsmanId
                          && m.IsActive
                          && (excluding == null || m.Id != excluding),
                     cancellationToken: cancellationToken);
@@ -1476,10 +1940,35 @@ namespace ForekBase.Application.Service.CouncilMembers
                 IsRegisteredResident = member.CommunityMemberId != null,
                 Name = member.Name,
                 MembershipReference = member.MembershipReference,
-                FullName = member.CommunityMember?.FullName ?? member.FullName,
-                LastName = member.CommunityMember?.LastName ?? member.LastName,
+                FullName = member.CommunityMember?.FullName
+                           ?? member.Chief?.FullName
+                           ?? member.Headsman?.FullName
+                           ?? member.FullName,
+                LastName = member.CommunityMember?.LastName
+                           ?? member.Chief?.LastName
+                           ?? member.Headsman?.LastName
+                           ?? member.LastName,
                 IDNumber = member.IDNumber,
-                DisplayIdNumber = member.CommunityMember?.IDNumber ?? member.IDNumber,
+                DisplayIdNumber = member.CommunityMember?.IDNumber
+                                  ?? member.Chief?.IDNumber
+                                  ?? member.Headsman?.IDNumber
+                                  ?? member.IDNumber,
+
+                // Requirements 7, 25 and 28.
+                VillageId = member.VillageId,
+                VillageSectionId = member.VillageSectionId,
+                WardId = member.WardId,
+                TraditionalCouncilOfficeId = member.TraditionalCouncilOfficeId,
+                ChiefId = member.ChiefId,
+                HeadsmanId = member.HeadsmanId,
+                VillageName = member.Village?.Name,
+                VillageSectionName = member.VillageSection?.SectionName ?? member.VillageSection?.Name,
+                WardName = DescribeWard(member.Ward),
+                OfficeName = member.TraditionalCouncilOffice?.Name,
+                ResidentialVillageName = member.CommunityMember?.Village?.Name,
+                LeaderRole = member.ChiefId != null
+                    ? "Senior Traditional Leader"
+                    : member.HeadsmanId != null ? "Headman" : null,
                 Position = member.Position,
                 MembershipStatus = member.MembershipStatus,
                 AppointmentDate = member.AppointmentDate,
@@ -1492,8 +1981,11 @@ namespace ForekBase.Application.Service.CouncilMembers
                 AppointmentMethod = member.AppointmentMethod,
                 Notes = member.Notes,
                 ContactNumber = member.CommunityMember?.ContactDetails?.PrimaryCellphoneNumber
+                                ?? member.Chief?.ContactNumber
                                 ?? member.ContactDetails?.PrimaryCellphoneNumber,
-                Email = member.CommunityMember?.ContactDetails?.Email ?? member.ContactDetails?.Email,
+                Email = member.CommunityMember?.ContactDetails?.Email
+                        ?? member.Chief?.Email
+                        ?? member.ContactDetails?.Email,
                 StreetLine = member.Address?.StreetLine,
                 City = member.Address?.city,
                 Province = member.Address?.Province,
@@ -1531,6 +2023,38 @@ namespace ForekBase.Application.Service.CouncilMembers
         /// <returns>The trimmed value, or null.</returns>
         private static string Trimmed(string value)
             => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+        /// <summary>Returns <paramref name="value"/>, or null when it is an empty identifier.</summary>
+        /// <param name="value">The posted identifier.</param>
+        /// <returns>The identifier, or null.</returns>
+        /// <remarks>
+        /// An unselected dropdown posts the empty GUID rather than nothing at all, and an
+        /// empty GUID stored in a foreign key is a row pointing at a village that does not
+        /// exist. This is <see cref="Trimmed(string)"/> for identifiers.
+        /// </remarks>
+        private static Guid? Identifier(Guid? value)
+            => value == null || value == Guid.Empty ? null : value;
+
+        /// <summary>Returns a municipal ward in words.</summary>
+        /// <param name="ward">The ward, or null.</param>
+        /// <returns>The ward for display, or null when there is none.</returns>
+        /// <remarks>
+        /// A ward has no name of its own - it is a number inside a municipality, which is why
+        /// <c>Ward</c> carries <c>Number</c> and no <c>Name</c>. "Ward 7" on its own is
+        /// ambiguous across municipalities, so the municipality is named with it wherever it
+        /// has been loaded.
+        /// </remarks>
+        private static string DescribeWard(Ward ward)
+        {
+            if (ward == null)
+            {
+                return null;
+            }
+
+            return ward.Municipality?.Name == null
+                ? $"Ward {ward.Number}"
+                : $"Ward {ward.Number}, {ward.Municipality.Name}";
+        }
 
         /// <summary>Returns the acting user for the audit columns.</summary>
         /// <returns>The user's name, or the system actor when the request has none.</returns>

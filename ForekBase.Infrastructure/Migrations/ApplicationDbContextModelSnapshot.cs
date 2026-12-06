@@ -3918,6 +3918,9 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<int>("AppointmentType")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("ChiefId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid?>("CommunityMemberId")
                         .HasColumnType("uniqueidentifier");
 
@@ -3933,6 +3936,9 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<string>("FullName")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid?>("HeadsmanId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("IDNumber")
                         .HasMaxLength(32)
@@ -3981,18 +3987,42 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<Guid>("TraditionalCouncilId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("TraditionalCouncilOfficeId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("VillageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("VillageSectionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("WardId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
 
                     b.HasIndex("AddressId");
 
+                    b.HasIndex("ChiefId");
+
                     b.HasIndex("CommunityMemberId");
 
                     b.HasIndex("ContactDetailsId");
 
+                    b.HasIndex("HeadsmanId");
+
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TraditionalCouncilOfficeId");
+
+                    b.HasIndex("VillageId");
+
+                    b.HasIndex("VillageSectionId");
+
+                    b.HasIndex("WardId");
 
                     b.HasIndex("TenantId", "MembershipReference")
                         .IsUnique()
@@ -4001,10 +4031,22 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.HasIndex("TraditionalCouncilId", "MembershipStatus");
 
+                    b.HasIndex("TraditionalCouncilId", "VillageId");
+
+                    b.HasIndex("TenantId", "TraditionalCouncilId", "ChiefId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CouncilMembers_Council_Chief_Active")
+                        .HasFilter("[IsActive] = 1 AND [ChiefId] IS NOT NULL");
+
                     b.HasIndex("TenantId", "TraditionalCouncilId", "CommunityMemberId")
                         .IsUnique()
                         .HasDatabaseName("IX_CouncilMembers_Council_Resident_Active")
                         .HasFilter("[IsActive] = 1 AND [CommunityMemberId] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "TraditionalCouncilId", "HeadsmanId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CouncilMembers_Council_Headsman_Active")
+                        .HasFilter("[IsActive] = 1 AND [HeadsmanId] IS NOT NULL");
 
                     b.HasIndex("TenantId", "TraditionalCouncilId", "IDNumber")
                         .IsUnique()
@@ -4016,7 +4058,12 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasDatabaseName("IX_CouncilMembers_Council_Position_Occupied")
                         .HasFilter("[IsActive] = 1 AND [Position] IN (1, 2, 3, 4, 6)");
 
-                    b.ToTable("CouncilMembers", "MasterData");
+                    b.ToTable("CouncilMembers", "MasterData", t =>
+                        {
+                            t.HasCheckConstraint("CK_CouncilMembers_OneIdentitySource", "(CASE WHEN [CommunityMemberId] IS NULL THEN 0 ELSE 1 END + CASE WHEN [ChiefId] IS NULL THEN 0 ELSE 1 END + CASE WHEN [HeadsmanId] IS NULL THEN 0 ELSE 1 END) <= 1");
+
+                            t.HasCheckConstraint("CK_CouncilMembers_SectionNeedsVillage", "[VillageSectionId] IS NULL OR [VillageId] IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.TraditionalCouncilMunicipalWard", b =>
@@ -5350,6 +5397,11 @@ namespace ForekBase.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("AddressId");
 
+                    b.HasOne("ForekBase.Domain.Entities.Chief", "Chief")
+                        .WithMany()
+                        .HasForeignKey("ChiefId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("ForekBase.Domain.Entities.CommunityMember", "CommunityMember")
                         .WithMany()
                         .HasForeignKey("CommunityMemberId");
@@ -5358,19 +5410,56 @@ namespace ForekBase.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("ContactDetailsId");
 
+                    b.HasOne("ForekBase.Domain.Entities.Headsman", "Headsman")
+                        .WithMany()
+                        .HasForeignKey("HeadsmanId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("ForekBase.Domain.Entities.TraditionalCouncil", "TraditionalCouncil")
                         .WithMany("CouncilMembers")
                         .HasForeignKey("TraditionalCouncilId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("ForekBase.Domain.Entities.TraditionalCouncilOffice", "TraditionalCouncilOffice")
+                        .WithMany()
+                        .HasForeignKey("TraditionalCouncilOfficeId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("ForekBase.Domain.Entities.Village", "Village")
+                        .WithMany()
+                        .HasForeignKey("VillageId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("ForekBase.Domain.Entities.VillageSection", "VillageSection")
+                        .WithMany()
+                        .HasForeignKey("VillageSectionId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("ForekBase.Domain.Entities.Ward", "Ward")
+                        .WithMany()
+                        .HasForeignKey("WardId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.Navigation("Address");
+
+                    b.Navigation("Chief");
 
                     b.Navigation("CommunityMember");
 
                     b.Navigation("ContactDetails");
 
+                    b.Navigation("Headsman");
+
                     b.Navigation("TraditionalCouncil");
+
+                    b.Navigation("TraditionalCouncilOffice");
+
+                    b.Navigation("Village");
+
+                    b.Navigation("VillageSection");
+
+                    b.Navigation("Ward");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.TraditionalCouncilMunicipalWard", b =>

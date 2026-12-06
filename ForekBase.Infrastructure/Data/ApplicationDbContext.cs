@@ -815,6 +815,80 @@ namespace ForekBase.Infrastructure.Data
             modelBuilder.Entity<CouncilMembershipChange>()
                 .HasOne(c => c.TraditionalCouncilMember).WithMany(m => m.Changes)
                 .HasForeignKey(c => c.TraditionalCouncilMemberId).OnDelete(DeleteBehavior.NoAction);
+
+            // Phase D, requirements 7, 25 and 28. Every one of these is optional and none of
+            // them cascades: a village, a section, a ward, an office or a leader is a thing the
+            // membership points at, and deleting one must never delete memberships. NoAction
+            // rather than SetNull for the same reason it is used everywhere else here - the
+            // delete is refused, loudly, instead of silently emptying a column somebody relies
+            // on.
+            modelBuilder.Entity<TraditionalCouncilMembers>(e =>
+            {
+                e.HasOne(m => m.Village).WithMany()
+                    .HasForeignKey(m => m.VillageId).OnDelete(DeleteBehavior.NoAction);
+
+                e.HasOne(m => m.VillageSection).WithMany()
+                    .HasForeignKey(m => m.VillageSectionId).OnDelete(DeleteBehavior.NoAction);
+
+                e.HasOne(m => m.Ward).WithMany()
+                    .HasForeignKey(m => m.WardId).OnDelete(DeleteBehavior.NoAction);
+
+                e.HasOne(m => m.TraditionalCouncilOffice).WithMany()
+                    .HasForeignKey(m => m.TraditionalCouncilOfficeId).OnDelete(DeleteBehavior.NoAction);
+
+                e.HasOne(m => m.Chief).WithMany()
+                    .HasForeignKey(m => m.ChiefId).OnDelete(DeleteBehavior.NoAction);
+
+                e.HasOne(m => m.Headsman).WithMany()
+                    .HasForeignKey(m => m.HeadsmanId).OnDelete(DeleteBehavior.NoAction);
+            });
+
+            // Requirement 7's register view: "who are this council's members from Ha Mofokeng".
+            modelBuilder.Entity<TraditionalCouncilMembers>()
+                .HasIndex(
+                    nameof(TraditionalCouncilMembers.TraditionalCouncilId),
+                    nameof(TraditionalCouncilMembers.VillageId));
+
+            // Requirement 28 joins requirement 21. A leader's membership is a third way this
+            // system knows a person, so it needs the same guarantee the other two have: one
+            // current membership per leader per council, enforced by the database and not only
+            // by the service. Two filtered indexes rather than one, because a chief and a
+            // headman are different records and a composite over both columns would let the
+            // same chief in twice behind two different headman values.
+            modelBuilder.Entity<TraditionalCouncilMembers>()
+                .HasIndex(
+                    TenantModelConfiguration.TenantIdProperty,
+                    nameof(TraditionalCouncilMembers.TraditionalCouncilId),
+                    nameof(TraditionalCouncilMembers.ChiefId))
+                .HasDatabaseName("IX_CouncilMembers_Council_Chief_Active")
+                .IsUnique()
+                .HasFilter("[IsActive] = 1 AND [ChiefId] IS NOT NULL");
+
+            modelBuilder.Entity<TraditionalCouncilMembers>()
+                .HasIndex(
+                    TenantModelConfiguration.TenantIdProperty,
+                    nameof(TraditionalCouncilMembers.TraditionalCouncilId),
+                    nameof(TraditionalCouncilMembers.HeadsmanId))
+                .HasDatabaseName("IX_CouncilMembers_Council_Headsman_Active")
+                .IsUnique()
+                .HasFilter("[IsActive] = 1 AND [HeadsmanId] IS NOT NULL");
+
+            // A membership has one identity source. The check constraint is what makes that
+            // true of the stored row rather than merely of the code path that wrote it: at most
+            // one of the resident link, the chief link and the headman link may be set.
+            modelBuilder.Entity<TraditionalCouncilMembers>()
+                .ToTable(t => t.HasCheckConstraint(
+                    "CK_CouncilMembers_OneIdentitySource",
+                    "(CASE WHEN [CommunityMemberId] IS NULL THEN 0 ELSE 1 END"
+                    + " + CASE WHEN [ChiefId] IS NULL THEN 0 ELSE 1 END"
+                    + " + CASE WHEN [HeadsmanId] IS NULL THEN 0 ELSE 1 END) <= 1"));
+
+            // A section without a village is not a place. The service says so with a message;
+            // this says so about the row.
+            modelBuilder.Entity<TraditionalCouncilMembers>()
+                .ToTable(t => t.HasCheckConstraint(
+                    "CK_CouncilMembers_SectionNeedsVillage",
+                    "[VillageSectionId] IS NULL OR [VillageId] IS NOT NULL"));
         }
 
         /// <inheritdoc />
