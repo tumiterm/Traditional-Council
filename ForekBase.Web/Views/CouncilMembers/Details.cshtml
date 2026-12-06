@@ -18,6 +18,8 @@
     };
     var places = ViewBag.Places as CouncilMemberPlaceChoicesViewModel
         ?? new CouncilMemberPlaceChoicesViewModel();
+    var duties = ViewBag.Duties as CouncilMemberResponsibilitiesViewModel
+        ?? new CouncilMemberResponsibilitiesViewModel();
 }
 
 <section class="container-fluid py-4">
@@ -88,19 +90,25 @@
                         <dt class="col-5 text-muted">Email</dt>
                         <dd class="col-7">@(Model.Email ?? "—")</dd>
 
+                        @* Requirement 70. This said "held on the community member's record"
+                           for a registered resident - true, and no use to somebody who opened
+                           the profile to find the address. It is read from that record, and
+                           still corrected there; the profile says so and shows it. *@
                         <dt class="col-5 text-muted">Residential address</dt>
                         <dd class="col-7">
-                            @if (Model.IsRegisteredResident)
-                            {
-                                <span class="text-muted">Held on the community member's record</span>
-                            }
-                            else if (Model.StreetLine == null && Model.Province == null)
+                            @if (Model.StreetLine == null && Model.Province == null)
                             {
                                 <span>—</span>
                             }
                             else
                             {
                                 @($"{Model.StreetLine} {Model.City} {Model.Province?.GetDisplayName()} {Model.PostalCode}".Trim())
+                                @if (Model.IsRegisteredResident)
+                                {
+                                    <span class="d-block text-xs text-muted">
+                                        From their community member record
+                                    </span>
+                                }
                             }
                         </dd>
                     </dl>
@@ -180,6 +188,71 @@
                             </dd>
                         }
                     </dl>
+                </div>
+            </div>
+
+            @* Requirement 70. Phase C built the positions a member holds and the duties that
+               come with them, and gave them a screen; the profile only linked to it, so the
+               page meant to consolidate a member said nothing about what they do. The full
+               screen stays for managing them. *@
+            <div class="row g-4 mt-2 border-top pt-3">
+                <div class="col-md-6">
+                    <h6 class="fw-semibold">Positions held</h6>
+                    @{
+                        var held = duties.Positions.Where(p => p.IsCurrent).ToList();
+                    }
+                    @if (held.Count == 0)
+                    {
+                        <p class="small text-muted mb-0">
+                            No position holdings recorded. The substantive seat above is the
+                            member's position.
+                        </p>
+                    }
+                    else
+                    {
+                        <ul class="list-unstyled small mb-0">
+                            @foreach (var p in held.OrderByDescending(p => p.IsSubstantive))
+                            {
+                                <li class="mb-1">
+                                    <span class="fw-semibold">@p.PositionName</span>
+                                    <span class="badge bg-light text-dark">@p.What</span>
+                                    @if (p.IsActing && p.HeldUntil != null)
+                                    {
+                                        <span class="text-xs text-muted">
+                                            until @p.HeldUntil.Value.ToString("yyyy-MM-dd")
+                                            @if (p.HasLapsed)
+                                            {
+                                                <span class="text-danger fw-semibold">— lapsed</span>
+                                            }
+                                        </span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+
+                <div class="col-md-6">
+                    <h6 class="fw-semibold">Current duties</h6>
+                    @{
+                        var current = duties.Responsibilities.Where(r => r.IsCurrent).ToList();
+                    }
+                    @if (current.Count == 0)
+                    {
+                        <p class="small text-muted mb-0">No duties recorded.</p>
+                    }
+                    else
+                    {
+                        <ul class="list-unstyled small mb-0">
+                            @foreach (var r in current)
+                            {
+                                <li class="mb-1">
+                                    @r.Description
+                                    <span class="text-xs text-muted">(@r.Source)</span>
+                                </li>
+                            }
+                        </ul>
+                    }
                 </div>
             </div>
 

@@ -817,6 +817,49 @@ namespace ForekBase.Domain.Entities.Enums
         ExOfficio,
     }
     #endregion
+    #region Council Term Filter
+    /// <summary>
+    /// Which members a register listing should show, by the state of their term of office.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Requirement 63 asks that the register be filterable by term. A term is not a stored
+    /// state - it is two dates - so this is a question asked of those dates rather than a
+    /// column, and it is deliberately not an <c>eAppointmentStatus</c>: a member whose term
+    /// has run out is still Active until somebody records otherwise, which is the whole point
+    /// of requirement 51.
+    /// </para>
+    /// <para>
+    /// Not stored anywhere, so these ordinals may be reordered safely - unlike every other
+    /// enum in this file.
+    /// </para>
+    /// </remarks>
+    public enum eCouncilTermFilter
+    {
+        /// <summary>Every member, whatever their term.</summary>
+        [Display(Name = "Any term")]
+        Any = 0,
+
+        /// <summary>A term with an end date that has not yet been reached.</summary>
+        [Display(Name = "Term running")]
+        Running = 1,
+
+        /// <summary>A term whose end date has passed, whether or not anybody noticed.</summary>
+        [Display(Name = "Term expired")]
+        Expired = 2,
+
+        /// <summary>
+        /// A membership with no end date at all, which is a decision rather than an omission
+        /// and is worth being able to list on its own.
+        /// </summary>
+        [Display(Name = "Open-ended")]
+        OpenEnded = 3,
+
+        /// <summary>A membership with no term start recorded.</summary>
+        [Display(Name = "No term recorded")]
+        NotRecorded = 4,
+    }
+    #endregion
     #region Council Membership Change Type
     /// <summary>
     /// What a recorded change to a council membership was about.

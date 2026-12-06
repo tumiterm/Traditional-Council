@@ -22,6 +22,9 @@
     var positionFilter = ViewBag.Position as eTraditionalCouncilMemberPosition?;
     var statusFilter = ViewBag.Status as eAppointmentStatus?;
     var includeFormer = ViewBag.IncludeFormer is bool f && f;
+    var typeFilter = ViewBag.AppointmentType as eCouncilAppointmentType?;
+    var villageFilter = ViewBag.VillageId as Guid?;
+    var termFilter = ViewBag.TermFilter as eCouncilTermFilter? ?? eCouncilTermFilter.Any;
     var canRegister = councilId != null && councilId != Guid.Empty;
     var places = ViewBag.Places as CouncilMemberPlaceChoicesViewModel
         ?? new CouncilMemberPlaceChoicesViewModel();
@@ -90,6 +93,42 @@
                         }
                     </select>
                 </div>
+                @* Requirement 63. Appointment type and village only became filterable once
+                   the columns existed - the type in Phase C, the village in Phase D - which
+                   is why this bar carried three of the five the requirement asked for. *@
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Appointment type</label>
+                    <select name="appointmentType" class="form-select form-select-sm">
+                        <option value="">All routes</option>
+                        @foreach (var t in Enum.GetValues<eCouncilAppointmentType>())
+                        {
+                            <option value="@t" selected="@(typeFilter == t)">@t.GetDisplayName()</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Village</label>
+                    <select name="villageId" class="form-select form-select-sm">
+                        <option value="">All villages</option>
+                        @foreach (var v in places.Villages)
+                        {
+                            <option value="@v.Id" selected="@(villageFilter == v.Id)">@v.DisplayText</option>
+                        }
+                    </select>
+                    @if (!canRegister)
+                    {
+                        <div class="form-text">Choose a council to filter by village.</div>
+                    }
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Term</label>
+                    <select name="termFilter" class="form-select form-select-sm">
+                        @foreach (var t in Enum.GetValues<eCouncilTermFilter>())
+                        {
+                            <option value="@t" selected="@(termFilter == t)">@t.GetDisplayName()</option>
+                        }
+                    </select>
+                </div>
                 <div class="col-md-2 d-flex gap-2">
                     <div class="form-check mb-1">
                         <input class="form-check-input" type="checkbox" name="includeFormer" value="true"
@@ -150,6 +189,167 @@
                             </span>
                         }
                     </div>
+                }
+
+                @* Requirement 10 counted. Every route is shown, including the ones nobody
+                   holds: "no member sits here ex officio" is a fact about the council. *@
+                <div class="mt-3 d-flex flex-wrap gap-2 align-items-center">
+                    <span class="text-xs text-uppercase text-muted fw-bold me-1">How they hold the seat</span>
+                    @foreach (var t in composition.ByAppointmentType)
+                    {
+                        <span class="badge bg-light text-dark border">
+                            @t.AppointmentTypeName: <strong>@t.Count</strong>
+                        </span>
+                    }
+                    @if (composition.TraditionalLeaders > 0)
+                    {
+                        <span class="badge bg-dark">
+                            Traditional leaders serving: <strong>@composition.TraditionalLeaders</strong>
+                        </span>
+                    }
+                </div>
+            </div>
+        }
+
+        @if (composition != null && composition.ByVillage.Any())
+        {
+            @* Requirement 66's "representation", which had nothing to stand on until Phase D
+               gave a membership a village. Every village is listed, the unrepresented ones
+               first: a village nobody speaks for is the finding worth having, and a list of
+               only the represented ones answers the easy half of the question. *@
+            var unrepresented = composition.ByVillage.Where(v => v.IsUnrepresented).ToList();
+
+            <div class="card-body border-bottom">
+                <h6 class="fw-semibold mb-2">
+                    <i class="fa-solid fa-map-location-dot text-info me-1"></i> Village representation
+                </h6>
+
+                @if (unrepresented.Any())
+                {
+                    <p class="small mb-2">
+                        <span class="badge bg-warning text-dark">@unrepresented.Count</span>
+                        of @composition.ByVillage.Count
+                        @(composition.ByVillage.Count == 1 ? "village has" : "villages have")
+                        no member answering for @(unrepresented.Count == 1 ? "it" : "them").
+                    </p>
+                }
+
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var v in composition.ByVillage)
+                    {
+                        <a class="badge text-decoration-none @(v.IsUnrepresented ? "bg-warning text-dark" : "bg-light text-dark border")"
+                           asp-action="Index" asp-route-councilId="@councilId" asp-route-villageId="@v.VillageId">
+                            @v.VillageName: <strong>@v.Members</strong>
+                        </a>
+                    }
+                </div>
+
+                @if (composition.WithoutVillage > 0)
+                {
+                    <p class="small text-muted mb-0 mt-2">
+                        @composition.WithoutVillage of @composition.ActiveMembers serving
+                        @(composition.WithoutVillage == 1 ? "member is" : "members are")
+                        not associated with a village. That is a gap in the record, not a
+                        statement that they answer for nowhere.
+                    </p>
+                }
+            </div>
+        }
+
+        @if (composition != null && composition.ActiveMembers > 0)
+        {
+            @* Requirement 66's "demographics". Each figure says what it is counted out of.
+               Gender is held on a resident's record and on a chief's; race, disability, age
+               and years of dwellership only on a resident's. Nothing is read out of an
+               identification number: a South African ID does encode sex and a birth date, but
+               mining a validation rule for demographic fact is how a register starts
+               reporting guesses as findings. *@
+            var d = composition.Demographics;
+
+            <div class="card-body border-bottom">
+                <h6 class="fw-semibold mb-2">
+                    <i class="fa-solid fa-chart-pie text-primary me-1"></i> Demographics
+                    <span class="text-xs text-muted fw-normal">
+                        — known for @d.Known of @composition.ActiveMembers serving members
+                    </span>
+                </h6>
+
+                @if (d.Known == 0)
+                {
+                    <p class="small text-muted mb-0">
+                        None of the serving members is on the residents' register or holds a
+                        traditional leadership, so the system holds no demographics for this
+                        council. Nothing is inferred from identification numbers.
+                    </p>
+                }
+                else
+                {
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <div class="text-xs text-uppercase text-muted fw-bold">Gender</div>
+                            <div class="small">
+                                Women <strong>@d.Women</strong> ·
+                                Men <strong>@d.Men</strong>
+                                @if (d.OtherGender > 0)
+                                {
+                                    <text>· Other <strong>@d.OtherGender</strong></text>
+                                }
+                            </div>
+                            <div class="text-xs text-muted">of @d.Known known</div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-xs text-uppercase text-muted fw-bold">Living with a disability</div>
+                            <div class="small"><strong>@d.LivingWithDisability</strong></div>
+                            <div class="text-xs text-muted">
+                                of @d.OnResidentsRegister on the residents' register
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-xs text-uppercase text-muted fw-bold">Years in the area</div>
+                            <div class="small">
+                                @(d.MedianYearsOfDwellership?.ToString() ?? "—")
+                                @if (d.MedianYearsOfDwellership != null)
+                                {
+                                    <span class="text-xs text-muted">median</span>
+                                }
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-xs text-uppercase text-muted fw-bold">Not recorded</div>
+                            <div class="small"><strong>@d.NotRecorded</strong></div>
+                            <div class="text-xs text-muted">serving members with no demographics</div>
+                        </div>
+                    </div>
+
+                    @if (d.ByAgeBand.Any())
+                    {
+                        <div class="mt-3 d-flex flex-wrap gap-2 align-items-center">
+                            <span class="text-xs text-uppercase text-muted fw-bold me-1">
+                                Age — of @d.AgeKnown known
+                            </span>
+                            @foreach (var b in d.ByAgeBand)
+                            {
+                                <span class="badge bg-light text-dark border">
+                                    @b.Band: <strong>@b.Count</strong>
+                                </span>
+                            }
+                        </div>
+                    }
+
+                    @if (d.ByRace.Any())
+                    {
+                        <div class="mt-2 d-flex flex-wrap gap-2 align-items-center">
+                            <span class="text-xs text-uppercase text-muted fw-bold me-1">
+                                Population group — of @d.OnResidentsRegister on the residents' register
+                            </span>
+                            @foreach (var r in d.ByRace)
+                            {
+                                <span class="badge bg-light text-dark border">
+                                    @r.RaceName: <strong>@r.Count</strong>
+                                </span>
+                            }
+                        </div>
+                    }
                 }
             </div>
         }

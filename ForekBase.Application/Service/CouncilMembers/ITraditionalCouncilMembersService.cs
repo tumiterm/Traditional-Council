@@ -56,15 +56,26 @@ namespace ForekBase.Application.Service.CouncilMembers
         /// <param name="position">The position to filter to, or null for all.</param>
         /// <param name="status">The standing to filter to, or null for all.</param>
         /// <param name="includeFormer">Whether memberships that have ended are included.</param>
+        /// <param name="appointmentType">The appointment route to filter to, or null for all.</param>
+        /// <param name="villageId">The associated village to filter to, or null for all.</param>
+        /// <param name="termFilter">Which members to show by the state of their term.</param>
         /// <param name="cancellationToken">A token to observe while waiting.</param>
         /// <returns>The matching memberships, current ones first.</returns>
-        /// <remarks>Requirements 62, 63 and 64.</remarks>
+        /// <remarks>
+        /// Requirements 62, 63 and 64. The search covers the name, the membership reference
+        /// and every identification number a membership can be reached by - its own, the
+        /// linked resident's, and the linked traditional leader's - because requirement 62
+        /// asks to find a member by their ID number and does not care which record holds it.
+        /// </remarks>
         Task<IEnumerable<TraditionalCouncilMemberViewModel>> GetMembersAsync(
             Guid? traditionalCouncilId = null,
             string search = null,
             eTraditionalCouncilMemberPosition? position = null,
             eAppointmentStatus? status = null,
             bool includeFormer = false,
+            eCouncilAppointmentType? appointmentType = null,
+            Guid? villageId = null,
+            eCouncilTermFilter termFilter = eCouncilTermFilter.Any,
             CancellationToken cancellationToken = default);
 
         /// <summary>

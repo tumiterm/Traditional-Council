@@ -246,15 +246,15 @@ These are other modules' work. Listed for completeness, not as a proposal.
 
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
-| 62 | Search by name, identification number or membership reference | **Done** | Closed early, as a by-product of building the register: `GetMembersAsync` searches the name, the membership reference, the membership's own identification number **and** the linked resident's. All three keys now exist as fields. |
-| 63 | Filter by position, status, appointment type, village and term | **Partial** | Position, status and current-or-former are filters on the register, and expired terms have their own view. Appointment type (10) and village (7) do not exist yet, so they cannot be filtered on. |
+| 62 | Search by name, identification number or membership reference | **Done** | Closed early, as a by-product of building the register: `GetMembersAsync` searches the name, the membership reference, the membership's own identification number **and** the linked resident's. All three keys now exist as fields. Phase E added a fourth: a membership held by a chief or a headman carries no identification number of its own, so the search reaches through to the leader's record — without it, searching for a senior traditional leader by their identification number found nothing. |
+| 63 | Filter by position, status, appointment type, village and term | **Done** | All five are filters on the register now that appointment type (10) and village (7) exist as fields. Term is the one filter with no stored column behind it: `eCouncilTermFilter` asks five questions of the dates — running, expired, open-ended, not recorded, or any — because a term is two nullable dates and "expired" is a comparison against today, not a value. The village list comes from the membership service's own place choices, so a village offered as a filter is a village the register can hold. |
 | 64 | View all current and former council members | **Done** | `Views/CouncilMembers/Index.cshtml` — the module's own register, reading through this service rather than through the council. Serving and former are distinguished by `MembershipStatus`, former members are included on request and badged, and positions render by display name. |
 | 65 | Complete appointment and position history of an individual | **Done** | The profile shows every change against the member — appointment, position, standing and term — oldest first, with the actor, the reason, the authority and the effective date. Also served as JSON by the `History` action. |
-| 66 | Statistics on composition, representation and demographics | **Partial** | `GetCompositionAsync` gives real counts: serving, former, vacant offices, expired terms and a breakdown by position, shown as tiles on the register. The invented "stability" bar from point 9 has been deleted. Demographics still wait on `CommunityMember` (gender, race, disability, year of dwellership) and are only meaningful for members who are registered residents. |
+| 66 | Statistics on composition, representation and demographics | **Done** | `GetCompositionAsync` now answers all three halves. Composition: serving, former, suspended, vacant offices, expired terms, a breakdown by position and one by appointment route that lists every route including the ones at zero, plus the number of seats held by traditional leaders. Representation: a count per village of the council, ordered so a village with nobody answering for it comes first, with the members who have no village recorded reported separately as a gap in the record rather than folded into a village. Demographics: gender, disability, population group, age band and median length of residence, read from `CommunityMember` for members on the residents' register and from the `Chief` row for a senior traditional leader. Every figure states its own denominator and `NotRecorded` is reported rather than absorbed, because the three sources know different amounts about different people. The service deliberately does not mine the identification number for sex or birth date: that would turn a validation rule into a source of demographic fact, and the century digit makes the birth date a guess. The invented "stability" bar from point 9 remains deleted. |
 | 67 | Identify potential non-compliance with composition requirements | **Missing** | Nothing records what the composition requirements are — a minimum size, a gender quota, a village-representation rule. Needs a decision before it can be built. |
 | 68 | Generate and export a current membership register | **Missing** | Waits on the PDF decision. A client-side CSV export already exists on the offices page and is the cheap half. |
 | 69 | Generate and export historical membership reports | **Missing** | Follows 65 and 68. |
-| 70 | Consolidated member profile | **Partial** | `Views/CouncilMembers/Details.cshtml` exists: the person, the appointment, the standing, the term and the full history, with every action reachable from it. Committees (22), responsibilities (18, 24) and documents (15–17) are not there because they do not exist anywhere yet. |
+| 70 | Consolidated member profile | **Partial** | `Views/CouncilMembers/Details.cshtml` carries the person, the appointment, the standing, the term, the area and office they answer for, the village they live in, the positions they hold and their current duties, with the full history and every action reachable from it. A member on the residents' register now shows the contact details and address from their community member record, labelled with where they came from — `MemberIncludes` had never loaded those two navigations, so the panel had been rendering blank for exactly the members who had the data. Responsibilities (18, 24) are in, from both of their sources: a duty carried by the position and a duty pinned to the member. Still out: committees (22) and documents (15–17), which do not exist anywhere yet. |
 
 ## Retention, access and audit
 
@@ -319,7 +319,7 @@ one, 67 cannot be built at all and 41 cannot be finished.
 | **B. Status, history and the vacant seat** ✅ **built** | `eAppointmentStatus` on the member, a `CouncilMembershipChange` table, resignation / retirement / death / suspension / removal / reinstatement with reasons, vacancies, replacements, expired terms, single-occupant and duplicate-membership rules | 20, 21, 36, 37, 38, 41–49, 51, 64, 65, 71, 72, 74 | The largest closable group — twenty requirements — and the pattern is proven three times over (`CouncillorChange`, `ChiefChange`, `CouncilLeadershipChange`). Closed except 41 (needs decision 3), 46 (procedure), 47 (documents), 48 and 74 (authorisation). 62 came free with the register. |
 | **C. Appointment detail** ✅ **built** | Appointment type, method, configurable positions with a maintenance screen, multiple and acting positions with dates, responsibilities of a position and of a person | 9, 10, 11, 18, 19, 24, 39, 40 | All eight closed. It was not "columns and one join table": three tables, two screens, and the mirror that requirement 20's filtered index forced. See decision 1. |
 | **D. Place and office** ✅ **built** | Village / section / ward association, the Council Office link, the leader-is-also-a-member link | 7, 25, 28 | All three closed. It was not quite "wiring": the association had to be kept distinct from the member's residence, and 28 needed the membership's identity to become one-of-three rather than one-or-none. **It did not need `Chief.CommunityMemberId`** after all — the membership points at the `Chief` row directly, so the leader's particulars are read from the record that owns them without Module 05 having to link a chief to a resident first. 26 stays Missing: there is still no employment record to distinguish membership from. |
-| **E. Search, filters, register, statistics** | Search by name, ID and reference; filters; demographics; the consolidated profile | 62, 63, 66, 70 | Needs A, B and C to have something to search and show. Also where the invented "stability" bar goes. |
+| **E. Search, filters, register, statistics** ✅ **built** | Search by name, ID and reference; filters; demographics; the consolidated profile | 62, 63, 66, 70 | 62, 63 and 66 closed; 70 stays Partial on committees and documents alone. It read as the cheap phase and was not: term is a filter with no column behind it, the demographics have three sources that know different amounts, and the profile had been rendering blank contact details and addresses for precisely the members whose records held them. Nothing new was stored — the whole phase is reads over what A to D already wrote. |
 | **F. Committees** | Committees, subcommittees, committee positions | 22, 23 | Self-contained and genuinely new. Fine to defer. |
 | **G. Accounts and permissions** | Member user accounts, roles, approval authority, revocation on leaving or suspension | 29, 30, 32, 33, 52 | After B, because what is revoked depends on status. 31 is already satisfied and must stay so. |
 | **H. Row-level authorisation** | Scoping a member's reads and writes to their own council | 34, 73, 74, 75 | **Shared with Module 01's 91, Module 02's 43, Module 04's 47 and Module 05's 80, 92, 93.** Five modules now. It gets more expensive every module that passes. |
@@ -327,10 +327,41 @@ one, 67 cannot be built at all and 41 cannot be finished.
 
 ### Where this leaves the module
 
-A and B were built together, as you asked, then C, then D. Of 77 requirements: **42 Done, 13
-Partial, 22 Missing** (A and B left it at 31 / 15 / 31; C closed 9, 10, 11, 18, 19, 24, 39
-and 40; D closed 7, 25 and 28). Nothing was marked Done that I have not either exercised
+A and B were built together, as you asked, then C, then D, then E. Of 77 requirements:
+**44 Done, 11 Partial, 22 Missing** (A and B left it at 31 / 15 / 31; C closed 9, 10, 11, 18,
+19, 24, 39 and 40; D closed 7, 25 and 28; E closed 63 and 66 and left 70 Partial on
+committees and documents alone). Nothing was marked Done that I have not either exercised
 over HTTP or covered with a test that I then broke on purpose to prove it bites.
+
+Phase E's own count: no new columns and no migration — it is all reads — plus one enum, five
+view-model records, 16 tests and sixteen deliberate mutations, every one of them caught, run
+strictly one at a time after Phase D taught me that two mutations in a batch cover for each
+other. The suite went 372 → 388.
+
+Three things it found, two of them mine:
+
+- **A semantic error of my own.** `CommunityMember.YearOfDwellership` is a calendar year, fed
+  from the community member form's year of occupancy. My first median reported the median
+  *year* under a "years in the area" label — 2008 read as a length of time. It is now
+  `today.Year - YearOfDwellership`, with a year in the future treated as a capture error and
+  left out rather than counted as a negative stay.
+- **An arbitrary median.** `years[years.Count / 2]` returns the upper of two middles; a test
+  expecting 10 got 20. It now averages the two middles, rounding away from zero.
+- **A real display gap, pre-existing.** `MemberIncludes` had never loaded
+  `CommunityMember.ContactDetails` or `CommunityMember.Address`, so a member on the residents'
+  register — the only kind with those records — showed a blank contact number, email and
+  address. Fixed under requirement 70, and the profile now says where the values came from.
+
+One decision worth recording:
+
+- **The demographics do not read the identification number.** A South African identification
+  number encodes sex and a birth date, and mining it would have filled in every gap at once.
+  It is refused on two grounds: it turns a validation rule into a source of demographic fact
+  nobody at the council asserted, and the century digit makes the birth date a guess. Instead
+  every figure carries its own denominator — "of 2 on the residents' register", "of 3 known" —
+  because the three sources a membership can have (a resident's record, a chief's record, or
+  nothing at all) know different amounts about different people, and `NotRecorded` is reported
+  rather than absorbed into a total.
 
 Phase D's own count: six columns, two check constraints, two filtered unique indexes, 31
 tests, thirteen deliberate mutations. Eleven were caught at once. Of the other two, one was
@@ -374,9 +405,12 @@ with no end date and an acting appointment always has one.
 
 The three cheapest things left, in order:
 
-1. **Phase D** — village, section and ward association is wiring; the far end all exists (7,
-   25, 28).
-2. **Decision 3** would finish requirement 41 and unlock 67.
+1. **Decision 3** would finish requirement 41 and unlock 67. Phase E deliberately built the
+   three things 67 will want to count against — seats held by traditional leaders, members per
+   village with the unrepresented ones named, and the gender and age figures — so 67 is now a
+   decision about what the composition requirements *are*, not a build.
+2. **Phase F, committees** — self-contained, and the last thing holding requirement 70 at
+   Partial together with documents.
 3. **Phase H, row-level authorisation**, is now shared across five modules and is the single
    largest piece of unclaimed work in the system. It gets more expensive every module that
    passes. Three Partials in this module alone (73, 74, 75) wait on it, plus 34 and 48.

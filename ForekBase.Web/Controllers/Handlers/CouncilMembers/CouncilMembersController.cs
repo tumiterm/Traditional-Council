@@ -85,10 +85,21 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
             eTraditionalCouncilMemberPosition? position,
             eAppointmentStatus? status,
             bool includeFormer = false,
+            eCouncilAppointmentType? appointmentType = null,
+            Guid? villageId = null,
+            eCouncilTermFilter termFilter = eCouncilTermFilter.Any,
             CancellationToken cancellationToken = default)
         {
             var members = await _councilMembersService.GetMembersAsync(
-                councilId, search, position, status, includeFormer, cancellationToken);
+                councilId,
+                search,
+                position,
+                status,
+                includeFormer,
+                appointmentType,
+                villageId,
+                termFilter,
+                cancellationToken);
 
             await PopulateChoicesAsync(councilId, null, cancellationToken);
 
@@ -97,6 +108,12 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
             ViewBag.Position = position;
             ViewBag.Status = status;
             ViewBag.IncludeFormer = includeFormer;
+
+            // Requirement 63. Appointment type and village only became filterable once the
+            // columns existed, in Phases C and D.
+            ViewBag.AppointmentType = appointmentType;
+            ViewBag.VillageId = villageId;
+            ViewBag.TermFilter = termFilter;
 
             if (councilId != null && councilId != Guid.Empty)
             {
@@ -129,6 +146,12 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
             }
 
             ViewBag.History = (await _councilMembersService.GetMembershipHistoryAsync(id, cancellationToken)).ToList();
+
+            // Requirement 70. The positions and duties were built in Phase C with a screen of
+            // their own, and the profile only linked to it - so the one page that is supposed
+            // to consolidate a member did not say what they actually do. The full screen stays
+            // for managing them; this is the summary.
+            ViewBag.Duties = await _positionService.GetMemberResponsibilitiesAsync(id, cancellationToken);
 
             // The edit modal corrects the member's village, section, ward and office, so it
             // needs this council's choices. The membership itself is excluded so that the

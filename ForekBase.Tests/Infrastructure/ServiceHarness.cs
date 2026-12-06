@@ -324,7 +324,12 @@ namespace ForekBase.Tests.Infrastructure
             string firstName,
             string surname,
             string idNumber,
-            Guid villageId)
+            Guid villageId,
+            eGender gender = eGender.Male,
+            bool isDisabled = false,
+            eSouthAfricanRace race = default,
+            DateTime? dateOfBirth = null,
+            int yearOfDwellership = 2000)
         {
             var wardId = Guid.NewGuid();
             var contactId = Guid.NewGuid();
@@ -374,14 +379,16 @@ namespace ForekBase.Tests.Infrastructure
                 LastName = surname,
                 IDNumber = idNumber,
                 Title = eTitle.Mr,
-                Gender = eGender.Male,
+                Gender = gender,
+                IsDisabled = isDisabled,
+                Race = race,
                 ContactDetailsId = contactId,
                 QualificationId = qualificationId,
                 AddressId = addressId,
                 WardId = wardId,
                 VillageId = villageId,
-                DateOfBirth = new DateTime(1980, 1, 1),
-                YearOfDwellership = 2000,
+                DateOfBirth = dateOfBirth ?? new DateTime(1980, 1, 1),
+                YearOfDwellership = yearOfDwellership,
             });
 
             Context.SaveChanges();

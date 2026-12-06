@@ -53,6 +53,23 @@ namespace ForekBase.Application.Service.CouncilMembers
         /// <summary>Prefix of a generated membership reference.</summary>
         private const string ReferencePrefix = "TCM";
 
+        /// <summary>The age bands requirement 66's demographics are reported in.</summary>
+        /// <remarks>
+        /// Bounded at 18 below because a council member cannot be a child, and open above.
+        /// The 18-35 band is South Africa's statutory definition of a youth, which is the one
+        /// band here that anybody is likely to be asked about by name; the rest are decades,
+        /// chosen because they are the least surprising thing to choose and not because any
+        /// rule names them.
+        /// </remarks>
+        private static readonly (string Label, int From, int To)[] AgeBands =
+        {
+            ("18-35 (youth)", 18, 35),
+            ("36-45", 36, 45),
+            ("46-55", 46, 55),
+            ("56-65", 56, 65),
+            ("66 and over", 66, int.MaxValue),
+        };
+
         /// <summary>Navigations a membership needs to be displayed.</summary>
         /// <remarks>
         /// <c>CommunityMember.Village</c> is where the member actually lives, which the
@@ -62,7 +79,8 @@ namespace ForekBase.Application.Service.CouncilMembers
         /// municipality and has no name without it.
         /// </remarks>
         private const string MemberIncludes =
-            "TraditionalCouncil,CommunityMember,CommunityMember.Village,ContactDetails,Address,"
+            "TraditionalCouncil,CommunityMember,CommunityMember.Village,"
+            + "CommunityMember.ContactDetails,CommunityMember.Address,ContactDetails,Address,"
             + "Village,VillageSection,Ward,Ward.Municipality,TraditionalCouncilOffice,Chief,Headsman";
 
         /// <summary>
@@ -798,9 +816,14 @@ namespace ForekBase.Application.Service.CouncilMembers
             eTraditionalCouncilMemberPosition? position = null,
             eAppointmentStatus? status = null,
             bool includeFormer = false,
+            eCouncilAppointmentType? appointmentType = null,
+            Guid? villageId = null,
+            eCouncilTermFilter termFilter = eCouncilTermFilter.Any,
             CancellationToken cancellationToken = default)
         {
             var term = Trimmed(search);
+            var village = Identifier(villageId);
+            var today = DateTime.UtcNow.Date;
 
             var members = await _context.CouncilMembers.GetAllAsync<TraditionalCouncilMembers>(
                 filter: m =>
@@ -808,11 +831,34 @@ namespace ForekBase.Application.Service.CouncilMembers
                     && (position == null || m.Position == position)
                     && (status == null || m.MembershipStatus == status)
                     && (includeFormer || m.IsActive)
+
+                    // Requirement 63. Both of these became answerable only once the columns
+                    // existed - appointment type in Phase C, the village in Phase D - which
+                    // is why the filter bar had three controls and the requirement asked for
+                    // five.
+                    && (appointmentType == null || m.AppointmentType == appointmentType)
+                    && (village == null || m.VillageId == village)
+
+                    // Requirement 63's term, asked of the dates rather than of a column,
+                    // because a term is not a state the record holds.
+                    && (termFilter == eCouncilTermFilter.Any
+                        || (termFilter == eCouncilTermFilter.Running
+                            && m.TermEnd != null && m.TermEnd >= today)
+                        || (termFilter == eCouncilTermFilter.Expired
+                            && m.TermEnd != null && m.TermEnd < today)
+                        || (termFilter == eCouncilTermFilter.OpenEnded
+                            && m.TermStart != null && m.TermEnd == null)
+                        || (termFilter == eCouncilTermFilter.NotRecorded
+                            && m.TermStart == null))
+
                     && (term == null
                         || m.Name.Contains(term)
                         || m.MembershipReference.Contains(term)
                         || (m.IDNumber != null && m.IDNumber.Contains(term))
-                        || (m.CommunityMember != null && m.CommunityMember.IDNumber.Contains(term))),
+                        || (m.CommunityMember != null && m.CommunityMember.IDNumber.Contains(term))
+                        || (m.Chief != null && m.Chief.IDNumber != null && m.Chief.IDNumber.Contains(term))
+                        || (m.Headsman != null && m.Headsman.IDNumber != null
+                            && m.Headsman.IDNumber.Contains(term))),
                 includes: MemberIncludes,
                 cancellationToken: cancellationToken);
 
@@ -950,12 +996,22 @@ namespace ForekBase.Application.Service.CouncilMembers
                 return null;
             }
 
+            // Requirement 66's representation and demographics are read off the member's
+            // village and the records that hold the person, so the counts need the same
+            // navigations the register does.
             var members = await _context.CouncilMembers.GetAllAsync<TraditionalCouncilMembers>(
                 filter: m => m.TraditionalCouncilId == traditionalCouncilId,
+                includes: MemberIncludes,
+                asNoTracking: true,
                 cancellationToken: cancellationToken);
 
             var today = DateTime.UtcNow.Date;
             var serving = members.Where(m => !EndsMembership(m.MembershipStatus)).ToList();
+
+            var villages = (await _context.Village.GetAllAsync<Village>(
+                filter: v => v.TraditionalCouncilId == traditionalCouncilId && v.IsActive,
+                asNoTracking: true,
+                cancellationToken: cancellationToken)) ?? new List<Village>();
 
             return new CouncilCompositionViewModel
             {
@@ -978,7 +1034,157 @@ namespace ForekBase.Application.Service.CouncilMembers
                     })
                     .Where(p => p.Count > 0 || p.IsSingleOccupant)
                     .ToList(),
+
+                // Requirements 10 and 66. Every route is listed, including the ones nobody
+                // holds, because "no member is here ex officio" is itself a fact about the
+                // council's composition.
+                ByAppointmentType = Enum.GetValues(typeof(eCouncilAppointmentType))
+                    .Cast<eCouncilAppointmentType>()
+                    .Select(t => new CouncilAppointmentTypeCountViewModel
+                    {
+                        AppointmentType = t,
+                        AppointmentTypeName = t.GetDisplayName(),
+                        Count = serving.Count(m => m.AppointmentType == t),
+                    })
+                    .ToList(),
+
+                TraditionalLeaders = serving.Count(m => m.ChiefId != null || m.HeadsmanId != null),
+
+                ByVillage = villages
+                    .Select(v => new CouncilVillageRepresentationViewModel
+                    {
+                        VillageId = v.Id,
+                        VillageName = v.Name,
+                        Members = serving.Count(m => m.VillageId == v.Id),
+                    })
+                    .OrderBy(v => v.Members)
+                    .ThenBy(v => v.VillageName)
+                    .ToList(),
+
+                WithoutVillage = serving.Count(m => m.VillageId == null),
+
+                Demographics = Describe(serving, today),
             };
+        }
+
+        /// <summary>
+        /// Summarises the demographics of a council's serving members.
+        /// </summary>
+        /// <param name="serving">The serving memberships, with their people loaded.</param>
+        /// <param name="today">The date against which ages are worked out.</param>
+        /// <returns>The demographics, saying how much is not recorded.</returns>
+        /// <remarks>
+        /// Requirement 66. Each fact is taken from the record that owns it: gender from a
+        /// registered resident's record or a chief's, race, disability, age and years of
+        /// dwellership from a resident's only. Nothing is inferred from an identification
+        /// number. A member this system knows nowhere else contributes to
+        /// <see cref="CouncilDemographicsViewModel.NotRecorded"/> and to no breakdown, so the
+        /// percentages a screen works out from these counts are honest about their
+        /// denominator.
+        /// </remarks>
+        private static CouncilDemographicsViewModel Describe(
+            IReadOnlyCollection<TraditionalCouncilMembers> serving, DateTime today)
+        {
+            var residents = serving
+                .Select(m => m.CommunityMember)
+                .Where(c => c != null)
+                .ToList();
+
+            // Gender is the one fact a chief's record also holds, so it has a wider base than
+            // the rest and its own denominator.
+            var genders = residents
+                .Select(c => c.Gender)
+                .Concat(serving.Where(m => m.Chief != null).Select(m => m.Chief.Gender))
+                .ToList();
+
+            // CommunityMember.YearOfDwellership is a calendar YEAR - it is fed from the
+            // community member form's "year of occupancy" - so it has to be turned into a
+            // length of time before it can be described as one. A year in the future is a
+            // capture error and is left out rather than counted as a negative stay.
+            var years = residents
+                .Where(c => c.YearOfDwellership > 0 && c.YearOfDwellership <= today.Year)
+                .Select(c => today.Year - c.YearOfDwellership)
+                .OrderBy(y => y)
+                .ToList();
+
+            var ages = residents
+                .Where(c => c.DateOfBirth != default && c.DateOfBirth <= today)
+                .Select(c => Age(c.DateOfBirth, today))
+                .ToList();
+
+            return new CouncilDemographicsViewModel
+            {
+                Known = genders.Count,
+                NotRecorded = serving.Count - genders.Count,
+                Women = genders.Count(g => g == eGender.Female),
+                Men = genders.Count(g => g == eGender.Male),
+                OtherGender = genders.Count(g => g != eGender.Female && g != eGender.Male),
+
+                OnResidentsRegister = residents.Count,
+                LivingWithDisability = residents.Count(c => c.IsDisabled),
+
+                AgeKnown = ages.Count,
+                ByAgeBand = AgeBands
+                    .Select(b => new CouncilAgeBandViewModel
+                    {
+                        Band = b.Label,
+                        Count = ages.Count(a => a >= b.From && a <= b.To),
+                    })
+                    .Where(b => b.Count > 0)
+                    .ToList(),
+
+                ByRace = residents
+                    .GroupBy(c => c.Race)
+                    .Select(g => new CouncilRaceCountViewModel
+                    {
+                        Race = g.Key,
+                        RaceName = g.Key.GetDisplayName(),
+                        Count = g.Count(),
+                    })
+                    .OrderByDescending(r => r.Count)
+                    .ThenBy(r => r.RaceName)
+                    .ToList(),
+
+                // The median, not the mean. One member of sixty years' standing would pull an
+                // average away from anything that describes the council. With an even number
+                // of members the two middle values are averaged, which is what a median is;
+                // taking the upper of the two is a councils-of-two-members answer that is
+                // quietly wrong and quietly biased upwards.
+                MedianYearsOfDwellership = Median(years),
+            };
+        }
+
+        /// <summary>Returns the median of an ascending list of whole numbers.</summary>
+        /// <param name="ascending">The values, already sorted ascending.</param>
+        /// <returns>The median, or null when there is nothing to take it of.</returns>
+        /// <remarks>
+        /// Rounded away from zero on an even count, so a council split between nine and ten
+        /// years reports ten rather than nine: these are whole years, and rounding down would
+        /// consistently understate how long the members have been there.
+        /// </remarks>
+        private static int? Median(IReadOnlyList<int> ascending)
+        {
+            if (ascending.Count == 0)
+            {
+                return null;
+            }
+
+            var middle = ascending.Count / 2;
+
+            return ascending.Count % 2 == 1
+                ? ascending[middle]
+                : (int)Math.Round((ascending[middle - 1] + ascending[middle]) / 2d, MidpointRounding.AwayFromZero);
+        }
+
+        /// <summary>Returns somebody's age in whole years.</summary>
+        /// <param name="dateOfBirth">The date of birth.</param>
+        /// <param name="today">The date to work it out against.</param>
+        /// <returns>The age in years.</returns>
+        private static int Age(DateTime dateOfBirth, DateTime today)
+        {
+            var age = today.Year - dateOfBirth.Year;
+
+            return dateOfBirth.Date > today.AddYears(-age) ? age - 1 : age;
         }
 
         /// <inheritdoc />
@@ -1986,10 +2192,15 @@ namespace ForekBase.Application.Service.CouncilMembers
                 Email = member.CommunityMember?.ContactDetails?.Email
                         ?? member.Chief?.Email
                         ?? member.ContactDetails?.Email,
-                StreetLine = member.Address?.StreetLine,
-                City = member.Address?.city,
-                Province = member.Address?.Province,
-                PostalCode = member.Address?.PostalCode,
+                // Requirement 70. The profile used to say "held on the community member's
+                // record" where a member is a registered resident, which is true and no use
+                // to somebody who opened the profile to find the address. The record is still
+                // the resident's - it is read from there, corrected there, and the screen says
+                // so - but it is shown.
+                StreetLine = member.CommunityMember?.Address?.StreetLine ?? member.Address?.StreetLine,
+                City = member.CommunityMember?.Address?.city ?? member.Address?.city,
+                Province = member.CommunityMember?.Address?.Province ?? member.Address?.Province,
+                PostalCode = member.CommunityMember?.Address?.PostalCode ?? member.Address?.PostalCode,
                 IsActive = member.IsActive,
                 ModifiedBy = member.ModifiedBy,
                 ModifiedOn = member.ModifiedOn,

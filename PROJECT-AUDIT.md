@@ -3473,3 +3473,112 @@ Requirement 26 (membership versus employment at an office) is **still Missing** 
 touched. Requirement 25 gives the membership side; the employment side needs an employment
 record of its own — a post, an appointment, a contract — and inventing one would be guessing at
 a module nobody has specified.
+
+## Module 03 Phase E — search, filters, register statistics, the consolidated profile (requirements 62, 63, 66, 70)
+
+The first phase of this module that stored nothing. No entity changed, no migration was written,
+and `tms_local`'s schema is where Phase D left it. Everything here is a read over what A to D
+already wrote, which is why it was mistaken for the cheap phase.
+
+**Requirement 63 — the five filters.** Appointment type and village became filterable the moment
+Phases C and D gave them columns, so those two are ordinary predicates. Term is not: a term of
+office is two nullable dates, and "expired" is a comparison against today rather than a value in
+a column. `eCouncilTermFilter` therefore asks five questions — any, running, expired, open-ended,
+not recorded — and is the **only** enum in `Shared.cs` that is safe to reorder, because nothing
+stores it; the file's append-only rule is written per-enum and this one says so explicitly. The
+village list comes from `GetPlaceChoicesAsync`, the same method the register's own pickers use, so
+a village offered as a filter is a village the register can actually hold.
+
+**Requirement 62 — a fourth search key.** A membership held by a chief or a headman carries no
+identification number of its own by Phase D's design, so searching for a senior traditional leader
+by their identification number found nothing. The search now reaches through to the leader's
+record.
+
+**Requirement 66 — all three halves.** Composition gained a breakdown by appointment route that
+lists every route including the ones at zero (a route nobody uses is a finding, not a blank) and a
+count of seats held by traditional leaders. Representation counts members per village of the
+council and orders the unrepresented first, while members with no village recorded are reported
+separately as a gap in the record rather than folded into a village. Demographics read gender,
+disability, population group, age band and length of residence from `CommunityMember` for members
+on the residents' register, and gender from the `Chief` row for a senior traditional leader.
+
+**The identification number is deliberately not mined.** It encodes sex and a birth date and would
+have filled every gap at once. Refused on two grounds: it converts a validation rule into a source
+of demographic fact nobody at the council asserted, and the century digit makes the birth date a
+guess. Instead every figure states its own denominator — "of 2 on the residents' register", "of 3
+known" — because the three sources a membership can have know different amounts about different
+people, and `NotRecorded` is reported rather than absorbed.
+
+**Requirement 70 — a pre-existing gap, found in passing.** `MemberIncludes` had never loaded
+`CommunityMember.ContactDetails` or `CommunityMember.Address`. The profile read those two
+navigations and so rendered a blank contact number, email and residential address for exactly the
+members whose records held them — every member on the residents' register. Fixed, with the panel
+now labelled "From their community member record" so the provenance is visible. Positions held and
+current duties were added to the profile from `GetMemberResponsibilitiesAsync`, which closes
+requirements 18 and 24's display side. 70 stays **Partial** on committees (22) and documents
+(15–17) alone, neither of which exists anywhere in the system.
+
+**Three errors, two of them mine.**
+
+1. `CommunityMember.YearOfDwellership` is a **calendar year**, fed from the community member
+   form's year of occupancy — not a count of years. My first median reported the median *year*
+   under a "years in the area" label, so 2008 read as a length of time. Found by reading the test
+   harness's default of 2000 and then confirming the field's real use. It is now
+   `today.Year - YearOfDwellership`, with a year in the future treated as a capture error and left
+   out rather than counted as a negative stay; the test asserts the figure is under 100, which the
+   broken version could never satisfy.
+2. `years[years.Count / 2]` is not a median — it returns the upper of two middles. The test caught
+   it: expected 10, got 20. It now averages the two middles with `MidpointRounding.AwayFromZero`,
+   and why is commented.
+3. `DisabilityKnown` was doing double duty as the denominator for population group, so the screen
+   would have read "Population group — of 4 with a disability answer". Renamed `OnResidentsRegister`,
+   which is what it actually counts.
+
+**A test that passed for the wrong reason**, caught by mutation 4 rather than by review: flipping
+the running-term predicate from `TermEnd >= today` to `< today` made the filter return the
+**expired** member instead, and `Assert.Single` could not tell the difference. The assertions now
+identify each returned member by its term dates, and the mutation fails. A flaw in the test builder
+came out of the same mutation — `TermStart = termStart ?? new DateTime(2024, 2, 1)` meant the
+"no term recorded" case silently got a term start — and it now takes the value as given.
+
+Suite **372 → 388**, all passing. **Sixteen deliberate mutations, all caught**, run strictly one at
+a time per Phase D's lesson. Two needed a second pass: one after the test above was tightened, one
+after a malformed replacement produced a double `return` and failed to build.
+
+**Verified over HTTP**, signed in, on a throwaway seeded with a council, three villages (one left
+deliberately unrepresented), an office, a declared ward, a chief, and two registered residents with
+contrasting demographics. All six filter controls render with full option lists. Each new filter
+narrows correctly on its own — village, each of the five term questions, each of the four
+appointment routes — and in combination: Lenting with a running term returns nobody, Lenting with an
+expired term returns the one member, and searching the chief's identification number finds his
+membership. The village badges link to the village filter and the links carry the right ids. The
+representation panel names Mogoto with its zero first, says "1 of 3 villages have no member
+answering for it", and reports the chief separately as not associated with a village. The route
+panel shows Designated at 0 alongside the three routes in use, and one traditional leader serving.
+The demographics panel's figures were each checked by hand against the seeded rows: the median of
+10 and 25 years renders as 18, the age bands land in 36-45 and 56-65, and every denominator is the
+right one. The resident's profile shows her contact details and address with the provenance label;
+the chief's degrades to em-dashes with his name and identification number still read from his own
+record; and the duties panel renders from **both** of its sources, each labelled "(Position)" or
+"(Member)".
+
+**Four seed-data errors of my own** cost most of the verification time and none of them was a code
+defect: a stale council id printed by a partially-terminated earlier run, the whole name put in
+`FullName` so `ToDisplayName` rendered the surname twice, gender ordinals I assumed started at 1,
+and — the instructive one — `TenantId` omitted from the `Location.Addresses` insert, which left the
+rows at all-zeros so the global query filter excluded them and the address came back null while the
+correctly-tenanted contact details came through. That was the tenant isolation doing its job, and
+it is worth remembering as a diagnosis next time a navigation is inexplicably null. The table names
+also differ from the entity names throughout — `MasterData.Members`, `MasterData.Contacts`,
+`Location.Addresses` — which is now recorded here rather than rediscovered.
+
+`tms_local` untouched throughout and never connected to; the throwaway was dropped afterwards and
+`tms_local` is again the only `tms*` database on the instance. It is still at
+`CouncilLeadershipVacancy` and will apply the pending migrations, with their guards, the first time
+the app runs against it.
+
+Requirement 67 (potential non-compliance with composition requirements) remains **Missing** and is
+now purely a decision: nothing in the system records what the composition requirements are. Phase E
+built the three things it will want to count against — leader-held seats, members per village with
+the unrepresented named, and the gender and age figures — so when the rule is stated, 67 is a
+comparison rather than a build. It also still blocks the other half of requirement 41.
