@@ -134,6 +134,9 @@ namespace ForekBase.Infrastructure.Data
         /// <summary>Responsibilities of a position or a member. Requirements 18 and 24.</summary>
         public DbSet<CouncilResponsibility> CouncilResponsibilities { get; set; }
 
+        /// <summary>What a council's composition is required to look like. Requirement 67.</summary>
+        public DbSet<CouncilCompositionRule> CouncilCompositionRules { get; set; }
+
         /// <summary>Municipal wards a traditional council's communities fall within.</summary>
         public DbSet<TraditionalCouncilMunicipalWard> TraditionalCouncilMunicipalWards { get; set; }
 
@@ -772,6 +775,43 @@ namespace ForekBase.Infrastructure.Data
                     "CK_CouncilResponsibility_OneParent",
                     "(CASE WHEN [CouncilPositionId] IS NULL THEN 0 ELSE 1 END"
                     + " + CASE WHEN [TraditionalCouncilMemberId] IS NULL THEN 0 ELSE 1 END) = 1"));
+            });
+
+            // Requirement 67. One set of requirements in force per council, which is the whole
+            // point of the row: the compliance screen asks "what is required of this council
+            // now" and must get one answer. Filtered on IsActive so a withdrawn determination
+            // can stay for the record without blocking the one that replaced it.
+            modelBuilder.Entity<CouncilCompositionRule>(e =>
+            {
+                e.HasOne(r => r.TraditionalCouncil).WithMany()
+                    .HasForeignKey(r => r.TraditionalCouncilId)
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                e.HasIndex(
+                        TenantModelConfiguration.TenantIdProperty,
+                        nameof(CouncilCompositionRule.TraditionalCouncilId))
+                    .HasDatabaseName("IX_CouncilCompositionRule_Council_Active")
+                    .IsUnique()
+                    .HasFilter("[IsActive] = 1");
+
+                // A minimum above a maximum is not a stricter rule, it is a rule nothing can
+                // satisfy, and every council would be reported in breach of it. Refused here
+                // as well as in the service, because a threshold that cannot be met would
+                // otherwise sit in the table looking authoritative.
+                e.ToTable(t => t.HasCheckConstraint(
+                    "CK_CouncilCompositionRule_SizeOrder",
+                    "[MinimumMembers] IS NULL OR [MaximumMembers] IS NULL"
+                    + " OR [MinimumMembers] <= [MaximumMembers]"));
+
+                // Percentages. A threshold over 100 can never be met and a negative one is
+                // meaningless; the data annotations say the same thing to the user, but the
+                // table is what a crafted post or a direct insert has to get past.
+                e.ToTable(t => t.HasCheckConstraint(
+                    "CK_CouncilCompositionRule_Percentages",
+                    "([WomenThresholdPercent] IS NULL"
+                    + " OR ([WomenThresholdPercent] >= 0 AND [WomenThresholdPercent] <= 100))"
+                    + " AND ([ElectedThresholdPercent] IS NULL"
+                    + " OR ([ElectedThresholdPercent] >= 0 AND [ElectedThresholdPercent] <= 100))"));
             });
 
             // Requirement 21, both ways this system knows a person: the resident they are

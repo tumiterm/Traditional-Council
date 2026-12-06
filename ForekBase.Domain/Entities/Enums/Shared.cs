@@ -860,6 +860,83 @@ namespace ForekBase.Domain.Entities.Enums
         NotRecorded = 4,
     }
     #endregion
+    #region Council Composition Compliance
+    /// <summary>
+    /// Which requirement of a council's composition a finding is about.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Requirement 67. Each member names one check run against the council's recorded
+    /// requirements, so a finding can be labelled and the same check can be pointed at from a
+    /// screen without matching on its wording.
+    /// </para>
+    /// <para>
+    /// Not stored anywhere - findings are computed on every read, never saved - so these
+    /// ordinals may be reordered safely, unlike most of this file.
+    /// </para>
+    /// </remarks>
+    public enum eCouncilComplianceCheck
+    {
+        /// <summary>The number of serving members against the determined size.</summary>
+        [Display(Name = "Council size")]
+        Size = 0,
+
+        /// <summary>The share of serving members who are women.</summary>
+        [Display(Name = "Women's representation")]
+        Women = 1,
+
+        /// <summary>The share of serving members holding their seat by election.</summary>
+        [Display(Name = "Elected members")]
+        Elected = 2,
+
+        /// <summary>Whether every village of the council has a member answering for it.</summary>
+        [Display(Name = "Village representation")]
+        VillageRepresentation = 3,
+
+        /// <summary>Whether the senior traditional leader holds a seat.</summary>
+        [Display(Name = "Senior traditional leader's seat")]
+        SeniorTraditionalLeaderSeat = 4,
+
+        /// <summary>Whether the single-occupant positions are filled.</summary>
+        [Display(Name = "Office bearers")]
+        SingleOccupantPositions = 5,
+    }
+
+    /// <summary>
+    /// How firmly a composition finding is established by the records.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The distinction requirement 67 turns on, and the reason its wording is "identify
+    /// potential non-compliance" rather than "identify non-compliance". A council whose
+    /// members' genders are half unrecorded cannot be told it falls short of a gender
+    /// threshold - the missing half might all be women. It can be told that its records do
+    /// not show the threshold being met, which is a different statement and leads to a
+    /// different action: capture the data, rather than appoint somebody.
+    /// </para>
+    /// <para>
+    /// <see cref="Breach"/> is therefore reserved for a shortfall that holds even when every
+    /// unrecorded member is counted in the council's favour. Anything the records merely fail
+    /// to establish is <see cref="Unestablished"/>.
+    /// </para>
+    /// <para>Not stored. Safe to reorder.</para>
+    /// </remarks>
+    public enum eCouncilComplianceSeverity
+    {
+        /// <summary>
+        /// The requirement is not met, and no missing record could change that.
+        /// </summary>
+        [Display(Name = "Not met")]
+        Breach = 0,
+
+        /// <summary>
+        /// The records do not show the requirement being met, but they are incomplete enough
+        /// that it may yet be.
+        /// </summary>
+        [Display(Name = "Cannot be confirmed")]
+        Unestablished = 1,
+    }
+    #endregion
     #region Council Membership Change Type
     /// <summary>
     /// What a recorded change to a council membership was about.

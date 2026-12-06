@@ -28,6 +28,8 @@
     var canRegister = councilId != null && councilId != Guid.Empty;
     var places = ViewBag.Places as CouncilMemberPlaceChoicesViewModel
         ?? new CouncilMemberPlaceChoicesViewModel();
+    var compliance = ViewBag.Compliance as CouncilComplianceViewModel;
+    var rule = ViewBag.CompositionRule as CouncilCompositionRuleViewModel;
 }
 
 <section class="container-fluid py-4">
@@ -208,6 +210,159 @@
                         </span>
                     }
                 </div>
+            </div>
+        }
+
+        @if (compliance != null)
+        {
+            @* Requirement 67. Three states, and keeping them apart is the whole point: no
+               requirements recorded, requirements met, and requirements the records do not
+               show being met. The middle one is the only one that earns a green panel - a
+               council nobody has set requirements for is not compliant, it is unmeasured,
+               and saying otherwise would be the most misleading thing this screen could do. *@
+            <div class="card-body border-bottom">
+                @if (!compliance.HasRequirements)
+                {
+                    <div class="alert alert-secondary mb-0">
+                        <h6 class="alert-heading fw-semibold">
+                            <i class="fa-solid fa-scale-balanced me-1"></i>
+                            No composition requirements recorded
+                        </h6>
+                        <p class="small mb-2">
+                            Nothing has been recorded about what this council's composition is
+                            required to look like, so nothing can be checked against it. This is
+                            not the same as the council being compliant.
+                        </p>
+                        <button type="button" class="btn btn-sm btn-outline-dark mb-0"
+                                data-bs-toggle="modal" data-bs-target="#compositionRuleModal">
+                            Record the requirements
+                        </button>
+                    </div>
+                }
+                else if (compliance.IsCompliant)
+                {
+                    <div class="alert alert-success mb-0">
+                        <h6 class="alert-heading fw-semibold">
+                            <i class="fa-solid fa-circle-check me-1"></i>
+                            Composition meets the @compliance.ChecksRun recorded
+                            @(compliance.ChecksRun == 1 ? "requirement" : "requirements")
+                        </h6>
+                        <p class="small mb-2">
+                            Counted over @compliance.ServingMembers serving
+                            @(compliance.ServingMembers == 1 ? "member" : "members").
+                            @if (!string.IsNullOrWhiteSpace(compliance.DeterminedBy))
+                            {
+                                <span>Determined by @compliance.DeterminedBy.</span>
+                            }
+                        </p>
+                        @if (compliance.NotChecked.Any())
+                        {
+                            <p class="small text-muted mb-2">
+                                @compliance.NotChecked.Count
+                                @(compliance.NotChecked.Count == 1 ? "requirement was" : "requirements were")
+                                not checked, because nothing has been recorded for
+                                @(compliance.NotChecked.Count == 1 ? "it" : "them").
+                            </p>
+                        }
+                        <button type="button" class="btn btn-sm btn-outline-dark mb-0"
+                                data-bs-toggle="modal" data-bs-target="#compositionRuleModal">
+                            Amend the requirements
+                        </button>
+                    </div>
+                }
+                else
+                {
+                    <div class="alert @(compliance.Breaches > 0 ? "alert-danger" : "alert-warning") mb-0">
+                        <h6 class="alert-heading fw-semibold">
+                            <i class="fa-solid fa-scale-unbalanced me-1"></i>
+                            @if (compliance.Breaches > 0 && compliance.Unestablished > 0)
+                            {
+                                <span>
+                                    @compliance.Breaches
+                                    @(compliance.Breaches == 1 ? "requirement is" : "requirements are")
+                                    not met, and @compliance.Unestablished
+                                    cannot be confirmed
+                                </span>
+                            }
+                            else if (compliance.Breaches > 0)
+                            {
+                                <span>
+                                    @compliance.Breaches
+                                    @(compliance.Breaches == 1 ? "requirement is" : "requirements are")
+                                    not met
+                                </span>
+                            }
+                            else
+                            {
+                                <span>
+                                    @compliance.Unestablished
+                                    @(compliance.Unestablished == 1 ? "requirement" : "requirements")
+                                    cannot be confirmed from the records
+                                </span>
+                            }
+                        </h6>
+                        <p class="small mb-2">
+                            Counted over @compliance.ServingMembers serving
+                            @(compliance.ServingMembers == 1 ? "member" : "members"), against
+                            @compliance.ChecksRun recorded
+                            @(compliance.ChecksRun == 1 ? "requirement" : "requirements").
+                            @if (!string.IsNullOrWhiteSpace(compliance.DeterminedBy))
+                            {
+                                <span>Determined by @compliance.DeterminedBy.</span>
+                            }
+                        </p>
+
+                        <ul class="mb-2 small ps-3">
+                            @foreach (var finding in compliance.Findings)
+                            {
+                                <li class="mb-2">
+                                    <span class="fw-semibold">@finding.CheckName</span>
+                                    @if (finding.Severity == eCouncilComplianceSeverity.Breach)
+                                    {
+                                        <span class="badge bg-danger ms-1">Not met</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning text-dark ms-1">
+                                            Cannot be confirmed
+                                        </span>
+                                    }
+                                    <div>@finding.Actual</div>
+                                    <div class="text-muted">Required: @finding.Required</div>
+                                    @if (!string.IsNullOrWhiteSpace(finding.Detail))
+                                    {
+                                        <div class="text-muted fst-italic">@finding.Detail</div>
+                                    }
+                                </li>
+                            }
+                        </ul>
+
+                        <button type="button" class="btn btn-sm btn-outline-dark mb-0"
+                                data-bs-toggle="modal" data-bs-target="#compositionRuleModal">
+                            Amend the requirements
+                        </button>
+                    </div>
+                }
+
+                @if (compliance.HasRequirements && compliance.NotChecked.Any())
+                {
+                    @* A requirement that was not checked is reported, not hidden. A threshold
+                       left blank means nobody has recorded it for this council, and a screen
+                       that silently skipped it would read as though the council had passed. *@
+                    <details class="mt-2 small text-muted">
+                        <summary>
+                            @compliance.NotChecked.Count
+                            @(compliance.NotChecked.Count == 1 ? "requirement" : "requirements")
+                            not checked
+                        </summary>
+                        <ul class="mt-1 ps-3">
+                            @foreach (var s in compliance.NotChecked)
+                            {
+                                <li><span class="fw-semibold">@s.CheckName</span> — @s.Reason</li>
+                            }
+                        </ul>
+                    </details>
+                }
             </div>
         }
 
@@ -760,6 +915,152 @@
             </form>
         </div>
     </div>
+
+    @* Requirement 67. The thresholds start blank rather than pre-filled with the statutory
+       figures, and the placeholders carry those figures instead. The difference matters: a
+       pre-filled form invites somebody to click save and so records a determination nobody
+       made, which is afterwards indistinguishable from one they did. A placeholder tells
+       them what the usual figure is and still makes them type it. *@
+    <div class="modal fade" id="compositionRuleModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <form asp-action="SaveCompositionRule" method="post" class="modal-content">
+                <input type="hidden" name="TraditionalCouncilId" value="@councilId" />
+
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold">
+                        <i class="fa-solid fa-scale-balanced me-2 text-primary"></i>
+                        This council's composition requirements
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body">
+                    <p class="small text-muted">
+                        These are the requirements <strong>this</strong> council is held to.
+                        They are recorded per council rather than built into the system because
+                        the statute itself is: the threshold for women may expressly be lowered
+                        for a council where too few women are available, and the number of
+                        members a council is to have comes from a formula published against the
+                        size of its community. Leave a box empty and that requirement is not
+                        recorded, so it is not checked — an empty box is not a zero.
+                    </p>
+
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Fewest members</label>
+                            <input type="number" name="MinimumMembers" min="1" max="200"
+                                   class="form-control form-control-sm"
+                                   value="@(rule?.MinimumMembers?.ToString())" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Most members</label>
+                            <input type="number" name="MaximumMembers" min="1" max="200"
+                                   class="form-control form-control-sm"
+                                   value="@(rule?.MaximumMembers?.ToString())" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Women, at least (%)</label>
+                            <input type="number" name="WomenThresholdPercent" min="0" max="100"
+                                   placeholder="33"
+                                   class="form-control form-control-sm"
+                                   value="@(rule?.WomenThresholdPercent?.ToString())" />
+                            <div class="form-text">A third is the figure the statute states.</div>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Elected, at least (%)</label>
+                            <input type="number" name="ElectedThresholdPercent" min="0" max="100"
+                                   placeholder="40"
+                                   class="form-control form-control-sm"
+                                   value="@(rule?.ElectedThresholdPercent?.ToString())" />
+                            <div class="form-text">Against sixty percent selected.</div>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox"
+                                       name="RequireEveryVillageRepresented" value="true"
+                                       id="requireVillages"
+                                       @(rule?.RequireEveryVillageRepresented == true ? "checked" : "") />
+                                <label class="form-check-label small" for="requireVillages">
+                                    Every village of the council must have a member answering for it
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox"
+                                       name="RequireSeniorTraditionalLeaderSeat" value="true"
+                                       id="requireLeader"
+                                       @(rule?.RequireSeniorTraditionalLeaderSeat == true ? "checked" : "") />
+                                <label class="form-check-label small" for="requireLeader">
+                                    The senior traditional leader must hold a seat on the council
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox"
+                                       name="RequireSingleOccupantPositionsFilled" value="true"
+                                       id="requireOfficeBearers"
+                                       @(rule?.RequireSingleOccupantPositionsFilled == true ? "checked" : "") />
+                                <label class="form-check-label small" for="requireOfficeBearers">
+                                    The office bearers' positions must be filled
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="col-md-8">
+                            <label class="form-label small fw-semibold">Determined by</label>
+                            <input type="text" name="DeterminedBy" maxlength="256"
+                                   class="form-control form-control-sm"
+                                   placeholder="The Premier's determination of 12 March 2024"
+                                   value="@rule?.DeterminedBy" />
+                            <div class="form-text">
+                                Without this a threshold is a number nobody can account for.
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Determined on</label>
+                            <input type="date" name="DeterminedOn" class="form-control form-control-sm"
+                                   value="@(rule?.DeterminedOn?.ToString("yyyy-MM-dd"))" />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Notes</label>
+                            <textarea name="Notes" rows="2" maxlength="1024"
+                                      class="form-control form-control-sm">@rule?.Notes</textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    @if (compliance?.HasRequirements == true)
+                    {
+                        @* Submits the separate form below, through the HTML form attribute, so
+                           withdrawing is never a side effect of saving an amendment. *@
+                        <button type="submit" form="withdrawCompositionRuleForm"
+                                class="btn btn-outline-danger btn-sm me-auto">
+                            <i class="fa-solid fa-ban me-1"></i> Withdraw them
+                        </button>
+                    }
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                        <i class="fa-solid fa-xmark me-1"></i> Close
+                    </button>
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        <i class="fa-solid fa-floppy-disk me-1"></i> Record the requirements
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (compliance?.HasRequirements == true)
+    {
+        @* Withdrawing leaves the row for the record rather than deleting it, so what the
+           council was held to can still be read. It is a separate form because it is a
+           separate decision, and it sits outside the modal so saving an amendment cannot
+           withdraw by accident. *@
+        <form asp-action="WithdrawCompositionRule" method="post" class="d-none"
+              id="withdrawCompositionRuleForm">
+            <input type="hidden" name="councilId" value="@councilId" />
+        </form>
+    }
 
     <script>
         (function () {

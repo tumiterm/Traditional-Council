@@ -39,6 +39,7 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
 
         private readonly ITraditionalCouncilMembersService _councilMembersService;
         private readonly ICouncilPositionService _positionService;
+        private readonly ICouncilComplianceService _complianceService;
         private readonly ITraditionalCouncilService _councilService;
         private readonly ICommunityMembersService _communityMembersService;
         private readonly ILogger<CouncilMembersController> _logger;
@@ -50,18 +51,21 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
         /// </summary>
         /// <param name="councilMembersService">Service for council membership operations.</param>
         /// <param name="positionService">Service for positions and responsibilities.</param>
+        /// <param name="complianceService">Service for composition requirements. Requirement 67.</param>
         /// <param name="councilService">Service for traditional council operations.</param>
         /// <param name="communityMembersService">Service for community member operations.</param>
         /// <param name="logger">Logger instance for controller events.</param>
         public CouncilMembersController(
             ITraditionalCouncilMembersService councilMembersService,
             ICouncilPositionService positionService,
+            ICouncilComplianceService complianceService,
             ITraditionalCouncilService councilService,
             ICommunityMembersService communityMembersService,
             ILogger<CouncilMembersController> logger)
         {
             _councilMembersService = councilMembersService ?? throw new ArgumentNullException(nameof(councilMembersService));
             _positionService = positionService ?? throw new ArgumentNullException(nameof(positionService));
+            _complianceService = complianceService ?? throw new ArgumentNullException(nameof(complianceService));
             _councilService = councilService ?? throw new ArgumentNullException(nameof(councilService));
             _communityMembersService = communityMembersService ?? throw new ArgumentNullException(nameof(communityMembersService));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -117,7 +121,18 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
 
             if (councilId != null && councilId != Guid.Empty)
             {
-                ViewBag.Composition = await _councilMembersService.GetCompositionAsync(
+                var composition = await _councilMembersService.GetCompositionAsync(
+                    councilId.Value, cancellationToken);
+
+                ViewBag.Composition = composition;
+
+                // Requirement 67. The compliance service judges the composition rather than
+                // counting the council again, so the figures on the screen and the figures the
+                // findings are drawn from are the same figures.
+                ViewBag.Compliance = await _complianceService.GetComplianceAsync(
+                    composition, cancellationToken);
+
+                ViewBag.CompositionRule = await _complianceService.GetRuleAsync(
                     councilId.Value, cancellationToken);
             }
 
@@ -536,6 +551,68 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
             return memberId != null && memberId != Guid.Empty
                 ? RedirectToAction(nameof(Responsibilities), new { id = memberId })
                 : RedirectToAction(nameof(Positions));
+        }
+
+        #endregion
+
+        #region Composition requirements
+
+        /// <summary>
+        /// Records or amends a council's composition requirements.
+        /// </summary>
+        /// <param name="model">The requirements as captured.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A redirect back to the register.</returns>
+        /// <remarks>
+        /// Requirement 67. The requirements are per council rather than constants in code: the
+        /// gender threshold may expressly be lowered for a particular council, and the number
+        /// of members comes from a formula published against the size of the community.
+        /// </remarks>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveCompositionRule(
+            CouncilCompositionRuleViewModel model,
+            CancellationToken cancellationToken)
+        {
+            if (!ModelState.IsValid)
+            {
+                TempData["error"] = FirstModelError();
+
+                return RedirectToAction(
+                    nameof(Index), new { councilId = model?.TraditionalCouncilId });
+            }
+
+            var response = await _complianceService.SaveRuleAsync(model, cancellationToken);
+
+            TempData[response.IsError ? "error" : "success"] =
+                response.IsError
+                    ? response.Message
+                    : "The council's composition requirements have been recorded.";
+
+            return RedirectToAction(nameof(Index), new { councilId = model.TraditionalCouncilId });
+        }
+
+        /// <summary>
+        /// Withdraws a council's composition requirements, leaving the record of them.
+        /// </summary>
+        /// <param name="councilId">The council.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A redirect back to the register.</returns>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> WithdrawCompositionRule(
+            Guid councilId,
+            CancellationToken cancellationToken)
+        {
+            var response = await _complianceService.WithdrawRuleAsync(councilId, cancellationToken);
+
+            TempData[response.IsError ? "error" : "success"] =
+                response.IsError
+                    ? response.Message
+                    : "The council's composition requirements have been withdrawn. The compliance "
+                      + "panel will report that none are recorded until new ones are.";
+
+            return RedirectToAction(nameof(Index), new { councilId });
         }
 
         #endregion

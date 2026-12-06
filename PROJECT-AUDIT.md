@@ -3582,3 +3582,138 @@ now purely a decision: nothing in the system records what the composition requir
 built the three things it will want to count against — leader-held seats, members per village with
 the unrepresented named, and the gender and age figures — so when the rule is stated, 67 is a
 comparison rather than a build. It also still blocks the other half of requirement 41.
+
+## Module 03 requirement 67 — what a council's composition must be, and where it is not
+
+The requirement that stayed Missing through four phases, for a reason worth keeping in view:
+nothing in the system recorded what the composition requirements *were*. Phase E had built
+every figure to count against — seats held by traditional leaders, members per village with
+the unrepresented named, gender, the appointment route — and a figure is not a finding until
+something says what the figure ought to be.
+
+**The decision, and why it was not "hard-code the statute".** The question put was whether
+there is a statutory composition to model. There is, and modelling it as constants would
+still have been wrong, for three reasons that only emerged from looking it up:
+
+- The statute does not state one set of numbers that holds everywhere. The requirement that at
+  least a third of a council's members be women carries an express proviso that a **lower**
+  threshold may be determined for a particular council where too few women are available. The
+  threshold is therefore a fact about one council, set by somebody with authority to set it.
+- The council's size is not in the statute at all. It comes from a formula published by the
+  Minister against the size of the community, so it differs council by council and cannot be
+  derived in code.
+- The Act is contested. In *Mogale and Others v Speaker of the National Assembly*
+  (30 May 2023) the Constitutional Court declared the Traditional and Khoi-San Leadership Act
+  3 of 2019 invalid for want of public participation and suspended the declaration for
+  twenty-four months. That period ran out in May 2025 and the replacement Bill was published
+  for comment in November 2024. Numbers compiled into a service would have this system assert
+  a legal position Parliament has not settled, in every tenant, silently, with no record of
+  who decided it.
+
+Attempts to fetch the statutory text failed throughout — SAFLII and lawlibrary returned 403,
+the gov.za and PMG PDFs had no readable text layer, and no PDF renderer is installed here — so
+the figures above come from search results and summaries rather than from the Act as fetched.
+That is **recorded as a limitation, not presented as verified**, and it is a further reason the
+numbers live in a row somebody fills in rather than in code: nothing in this system now
+asserts them.
+
+**What was built.** `CouncilCompositionRule` — one row per council, enforced by
+`IX_CouncilCompositionRule_Council_Active` (unique, filtered on `IsActive`, so a withdrawn
+determination stays for the record without blocking its replacement). Every threshold is
+nullable, and a null threshold is **not zero**: it means the requirement has not been recorded
+and its check does not run. Two check constraints: `CK_CouncilCompositionRule_SizeOrder`
+because a minimum above a maximum is not a stricter rule but one nothing can satisfy, and
+`CK_CouncilCompositionRule_Percentages`. `DeterminedBy` and `DeterminedOn` carry the authority,
+because a threshold nobody can account for is worse than no threshold.
+
+`CouncilComplianceService` judges rather than counts. It takes the composition the membership
+service produced as an argument instead of querying the members itself, so there is exactly one
+place in the system that knows how to count a council and the figures on the screen are the
+figures the findings come from. One figure had to be added to the composition for it:
+`SeniorTraditionalLeaderSeated`, which is deliberately **not** `TraditionalLeaders > 0` — that
+count includes headmen, and a council can have several of those seated while the leader who
+chairs it ex officio is absent from the register altogether. A test exists purely to hold that
+distinction.
+
+**Three things the design turns on.**
+
+1. **No requirements recorded is not compliance.** A council with no rule row produces no
+   findings, and a screen reporting that as a clean bill of health would be the most misleading
+   thing this feature could do. `HasRequirements` is reported separately and `IsCompliant` is
+   false until at least one check has actually run. Two tests and two mutations exist only to
+   keep that true.
+2. **The requirement's word is "potential".** A council whose members' genders are half
+   unrecorded cannot be told it falls short of a gender threshold — the unrecorded half might
+   all be women. So `Breach` ("Not met") is reserved for a shortfall that holds after every
+   unrecorded member is counted in the council's favour, and anything the records merely fail
+   to establish is `Unestablished` ("Cannot be confirmed"). The two call for different actions:
+   capture the data, or appoint somebody. The same reasoning makes an absent senior traditional
+   leader never an established breach — he sits ex officio, so his absence is far more often a
+   membership nobody captured — and makes a village gap unconfirmed whenever some member has no
+   village recorded, since one of them may already answer for the village reported empty.
+3. **A skipped check is reported, not hidden.** All six say why they did not run, so a blank
+   threshold cannot read as a pass.
+
+**An honest caveat that runs the other way**, stated in the finding itself rather than buried:
+`AppointmentType` is a non-nullable column defaulting to the enum's zero, which is `Elected`. A
+membership captured before the route existed therefore reads as elected, so the elected-share
+check **under-reports** shortfalls rather than over-reporting them. Left as a caveat rather than
+fixed, because making the column nullable would need a backfill decision of exactly the kind
+Phase D refused.
+
+Rounding is up, and deliberately so: a third of seven members is 2.33, and a council with two
+women does not have a third of its members being women. Rounding down would let a council sit
+one short of every threshold and be reported compliant. The arithmetic is integer rather than
+`Math.Ceiling` over doubles so there is no floating-point edge that passes by luck. A test
+pins 33% and 34% of three members either side of the boundary.
+
+**Two errors of my own in the build, both caught by the tests.**
+
+1. `dotnet ef migrations remove` deleted the **committed Phase D migration** rather than the
+   empty one I had just scaffolded, and the first scaffold came out empty because `--no-build`
+   had used a stale assembly. Restored from the commit with `git checkout --`, then rebuilt and
+   scaffolded properly. Worth remembering: `migrations remove` is not a safe undo of a *failed*
+   add.
+2. The shared `FindRuleAsync` used the repository's default, which is `AsNoTracking`. A detached
+   row loses its shadow `TenantId`, so saving one back wrote an empty tenant and the row
+   vanished behind the tenant query filter — four tests failed with the service's generic
+   "unexpected error". The module's own convention is `asNoTracking: false` on every write path;
+   the helper now takes a `forUpdate` flag and says why in one place.
+
+**A test that was wrong rather than code that was wrong**: `Assert.DoesNotContain("Chairperson,")`
+over the vacancy sentence passed for the wrong reason, because "Deputy Chairperson," contains
+"Chairperson,". It now asserts over the vacancy list by enum member and pins the count at four.
+Writing it the first way would have passed whichever position was named.
+
+Suite **388 → 426**, all passing. **Twenty-five deliberate mutations, every one caught**, run
+one at a time against a pristine copy so no two could cover for each other. Two of them needed
+a second attempt for a flaw in my sweep script rather than in the tests: the literals spanned a
+newline and the replacement works line by line. The sweep also drove one test to be written
+before the mutation that would have exposed it — nothing asserted a council sitting *exactly*
+on its determined maximum, so an off-by-one in that comparison would have passed every other
+size test in the file; the test was added first and the mutation then failed as it should.
+
+The migration was applied to a throwaway sitting at the **previous** migration rather than to a
+fresh database, which is the path `tms_local` will take. Its own verification SQL passed, the
+filtered unique index came out both unique and filtered (`([IsActive]=(1))`), both check
+constraints are present and enabled, all nineteen columns are there, and guard `50111` was
+confirmed to fire on a re-run.
+
+**Not yet exercised over HTTP.** The screens are built — the compliance panel in its three
+states, the requirements form, the withdraw path — but have not been driven through a browser.
+By this project's own standard that leaves requirement 67 verified at the service and schema
+level and unverified at the view level, and the requirements file says so rather than claiming
+otherwise. This is the one piece outstanding.
+
+Seeding for that check turned up more of the same friction and it is recorded here so it is not
+rediscovered a fourth time: **`Location.Municipality` and `Location.Ward` are tenant-exempt**
+and have no `TenantId` column at all, while every `MasterData` table and `Location.Addresses`
+require one. Several tables also carry required columns an entity-shaped insert would not
+predict — `Municipality` needs `Category`, `Province`, `Code` and `AreaSquareMeter`; `Chief`
+needs `InstalledDate`, `IsGovernmentRecognized`, `AppointmentStatus` and `Tribe`; `Villages`
+needs `FoundedDate`, `Language`, `Culture`, `Tribe`, `LandHectares`, `Population`, `Latitude`
+and `Longitude`. A seed for this module should start from
+`SELECT ... FROM sys.columns WHERE is_nullable = 0` rather than from the entity.
+
+`tms_local` was never connected to; the throwaway was dropped and it is again the only `tms*`
+database on the instance.

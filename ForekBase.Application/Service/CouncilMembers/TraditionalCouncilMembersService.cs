@@ -1050,6 +1050,14 @@ namespace ForekBase.Application.Service.CouncilMembers
 
                 TraditionalLeaders = serving.Count(m => m.ChiefId != null || m.HeadsmanId != null),
 
+                // Requirement 67. The council's own ChiefId is the authority on who its senior
+                // traditional leader is, so the question is whether a serving membership
+                // points at that chief - not whether any leader at all is seated, which
+                // headmen would also satisfy. A council with no chief recorded cannot have his
+                // seat checked, and says so rather than reporting him absent.
+                SeniorTraditionalLeaderSeated = council.ChiefId != null
+                    && serving.Any(m => m.ChiefId == council.ChiefId),
+
                 ByVillage = villages
                     .Select(v => new CouncilVillageRepresentationViewModel
                     {

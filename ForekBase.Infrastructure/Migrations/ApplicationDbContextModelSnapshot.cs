@@ -1051,6 +1051,87 @@ namespace ForekBase.Infrastructure.Migrations
                     b.ToTable("Contacts", "MasterData");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.CouncilCompositionRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeterminedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime?>("DeterminedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ElectedThresholdPercent")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("MaximumMembers")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MinimumMembers")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
+
+                    b.Property<bool>("RequireEveryVillageRepresented")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("RequireSeniorTraditionalLeaderSeat")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("RequireSingleOccupantPositionsFilled")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TraditionalCouncilId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("WomenThresholdPercent")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TraditionalCouncilId");
+
+                    b.HasIndex("TenantId", "TraditionalCouncilId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CouncilCompositionRule_Council_Active")
+                        .HasFilter("[IsActive] = 1");
+
+                    b.ToTable("CouncilCompositionRule", "MasterData", t =>
+                        {
+                            t.HasCheckConstraint("CK_CouncilCompositionRule_Percentages", "([WomenThresholdPercent] IS NULL OR ([WomenThresholdPercent] >= 0 AND [WomenThresholdPercent] <= 100)) AND ([ElectedThresholdPercent] IS NULL OR ([ElectedThresholdPercent] >= 0 AND [ElectedThresholdPercent] <= 100))");
+
+                            t.HasCheckConstraint("CK_CouncilCompositionRule_SizeOrder", "[MinimumMembers] IS NULL OR [MaximumMembers] IS NULL OR [MinimumMembers] <= [MaximumMembers]");
+                        });
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.CouncilLeadershipChange", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4763,6 +4844,17 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("CommunityMember");
 
                     b.Navigation("Opportunity");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.CouncilCompositionRule", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.TraditionalCouncil", "TraditionalCouncil")
+                        .WithMany()
+                        .HasForeignKey("TraditionalCouncilId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("TraditionalCouncil");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.CouncilLeadershipChange", b =>

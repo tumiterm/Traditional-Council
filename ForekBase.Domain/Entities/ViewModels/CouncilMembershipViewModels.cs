@@ -7,6 +7,8 @@
 using ForekBase.Domain.Entities.Enums;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.Linq;
 #endregion
 
 namespace ForekBase.Domain.Entities.ViewModels
@@ -133,6 +135,20 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// </summary>
         /// <remarks>Requirement 28 counted, which requirement 67 will want.</remarks>
         public int TraditionalLeaders { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether the council's own senior traditional leader holds a serving
+        /// seat on it.
+        /// </summary>
+        /// <remarks>
+        /// Requirement 67, and deliberately not the same question as
+        /// <see cref="TraditionalLeaders"/> being greater than zero: that count includes
+        /// headmen, and a council can have several of those seated while the senior traditional
+        /// leader who chairs it ex officio is absent from the register altogether. It is
+        /// answered against the council's own <c>ChiefId</c>, which is the record that says who
+        /// its leader is.
+        /// </remarks>
+        public bool SeniorTraditionalLeaderSeated { get; set; }
 
         /// <summary>
         /// Gets or sets how the council's villages are represented among its members.
@@ -300,5 +316,190 @@ namespace ForekBase.Domain.Entities.ViewModels
 
         /// <summary>Gets or sets whether only one member may hold it.</summary>
         public bool IsSingleOccupant { get; set; }
+    }
+
+    /// <summary>
+    /// How a council's composition stands against the requirements recorded for it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Requirement 67. Phase E produced every figure this needs; what was missing was anything
+    /// saying what the figures ought to be, which is what
+    /// <see cref="ForekBase.Domain.Entities.CouncilCompositionRule"/> now records.
+    /// </para>
+    /// <para>
+    /// <strong>No requirements recorded is not compliance.</strong> A council with no rule row
+    /// produces no findings, and a screen that reported that as a clean bill of health would be
+    /// the most misleading thing this feature could do. <see cref="HasRequirements"/> is
+    /// therefore reported separately from <see cref="Findings"/>, and
+    /// <see cref="IsCompliant"/> is false until something has actually been checked.
+    /// </para>
+    /// <para>
+    /// <see cref="NotChecked"/> carries the checks that could not run, each with its reason.
+    /// A threshold left null is not treated as zero - it means nobody has recorded that
+    /// requirement for this council, and running the check against an assumed figure would
+    /// invent the requirement.
+    /// </para>
+    /// </remarks>
+    public record CouncilComplianceViewModel
+    {
+        /// <summary>Gets or sets the council.</summary>
+        public Guid TraditionalCouncilId { get; set; }
+
+        /// <summary>Gets or sets the council's name.</summary>
+        public string TraditionalCouncilName { get; set; }
+
+        /// <summary>Gets or sets whether any requirements are recorded for the council.</summary>
+        public bool HasRequirements { get; set; }
+
+        /// <summary>Gets or sets who determined the requirements, where that was recorded.</summary>
+        public string DeterminedBy { get; set; }
+
+        /// <summary>Gets or sets the date the determination takes effect from.</summary>
+        public DateTime? DeterminedOn { get; set; }
+
+        /// <summary>Gets or sets how many serving members the findings were counted over.</summary>
+        public int ServingMembers { get; set; }
+
+        /// <summary>Gets or sets how many checks were actually run.</summary>
+        public int ChecksRun { get; set; }
+
+        /// <summary>Gets or sets what the records do not show being met.</summary>
+        public IReadOnlyList<CouncilComplianceFindingViewModel> Findings { get; set; }
+            = new List<CouncilComplianceFindingViewModel>();
+
+        /// <summary>
+        /// Gets or sets the checks that could not be run, and why each could not.
+        /// </summary>
+        public IReadOnlyList<CouncilComplianceSkippedViewModel> NotChecked { get; set; }
+            = new List<CouncilComplianceSkippedViewModel>();
+
+        /// <summary>
+        /// Gets a value indicating whether every requirement that could be checked was met.
+        /// </summary>
+        /// <remarks>
+        /// False when nothing is recorded, by design: see the remarks on the type. True only
+        /// when at least one check ran and none of them produced a finding.
+        /// </remarks>
+        public bool IsCompliant => HasRequirements && ChecksRun > 0 && Findings.Count == 0;
+
+        /// <summary>Gets how many findings are established shortfalls.</summary>
+        public int Breaches =>
+            Findings.Count(f => f.Severity == eCouncilComplianceSeverity.Breach);
+
+        /// <summary>Gets how many findings the records merely fail to establish.</summary>
+        public int Unestablished =>
+            Findings.Count(f => f.Severity == eCouncilComplianceSeverity.Unestablished);
+    }
+
+    /// <summary>One requirement the council's records do not show being met.</summary>
+    public record CouncilComplianceFindingViewModel
+    {
+        /// <summary>Gets or sets which check this is about.</summary>
+        public eCouncilComplianceCheck Check { get; set; }
+
+        /// <summary>Gets or sets the check's name, for display.</summary>
+        public string CheckName { get; set; }
+
+        /// <summary>Gets or sets how firmly the records establish the shortfall.</summary>
+        public eCouncilComplianceSeverity Severity { get; set; }
+
+        /// <summary>Gets or sets what is required, in words.</summary>
+        /// <remarks>"At least 33% of members must be women" - the rule, not the figure.</remarks>
+        public string Required { get; set; }
+
+        /// <summary>Gets or sets what the records show, in words.</summary>
+        /// <remarks>
+        /// Always carries its denominator, for the same reason the demographics do: "1 of 7
+        /// serving members (14%), with 2 genders unrecorded" is a figure a reader can act on,
+        /// and "14%" on its own is not.
+        /// </remarks>
+        public string Actual { get; set; }
+
+        /// <summary>
+        /// Gets or sets what would resolve the finding, where the two severities call for
+        /// different things.
+        /// </summary>
+        public string Detail { get; set; }
+    }
+
+    /// <summary>A composition check that could not be run, and why.</summary>
+    public record CouncilComplianceSkippedViewModel
+    {
+        /// <summary>Gets or sets which check could not be run.</summary>
+        public eCouncilComplianceCheck Check { get; set; }
+
+        /// <summary>Gets or sets the check's name, for display.</summary>
+        public string CheckName { get; set; }
+
+        /// <summary>Gets or sets why it could not be run.</summary>
+        public string Reason { get; set; }
+    }
+
+    /// <summary>
+    /// A council's composition requirements, as captured and corrected on screen.
+    /// </summary>
+    /// <remarks>
+    /// Requirement 67. Every threshold is nullable and means "not recorded" when null, so the
+    /// form must be able to post an empty box and have that be the answer rather than a zero.
+    /// </remarks>
+    public record CouncilCompositionRuleViewModel
+    {
+        /// <summary>Gets or sets the rule's identifier, where one is already recorded.</summary>
+        public Guid? Id { get; set; }
+
+        /// <summary>Gets or sets the council the requirements apply to.</summary>
+        [Required]
+        public Guid TraditionalCouncilId { get; set; }
+
+        /// <summary>Gets or sets the council's name, for display.</summary>
+        public string TraditionalCouncilName { get; set; }
+
+        /// <summary>Gets or sets the fewest members the council is to have.</summary>
+        [Display(Name = "Fewest members")]
+        [Range(1, 200, ErrorMessage = "A council's size has to be between 1 and 200 members.")]
+        public int? MinimumMembers { get; set; }
+
+        /// <summary>Gets or sets the most members the council is to have.</summary>
+        [Display(Name = "Most members")]
+        [Range(1, 200, ErrorMessage = "A council's size has to be between 1 and 200 members.")]
+        public int? MaximumMembers { get; set; }
+
+        /// <summary>Gets or sets the smallest share of members that must be women.</summary>
+        [Display(Name = "Women, at least")]
+        [Range(0, 100, ErrorMessage = "A share of the council has to be between 0 and 100 percent.")]
+        public int? WomenThresholdPercent { get; set; }
+
+        /// <summary>Gets or sets the smallest share of members that must be elected.</summary>
+        [Display(Name = "Elected, at least")]
+        [Range(0, 100, ErrorMessage = "A share of the council has to be between 0 and 100 percent.")]
+        public int? ElectedThresholdPercent { get; set; }
+
+        /// <summary>Gets or sets whether every village must have a member answering for it.</summary>
+        [Display(Name = "Every village must have a member answering for it")]
+        public bool RequireEveryVillageRepresented { get; set; }
+
+        /// <summary>Gets or sets whether the senior traditional leader must hold a seat.</summary>
+        [Display(Name = "The senior traditional leader must hold a seat")]
+        public bool RequireSeniorTraditionalLeaderSeat { get; set; }
+
+        /// <summary>Gets or sets whether the single-occupant positions must be filled.</summary>
+        [Display(Name = "The office bearers' positions must be filled")]
+        public bool RequireSingleOccupantPositionsFilled { get; set; }
+
+        /// <summary>Gets or sets who determined the requirements.</summary>
+        [Display(Name = "Determined by")]
+        [MaxLength(256)]
+        public string DeterminedBy { get; set; }
+
+        /// <summary>Gets or sets the date the determination takes effect from.</summary>
+        [Display(Name = "Determined on")]
+        [DataType(DataType.Date)]
+        public DateTime? DeterminedOn { get; set; }
+
+        /// <summary>Gets or sets anything further worth recording.</summary>
+        [Display(Name = "Notes")]
+        [MaxLength(1024)]
+        public string Notes { get; set; }
     }
 }

@@ -135,10 +135,18 @@ namespace ForekBase.Tests.Infrastructure
                 unitOfWork,
                 NullLogger<CouncilPositionService>.Instance,
                 user);
+
+            Compliance = new CouncilComplianceService(
+                unitOfWork,
+                NullLogger<CouncilComplianceService>.Instance,
+                user);
         }
 
         /// <summary>Gets the council position and responsibility service.</summary>
         public ICouncilPositionService Positions { get; }
+
+        /// <summary>Gets the composition requirements and compliance service. Requirement 67.</summary>
+        public ICouncilComplianceService Compliance { get; }
 
         /// <summary>Gets the senior traditional leader service.</summary>
         public IChiefService Chiefs { get; }

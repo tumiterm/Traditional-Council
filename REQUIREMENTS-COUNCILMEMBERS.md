@@ -213,7 +213,7 @@ measurement of anything; it is presented to the user as though it were.
 | 38 | Reappointment or re-election | **Done** | Renewing the term of a member whose term had expired restores them to Active and writes a **second** history entry for the standing, so the reappointment reads as one in the history rather than as a silent date edit. Occupancy is re-checked, because the seat may have been filled while the term was lapsed. |
 | 39 | Record acting or temporary appointments | **Done** | Phase C. `CouncilMemberPosition.IsActing`, a holding of its own rather than a status — which is why a member can act in one position while substantively holding another, the usual arrangement when the substantive holder is suspended. An acting appointment **must** carry an end date: acting without one is simply holding the position, and the limit is the whole value of the distinction. Acting rows are excluded from the occupancy index for the same reason. |
 | 40 | Commencement and expiry of acting appointments | **Done** | Phase C. `HeldFrom` and `HeldUntil`, with the end refused before the start. `GetLapsedActingAsync` lists acting appointments that have run past their end date, and the member's screen says so at the top — an acting appointment nobody closed is somebody exercising a position they are no longer entitled to. A departure brings a later end date **forward** rather than leaving it standing; that was a real bug, found over HTTP after the unit tests passed, and it now has a test of its own. |
-| 41 | Record vacancies against council positions | **Partial** | `GetVacantPositionsAsync` derives the vacancies in the five single-occupant offices and the register lists them with an Appoint button. A vacancy is **derived, never stored** — storing it would mean a second thing to keep in step with the memberships, and the departure that created it is already in the history. What cannot be expressed is a vacancy among *ordinary member* seats, because nothing records how many seats a council has. That is requirement 67, which needs your decision. |
+| 41 | Record vacancies against council positions | **Partial** | `GetVacantPositionsAsync` derives the vacancies in the five single-occupant offices and the register lists them with an Appoint button. A vacancy is **derived, never stored** — storing it would mean a second thing to keep in step with the memberships, and the departure that created it is already in the history. What cannot be expressed is a vacancy among *ordinary member* seats, because nothing records how many seats a council has. **Requirement 67 has now removed that obstacle**: `CouncilCompositionRule.MaximumMembers` records the determined size, so a vacancy among ordinary seats is derivable as the determined size less the seats filled. It is not built yet — 67 reports being under the determined size as a finding, which is the compliance question, not the same thing as listing the empty seats on the register beside the named offices. That listing is the remaining half of 41 and is now a small piece of work rather than a blocked one. |
 | 42 | Appoint a replacement to a vacant position | **Done** | The vacant-offices table appoints straight into the named seat. |
 | 43 | Record a resignation | **Done** | `SetMembershipStatusAsync` with `Resigned`: the standing changes, `IsActive` follows it, and a `Status` history row records the previous value, the reason, the effective date and the authority. Exercised over HTTP. |
 | 44 | Record a retirement | **Done** | As 43, `Retired`. |
@@ -251,7 +251,7 @@ These are other modules' work. Listed for completeness, not as a proposal.
 | 64 | View all current and former council members | **Done** | `Views/CouncilMembers/Index.cshtml` — the module's own register, reading through this service rather than through the council. Serving and former are distinguished by `MembershipStatus`, former members are included on request and badged, and positions render by display name. |
 | 65 | Complete appointment and position history of an individual | **Done** | The profile shows every change against the member — appointment, position, standing and term — oldest first, with the actor, the reason, the authority and the effective date. Also served as JSON by the `History` action. |
 | 66 | Statistics on composition, representation and demographics | **Done** | `GetCompositionAsync` now answers all three halves. Composition: serving, former, suspended, vacant offices, expired terms, a breakdown by position and one by appointment route that lists every route including the ones at zero, plus the number of seats held by traditional leaders. Representation: a count per village of the council, ordered so a village with nobody answering for it comes first, with the members who have no village recorded reported separately as a gap in the record rather than folded into a village. Demographics: gender, disability, population group, age band and median length of residence, read from `CommunityMember` for members on the residents' register and from the `Chief` row for a senior traditional leader. Every figure states its own denominator and `NotRecorded` is reported rather than absorbed, because the three sources know different amounts about different people. The service deliberately does not mine the identification number for sex or birth date: that would turn a validation rule into a source of demographic fact, and the century digit makes the birth date a guess. The invented "stability" bar from point 9 remains deleted. |
-| 67 | Identify potential non-compliance with composition requirements | **Missing** | Nothing records what the composition requirements are — a minimum size, a gender quota, a village-representation rule. Needs a decision before it can be built. |
+| 67 | Identify potential non-compliance with composition requirements | **Done** | `CouncilCompositionRule` records what **this** council is required to look like — a smallest and largest size, a threshold for women, a threshold for elected members, and three rules it may hold itself to (every village represented, the senior traditional leader seated, the office bearers' positions filled) — with the authority for the determination recorded alongside it, because a threshold nobody can account for is worse than no threshold. `CouncilComplianceService` judges Phase E's figures against it and reports six checks; it takes the composition as an argument rather than counting the council again, so the figures on the screen and the figures the findings come from are the same figures. **Per council rather than constants in code**, for the reasons under decision 3 below. Three things the design turns on: a council with nothing recorded produces no findings and is **not** reported compliant, because a clean panel for a council nobody has set requirements for would be the most misleading thing this feature could show; a threshold left blank means not recorded, not zero, and its check is skipped with the reason said out loud; and the requirement's word is "potential", so a shortfall is called **Not met** only when it holds after every unrecorded member is counted in the council's favour, and **Cannot be confirmed** otherwise — the two call for different actions, capture the data or appoint somebody. Covered by 38 tests against 25 deliberate mutations, all caught, and the migration was applied to a database sitting at the previous migration with its own verification SQL passing and its re-run guard confirmed firing. **Not yet exercised over HTTP** — the screens are built but have not been driven through a browser, so by this file's own standard key this is Done on the service and the schema and unverified on the views. That check is the one thing outstanding. |
 | 68 | Generate and export a current membership register | **Missing** | Waits on the PDF decision. A client-side CSV export already exists on the offices page and is the cheap half. |
 | 69 | Generate and export historical membership reports | **Missing** | Follows 65 and 68. |
 | 70 | Consolidated member profile | **Partial** | `Views/CouncilMembers/Details.cshtml` carries the person, the appointment, the standing, the term, the area and office they answer for, the village they live in, the positions they hold and their current duties, with the full history and every action reachable from it. A member on the residents' register now shows the contact details and address from their community member record, labelled with where they came from — `MemberIncludes` had never loaded those two navigations, so the panel had been rendering blank for exactly the members who had the data. Responsibilities (18, 24) are in, from both of their sources: a duty carried by the position and a duty pinned to the member. Still out: committees (22) and documents (15–17), which do not exist anywhere yet. |
@@ -304,34 +304,63 @@ coming — staff at a council office, with posts, salaries and contracts — or 
 Office a place, and "employment" out of scope? If it is out of scope, I will mark 26
 **Partial** with that stated, rather than leaving it open as though it were a gap.
 
-**3. Composition requirements (requirement 67).** Still open, and now also blocking the
-other half of requirement 41. Non-compliance can only be detected against a rule, and a
-vacancy among ordinary member seats can only be counted against an establishment size. Is
-there a statutory composition for a traditional council in your context — a minimum or
-maximum size, a gender proportion, one member per village — that I should model? Without
-one, 67 cannot be built at all and 41 cannot be finished.
+**3. Composition requirements (requirement 67) — answered, and the answer was "neither
+constants nor nothing".**
+
+The question was whether there is a statutory composition for a traditional council to
+model. There is one in the statute, and modelling it as constants would still have been
+wrong, for three reasons that only came out while looking it up.
+
+- **The statute does not state one set of numbers that holds everywhere.** The requirement
+  that at least a third of a council's members be women comes with an express proviso that a
+  lower threshold may be determined for a particular council where too few women are
+  available. So the threshold is a fact about *this* council, set by somebody with the
+  authority to set it.
+- **The council's size is not in the statute at all.** The number of members a council is to
+  have comes from a formula published by the Minister against the size of the community, so
+  it differs council by council and cannot be derived in code.
+- **The Act is contested.** In *Mogale and Others v Speaker of the National Assembly*
+  (30 May 2023) the Constitutional Court declared the Traditional and Khoi-San Leadership Act
+  3 of 2019 invalid for want of public participation and suspended the declaration for
+  twenty-four months. That period ran out in May 2025, and the replacement Bill was published
+  for comment in November 2024. Numbers written into a service would be this system asserting
+  a legal position on which Parliament has not settled — in every tenant, silently, with no
+  record of who decided it.
+
+So `CouncilCompositionRule` is a per-council row, every threshold nullable, with the
+authority for the determination recorded beside it. Nothing is seeded and nothing is
+backfilled: a council starts with no requirements, which the screen reports as "no
+composition requirements recorded" rather than as compliance. The maintenance form offers the
+statutory figures as placeholders rather than pre-filled values, so somebody has to type them
+— a pre-filled form invites a save that records a determination nobody made, and that is
+afterwards indistinguishable from one they did.
+
+**This also removed the obstacle in requirement 41**, which needed an establishment size to
+count empty ordinary seats against; `MaximumMembers` is now that size. The listing itself is
+not built — see 41.
 
 ## Build order
 
 | Phase | Covers | Reqs | Why here |
 | --- | --- | --- | --- |
 | **A. The record and a working service** ✅ **built** | Validation, the signed-in actor, a duplicate check that looks at members, cancellation tokens, the read and update paths, contact details and address actually written, ID number / membership reference, appointing authority and appointment reference, term-date sanity, positions | 1, 2, 3, 4, 5, 6, 9, 12, 13, 14, 35, 76, 77 | **Start here, and there is no alternative.** Four of five methods throw; a member cannot be read or corrected; the only guard queries the wrong table. Nothing else in the module can be built on that. All closed except 9, which stays Partial by the decision above. |
-| **B. Status, history and the vacant seat** ✅ **built** | `eAppointmentStatus` on the member, a `CouncilMembershipChange` table, resignation / retirement / death / suspension / removal / reinstatement with reasons, vacancies, replacements, expired terms, single-occupant and duplicate-membership rules | 20, 21, 36, 37, 38, 41–49, 51, 64, 65, 71, 72, 74 | The largest closable group — twenty requirements — and the pattern is proven three times over (`CouncillorChange`, `ChiefChange`, `CouncilLeadershipChange`). Closed except 41 (needs decision 3), 46 (procedure), 47 (documents), 48 and 74 (authorisation). 62 came free with the register. |
+| **B. Status, history and the vacant seat** ✅ **built** | `eAppointmentStatus` on the member, a `CouncilMembershipChange` table, resignation / retirement / death / suspension / removal / reinstatement with reasons, vacancies, replacements, expired terms, single-occupant and duplicate-membership rules | 20, 21, 36, 37, 38, 41–49, 51, 64, 65, 71, 72, 74 | The largest closable group — twenty requirements — and the pattern is proven three times over (`CouncillorChange`, `ChiefChange`, `CouncilLeadershipChange`). Closed except 41 (half of it, see 41), 46 (procedure), 47 (documents), 48 and 74 (authorisation). 62 came free with the register. |
 | **C. Appointment detail** ✅ **built** | Appointment type, method, configurable positions with a maintenance screen, multiple and acting positions with dates, responsibilities of a position and of a person | 9, 10, 11, 18, 19, 24, 39, 40 | All eight closed. It was not "columns and one join table": three tables, two screens, and the mirror that requirement 20's filtered index forced. See decision 1. |
 | **D. Place and office** ✅ **built** | Village / section / ward association, the Council Office link, the leader-is-also-a-member link | 7, 25, 28 | All three closed. It was not quite "wiring": the association had to be kept distinct from the member's residence, and 28 needed the membership's identity to become one-of-three rather than one-or-none. **It did not need `Chief.CommunityMemberId`** after all — the membership points at the `Chief` row directly, so the leader's particulars are read from the record that owns them without Module 05 having to link a chief to a resident first. 26 stays Missing: there is still no employment record to distinguish membership from. |
 | **E. Search, filters, register, statistics** ✅ **built** | Search by name, ID and reference; filters; demographics; the consolidated profile | 62, 63, 66, 70 | 62, 63 and 66 closed; 70 stays Partial on committees and documents alone. It read as the cheap phase and was not: term is a filter with no column behind it, the demographics have three sources that know different amounts, and the profile had been rendering blank contact details and addresses for precisely the members whose records held them. Nothing new was stored — the whole phase is reads over what A to D already wrote. |
 | **F. Committees** | Committees, subcommittees, committee positions | 22, 23 | Self-contained and genuinely new. Fine to defer. |
 | **G. Accounts and permissions** | Member user accounts, roles, approval authority, revocation on leaving or suspension | 29, 30, 32, 33, 52 | After B, because what is revoked depends on status. 31 is already satisfied and must stay so. |
 | **H. Row-level authorisation** | Scoping a member's reads and writes to their own council | 34, 73, 74, 75 | **Shared with Module 01's 91, Module 02's 43, Module 04's 47 and Module 05's 80, 92, 93.** Five modules now. It gets more expensive every module that passes. |
-| **I. Other modules' work** | Meetings and attendance, tasks, declarations, documents, letters, cards, exports, notifications | 15, 16, 17, 50, 53–61, 67, 68, 69 | Build in their own modules. The meeting register is now wanted by four. |
+| **I. Other modules' work** | Meetings and attendance, tasks, declarations, documents, letters, cards, exports, notifications | 15, 16, 17, 50, 53–61, 68, 69 | Build in their own modules. The meeting register is now wanted by four. **67 has left this list**: it was parked here as a reporting concern, and it turned out to belong in this module, because what it needs is a record of the council's own requirements and the counts Phase E already produced. |
 
 ### Where this leaves the module
 
-A and B were built together, as you asked, then C, then D, then E. Of 77 requirements:
-**44 Done, 11 Partial, 22 Missing** (A and B left it at 31 / 15 / 31; C closed 9, 10, 11, 18,
-19, 24, 39 and 40; D closed 7, 25 and 28; E closed 63 and 66 and left 70 Partial on
-committees and documents alone). Nothing was marked Done that I have not either exercised
-over HTTP or covered with a test that I then broke on purpose to prove it bites.
+A and B were built together, as you asked, then C, then D, then E, then requirement 67 on its
+own. Of 77 requirements: **45 Done, 11 Partial, 21 Missing** (A and B left it at 31 / 15 / 31;
+C closed 9, 10, 11, 18, 19, 24, 39 and 40; D closed 7, 25 and 28; E closed 63 and 66 and left
+70 Partial on committees and documents alone; 67 closed itself and removed the obstacle in
+41). Nothing was marked Done that I have not either exercised over HTTP or covered with a test
+that I then broke on purpose to prove it bites.
 
 Phase E's own count: no new columns and no migration — it is all reads — plus one enum, five
 view-model records, 16 tests and sixteen deliberate mutations, every one of them caught, run
@@ -405,10 +434,9 @@ with no end date and an acting appointment always has one.
 
 The three cheapest things left, in order:
 
-1. **Decision 3** would finish requirement 41 and unlock 67. Phase E deliberately built the
-   three things 67 will want to count against — seats held by traditional leaders, members per
-   village with the unrepresented ones named, and the gender and age figures — so 67 is now a
-   decision about what the composition requirements *are*, not a build.
+1. **The other half of requirement 41** — listing the empty ordinary seats on the register
+   beside the named offices, now that `MaximumMembers` records the establishment size. Small,
+   and the only piece 67 left behind.
 2. **Phase F, committees** — self-contained, and the last thing holding requirement 70 at
    Partial together with documents.
 3. **Phase H, row-level authorisation**, is now shared across five modules and is the single
