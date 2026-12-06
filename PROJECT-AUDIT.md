@@ -3699,11 +3699,28 @@ filtered unique index came out both unique and filtered (`([IsActive]=(1))`), bo
 constraints are present and enabled, all nineteen columns are there, and guard `50111` was
 confirmed to fire on a re-run.
 
-**Not yet exercised over HTTP.** The screens are built — the compliance panel in its three
-states, the requirements form, the withdraw path — but have not been driven through a browser.
-By this project's own standard that leaves requirement 67 verified at the service and schema
-level and unverified at the view level, and the requirements file says so rather than claiming
-otherwise. This is the one piece outstanding.
+**Verified over HTTP**, signed in, on a throwaway seeded at the previous migration and then
+migrated. All three panel states were driven: a council with nothing recorded reads "no
+composition requirements recorded ... not the same as the council being compliant"; with a
+minimum of 6, a 50% women threshold, a 40% elected threshold and all three flags set, the six
+findings came out ordered established-first, each with its denominator, and the two the design
+says must never be established were the two that were not — village representation, because one
+member had no village recorded, and the leader's seat, because he sits ex officio; amended to
+requirements the council meets, the panel goes green and **still** reports the three it could
+not check. The form round-trips its values, and the elected threshold rendered value="33"
+against placeholder="40", which is what proves the statutory placeholder is not being stored as
+though somebody had chosen it. A minimum of 20 against a maximum of 10 was refused by name with
+the stored row unchanged, and withdrawing returned the panel to "nothing recorded" while
+leaving the row deactivated rather than deleted.
+
+**The HTTP pass earned its keep.** It found one thing 38 tests and 25 mutations had not: the
+women finding printed "… would be needed even if every member whose gender is unrecorded were a
+woman" when **no** member's gender was unrecorded. Not false, but a vacuous hedge in precisely
+the case a council with well-kept records is in, and the sort of sentence that makes a reader
+trust the rest of the screen less. The detail now has three forms for the three situations, and
+the test asserts the clause is absent when nothing is unrecorded. Worth recording as the
+argument for driving a screen even when the service is thoroughly covered: the tests asserted
+that the sentence contained "even if", which is exactly the wrong thing to have pinned.
 
 Seeding for that check turned up more of the same friction and it is recorded here so it is not
 rediscovered a fourth time: **`Location.Municipality` and `Location.Ward` are tenant-exempt**
@@ -3717,3 +3734,69 @@ and `Longitude`. A seed for this module should start from
 
 `tms_local` was never connected to; the throwaway was dropped and it is again the only `tms*`
 database on the instance.
+
+## Where multitenancy actually stands (asked 2026-12-06, answered from the code)
+
+Two different things get called multitenancy in this system, and only one of them is built.
+Worth writing down because the gap between them is the largest piece of unclaimed work in the
+project, and the question keeps coming back.
+
+**1. Tenant isolation — built, and working.** `TenantModelConfiguration.ApplyTenantIsolation`
+gives every non-exempt entity a shadow `TenantId`, an index on it, and a global query filter.
+The tenant comes from a `tenantId` claim written at sign-in from `UserAccount.TenantId`
+(`Security/TenantContext.cs`). This is not theoretical: it bit during requirement 67's seeding,
+when a `Location.Addresses` insert that omitted `TenantId` left the rows at all-zeros and the
+filter hid them, so a member's address rendered blank while the data sat in the table. That is
+the isolation doing its job.
+
+**2. Council scoping inside a tenant — does not exist at all.** This is the chain people mean
+when they ask: one Traditional Council, its chiefs, its council members, its community members,
+its villages.
+
+**The tenant is not the council.** `Tenant` carries a name, a contact email, a status and
+product keys — it is a licensing concept, an installation or customer. `tms_local` currently
+holds **one tenant containing two councils**. So `TenantId` separates customers, not councils,
+and no amount of tenant filtering will scope a clerk to their own council.
+
+**How far the data model is.** Eight tables carry a direct `TraditionalCouncilId`:
+`Villages`, `Offices`, `CouncilMembers`, `CouncilMemberPosition`, `CouncilCompositionRule`,
+`TraditionalCouncilMunicipalWard`, `CouncilLeadershipChange`, `ChiefSuccession`. Those are
+answerable in one hop. The two interesting cases are not:
+
+- **Community members reach a council indirectly.** `Members` has `VillageId` and `WardId` but
+  no council column, so a resident's council is `Members.VillageId → Villages.TraditionalCouncilId`
+  — one forward join, workable, but it means a resident's council *follows their village* and
+  changes when the village does.
+- **Chiefs reach a council backwards, and headmen twice backwards.** `Chief` has **no** council
+  column whatsoever; the link is `TraditionalCouncil.ChiefId` pointing the other way. A unique
+  index over `ChiefId` means a chief belongs to at most one council, so it is at least
+  unambiguous — but every "whose council is this chief's?" query runs against the direction the
+  schema was built for. `Headsman` has only `ChiefId`, so it is two hops, both backwards. This
+  is also why requirement 28 needed `ResolveLeaderIdentityAsync` to check the council's own
+  `ChiefId` rather than asking the chief.
+
+**The single missing link, and it is the one that matters.** `UserAccount` has `TenantId` and
+**no** `TraditionalCouncilId`. Nothing in the system records which council a user belongs to,
+and a search for any council-scoping tied to the signed-in user returns nothing. Every screen
+therefore takes `councilId` from the query string and trusts it. **A signed-in clerk of council
+A can read and write council B's members by editing the URL.** The tenant filter stops them
+reaching another customer's data; nothing stops them reaching another council's inside their
+own tenant.
+
+That is a different kind of gap from everything else on the backlog. Committees, meetings,
+documents and exports are absent features. This is a present feature that trusts the address
+bar, and it is Phase H — shared with Module 01's 91, Module 02's 43, Module 04's 47 and Module
+05's 80, 92 and 93, plus 34, 48, 73, 74 and 75 in this module.
+
+**The recommendation, which is not "do all of Phase H".** Split it:
+
+1. *The cheap half, and it is genuinely cheap*: a council (or councils) on `UserAccount`, a
+   claim minted beside the existing `tenantId` one, and a current-council accessor alongside
+   `TenantContext`. Then enforce it in **one** module — 03, which is freshest and now has the
+   most coverage — as the proven pattern.
+2. *The expensive half*: rolling that pattern through the other four modules, plus deciding how
+   the two indirect ownership cases above are expressed uniformly.
+
+Doing step 1 converts Phase H from a five-module cliff into a recipe, and closes the worst of
+the exposure in the module most likely to be demonstrated. It gets more expensive every module
+that passes, which is now five.

@@ -472,13 +472,21 @@ namespace ForekBase.Application.Service.CouncilMembers
                     + $"{(serving == 1 ? "member" : "members")} — {required} "
                     + $"{(required == 1 ? "woman" : "women")}.",
                 Actual = Describe(women, serving, unknown, "women"),
+                // Three sentences for three situations, because one sentence covering all of
+                // them read as nonsense in the commonest case: "would be needed even if every
+                // member whose gender is unrecorded were a woman" is a vacuous clause when
+                // nobody's gender is unrecorded, which is exactly the state a council that has
+                // captured its records properly is in.
                 Detail = couldStillBeMet
                     ? $"{unknown} serving {(unknown == 1 ? "member has" : "members have")} no "
                       + "gender on record, so the threshold may already be met. Capture those "
                       + "records before reading this as a shortfall."
-                    : $"{required - women} more "
-                      + $"{(required - women == 1 ? "woman" : "women")} would be needed even if "
-                      + "every member whose gender is unrecorded were a woman.",
+                    : unknown > 0
+                        ? $"{required - women} more "
+                          + $"{(required - women == 1 ? "woman" : "women")} would be needed even "
+                          + "if every member whose gender is unrecorded were a woman."
+                        : $"{required - women} more "
+                          + $"{(required - women == 1 ? "woman" : "women")} to appoint.",
             });
         }
 

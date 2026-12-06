@@ -468,7 +468,14 @@ namespace ForekBase.Tests.CouncilMembers
             Assert.Equal(eCouncilComplianceSeverity.Breach, finding.Severity);
             Assert.Contains("0 of 2", finding.Actual);
             Assert.DoesNotContain("not recorded", finding.Actual);
-            Assert.Contains("even if", finding.Detail);
+
+            // Every gender here is on record, so the detail must NOT hedge about unrecorded
+            // members - that clause is vacuous when there are none, and it was being printed
+            // anyway until the HTTP check showed it on screen.
+            // Half of two members is one woman, and there are none, so one is short - and the
+            // sentence has to say "woman", not "women".
+            Assert.Contains("1 more woman to appoint", finding.Detail);
+            Assert.DoesNotContain("even if", finding.Detail);
         }
 
         /// <summary>
