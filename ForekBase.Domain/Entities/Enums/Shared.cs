@@ -102,6 +102,27 @@ namespace ForekBase.Domain.Entities.Enums
         Title
     }
     #endregion
+    #region Headsman Change Type
+    /// <summary>
+    /// What kind of change a <c>HeadsmanChange</c> row records.
+    /// </summary>
+    /// <remarks>
+    /// Ordinals are stored, so append only - never insert.
+    /// </remarks>
+    public enum eHeadsmanChangeType
+    {
+        /// <summary>The headman's standing changed - suspended, retired, and so on.</summary>
+        Status,
+
+        /// <summary>The headman was appointed. Written once, when the record is created.</summary>
+        Appointment,
+
+        /// <summary>
+        /// A jurisdiction the headman held was released, because their tenure ended.
+        /// </summary>
+        Jurisdiction,
+    }
+    #endregion
     #region Succession Status
     /// <summary>
     /// Where a named successor stands.

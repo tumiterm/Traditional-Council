@@ -111,6 +111,9 @@ namespace ForekBase.Infrastructure.Data
         /// <summary>Recorded changes to a traditional leader's standing or title.</summary>
         public DbSet<ChiefChange> ChiefChanges { get; set; }
 
+        /// <summary>Recorded changes to a headman's standing, and jurisdictions released.</summary>
+        public DbSet<HeadsmanChange> HeadsmanChanges { get; set; }
+
         /// <summary>Named successors to a traditional leadership position.</summary>
         public DbSet<ChiefSuccession> ChiefSuccessions { get; set; }
 
@@ -556,6 +559,24 @@ namespace ForekBase.Infrastructure.Data
             modelBuilder.Entity<ChiefChange>()
                 .HasOne(c => c.Chief).WithMany(c => c.Changes)
                 .HasForeignKey(c => c.ChiefId).OnDelete(DeleteBehavior.NoAction);
+
+            // NoAction, like every other history table: a headman's record of how their
+            // tenure ended must outlive any attempt to tidy up the headman row. Note that
+            // Headsman.ChiefId is CASCADE from Chief, so deleting a chief already deletes
+            // their headmen - this FK makes that fail loudly once any history exists rather
+            // than taking the history with it.
+            modelBuilder.Entity<HeadsmanChange>()
+                .HasOne(h => h.Headsman).WithMany(h => h.Changes)
+                .HasForeignKey(h => h.HeadsmanId).OnDelete(DeleteBehavior.NoAction);
+
+            // A headman's identification number is theirs alone while they serve. Filtered on
+            // IsActive, so a tenure that has ended frees the number for a later record of the
+            // same person - the same rule as Chief above.
+            modelBuilder.Entity<Headsman>()
+                .HasIndex(TenantModelConfiguration.TenantIdProperty, nameof(Domain.Entities.Headsman.IDNumber))
+                .HasDatabaseName("IX_Headsman_TenantId_IDNumber_Active")
+                .IsUnique()
+                .HasFilter("[IsActive] = 1 AND [IDNumber] IS NOT NULL");
 
             // Every relationship NoAction: a succession record outlives the people in it,
             // and three paths reach it (council, outgoing chief, successor), which SQL

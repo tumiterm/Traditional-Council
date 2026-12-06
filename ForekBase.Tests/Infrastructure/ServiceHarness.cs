@@ -123,10 +123,19 @@ namespace ForekBase.Tests.Infrastructure
                 unitOfWork,
                 NullLogger<TraditionalCouncilMembersService>.Instance,
                 user);
+
+            Headsmen = new HeadsmenService(
+                unitOfWork,
+                NullLogger<HeadsmenService>.Instance,
+                mapper,
+                user);
         }
 
         /// <summary>Gets the senior traditional leader service.</summary>
         public IChiefService Chiefs { get; }
+
+        /// <summary>Gets the headman service under test.</summary>
+        public IHeadsmenService Headsmen { get; }
 
         /// <summary>Gets the traditional council membership service.</summary>
         public ITraditionalCouncilMembersService CouncilMembers { get; }
@@ -215,15 +224,36 @@ namespace ForekBase.Tests.Infrastructure
         /// ChiefId with a foreign key behind it.
         /// </param>
         /// <returns>The headman's identifier.</returns>
-        public Guid GivenAHeadman(Guid id, string name, Guid chiefId)
+        /// <param name="status">
+        /// The headman's standing. Defaults to Active. <c>IsActive</c> is derived from it
+        /// rather than passed in, because the two disagreeing is the defect the headman
+        /// standing tests exist to catch - a fixture that could set them independently
+        /// would let a test assert against a state the service can no longer produce.
+        /// </param>
+        /// <param name="idNumber">The headman's identification number, where one matters.</param>
+        public Guid GivenAHeadman(
+            Guid id,
+            string name,
+            Guid chiefId,
+            eAppointmentStatus status = eAppointmentStatus.Active,
+            string idNumber = null)
         {
+            var ended = status is eAppointmentStatus.Resigned
+                or eAppointmentStatus.Retired
+                or eAppointmentStatus.Deceased
+                or eAppointmentStatus.Dismissed
+                or eAppointmentStatus.TermExpired;
+
             Context.Add(new Headsman
             {
                 Id = id,
                 FullName = name,
                 LastName = name,
                 ChiefId = chiefId,
-                IsActive = true,
+                IDNumber = idNumber,
+                AppointedDate = new DateTime(2019, 4, 1),
+                AppointmentStatus = status,
+                IsActive = !ended,
             });
 
             Context.SaveChanges();

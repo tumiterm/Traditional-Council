@@ -114,8 +114,13 @@ namespace ForekBase.Application.Service.TraditionalLeaders
             // slightly different spelling.
             if (!string.IsNullOrWhiteSpace(headsmenViewModel.IDNumber))
             {
+                // Scoped to serving headmen, which is what the filtered unique index
+                // enforces. A headman whose tenure has ended must not stand in the way of a
+                // later record for the same person - that is the whole point of freeing the
+                // number when the standing ends, and the check used to ignore it.
                 var idNumber = headsmenViewModel.IDNumber;
-                var idTaken = await _context.Headsmen.DoesEntityExistAsync<Headsman>(h => h.IDNumber == idNumber);
+                var idTaken = await _context.Headsmen.DoesEntityExistAsync<Headsman>(
+                    h => h.IDNumber == idNumber && h.IsActive);
 
                 if (idTaken)
                 {
@@ -148,7 +153,17 @@ namespace ForekBase.Application.Service.TraditionalLeaders
                     CreatedOn = timestamp,
                     ModifiedBy = actor,
                     ModifiedOn = timestamp,
-                    IsActive = true,
+
+                    // IsActive follows the standing. This was hardcoded `true` while
+                    // AppointmentStatus came off the form, so a headman could be registered as
+                    // retired, deceased or dismissed and still count as serving - the same
+                    // defect found in ChiefService and CouncillorService. `tms_local` held two
+                    // such headmen, both retired, both still holding live jurisdictions.
+                    //
+                    // Registering someone whose tenure has already ended is legitimate - a
+                    // predecessor captured for the record - so it is allowed. The two columns
+                    // disagreeing is not.
+                    IsActive = !EndsTenure(headsmenViewModel.AppointmentStatus),
                 };
 
                 var result = await _context.Headsmen.CreateEntityAsync(headsman);
@@ -157,6 +172,19 @@ namespace ForekBase.Application.Service.TraditionalLeaders
                 {
                     return new ValidationResponse("Something went wrong while creating the headsman");
                 }
+
+                // The appointment is the first line of the headman's history, so a register
+                // that has always had one can show where every tenure began.
+                await AppendChangeAsync(
+                    headsman,
+                    eHeadsmanChangeType.Appointment,
+                    previous: null,
+                    newValue: headsman.AppointmentStatus.GetDisplayName(),
+                    reason: null,
+                    authority: null,
+                    effective: headsman.AppointedDate.Date,
+                    actor: actor);
+
                 var finalResults = await _context.SaveChangesAsync();
 
                 return new ValidationResponse();
@@ -332,7 +360,7 @@ namespace ForekBase.Application.Service.TraditionalLeaders
                 {
                     var idNumber = headsmenViewModel.IDNumber;
                     var taken = await _context.Headsmen.DoesEntityExistAsync<Headsman>(
-                        h => h.IDNumber == idNumber && h.Id != headsman.Id);
+                        h => h.IDNumber == idNumber && h.Id != headsman.Id && h.IsActive);
 
                     if (taken)
                     {
@@ -347,7 +375,13 @@ namespace ForekBase.Application.Service.TraditionalLeaders
                 headsman.LastName = headsmenViewModel.LastName;
                 headsman.IDNumber = headsmenViewModel.IDNumber;
                 headsman.AppointedDate = headsmenViewModel.AppointedDate;
-                headsman.AppointmentStatus = headsmenViewModel.AppointmentStatus;
+
+                // AppointmentStatus is deliberately NOT taken from the edit form any more.
+                // It used to be, which made the edit screen a silent way to end someone's
+                // tenure: the status moved, IsActive did not follow, no reason was recorded
+                // and nothing appeared in any history. A standing now changes only through
+                // SetStatusAsync, which does all four. ChiefService and CouncillorService
+                // already worked this way; this module was the one that did not.
                 headsman.ModifiedBy = actor;
                 headsman.ModifiedOn = DateTime.UtcNow;
 
@@ -369,6 +403,263 @@ namespace ForekBase.Application.Service.TraditionalLeaders
                 return new ValidationResponse("An error occurred while updating the headman.");
             }
         }
+
+        /// <summary>
+        /// Records a change in a headman's standing, and releases their jurisdictions when
+        /// the standing ends their tenure.
+        /// </summary>
+        /// <param name="id">The headman.</param>
+        /// <param name="status">The standing to record.</param>
+        /// <param name="reason">Why. Required when the standing ends the tenure.</param>
+        /// <param name="effectiveOn">When it took effect. Defaults to today.</param>
+        /// <param name="authority">Under whose authority, where one applies.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A <see cref="ValidationResponse"/> describing the outcome.</returns>
+        /// <remarks>
+        /// The module had no path of this kind at all. A standing could only be changed on
+        /// the edit form, which moved the column and nothing else - so a retired headman kept
+        /// their jurisdictions, kept their identification number, and left no record of when
+        /// or why the tenure ended. All four now move together, in one save.
+        /// </remarks>
+        public async Task<ValidationResponse> SetStatusAsync(
+            Guid id,
+            eAppointmentStatus status,
+            string reason,
+            DateTime? effectiveOn = null,
+            string authority = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (id == Guid.Empty)
+            {
+                return new ValidationResponse("A headman identifier is required.");
+            }
+
+            if (EndsTenure(status) && string.IsNullOrWhiteSpace(reason))
+            {
+                return new ValidationResponse(
+                    $"A reason is required to record a headman as {status.GetDisplayName().ToLowerInvariant()}.");
+            }
+
+            if (effectiveOn.HasValue && effectiveOn.Value.Date > DateTime.UtcNow.Date)
+            {
+                return new ValidationResponse("A change in standing cannot take effect in the future.");
+            }
+
+            try
+            {
+                var headsman = await _context.Headsmen.GetEntityAsync<Headsman>(
+                    h => h.Id == id, asNoTracking: false, cancellationToken: cancellationToken);
+
+                if (headsman == null)
+                {
+                    return new ValidationResponse("Headman not found.");
+                }
+
+                if (headsman.AppointmentStatus == status)
+                {
+                    return new ValidationResponse(
+                        $"{PersonValidation.ToDisplayName(headsman)} is already recorded as {status.GetDisplayName().ToLowerInvariant()}.");
+                }
+
+                // A tenure that has ended is not reinstated - returning to office is a new
+                // appointment. A suspension is the exception: it does not end the tenure, so
+                // coming back from one is a reinstatement and is allowed.
+                if (!EndsTenure(status) && EndsTenure(headsman.AppointmentStatus))
+                {
+                    return new ValidationResponse(
+                        $"{PersonValidation.ToDisplayName(headsman)}'s tenure ended ({headsman.AppointmentStatus.GetDisplayName().ToLowerInvariant()}). "
+                        + "Record a new appointment rather than changing this one.");
+                }
+
+                var actor = GetActor();
+                var effective = (effectiveOn ?? DateTime.UtcNow).Date;
+                var previous = headsman.AppointmentStatus;
+
+                headsman.AppointmentStatus = status;
+                headsman.ModifiedBy = actor;
+                headsman.ModifiedOn = DateTime.UtcNow;
+
+                // IsActive follows the standing, which is also what frees the identification
+                // number: the duplicate index is filtered on it.
+                headsman.IsActive = !EndsTenure(status);
+
+                await AppendChangeAsync(
+                    headsman,
+                    eHeadsmanChangeType.Status,
+                    previous.GetDisplayName(),
+                    status.GetDisplayName(),
+                    Trimmed(reason),
+                    Trimmed(authority),
+                    effective,
+                    actor,
+                    cancellationToken);
+
+                // The jurisdictions go with the tenure. A headman who has retired does not
+                // still administer a village, and leaving the assignment in place meant the
+                // village showed a serving headman who was not one. Each release is recorded,
+                // so the history says which areas fell to the senior leader and when.
+                if (EndsTenure(status))
+                {
+                    await ReleaseJurisdictionsAsync(headsman, Trimmed(reason), effective, actor, cancellationToken);
+                }
+
+                await _context.SaveChangesAsync(cancellationToken);
+
+                _logger.LogInformation(
+                    "Headman {Name} moved from {Previous} to {Status} by {Actor}. Reason: {Reason}",
+                    PersonValidation.ToDisplayName(headsman),
+                    previous,
+                    status,
+                    actor,
+                    Trimmed(reason) ?? "(none given)");
+
+                return new ValidationResponse();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to set the status of headman {HeadsmanId}.", id);
+                return new ValidationResponse("An unexpected error occurred while changing the headman's standing.");
+            }
+        }
+
+        /// <summary>Returns a headman's recorded history, oldest first.</summary>
+        /// <param name="id">The headman.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>The recorded changes.</returns>
+        public async Task<IEnumerable<HeadsmanChangeViewModel>> GetHistoryAsync(
+            Guid id, CancellationToken cancellationToken = default)
+        {
+            var changes = await _context.HeadsmanChange.GetAllAsync<HeadsmanChange>(
+                filter: c => c.HeadsmanId == id, cancellationToken: cancellationToken);
+
+            return changes
+                .OrderBy(c => c.EffectiveOn)
+                .ThenBy(c => c.CreatedOn)
+                .Select(c => new HeadsmanChangeViewModel
+                {
+                    Id = c.Id,
+                    HeadsmanId = c.HeadsmanId,
+                    ChangeType = c.ChangeType,
+                    What = c.ChangeType.GetDisplayName(),
+                    PreviousValue = c.PreviousValue,
+                    NewValue = c.NewValue,
+                    Reason = c.Reason,
+                    Authority = c.Authority,
+                    EffectiveOn = c.EffectiveOn,
+                    RecordedBy = c.CreatedBy,
+                    RecordedOn = c.CreatedOn,
+                })
+                .ToList();
+        }
+
+        /// <summary>
+        /// Ends every jurisdiction a departing headman still holds, recording each.
+        /// </summary>
+        /// <param name="headsman">The departing headman.</param>
+        /// <param name="reason">Why the tenure ended.</param>
+        /// <param name="effective">When it took effect.</param>
+        /// <param name="actor">Who recorded it.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        private async Task ReleaseJurisdictionsAsync(
+            Headsman headsman,
+            string reason,
+            DateTime effective,
+            string actor,
+            CancellationToken cancellationToken)
+        {
+            var held = await _context.HeadmanJurisdiction.GetAllAsync<HeadmanJurisdiction>(
+                filter: j => j.HeadsmanId == headsman.Id && j.IsActive,
+                includes: "Village,VillageSection",
+                asNoTracking: false,
+                cancellationToken: cancellationToken);
+
+            foreach (var jurisdiction in held)
+            {
+                jurisdiction.IsActive = false;
+                jurisdiction.ModifiedBy = actor;
+                jurisdiction.ModifiedOn = DateTime.UtcNow;
+
+                await AppendChangeAsync(
+                    headsman,
+                    eHeadsmanChangeType.Jurisdiction,
+                    previous: jurisdiction.Name,
+                    newValue: null,
+                    reason: reason,
+                    authority: null,
+                    effective: effective,
+                    actor: actor,
+                    cancellationToken);
+            }
+        }
+
+        /// <summary>Appends one history row. Does not save.</summary>
+        /// <param name="headsman">The headman the change belongs to.</param>
+        /// <param name="type">What kind of change this is.</param>
+        /// <param name="previous">The value before.</param>
+        /// <param name="newValue">The value after.</param>
+        /// <param name="reason">Why.</param>
+        /// <param name="authority">Under whose authority.</param>
+        /// <param name="effective">When it took effect.</param>
+        /// <param name="actor">Who recorded it.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <remarks>
+        /// Deliberately does not save, so the change and the record of it land in one
+        /// <c>SaveChanges</c> or neither. A standing that moved without its history row would
+        /// be exactly the hole this table was added to close.
+        /// </remarks>
+        private async Task AppendChangeAsync(
+            Headsman headsman,
+            eHeadsmanChangeType type,
+            string previous,
+            string newValue,
+            string reason,
+            string authority,
+            DateTime effective,
+            string actor,
+            CancellationToken cancellationToken = default)
+        {
+            await _context.HeadsmanChange.CreateEntityAsync(
+                new HeadsmanChange
+                {
+                    Id = Guid.NewGuid(),
+                    HeadsmanId = headsman.Id,
+                    ChangeType = type,
+                    PreviousValue = previous,
+                    NewValue = newValue,
+                    Reason = reason,
+                    Authority = authority,
+                    EffectiveOn = effective,
+                    Name = type == eHeadsmanChangeType.Appointment
+                        ? $"Appointed {newValue}"
+                        : $"{previous ?? "(none)"} to {newValue ?? "(none)"}",
+                    CreatedBy = actor,
+                    ModifiedBy = actor,
+                },
+                cancellationToken: cancellationToken);
+        }
+
+        /// <summary>
+        /// Whether a standing ends the headman's tenure.
+        /// </summary>
+        /// <param name="status">The standing.</param>
+        /// <returns><see langword="true"/> when the tenure is over.</returns>
+        /// <remarks>
+        /// The same five the chief and the councillor use. <b>Suspended is absent on
+        /// purpose</b>: a suspended headman has not lost the office, so they keep their
+        /// jurisdictions and their identification number stays claimed.
+        /// </remarks>
+        private static bool EndsTenure(eAppointmentStatus status)
+            => status is eAppointmentStatus.Resigned
+                or eAppointmentStatus.Retired
+                or eAppointmentStatus.Deceased
+                or eAppointmentStatus.Dismissed
+                or eAppointmentStatus.TermExpired;
+
+        /// <summary>Returns <paramref name="value"/> trimmed, or null when it holds nothing.</summary>
+        /// <param name="value">The value to trim.</param>
+        /// <returns>The trimmed value, or null.</returns>
+        private static string Trimmed(string value)
+            => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
         /// <summary>Returns the acting user for audit fields.</summary>
         private string GetActor()

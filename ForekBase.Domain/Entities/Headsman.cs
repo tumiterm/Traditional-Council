@@ -71,6 +71,10 @@ namespace ForekBase.Domain.Entities
         /// </summary>
         public ICollection<HeadmanJurisdiction> Jurisdictions { get; set; } = new List<HeadmanJurisdiction>();
 
+        /// <summary>Gets or sets how this headman's standing and jurisdictions got here.</summary>
+        /// <remarks>Append-only. See <see cref="HeadsmanChange"/>.</remarks>
+        public ICollection<HeadsmanChange> Changes { get; set; } = new List<HeadsmanChange>();
+
 
         /// <summary>
         /// Gets or sets the unique identifier of the chief who appointed the headsman.

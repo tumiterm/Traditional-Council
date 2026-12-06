@@ -2005,7 +2005,77 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("TenantId", "IDNumber")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Headsman_TenantId_IDNumber_Active")
+                        .HasFilter("[IsActive] = 1 AND [IDNumber] IS NOT NULL");
+
                     b.ToTable("Headsman", "MasterData");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.HeadsmanChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Authority")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("ChangeType")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("EffectiveOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("HeadsmanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("PreviousValue")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("HeadsmanId", "EffectiveOn");
+
+                    b.ToTable("HeadsmanChange", "MasterData");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Hearing", b =>
@@ -4655,6 +4725,17 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("Chief");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.HeadsmanChange", b =>
+                {
+                    b.HasOne("ForekBase.Domain.Entities.Headsman", "Headsman")
+                        .WithMany("Changes")
+                        .HasForeignKey("HeadsmanId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Headsman");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.InitiationSchoolPermitDocument", b =>
                 {
                     b.HasOne("ForekBase.Domain.InitiationSchool", "InitiationSchool")
@@ -5205,6 +5286,8 @@ namespace ForekBase.Infrastructure.Migrations
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Headsman", b =>
                 {
+                    b.Navigation("Changes");
+
                     b.Navigation("Jurisdictions");
                 });
 

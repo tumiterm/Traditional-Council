@@ -3059,3 +3059,88 @@ feature rather than a drift, and it belongs to the Headman module's Phase B. Not
 
 Suite 264 → 283. Three mutations — hardcoding `IsActive` in each service, and dropping the
 ward guard — produced 11 failures between them.
+
+## 2026-12-06 — Headman standing and history
+
+The last of the three leader modules to carry a standing with nothing behind it. `Headsman`
+had `AppointmentStatus` and `IsActive` and **nothing linking them**, no path to change a
+standing, and no history table. So the only way to move a standing was the edit form, which
+moved the column alone — a silent way to end someone's tenure.
+
+`tms_local` held the consequence: **both** headmen in the database recorded as Retired, both
+still flagged active, between them still holding three villages. A retired headman who still
+administers a village is not a cosmetic defect — the village register showed a serving headman
+who was not one.
+
+### What was wrong, in four places
+
+1. **Registration** hardcoded `IsActive = true` while taking the standing off the form, the
+   same defect fixed in `ChiefService` and `CouncillorService` in the previous commit.
+2. **The edit form** carried `AppointmentStatus` through to the entity. Both the chief and the
+   councillor services deliberately refuse this; this one did not. It is now ignored there,
+   and a standing moves only through `SetStatusAsync`.
+3. **There was no `SetStatusAsync`.** Now there is, and it moves four things in one save: the
+   standing, `IsActive`, the jurisdictions, and the history.
+4. **The duplicate-ID check ignored the standing.** `ChiefService` scopes its check to
+   `IsActive`, matching the filtered index; the headman check did not, so a departed headman
+   blocked a later record for the same person. Found by a test, not by reading.
+
+### The jurisdictions go with the tenure
+
+This is the part that made it worth a slice rather than a one-line fix. Ending a tenure now
+releases every jurisdiction the headman still holds, each release its own history row, so the
+record says which areas fell vacant and when. Suspension deliberately does **not** release
+them: a suspended headman has not lost the office. The same reasoning as the council member's
+seat, and the opposite of the Chief Phase C lesson about `TermExpired` — each status has to be
+reasoned about on its own.
+
+### `HeadsmanChange`
+
+Append-only, `NoAction` on the FK, with the same `Authority` column the council membership
+record has: a headman is appointed by a senior traditional leader, so a removal is somebody's
+decision and the register should say whose. `AppendChangeAsync` does not save, so the change
+and its record land together or neither.
+
+Also added `IX_Headsman_TenantId_IDNumber_Active`, filtered on `IsActive` — a **new** rule, so
+the migration checks the existing data against it first and refuses by name rather than letting
+the index creation fail obscurely.
+
+### The migration, and a bug verification caught in it
+
+Three guards, each proved by seeding the condition into a throwaway database and watching it
+fire:
+
+| | Refuses |
+| --- | --- |
+| `THROW 50080` | more than one *serving* headman sharing an identification number, naming each clash |
+| `THROW 50081` | the reverse drift — inactive but a standing that says serving. The migration will not guess which column is right |
+| `THROW 50082` | a `Down` that would destroy recorded history, ignoring the rows the migration wrote itself |
+
+The backfill writes an `Appointment` row for every headman, a `Status` row for every ended
+tenure whose reason says plainly that the cause was never captured, and a `Jurisdiction` row
+for each area released.
+
+**The bug.** I had the `IsActive` update first and the history rows after. `ModifiedOn` is the
+only evidence this database holds of *when* a tenure ended — a poor proxy, but the only one —
+and setting it to the migration's timestamp first destroyed it before the history could read
+it. The first verification run showed a tenure last touched on 15 October recorded as having
+ended today. Reordered so the history is written from the data as it stands and the correction
+runs last. This would not have been caught by reading the SQL; it needed a seeded date and a
+look at the output.
+
+### Verification
+
+Suite 283 → 304. Four mutations — hardcoding `IsActive`, dropping the jurisdiction release,
+dropping the reason requirement, and letting the edit form move the standing — produced 9
+failures, each mutation caught by a different test.
+
+`tms_local` was not touched: still at `CouncilLeadershipVacancy`, and the migration will apply
+there with its guards the first time the app runs. The 43 orphaned `tms_test_*` databases left
+behind by earlier failed runs were dropped; the harness only cleans up after a passing run.
+
+### Still open in this module
+
+No screen for any of it yet — `SetStatusAsync` and `GetHistoryAsync` have no controller action
+or view, so the standing can be changed correctly but only through the service. `Views/Headsmen`
+has one file, `Index.cshtml`. That is the next piece, and it is deliberately not bundled here:
+this commit is the correctness fix, and the screens are a slice of their own.

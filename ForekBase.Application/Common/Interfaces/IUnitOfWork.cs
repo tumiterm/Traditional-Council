@@ -255,6 +255,9 @@ namespace ForekBase.Application.Common.Interfaces
         /// <summary>Gets the repository for recorded traditional leader changes.</summary>
         IRepository<Domain.Entities.ChiefChange> ChiefChange { get; }
 
+        /// <summary>Gets the repository for recorded headman changes.</summary>
+        IRepository<Domain.Entities.HeadsmanChange> HeadsmanChange { get; }
+
         /// <summary>Gets the repository for traditional leadership successions.</summary>
         IRepository<Domain.Entities.ChiefSuccession> ChiefSuccession { get; }
 
