@@ -1,4 +1,5 @@
 ﻿@using ForekBase.Domain.Entities.Enums
+@using ForekBase.Application.Common.Utility
 @model ForekBase.Domain.Entities.ViewModels.TradCouncil.TraditionalCouncilViewModel
 
 @{
@@ -363,21 +364,27 @@
                 </div>
             </div>
         </div>
+        @*
+            A "Stability" tile used to sit here, drawn from
+            Math.Min(100, (yearsActive * 2) + (membersCount * 1.5)) and labelled "Composite
+            Score". It measured nothing: a council with more members and more years scored
+            higher, which is not stability, and the percentage sign made an invented figure
+            look like a measurement. Removed rather than recalculated - there is no figure
+            this module can honestly put in its place yet.
+        *@
         <div class="col-6 col-lg-3">
             <div class="metric-card h-100">
                 <div class="metric-icon bg-info">
-                    <i class="fa-solid fa-shield-halved"></i>
+                    <i class="fa-solid fa-users"></i>
                 </div>
                 <div class="metric-body">
-                    <div class="metric-label">Stability</div>
-                    @{
-                        var stability = Math.Min(100, (yearsActive * 2) + (membersCount * 1.5));
-                    }
-                    <div class="metric-value">@Math.Round(stability)%</div>
-                    <div class="metric-bar">
-                        <div class="metric-bar-fill bg-info" style="width:@stability%"></div>
+                    <div class="metric-label">Membership</div>
+                    <div class="metric-value">@membersCount</div>
+                    <div class="metric-sub">
+                        <a asp-controller="CouncilMembers" asp-action="Index" asp-route-councilId="@Model.Id">
+                            Open the register
+                        </a>
                     </div>
-                    <div class="metric-sub">Composite Score</div>
                 </div>
             </div>
         </div>
@@ -511,7 +518,7 @@
                                     <i class="fa-solid fa-user text-secondary"></i>
                                 </div>
                                 <div class="small fw-semibold text-truncate">@m.Name</div>
-                                <div class="text-muted x-small text-truncate">@m.Position</div>
+                                <div class="text-muted x-small text-truncate">@m.Position.GetDisplayName()</div>
                             </div>
                         </div>
                     }
@@ -608,19 +615,30 @@
                                             </div>
                                             <div>
                                                 <h6 class="fw-semibold mb-1 text-truncate">@member.Name</h6>
-                                                <div class="small text-muted mb-1 text-truncate">@member.Position</div>
+                                                @* Was @member.Position, which rendered the
+                                                   enum member name - "DeputyChairperson". *@
+                                                <div class="small text-muted mb-1 text-truncate">
+                                                    @member.Position.GetDisplayName()
+                                                </div>
                                                 <div class="member-tags">
                                                     <span class="badge bg-light text-dark border small">
                                                         <i class="fa-solid fa-id-badge me-1"></i>Since: @member.AppointmentDate.Year
+                                                    </span>
+                                                    <span class="badge small @(member.IsActive ? "bg-success" : "bg-secondary")">
+                                                        @member.MembershipStatus.GetDisplayName()
                                                     </span>
                                                 </div>
                                             </div>
                                         </div>
                                     </div>
                                     <div class="card-footer bg-transparent border-0 pt-0">
-                                        <button type="button" class="btn btn-outline-primary btn-sm w-100">
+                                        @* The View button went nowhere: there was no screen
+                                           to show a council member on. *@
+                                        <a class="btn btn-outline-primary btn-sm w-100"
+                                           asp-controller="CouncilMembers" asp-action="Details"
+                                           asp-route-id="@member.Id">
                                             <i class="fa-solid fa-eye me-1"></i> View
-                                        </button>
+                                        </a>
                                     </div>
                                 </div>
                             </div>

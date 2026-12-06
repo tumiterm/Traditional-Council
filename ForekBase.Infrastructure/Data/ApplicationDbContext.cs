@@ -9,6 +9,7 @@
 using ForekBase.Domain;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Authentication;
+using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.Events;
 using ForekBase.Domain.Entities.Finance;
 using ForekBase.Domain.Entities.Permissions;
@@ -117,6 +118,9 @@ namespace ForekBase.Infrastructure.Data
         /// Gets or sets every change of hands of a council's leadership position.
         /// </summary>
         public DbSet<CouncilLeadershipChange> CouncilLeadershipChanges { get; set; }
+
+        /// <summary>How a council membership's standing, position or term came to be what it is.</summary>
+        public DbSet<CouncilMembershipChange> CouncilMembershipChanges { get; set; }
 
         /// <summary>Municipal wards a traditional council's communities fall within.</summary>
         public DbSet<TraditionalCouncilMunicipalWard> TraditionalCouncilMunicipalWards { get; set; }
@@ -596,6 +600,8 @@ namespace ForekBase.Infrastructure.Data
                 .HasOne(c => c.Councillor).WithMany(c => c.Changes)
                 .HasForeignKey(c => c.CouncillorId).OnDelete(DeleteBehavior.NoAction);
 
+            ConfigureCouncilMembership(modelBuilder);
+
             modelBuilder.Entity<TraditionalCouncilMunicipalWard>(e =>
             {
                 e.HasOne(x => x.TraditionalCouncil).WithMany(c => c.MunicipalWards)
@@ -604,6 +610,80 @@ namespace ForekBase.Infrastructure.Data
                 e.HasOne(x => x.Ward).WithMany(w => w.TraditionalCouncils)
                     .HasForeignKey(x => x.WardId).OnDelete(DeleteBehavior.NoAction);
             });
+        }
+
+        /// <summary>
+        /// Configures traditional council membership: who may hold what, and only once.
+        /// </summary>
+        /// <param name="modelBuilder">The model being built.</param>
+        /// <remarks>
+        /// Module 03 requirements 20 and 21. The service checks both of these before it
+        /// writes, which is where the readable error message comes from; these indexes are
+        /// the backstop, because a check followed by a save is two operations and two
+        /// concurrent registrations can both pass the check. Nothing enforced either rule
+        /// before - the one guard the service had queried the wrong table entirely.
+        /// </remarks>
+        private static void ConfigureCouncilMembership(ModelBuilder modelBuilder)
+        {
+            // Requirement 20: at most one serving holder of a single-occupant position per
+            // council. The filter's position list is built from the domain rule rather than
+            // written out here, so the index and the service cannot drift apart. Filtered on
+            // IsActive, which the service keeps in step with the membership status, so a
+            // position is freed the moment its holder's membership ends - and a *suspended*
+            // member still blocks it, which is deliberate.
+            var singleOccupant = string.Join(
+                ", ", CouncilPositionRules.SingleOccupantOrdinals);
+
+            modelBuilder.Entity<TraditionalCouncilMembers>()
+                .HasIndex(
+                    TenantModelConfiguration.TenantIdProperty,
+                    nameof(TraditionalCouncilMembers.TraditionalCouncilId),
+                    nameof(TraditionalCouncilMembers.Position))
+                .HasDatabaseName("IX_CouncilMembers_Council_Position_Occupied")
+                .IsUnique()
+                .HasFilter($"[IsActive] = 1 AND [Position] IN ({singleOccupant})");
+
+            // Requirement 21, both ways this system knows a person: the resident they are
+            // linked to, and - for a member who is not on the residents' register - their
+            // identification number.
+            modelBuilder.Entity<TraditionalCouncilMembers>()
+                .HasIndex(
+                    TenantModelConfiguration.TenantIdProperty,
+                    nameof(TraditionalCouncilMembers.TraditionalCouncilId),
+                    nameof(TraditionalCouncilMembers.CommunityMemberId))
+                .HasDatabaseName("IX_CouncilMembers_Council_Resident_Active")
+                .IsUnique()
+                .HasFilter("[IsActive] = 1 AND [CommunityMemberId] IS NOT NULL");
+
+            modelBuilder.Entity<TraditionalCouncilMembers>()
+                .HasIndex(
+                    TenantModelConfiguration.TenantIdProperty,
+                    nameof(TraditionalCouncilMembers.TraditionalCouncilId),
+                    nameof(TraditionalCouncilMembers.IDNumber))
+                .HasDatabaseName("IX_CouncilMembers_Council_IDNumber_Active")
+                .IsUnique()
+                .HasFilter("[IsActive] = 1 AND [IDNumber] IS NOT NULL");
+
+            // The reference is quoted on letters and membership cards, so it has to be the
+            // council's own and unmistakable.
+            modelBuilder.Entity<TraditionalCouncilMembers>()
+                .HasIndex(
+                    TenantModelConfiguration.TenantIdProperty,
+                    nameof(TraditionalCouncilMembers.MembershipReference))
+                .HasDatabaseName("IX_CouncilMembers_TenantId_MembershipReference")
+                .IsUnique()
+                .HasFilter("[MembershipReference] IS NOT NULL");
+
+            // Requirement 62 searches on the status and the reference; requirement 51 reads
+            // the term end across a council.
+            modelBuilder.Entity<TraditionalCouncilMembers>()
+                .HasIndex(
+                    nameof(TraditionalCouncilMembers.TraditionalCouncilId),
+                    nameof(TraditionalCouncilMembers.MembershipStatus));
+
+            modelBuilder.Entity<CouncilMembershipChange>()
+                .HasOne(c => c.TraditionalCouncilMember).WithMany(m => m.Changes)
+                .HasForeignKey(c => c.TraditionalCouncilMemberId).OnDelete(DeleteBehavior.NoAction);
         }
 
         /// <inheritdoc />

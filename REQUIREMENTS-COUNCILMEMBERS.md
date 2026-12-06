@@ -1,7 +1,7 @@
 # Module 03: TraditionalCouncilMembers — requirements traceability
 
-Specification received 2026-12-06. Assessed against the code as at commit `c5b1792`
-(Chief Phase C).
+Specification received 2026-12-06. First assessed against the code as at commit `c5b1792`
+(Chief Phase C). **Updated after Phases A and B were built.**
 
 **Status key** — `Done`: works, and I have exercised it or it was verified in an earlier
 slice. `Partial`: something real is there but the requirement is not met as written; the gap
@@ -9,15 +9,48 @@ is stated. `Missing`: nothing in the codebase serves it.
 
 77 requirements, numbered in the order given.
 
-| | Count | Share |
+| | At assessment | After Phases A and B |
 | --- | --- | --- |
-| Done | 5 | 6% |
-| Partial | 17 | 22% |
-| Missing | 55 | 71% |
+| Done | 5 (6%) | **31 (40%)** |
+| Partial | 17 (22%) | **15 (19%)** |
+| Missing | 55 (71%) | **31 (40%)** |
+
+Phases A and B were built as one slice. What they closed, and what they deliberately did
+not:
+
+- The service was rewritten. All five methods work, eight more were added, and every one
+  takes a `CancellationToken`. The misdirected duplicate check is gone.
+- A membership now carries its own particulars **only** for someone who is not on the
+  residents' register; where a resident is named, that record is the source of truth and the
+  service refuses a membership that tries to be both.
+- `MembershipStatus` (`eAppointmentStatus`, reused — no second enum) and an append-only
+  `MasterData.CouncilMembershipChange` table. Every appointment, status change, position
+  change and term renewal lands in it with the actor, the reason, the effective date and,
+  where the standing changed, the authority.
+- Single occupancy of the five named offices is enforced twice: in the service, and by a
+  filtered unique index that holds even against SQL written by hand. The same for a resident
+  holding two current memberships.
+- Deletion is refused outright, with a message telling the user to record how the membership
+  ended instead.
+- There are screens: a register with filters, composition tiles, a vacant-offices table and
+  an expired-terms alert, and a member profile with the full history.
+- **Not closed, and not pretended otherwise:** configurable positions (9), the procedure
+  half of suspension and removal (46), supporting documentation (47), who is authorised to
+  reinstate (48), and row-level scoping of who may modify which council's members (74). Each
+  is stated in its row.
+
+Verified over HTTP against a throwaway database: the register and profile render, a second
+chairperson is refused with the message reaching the screen, a secretary is accepted, and a
+resignation writes both the status and its history row. `tms_local` was not touched — the
+migration will apply there, with its four guards, the first time you run the app.
 
 ---
 
-## Read this before the table
+## The assessment, as it stood at `c5b1792`
+
+This section records what was found before the slice. It is left as written, because the
+table's notes refer back to its numbered points; where a point has since been dealt with,
+the requirement's own row says so.
 
 **1. This is the least-built module so far.** Chief started at 9/30/57 of 96 and the
 councillor at a similar place, but in both cases the service worked — it created, read,
@@ -125,27 +158,27 @@ measurement of anything; it is presented to the user as though it were.
 
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
-| 1 | Register a new Traditional Council member | **Partial** | A row is written and the form works, but see points 2, 3 and 4 above: the duplicate guard queries the wrong table, nothing is validated, the actor is `"System"`, and the one error path is a 500. |
-| 2 | Appoint an existing registered community member | **Partial** | `CommunityMemberId` is on the entity and the form offers a dropdown of community members. Nothing checks the id refers to a real member, and the service also assigns the whole `CommunityMember` entity from the post. |
-| 3 | Prevent unnecessary duplication of personal information | **Partial** | The link exists, and then the form captures `Name` again as free text beside it. Nothing derives the name from the community member, so the duplication the requirement forbids is what the form asks for. |
-| 4 | Personal and contact information | **Partial** | `ContactDetails` is a navigation property on the entity. The create path never sets it and the form never collects it, so it is always null. |
-| 5 | Identification number or alternative identification reference | **Missing** | Nothing on the member. `CommunityMember.IDNumber` is where it lives once 2 and 3 are honest, but there is no membership reference, and a member appointed without being a registered resident has nowhere to put either. |
-| 6 | Residential address | **Partial** | `Address` is on the entity, never written, never collected. Same shape as 4. |
+| 1 | Register a new Traditional Council member | **Done** | Rewritten. `ModelState` is checked, the view model no longer carries an entity, names and identification go through `PersonValidation`, the actor is the signed-in user, and a refusal is a message on the screen rather than a 500. |
+| 2 | Appoint an existing registered community member | **Done** | `ResolveIdentityAsync` loads the named resident and refuses an id that matches nobody. The over-posting vector is gone — no entity is assigned from the post. |
+| 3 | Prevent unnecessary duplication of personal information | **Done** | Where a resident is named, their record is the source of truth for name, identification, contact and address, and the membership stores none of them. The membership's own particulars exist only for someone who is **not** on the register, and the service refuses a membership that supplies both. `Name` is a deliberate denormalised display cache, documented as such on the entity. |
+| 4 | Personal and contact information | **Done** | `ApplyContactDetailsAsync` writes the `ContactDetails` child and the form collects it. A resident's contact details are read from their record instead. |
+| 5 | Identification number or alternative identification reference | **Done** | `IDNumber` (SA identity number, Luhn-checked, with the foreign-passport escape `PersonValidation` already provides) plus `MembershipReference` — a `TCM-00001`-style reference generated per tenant and unique by index. A member who is not a registered resident has both. |
+| 6 | Residential address | **Done** | `ApplyAddressAsync`, collected on the form. A resident's address comes from their record. |
 | 7 | Associate with village, section or ward | **Missing** | No village, section or ward on the member. `Village`, `VillageSection` and `Ward` all exist and are reachable from the council. |
-| 8 | Assign a position to a council member | **Done** | `Position` is captured on the form and written. The one part of this module that works as specified. |
-| 9 | Configure available council positions | **Partial** | The enum is missing Deputy Secretary, carries an `Elder` the specification does not name, has no display names, and is not configurable at all. See point 7 and the decision below. |
+| 8 | Assign a position to a council member | **Done** | `Position` is captured, written, validated against the enum, and now rendered by its display name everywhere it appears. |
+| 9 | Configure available council positions | **Partial** | The enum is complete — `DeputySecretary` appended at ordinal 6, `[Display]` names on `Member` ("Ordinary Council Member") and `DeputyChairperson` — and `CouncilPositionRules` holds the single-occupancy rule in one place, read by the service, the index filter and the views. But the requirement says *configure*, and adding a position still needs a code change and a deployment. **This stays Partial deliberately.** See the decision below, which I have answered and reversed. |
 | 10 | Distinguish elected, appointed, designated and ex officio members | **Missing** | No appointment type. |
 | 11 | Method through which the member was appointed or elected | **Missing** | No method field. |
-| 12 | Appointment or election date | **Done** | `AppointmentDate`, captured and stored. Not validated — a date in 2099 passes. |
-| 13 | Commencement and expiry dates of the term of office | **Done** | `TermStart` and `TermEnd`, both on the form. Nothing checks that the end follows the start, or that either sits near the appointment date. |
-| 14 | Authority responsible for appointing or recognising the member | **Missing** | `Chief.RecognisedBy` and `TraditionalCouncil.RecognitionReference` are the fields to copy. |
+| 12 | Appointment or election date | **Done** | `AppointmentDate`, and a date in the future is now refused. |
+| 13 | Commencement and expiry dates of the term of office | **Done** | `TermStart` and `TermEnd`, with the end required to follow the start. |
+| 14 | Authority responsible for appointing or recognising the member | **Done** | `AppointingAuthority` and `AppointmentReference`, collected on the form and shown on the profile. |
 | 15 | Appointment references and supporting documentation | **Missing** | The reference is a column; the documentation is document upload, which this system does not have yet (`PlotDocument` is the only pattern). |
 | 16 | Upload a photograph | **Missing** | `ImageUpload.SaveAsync` is the checked helper. |
 | 17 | Upload appointment letters, identification documents and other documentation | **Missing** | Follows 15. |
 | 18 | Assign multiple responsibilities | **Missing** | `Notes`, a free-text column, is not this. |
 | 19 | Assign multiple positions where permitted | **Missing** | One `Position` column per member. Two positions means two rows, which collides with 21. |
-| 20 | Prevent conflicting appointments to single-occupant positions | **Missing** | Nothing stops three chairpersons on one council. No index, no check. The filtered unique index used for `TraditionalCouncil.ChiefId` in Chief Phase C is the pattern. |
-| 21 | Prevent duplicate active membership records for the same individual | **Missing** | This is what the misdirected check in point 2 was meant to be. |
+| 20 | Prevent conflicting appointments to single-occupant positions | **Done** | `FindPositionHolderAsync` refuses the appointment and names the holder; `IX_CouncilMembers_Council_Position_Occupied`, filtered on `IsActive = 1` and the five single-occupant ordinals, enforces it in the database as well. A suspended holder still blocks the seat — they have not lost it. Exercised over HTTP: a second chairperson was refused. |
+| 21 | Prevent duplicate active membership records for the same individual | **Done** | `FindActiveMembershipAsync` matches on `CommunityMemberId` where there is one and on `IDNumber` where there is not, backed by two filtered unique indexes. This is what the misdirected check in point 2 was meant to be. |
 
 ## Committees, offices and what a member is not
 
@@ -174,23 +207,23 @@ measurement of anything; it is presented to the user as though it were.
 
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
-| 35 | Update personal and contact information | **Missing** | `UpdateTraditionalCouncilMemberAsync` throws. A registered member cannot be corrected at all — not a typo, not a phone number. |
-| 36 | Change position without losing previous appointment history | **Missing** | No history table, and no update path to record a change on. |
-| 37 | Renew or extend a term of office | **Missing** | `TermEnd` can only be set at registration, and only then. |
-| 38 | Reappointment or re-election | **Missing** | Follows 36 and 37. |
+| 35 | Update personal and contact information | **Done** | `UpdateTraditionalCouncilMemberAsync` is implemented, with the contact and address children created rather than hung unsaved off the navigation — a bug the tests caught, recorded in `PROJECT-AUDIT.md`. A linked resident's own details are still corrected on their record, not here. |
+| 36 | Change position without losing previous appointment history | **Done** | `ChangePositionAsync` writes the new position and appends a `Position` change carrying the old value, the new one, the reason and the effective date. Occupancy of the destination seat is re-checked. |
+| 37 | Renew or extend a term of office | **Done** | `RenewTermAsync`, appending a `Term` change. |
+| 38 | Reappointment or re-election | **Done** | Renewing the term of a member whose term had expired restores them to Active and writes a **second** history entry for the standing, so the reappointment reads as one in the history rather than as a silent date edit. Occupancy is re-checked, because the seat may have been filled while the term was lapsed. |
 | 39 | Record acting or temporary appointments | **Missing** | `eAppointmentStatus.Acting` exists and nothing on a member reads it. |
 | 40 | Commencement and expiry of acting appointments | **Missing** | Follows 39. The same gap as Chief requirements 18 and 19. |
-| 41 | Record vacancies against council positions | **Missing** | `CouncilLeadershipChange` from Chief Phase C is the proven shape — a position vacated and filled, append-only, with the seat held by the council and not the person. |
-| 42 | Appoint a replacement to a vacant position | **Missing** | Follows 41. |
-| 43 | Record a resignation | **Missing** | Only `IsActive`, which records that something happened and not what. |
-| 44 | Record a retirement | **Missing** | As 43. |
-| 45 | Record a death | **Missing** | As 43. |
-| 46 | Record a suspension or removal, subject to procedure and authority | **Missing** | As 43, plus there is nowhere to record the authority or the procedure followed. |
-| 47 | Reasons and supporting documentation for termination | **Missing** | The reason is a column on the change record; the documentation follows 15. |
-| 48 | Reinstate a suspended member where authorised | **Missing** | Follows 46 and 49. |
-| 49 | Statuses: Active, Suspended, Resigned, Retired, Term Expired, Removed, Deceased | **Missing** | The member has a `bool IsActive` and nothing else. `eAppointmentStatus` already carries Active, Suspended, Resigned, Retired, TermExpired, Removed and Deceased and is used by both `Chief` and `Councillor` — reuse it, do not add a second enum. |
+| 41 | Record vacancies against council positions | **Partial** | `GetVacantPositionsAsync` derives the vacancies in the five single-occupant offices and the register lists them with an Appoint button. A vacancy is **derived, never stored** — storing it would mean a second thing to keep in step with the memberships, and the departure that created it is already in the history. What cannot be expressed is a vacancy among *ordinary member* seats, because nothing records how many seats a council has. That is requirement 67, which needs your decision. |
+| 42 | Appoint a replacement to a vacant position | **Done** | The vacant-offices table appoints straight into the named seat. |
+| 43 | Record a resignation | **Done** | `SetMembershipStatusAsync` with `Resigned`: the standing changes, `IsActive` follows it, and a `Status` history row records the previous value, the reason, the effective date and the authority. Exercised over HTTP. |
+| 44 | Record a retirement | **Done** | As 43, `Retired`. |
+| 45 | Record a death | **Done** | As 43, `Deceased`. |
+| 46 | Record a suspension or removal, subject to procedure and authority | **Partial** | Both are recorded, with the reason and an `Authority` field added to the change record for exactly this requirement. A suspension deliberately does **not** end the membership or free the seat. What is missing is *procedure*: there is no approval step, so the system records that an authority was claimed and cannot establish that one was obtained. |
+| 47 | Reasons and supporting documentation for termination | **Partial** | The reason is required and stored. Supporting documentation follows 15 — this system has no document upload yet. |
+| 48 | Reinstate a suspended member where authorised | **Partial** | Reinstatement works, and suspension is the **only** route back to Active: a member who resigned, retired, was removed or died is a new appointment, and an expired term is renewed rather than re-flagged — each refused with a message saying which. "Where authorised" is the gap: any user who can reach the screen can do it. That is Phase G and H. |
+| 49 | Statuses: Active, Suspended, Resigned, Retired, Term Expired, Removed, Deceased | **Done** | `MembershipStatus` on the member, using the existing `eAppointmentStatus` — no second enum. The service accepts exactly the seven the specification names and refuses the rest. `Dismissed` serves "Removed"; its display name was left alone because the Chief and Councillor screens share the enum. |
 | 50 | Notify authorised officials of upcoming term expirations | **Missing** | The notification pipeline is dead — recorded in `PROJECT-AUDIT.md`. |
-| 51 | Identify members whose terms have expired | **Missing** | `TermEnd` is already stored. This is one query over a column that exists — the cheapest requirement in the module. |
+| 51 | Identify members whose terms have expired | **Done** | `GetExpiredTermsAsync` finds serving members whose `TermEnd` has passed — whether or not anyone has marked them expired — and the register shows them in an alert. Renewing or recording the expiry clears it. |
 | 52 | Restrict membership-dependent permissions when membership ends or is suspended | **Missing** | Follows 29, 30 and 49. |
 
 ## Meetings, tasks and declarations
@@ -213,61 +246,67 @@ These are other modules' work. Listed for completeness, not as a proposal.
 
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
-| 62 | Search by name, identification number or membership reference | **Missing** | There is no read method at all — `GetAllTraditionalCouncilMembersAsync` throws. Two of the three search keys do not exist as fields. |
-| 63 | Filter by position, status, appointment type, village and term | **Missing** | Position and term exist; status, appointment type and village do not. |
-| 64 | View all current and former council members | **Partial** | `TraditionalCouncilDetail.cshtml` lists a council's members. It cannot distinguish current from former (no status), shows the raw enum name, has no paging or filtering, and reads through the council rather than through this module. There is no members screen. |
-| 65 | Complete appointment and position history of an individual | **Missing** | No history. Follows 36 and 41. |
-| 66 | Statistics on composition, representation and demographics | **Partial** | A member count and the invented "stability" bar from point 9. Demographics would come from `CommunityMember` (gender, race, disability, year of dwellership) once requirement 2 is honest. |
+| 62 | Search by name, identification number or membership reference | **Done** | Closed early, as a by-product of building the register: `GetMembersAsync` searches the name, the membership reference, the membership's own identification number **and** the linked resident's. All three keys now exist as fields. |
+| 63 | Filter by position, status, appointment type, village and term | **Partial** | Position, status and current-or-former are filters on the register, and expired terms have their own view. Appointment type (10) and village (7) do not exist yet, so they cannot be filtered on. |
+| 64 | View all current and former council members | **Done** | `Views/CouncilMembers/Index.cshtml` — the module's own register, reading through this service rather than through the council. Serving and former are distinguished by `MembershipStatus`, former members are included on request and badged, and positions render by display name. |
+| 65 | Complete appointment and position history of an individual | **Done** | The profile shows every change against the member — appointment, position, standing and term — oldest first, with the actor, the reason, the authority and the effective date. Also served as JSON by the `History` action. |
+| 66 | Statistics on composition, representation and demographics | **Partial** | `GetCompositionAsync` gives real counts: serving, former, vacant offices, expired terms and a breakdown by position, shown as tiles on the register. The invented "stability" bar from point 9 has been deleted. Demographics still wait on `CommunityMember` (gender, race, disability, year of dwellership) and are only meaningful for members who are registered residents. |
 | 67 | Identify potential non-compliance with composition requirements | **Missing** | Nothing records what the composition requirements are — a minimum size, a gender quota, a village-representation rule. Needs a decision before it can be built. |
 | 68 | Generate and export a current membership register | **Missing** | Waits on the PDF decision. A client-side CSV export already exists on the offices page and is the cheap half. |
 | 69 | Generate and export historical membership reports | **Missing** | Follows 65 and 68. |
-| 70 | Consolidated member profile | **Missing** | No details screen exists, and six of the seven things the profile is meant to contain (appointments, positions, committees, responsibilities, documents, history) do not exist either. |
+| 70 | Consolidated member profile | **Partial** | `Views/CouncilMembers/Details.cshtml` exists: the person, the appointment, the standing, the term and the full history, with every action reachable from it. Committees (22), responsibilities (18, 24) and documents (15–17) are not there because they do not exist anywhere yet. |
 
 ## Retention, access and audit
 
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
-| 71 | Retain historical records after a member leaves office | **Partial** | Nothing is lost, but only because `Delete` throws. There is also no leaving *event* to retain the record through — a departed member is just `IsActive = 0`. |
-| 72 | Prevent permanent deletion of historical records | **Partial** | The same accident. The repository's soft delete is still commented out — the real exposure the moment `DeleteTraditionalCouncilMemberAsync` is implemented. Five services sit behind that comment. |
+| 71 | Retain historical records after a member leaves office | **Done** | By design now rather than by accident. A departure is an event — the standing, the reason, the authority and the date — and the membership and its history both remain. The `Down` migration refuses to run if any history exists rather than discarding it. |
+| 72 | Prevent permanent deletion of historical records | **Done** | `DeleteTraditionalCouncilMemberAsync` refuses and says why: *"Council membership records are retained and cannot be deleted. Record how the membership ended instead."* There is no delete action on the controller and the history table is append-only. The commented-out soft delete in the repository is still the standing exposure for the other five services — recorded in `PROJECT-AUDIT.md`, not reintroduced here. |
 | 73 | Prevent unauthorised access to confidential member information | **Partial** | Authentication and endpoint-level authorisation apply. There is no row-level scoping and no notion of which member fields are confidential. |
-| 74 | Prevent unauthorised modification of appointments and positions | **Partial** | Nothing can be modified, because no update path exists. Satisfied by absence rather than by a control, and it stops being satisfied the day Phase A lands. |
+| 74 | Prevent unauthorised modification of appointments and positions | **Partial** | As predicted, this stopped being satisfied by absence the moment Phase A landed, and is now Partial for a real reason. Every write is authenticated, antiforgery-protected, attributed to the signed-in user and appended to the history, so an unauthorised modification cannot be made anonymously or silently. What is still missing is the control itself: nothing scopes *which* council's members a user may modify. Phase H. |
 | 75 | Prevent members accessing another Traditional Council's confidential information | **Partial** | `TraditionalCouncilMembers` is **not** in `TenantModelConfiguration`'s exemption list, so it carries a shadow `TenantId` and the global query filter applies — one tenant cannot see another's members, and the tenancy tests cover that. But a tenant may hold several councils, and within a tenant nothing scopes a member to one council's view. |
-| 76 | Maintain a complete audit trail of membership activities | **Missing** | `CreatedBy` and `ModifiedBy` are hardcoded `"System"`, so the audit columns that exist record nothing, and there is no change table. |
-| 77 | Record who performed each significant activity and when | **Missing** | As 76. `ICurrentUserContext.GetActor()` is the helper already used by `ChiefService` and `CouncillorService`. |
+| 76 | Maintain a complete audit trail of membership activities | **Done** | `CouncilMembershipChange` is append-only and records every appointment, position change, standing change and term change. The change and its history row are saved together or not at all — `AppendChangeAsync` deliberately does not save on its own. The migration backfilled an `Appointment` row for every existing membership. |
+| 77 | Record who performed each significant activity and when | **Done** | `GetActor()` over `ICurrentUserContext`, the same helper `ChiefService` and `CouncillorService` use, on both the audit columns and every history row. Verified over HTTP: a status change recorded through the form was attributed to the signed-in user, not to `"System"`. Rows written by the migration say so plainly, and the ones whose cause was never captured say that too rather than inventing a reason. |
 
 ---
 
-## Decisions I need from you
+## Decisions
 
-**1. Configurable positions (requirement 9).** Two options.
+**1. Configurable positions (requirement 9) — answered, and I reversed myself.**
 
-- *Complete the enum* — add `DeputySecretary`, add `[Display]` names, keep `Elder`, append
-  only (ordinals are load-bearing). Cheap, honest about not being configurable, and
-  requirement 9 stays **Partial** forever.
-- *A `CouncilPosition` table* — name, whether a single person may hold it, its
-  responsibilities (requirement 24), seeded with the six the specification names. Closes 9,
-  20 and 24 together, and makes 19 (multiple positions) a join rather than a second row.
+I had leaned to a `CouncilPosition` table. I built the enum instead, and the reasoning is
+worth keeping because it may well apply again.
 
-I lean to the table. It is more work in Phase A, but 20 and 24 come free with it, and
-"single occupant" is a property of the position, which is exactly what the enum cannot
-express.
+A table closes requirement 9 only if someone can actually use it to add a position — which
+means an admin screen. Without one, a table is just an enum with a slower lookup and a
+seeding migration, and requirement 9 would be marked Done while nobody could configure
+anything. That is the kind of dishonest Done this register exists to prevent.
 
-**2. Membership versus office employment (requirement 26).** Is there an employment module
+So: the enum is complete, the single-occupancy rule lives in `CouncilPositionRules` where
+the service, the index filter and the views all read it from one place, and **requirement 9
+stays Partial**. The table's real payoff is requirement 24 — responsibilities attached to a
+position rather than to a person — which is Phase C work. Build it there, with its screen,
+and 9 and 24 close together. `CouncilPositionRules` is deliberately the only thing that
+would need to change.
+
+**2. Membership versus office employment (requirement 26).** Still open. Is there an employment module
 coming — staff at a council office, with posts, salaries and contracts — or is the Council
 Office a place, and "employment" out of scope? If it is out of scope, I will mark 26
 **Partial** with that stated, rather than leaving it open as though it were a gap.
 
-**3. Composition requirements (requirement 67).** Non-compliance can only be detected
-against a rule. Is there a statutory composition for a traditional council in your context
-— a minimum or maximum size, a gender proportion, one member per village — that I should
-model? Without one, 67 cannot be built at all.
+**3. Composition requirements (requirement 67).** Still open, and now also blocking the
+other half of requirement 41. Non-compliance can only be detected against a rule, and a
+vacancy among ordinary member seats can only be counted against an establishment size. Is
+there a statutory composition for a traditional council in your context — a minimum or
+maximum size, a gender proportion, one member per village — that I should model? Without
+one, 67 cannot be built at all and 41 cannot be finished.
 
-## Proposed build order
+## Build order
 
 | Phase | Covers | Reqs | Why here |
 | --- | --- | --- | --- |
-| **A. The record and a working service** | Validation, the signed-in actor, a duplicate check that looks at members, cancellation tokens, the read and update paths, contact details and address actually written, ID number / membership reference, appointing authority and appointment reference, term-date sanity, positions | 1, 2, 3, 4, 5, 6, 9, 12, 13, 14, 35, 76, 77 | **Start here, and there is no alternative.** Four of five methods throw; a member cannot be read or corrected; the only guard queries the wrong table. Nothing else in the module can be built on that. |
-| **B. Status, history and the vacant seat** | `eAppointmentStatus` on the member, a `CouncilMembershipChange` table, resignation / retirement / death / suspension / removal / reinstatement with reasons, vacancies, replacements, expired terms, single-occupant and duplicate-membership rules | 20, 21, 36, 37, 38, 41–49, 51, 64, 65, 71, 72, 74 | The largest closable group — twenty requirements — and the pattern is proven three times over (`CouncillorChange`, `ChiefChange`, `CouncilLeadershipChange`). |
+| **A. The record and a working service** ✅ **built** | Validation, the signed-in actor, a duplicate check that looks at members, cancellation tokens, the read and update paths, contact details and address actually written, ID number / membership reference, appointing authority and appointment reference, term-date sanity, positions | 1, 2, 3, 4, 5, 6, 9, 12, 13, 14, 35, 76, 77 | **Start here, and there is no alternative.** Four of five methods throw; a member cannot be read or corrected; the only guard queries the wrong table. Nothing else in the module can be built on that. All closed except 9, which stays Partial by the decision above. |
+| **B. Status, history and the vacant seat** ✅ **built** | `eAppointmentStatus` on the member, a `CouncilMembershipChange` table, resignation / retirement / death / suspension / removal / reinstatement with reasons, vacancies, replacements, expired terms, single-occupant and duplicate-membership rules | 20, 21, 36, 37, 38, 41–49, 51, 64, 65, 71, 72, 74 | The largest closable group — twenty requirements — and the pattern is proven three times over (`CouncillorChange`, `ChiefChange`, `CouncilLeadershipChange`). Closed except 41 (needs decision 3), 46 (procedure), 47 (documents), 48 and 74 (authorisation). 62 came free with the register. |
 | **C. Appointment detail** | Appointment type, method, multiple positions, responsibilities per position, acting appointments with dates | 10, 11, 18, 19, 24, 39, 40 | Columns and one join table. Cheaper if decision 1 goes to the `CouncilPosition` table. |
 | **D. Place and office** | Village / section / ward association, the Council Office link, the leader-is-also-a-member link | 7, 25, 28 | The relationships all exist at the other end; this is wiring. 28 also needs `Chief.CommunityMemberId`, which is Module 05 Phase D. |
 | **E. Search, filters, register, statistics** | Search by name, ID and reference; filters; demographics; the consolidated profile | 62, 63, 66, 70 | Needs A, B and C to have something to search and show. Also where the invented "stability" bar goes. |
@@ -276,19 +315,20 @@ model? Without one, 67 cannot be built at all.
 | **H. Row-level authorisation** | Scoping a member's reads and writes to their own council | 34, 73, 74, 75 | **Shared with Module 01's 91, Module 02's 43, Module 04's 47 and Module 05's 80, 92, 93.** Five modules now. It gets more expensive every module that passes. |
 | **I. Other modules' work** | Meetings and attendance, tasks, declarations, documents, letters, cards, exports, notifications | 15, 16, 17, 50, 53–61, 67, 68, 69 | Build in their own modules. The meeting register is now wanted by four. |
 
-### Recommendation
+### Where this leaves the module
 
-**Phase A**, and more firmly than in any module so far.
+A and B were built together, as you asked. The estimate was "roughly 30 Done"; the outcome
+is 31, with 15 Partial and 31 Missing. Nothing was marked Done that I have not either
+exercised over HTTP or covered with a test that I then broke on purpose to prove it bites.
 
-In Chief I argued for starting at Phase B because `ChiefService` had already had a pass and
-Phase A was a short list of missing fields. The opposite holds here. This service has never
-been touched: it cannot read a member, cannot correct one, hardcodes the actor, validates
-nothing, over-posts an entity graph, and its single guard queries the wrong table. Phase A
-is not polish — it is the difference between a module that stores data and one that merely
-accepts it.
+The four cheapest things left, in order:
 
-Phase A also closes the two audit requirements (76, 77) as a side effect of using
-`ICurrentUserContext.GetActor()`, the way every slice since Village has.
-
-If you want one larger slice, **A and B together** is coherent: B needs A's update path
-anyway, and together they take the module from 5/17/55 to roughly 30 Done.
+1. **Phase C** — appointment type and method are two columns and a dropdown (10, 11), and
+   acting appointments reuse `eAppointmentStatus.Acting`, which already exists and nothing
+   reads (39, 40). `CouncilPosition` with its screen closes 9, 18, 19 and 24.
+2. **Phase D** — village, section and ward association is wiring; the far end all exists (7,
+   25, 28).
+3. **Decision 3** would finish requirement 41 and unlock 67.
+4. **Phase H, row-level authorisation**, is now shared across five modules and is the single
+   largest piece of unclaimed work in the system. It gets more expensive every module that
+   passes. Three Partials in this module alone (73, 74, 75) wait on it, plus 34 and 48.

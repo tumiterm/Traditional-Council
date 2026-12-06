@@ -714,6 +714,11 @@ namespace ForekBase.Domain.Entities.Enums
         /// <summary>
         /// Represents a generic council member.
         /// </summary>
+        /// <remarks>
+        /// The specification calls this an Ordinary Council Member; the display name says so.
+        /// The member name is kept because it is the stored ordinal 0 of every existing row.
+        /// </remarks>
+        [Display(Name = "Ordinary Council Member")]
         Member,
 
         /// <summary>
@@ -724,6 +729,7 @@ namespace ForekBase.Domain.Entities.Enums
         /// <summary>
         /// Represents the Deputy Chairperson of the Traditional Council.
         /// </summary>
+        [Display(Name = "Deputy Chairperson")]
         DeputyChairperson,
 
         /// <summary>
@@ -739,8 +745,50 @@ namespace ForekBase.Domain.Entities.Enums
         /// <summary>
         /// Represents the Elder of the Traditional Council.
         /// </summary>
-        Elder
+        /// <remarks>
+        /// Not named by the Module 03 specification, and kept because rows already hold it.
+        /// Treated as a position several people may hold at once.
+        /// </remarks>
+        Elder,
 
+        /// <summary>
+        /// Represents the Deputy Secretary of the Traditional Council.
+        /// </summary>
+        /// <remarks>
+        /// Module 03 requirement 9 names it and the enum did not have it, so a council could
+        /// not record the person it had actually appointed.
+        /// <para>
+        /// Appended at the end on purpose: these are persisted as integers, and inserting it
+        /// in its natural place beside the Secretary would silently renumber Treasurer and
+        /// Elder in every stored row.
+        /// </para>
+        /// </remarks>
+        [Display(Name = "Deputy Secretary")]
+        DeputySecretary,
+    }
+    #endregion
+    #region Council Membership Change Type
+    /// <summary>
+    /// What a recorded change to a council membership was about.
+    /// </summary>
+    /// <remarks>
+    /// Module 03 requirements 36 and 65. The membership record holds today's facts; the
+    /// change record holds how they got there, which is what an appointment history is.
+    /// </remarks>
+    public enum eCouncilMembershipChangeType
+    {
+        /// <summary>The member's standing changed - suspended, resigned, and so on.</summary>
+        Status,
+
+        /// <summary>The member moved from one council position to another.</summary>
+        Position,
+
+        /// <summary>The member's term of office was renewed or extended.</summary>
+        [Display(Name = "Term of Office")]
+        Term,
+
+        /// <summary>The membership was recorded for the first time.</summary>
+        Appointment,
     }
     #endregion
     #region Tribes

@@ -1,0 +1,473 @@
+@using ForekBase.Domain.Entities.Enums
+@using ForekBase.Domain.Entities.ViewModels
+@using ForekBase.Application.Common.Utility
+@using Microsoft.AspNetCore.Mvc.Rendering
+@model List<ForekBase.Domain.Entities.ViewModels.TraditionalCouncilMemberViewModel>
+
+@*
+    There was no view of council members anywhere. The only way one was ever seen was a
+    preview card on the traditional council detail page, which read the entity collection off
+    the council. The registration form lived in the Council Office view and asked for the
+    member's name in a text box beside the community member dropdown.
+*@
+@{
+    var members = Model ?? new List<TraditionalCouncilMemberViewModel>();
+    var councils = ViewData["councils"] as List<SelectListItem> ?? new List<SelectListItem>();
+    var residents = ViewData["members"] as List<SelectListItem> ?? new List<SelectListItem>();
+    var composition = ViewBag.Composition as CouncilCompositionViewModel;
+    var expired = ViewBag.ExpiredTerms as List<TraditionalCouncilMemberViewModel>
+        ?? new List<TraditionalCouncilMemberViewModel>();
+    var councilId = ViewBag.CouncilId as Guid?;
+    var search = ViewBag.Search as string;
+    var positionFilter = ViewBag.Position as eTraditionalCouncilMemberPosition?;
+    var statusFilter = ViewBag.Status as eAppointmentStatus?;
+    var includeFormer = ViewBag.IncludeFormer is bool f && f;
+    var canRegister = councilId != null && councilId != Guid.Empty;
+}
+
+<section class="container-fluid py-4">
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3 d-flex justify-content-between align-items-center px-3">
+                <h6 class="text-white text-capitalize mb-0">Traditional Council Membership Register</h6>
+                @if (canRegister)
+                {
+                    <button type="button" class="btn btn-sm btn-outline-light mb-0"
+                            data-bs-toggle="modal" data-bs-target="#registerMemberModal">
+                        <i class="fa-solid fa-user-plus me-1"></i> Appoint a member
+                    </button>
+                }
+            </div>
+        </div>
+
+        <div class="card-body border-bottom">
+            @* Requirements 62, 63 and 64. Applied in the database and carried in the query
+               string, so a filtered register can be bookmarked or sent to someone. *@
+            <form asp-action="Index" method="get" class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Traditional Council</label>
+                    <select name="councilId" class="form-select form-select-sm" asp-items="councils"
+                            onchange="this.form.submit()">
+                        <option value="">All councils</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Search</label>
+                    <input name="search" value="@search" class="form-control form-control-sm"
+                           placeholder="Name, ID number or reference" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Position</label>
+                    <select name="position" class="form-select form-select-sm">
+                        <option value="">All positions</option>
+                        @foreach (var p in Enum.GetValues<eTraditionalCouncilMemberPosition>())
+                        {
+                            <option value="@p" selected="@(positionFilter == p)">@p.GetDisplayName()</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Status</label>
+                    <select name="status" class="form-select form-select-sm">
+                        <option value="">All statuses</option>
+                        @foreach (var s in new[]
+                        {
+                            eAppointmentStatus.Active, eAppointmentStatus.Suspended,
+                            eAppointmentStatus.Resigned, eAppointmentStatus.Retired,
+                            eAppointmentStatus.TermExpired, eAppointmentStatus.Dismissed,
+                            eAppointmentStatus.Deceased,
+                        })
+                        {
+                            <option value="@s" selected="@(statusFilter == s)">@s.GetDisplayName()</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <div class="form-check mb-1">
+                        <input class="form-check-input" type="checkbox" name="includeFormer" value="true"
+                               id="includeFormer" checked="@includeFormer" />
+                        <label class="form-check-label small" for="includeFormer">Former</label>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-dark mb-0">
+                        <i class="fa-solid fa-filter me-1"></i> Apply
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        @if (composition != null)
+        {
+            @* The part of requirement 66 this module can answer on its own. The council
+               detail page's "stability" bar is deliberately not reproduced: it was
+               (yearsActive * 2) + (membersCount * 1.5), which measures nothing. *@
+            <div class="card-body border-bottom">
+                <div class="row g-3">
+                    <div class="col-md-2">
+                        <div class="text-xs text-uppercase text-muted fw-bold">Serving</div>
+                        <div class="h5 mb-0">@composition.ActiveMembers</div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="text-xs text-uppercase text-muted fw-bold">Former</div>
+                        <div class="h5 mb-0">@composition.FormerMembers</div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="text-xs text-uppercase text-muted fw-bold">Suspended</div>
+                        <div class="h5 mb-0">@composition.SuspendedMembers</div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="text-xs text-uppercase text-muted fw-bold">Expired terms</div>
+                        <div class="h5 mb-0">@composition.ExpiredTerms</div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="text-xs text-uppercase text-muted fw-bold">On the residents' register</div>
+                        <div class="h5 mb-0">@composition.RegisteredResidents of @composition.ActiveMembers</div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="text-xs text-uppercase text-muted fw-bold">Vacant offices</div>
+                        <div class="h5 mb-0">@composition.Vacancies.Count</div>
+                    </div>
+                </div>
+
+                @if (composition.ByPosition.Any())
+                {
+                    <div class="mt-3 d-flex flex-wrap gap-2">
+                        @foreach (var p in composition.ByPosition)
+                        {
+                            <span class="badge bg-light text-dark border">
+                                @p.PositionName: <strong>@p.Count</strong>
+                                @if (p.IsSingleOccupant && p.Count == 0)
+                                {
+                                    <span class="text-danger">vacant</span>
+                                }
+                            </span>
+                        }
+                    </div>
+                }
+            </div>
+        }
+
+        @if (composition != null && composition.Vacancies.Any())
+        {
+            @* Requirements 41 and 42. A vacancy is derived - a single-occupant position with
+               nobody serving in it - so it cannot fall out of step with the memberships. *@
+            <div class="card-body border-bottom">
+                <h6 class="fw-semibold mb-2">
+                    <i class="fa-solid fa-chair text-warning me-1"></i> Vacant council offices
+                </h6>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="text-xs text-uppercase text-muted">
+                            <tr>
+                                <th>Position</th>
+                                <th>Last held by</th>
+                                <th>Ended</th>
+                                <th>Vacant since</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var v in composition.Vacancies)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@v.PositionName</td>
+                                    <td>@(v.PreviousHolder ?? "—")</td>
+                                    <td>@(v.EndedBecause ?? "—")</td>
+                                    <td>@(v.VacantSince?.ToString("yyyy-MM-dd") ?? "—")</td>
+                                    <td class="text-end">
+                                        @if (canRegister)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-outline-dark mb-0"
+                                                    data-bs-toggle="modal" data-bs-target="#registerMemberModal"
+                                                    data-position="@((int)v.Position)">
+                                                Appoint
+                                            </button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+        @if (expired.Any())
+        {
+            @* Requirement 51. Derived from the term end date, so it finds the members nobody
+               has recorded as expired yet as well as the ones already marked. *@
+            <div class="card-body border-bottom">
+                <div class="alert alert-warning mb-0">
+                    <h6 class="alert-heading fw-semibold">
+                        <i class="fa-solid fa-hourglass-end me-1"></i>
+                        @expired.Count term@(expired.Count == 1 ? "" : "s") of office have run out
+                    </h6>
+                    <ul class="mb-0 small">
+                        @foreach (var e in expired)
+                        {
+                            <li>
+                                <a asp-action="Details" asp-route-id="@e.Id">@e.Name</a>
+                                — @e.Position.GetDisplayName(), expired @(e.TermEnd?.ToString("yyyy-MM-dd"))
+                                @if (e.MembershipStatus != eAppointmentStatus.TermExpired)
+                                {
+                                    <span class="text-danger">(still recorded as @e.MembershipStatus.GetDisplayName().ToLowerInvariant())</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        }
+
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="text-xs text-uppercase text-muted">
+                    <tr>
+                        <th class="ps-4">Member</th>
+                        <th>Reference</th>
+                        <th>Position</th>
+                        <th>Council</th>
+                        <th>Term</th>
+                        <th>Status</th>
+                        <th class="text-end pe-4"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!members.Any())
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                No council members match this view.
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var m in members)
+                    {
+                        <tr class="@(m.IsActive ? "" : "opacity-75")">
+                            <td class="ps-4">
+                                <div class="fw-semibold">@m.Name</div>
+                                <div class="text-xs text-muted">
+                                    @(m.DisplayIdNumber ?? "no identification number")
+                                    @if (m.IsRegisteredResident)
+                                    {
+                                        <span class="badge bg-light text-dark border ms-1">Resident</span>
+                                    }
+                                </div>
+                            </td>
+                            <td class="text-xs">@m.MembershipReference</td>
+                            <td>@m.Position.GetDisplayName()</td>
+                            <td class="text-xs">@m.TraditionalCouncilName</td>
+                            <td class="text-xs">
+                                @(m.TermStart?.ToString("yyyy-MM-dd") ?? "—")
+                                to
+                                @(m.TermEnd?.ToString("yyyy-MM-dd") ?? "open-ended")
+                                @if (m.HasExpiredTerm)
+                                {
+                                    <span class="badge bg-warning text-dark">Expired</span>
+                                }
+                            </td>
+                            <td>
+                                <span class="badge @(m.IsActive ? "bg-success" : "bg-secondary")">
+                                    @m.MembershipStatus.GetDisplayName()
+                                </span>
+                                @if (!m.IsActive)
+                                {
+                                    <span class="badge bg-light text-dark border">Former</span>
+                                }
+                            </td>
+                            <td class="text-end pe-4">
+                                <a asp-action="Details" asp-route-id="@m.Id" class="btn btn-sm btn-outline-dark mb-0">
+                                    Open
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card-footer small text-muted text-center py-3">
+            @members.Count membership@(members.Count == 1 ? "" : "s") shown.
+            Membership records are retained when a member leaves office and are never deleted.
+        </div>
+    </div>
+</section>
+
+@if (canRegister)
+{
+    @* Requirements 1 to 15. Either a registered resident is appointed - and their name,
+       identification number, contact details and address stay on their resident record,
+       which is requirement 3 - or the particulars are captured here for somebody who is not
+       on the register. The service refuses both at once. *@
+    <div class="modal fade" id="registerMemberModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <form asp-action="RegisterTraditionalCouncilMember" method="post" class="modal-content">
+                <input type="hidden" name="TraditionalCouncilId" value="@councilId" />
+
+                <div class="modal-header">
+                    <h5 class="modal-title fw-semibold">
+                        <i class="fa-solid fa-user-plus me-2 text-primary"></i> Appoint a council member
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label small fw-semibold">Registered community member</label>
+                            <select name="CommunityMemberId" id="residentSelect" class="form-select form-select-sm"
+                                    asp-items="residents">
+                                <option value="">Not on the residents' register</option>
+                            </select>
+                            <div class="form-text">
+                                Appointing a registered resident keeps their name, identification number,
+                                contact details and address in one place — their community record.
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Position</label>
+                            <select name="Position" id="positionSelect" class="form-select form-select-sm" required>
+                                @foreach (var p in Enum.GetValues<eTraditionalCouncilMemberPosition>())
+                                {
+                                    <option value="@p">@p.GetDisplayName()</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+
+                    <fieldset id="ownParticulars" class="border rounded p-3 mt-3">
+                        <legend class="float-none w-auto px-2 small fw-semibold text-muted">
+                            Only for a member who is not a registered resident
+                        </legend>
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">Title</label>
+                                <select name="Title" class="form-select form-select-sm">
+                                    @foreach (var t in Enum.GetValues<eTitle>())
+                                    {
+                                        <option value="@t">@t.GetDisplayName()</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">First name(s)</label>
+                                <input name="FullName" class="form-control form-control-sm" autocomplete="off" />
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label small fw-semibold">Surname</label>
+                                <input name="LastName" class="form-control form-control-sm" autocomplete="off" />
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label small fw-semibold">Identification number</label>
+                                <input name="IDNumber" class="form-control form-control-sm" autocomplete="off" />
+                            </div>
+                            <div class="col-md-3 d-flex align-items-end">
+                                <div class="form-check mb-1">
+                                    <input class="form-check-input" type="checkbox" name="IsForeigner"
+                                           value="true" id="isForeigner" />
+                                    <label class="form-check-label small" for="isForeigner">Passport</label>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Contact number</label>
+                                <input name="ContactNumber" class="form-control form-control-sm" autocomplete="off" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Email</label>
+                                <input name="Email" type="email" class="form-control form-control-sm" autocomplete="off" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Street address</label>
+                                <input name="StreetLine" class="form-control form-control-sm" autocomplete="off" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Town / city</label>
+                                <input name="City" class="form-control form-control-sm" autocomplete="off" />
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label small fw-semibold">Province</label>
+                                <select name="Province" class="form-select form-select-sm">
+                                    <option value="">Not captured</option>
+                                    @foreach (var p in Enum.GetValues<eProvince>())
+                                    {
+                                        <option value="@p">@p.GetDisplayName()</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">Postal code</label>
+                                <input name="PostalCode" type="number" class="form-control form-control-sm" />
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <div class="row g-3 mt-3">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Appointment / election date</label>
+                            <input name="AppointmentDate" type="date" class="form-control form-control-sm" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Term start</label>
+                            <input name="TermStart" type="date" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Term end</label>
+                            <input name="TermEnd" type="date" class="form-control form-control-sm" />
+                            <div class="form-text">Leave empty for an open-ended appointment.</div>
+                        </div>
+                        <div class="col-md-7">
+                            <label class="form-label small fw-semibold">Appointing / recognising authority</label>
+                            <input name="AppointingAuthority" class="form-control form-control-sm"
+                                   placeholder="e.g. Royal family council, Premier, Traditional council resolution" />
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">Appointment reference</label>
+                            <input name="AppointmentReference" class="form-control form-control-sm"
+                                   placeholder="Resolution or letter reference" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Notes</label>
+                            <textarea name="Notes" class="form-control form-control-sm" rows="2"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                        <i class="fa-solid fa-xmark me-1"></i> Close
+                    </button>
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        <i class="fa-solid fa-floppy-disk me-1"></i> Record the appointment
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const resident = document.getElementById('residentSelect');
+            const particulars = document.getElementById('ownParticulars');
+
+            // The service refuses a membership that names a resident and also carries its own
+            // particulars, so the form says which one applies rather than letting someone
+            // fill both in and be told afterwards.
+            function sync() {
+                const linked = resident.value !== '';
+                particulars.disabled = linked;
+                particulars.classList.toggle('opacity-50', linked);
+            }
+
+            resident.addEventListener('change', sync);
+            sync();
+
+            // "Appoint" on a vacant office opens the same form with that office selected.
+            document.querySelectorAll('[data-position]').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    document.getElementById('positionSelect').value =
+                        document.getElementById('positionSelect').options[
+                            parseInt(button.getAttribute('data-position'), 10)].value;
+                });
+            });
+        })();
+    </script>
+}

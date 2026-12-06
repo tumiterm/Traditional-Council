@@ -2818,3 +2818,192 @@ Genuinely Chief and still missing, in the order I would take them:
 4. **The community-member link (2, 3)**, address and photograph (6, 9).
 
 And row-level authorisation (80, 92, 93), which four modules have now asked for.
+
+## 2026-12-06 — Council Members Phases A and B, built together (Module 03)
+
+The least-built module so far. Four of the service's five methods were
+`throw new NotImplementedException()`: a registered member could not be read by id, listed,
+corrected or removed. The only write was the create path, and its single guard asked the
+wrong question of the wrong table. Module 03 moves from 5 / 17 / 55 to **31 / 15 / 31** of
+77.
+
+### The guard that had never once worked
+
+```csharp
+var exists = await _context.CouncilMembers.DoesEntityExistAsync<Domain.Entities.TraditionalCouncil>(
+    tc => tc.Name == traditionalCouncilMemberViewModel.Name);
+
+if (exists) return new ValidationResponse("council members with this name already exists");
+```
+
+The generic argument is `TraditionalCouncil`. It asked whether a *council* existed whose
+**name** equalled the **member's** name. Two live consequences: a member whose name happened
+to match a council's was refused with a message saying a member of that name already existed,
+which was false; and two identical members both registered, because the check that purported
+to stop duplicates had never been able to see a member record at all.
+
+A type parameter that compiles is not a type parameter that is right. This one typechecked
+perfectly — `Name` exists on both entities — which is exactly why it survived.
+
+### The create path assigned an entity from the post
+
+```csharp
+CommunityMember = traditionalCouncilMemberViewModel.CommunityMember,
+```
+
+The same over-posting vector found on `TraditionalCouncilViewModel` in Module 02: the view
+model carried a `CommunityMember` **entity**, so a crafted post sent a whole new resident into
+the graph alongside the appointment. The property is gone from the view model, and nothing is
+assigned from a post except scalars. `[BindNever]` on the eleven properties the server owns.
+
+A validation failure was also `throw new InvalidOperationException(...)` — so the one error
+the module could produce reached the user as a 500. `ModelState` was never checked.
+
+### Who owns a member's name
+
+The requirement is to appoint an existing resident *and* not duplicate their personal
+information, and the old form did both wrongly at once: it offered a resident dropdown and
+then asked for the name again as free text beside it.
+
+The rule now, documented on the entity: **a linked `CommunityMember` is the source of truth**
+for name, identification, contact and address. The membership carries its own particulars
+only for someone who is not on the residents' register. A membership that names a resident
+*and* supplies its own particulars is refused; so is one that supplies neither. `Name` on the
+membership is a deliberate denormalised display cache, resolved by the service, and labelled
+as such so the next reader does not take it for input.
+
+### Status, history and the seat
+
+`MembershipStatus` reuses `eAppointmentStatus` — no second enum, and the service accepts
+exactly the seven statuses the specification names and refuses the rest. `Dismissed` serves
+"Removed"; its display name was left alone because the Chief and Councillor screens share the
+enum.
+
+`EndsMembership` lists Resigned, Retired, Deceased, Dismissed and TermExpired. **Suspended is
+deliberately absent**: a suspended member has not lost their seat, so their position stays
+occupied and their identification number stays claimed. That is the opposite of the Chief
+Phase C lesson — there, `TermExpired` was missing from `EndsTenure` and should not have been.
+Each status has to be reasoned about on its own; there is no list to copy.
+
+Reinstatement is the only route back to Active, and only from Suspended. A member who
+resigned, retired, was removed or died is a new appointment, not a reinstatement, and an
+expired term is renewed rather than re-flagged — each refused with a message saying which.
+
+`MasterData.CouncilMembershipChange` is append-only, keyed on the membership, and carries an
+`Authority` column the `ChiefChange` shape does not have, because requirement 46 makes
+suspension and removal subject to procedure *and authority*. `AppendChangeAsync` deliberately
+does **not** save: the change and its history land in one `SaveChanges` or neither.
+
+### Single occupancy, enforced twice
+
+`IX_CouncilMembers_Council_Position_Occupied` is unique and filtered on
+`[IsActive] = 1 AND [Position] IN (1, 2, 3, 4, 6)` — the five offices only one person may
+hold. The service refuses first and names the holder; the index holds even against SQL written
+by hand. The same for a resident holding two current memberships, and for a non-resident's
+identification number.
+
+The ordinal list in that filter is generated from `CouncilPositionRules.SingleOccupantOrdinals`
+rather than typed into the migration, so the rule has one home. The service, the index filter
+and the views all read it from there.
+
+### I reversed my own recommendation on configurable positions
+
+The assessment leaned to a `CouncilPosition` table over completing the enum. I built the enum.
+
+A table closes requirement 9 — "configure available council positions" — only if someone can
+use it to add a position, which means an admin screen. Without one, a table is an enum with a
+slower lookup and a seeding migration, and requirement 9 would have been marked **Done** while
+nobody could configure anything. That is precisely the dishonest Done the requirements
+register exists to catch, and I nearly wrote it myself.
+
+So `DeputySecretary` was appended at ordinal **6** — not inserted in its natural place after
+Secretary, which would have renumbered Treasurer and Elder in every stored row — display names
+were added, and **requirement 9 stays Partial**. The table's real payoff is requirement 24,
+responsibilities attached to a position rather than to a person, which is Phase C work.
+
+### A bug the tests caught in my own code
+
+`ApplyContactDetails` built a new `ContactDetails` and hung it off the navigation property.
+The repository's `Update` marks the whole graph `Modified`, so the brand-new child became an
+`UPDATE` against a row that did not exist, and correcting a member's phone number failed. The
+helpers are now async and `CreateEntityAsync` the child explicitly before attaching it.
+
+This is the fourth time the graph-wide `Modified` has produced a defect in a different
+service. It is not a quirk of this module.
+
+### The migration
+
+Four guards, each verified to fire by seeding the condition into a throwaway database:
+
+| | Refuses |
+| --- | --- |
+| `THROW 50070` | a `Name` over 200 characters, which the new cap would truncate |
+| `THROW 50071` | `Notes` over 1000, the same |
+| `THROW 50072` | a single-occupant position already held by several members, naming each council and position |
+| `THROW 50073` | the same resident already holding two current memberships |
+
+Guard 50072 was itself buggy on the first attempt — `STRING_AGG(CONCAT(..., COUNT(*)), '; ')`
+is an aggregate inside an aggregate, SQL error 130. Caught only because the guard was tested
+by making it fire rather than by reading it. A guard that has never fired is not a guard.
+
+The backfill: `MembershipStatus` from `IsActive`, `TCM-` references by
+`ROW_NUMBER() OVER (PARTITION BY [TenantId] ...)`, `Name` resolved from `MasterData.Members`
+where blank, one `Appointment` history row per membership, and one `Status` row per inactive
+membership whose reason says plainly that the cause "was not captured and cannot be
+recovered" — rather than inventing a resignation nobody recorded. All indexes are created
+*after* the backfill. `Down` begins with `THROW 50074` if any history exists: a down migration
+that silently discards the audit trail is worse than one that refuses.
+
+### Verification
+
+The suite grows **218 → 264**, all passing. Then ten mutations, every one caught, 30 distinct
+failures: dropping the duplicate-membership check (2 failures), not enforcing single occupancy
+(4), treating Suspended as ending the membership (2), letting a resident also carry own
+particulars (1), always setting `IsActive = true` (9), only finding terms already marked
+expired (1), hardcoding the actor (7), allowing a delete and a future appointment date (2),
+and renewing an expired term into an occupied seat (1). All reverted with the editor, suite
+re-confirmed at 264.
+
+Over HTTP, against a throwaway `tms_mig_check` built to the *previous* migration and then
+migrated forward: all six register filter variants, the profile, the history endpoint, a
+second chairperson **refused** with the message reaching the screen intact, a secretary
+accepted as `TCM-00003`, and a resignation writing both the status and its history row with
+the signed-in user as the actor.
+
+**`tms_local` was not touched.** The app auto-migrates on startup, so the verification
+instance was pointed at the throwaway deliberately; `tms_local` is still at
+`CouncilLeadershipVacancy` and the migration will apply there, guards and all, the first time
+you run the app.
+
+### Screens that did not exist
+
+There was no `Views/CouncilMembers` folder. The only registration form lived in a modal on the
+Council Office page; the only place a member was ever read was the council detail page, which
+rendered the entity collection carried on the council's view model.
+
+Now: a register with filters, composition tiles, a vacant-offices table that appoints straight
+into the named seat, and an expired-terms alert; and a member profile with the full history and
+four action modals. The Council Office buttons link to the register and the obsolete modal is
+gone — along with the script block that fed it, which would otherwise have null-dereferenced
+and broken the rest of that page's JavaScript.
+
+The council detail page's "Stability" tile — `Math.Min(100, (yearsActive * 2) + (membersCount
+* 1.5))`, labelled "Composite Score" — is deleted. It was not a measurement of anything and it
+was presented as one. A membership count that links to the register replaces it.
+
+### Left open, deliberately
+
+- **Requirement 41 is half-closed.** Vacancies in the five named offices are derived — never
+  stored, because the departure that created the vacancy is already in the history and a
+  stored vacancy is a second thing to keep in step. A vacancy among *ordinary member* seats
+  cannot be expressed at all, because nothing records how many seats a council has. That needs
+  the composition decision (requirement 67).
+- **46, 47, 48 and 74 stay Partial** for stated reasons: no approval step, no document upload,
+  and no scoping of who may do what to which council's members.
+- **Row-level authorisation is now shared across five modules** and is the largest piece of
+  unclaimed work in the system. Five Partials in this module wait on it.
+- `tms_local` still holds *Kgosi Lerato Mofokeng* with `AppointmentStatus = Retired` and
+  `IsActive = 1` — pre-Phase-B legacy data that the Chief Phase B migration never backfilled.
+  They still appear in the register of serving leaders with no "Former" badge, and their
+  identification number remains claimed by the filtered unique index. The fix is one statement
+  and belongs in a migration. Offered, not written.

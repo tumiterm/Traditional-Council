@@ -10,6 +10,7 @@ using ForekBase.Application.Service;
 using ForekBase.Application.Service.Municipal;
 using ForekBase.Application.Service.TradCouncil;
 using ForekBase.Application.Service.TraditionalLeaders;
+using ForekBase.Application.Service.CouncilMembers;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Enums;
 using ForekBase.Infrastructure.Data;
@@ -18,6 +19,7 @@ using ForekBase.Infrastructure.Repository;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using System;
+using System.Linq;
 
 using System.Security.Claims;
 #endregion
@@ -116,10 +118,18 @@ namespace ForekBase.Tests.Infrastructure
                 unitOfWork,
                 NullLogger<CouncilMunicipalWardService>.Instance,
                 user);
+
+            CouncilMembers = new TraditionalCouncilMembersService(
+                unitOfWork,
+                NullLogger<TraditionalCouncilMembersService>.Instance,
+                user);
         }
 
         /// <summary>Gets the senior traditional leader service.</summary>
         public IChiefService Chiefs { get; }
+
+        /// <summary>Gets the traditional council membership service.</summary>
+        public ITraditionalCouncilMembersService CouncilMembers { get; }
 
         /// <summary>Gets the councillor service.</summary>
         public ICouncillorService Councillors { get; }
@@ -170,17 +180,21 @@ namespace ForekBase.Tests.Infrastructure
         /// </summary>
         /// <param name="id">The council's identifier.</param>
         /// <param name="name">The council's name.</param>
-        /// <param name="chiefId">The chief leading it.</param>
+        /// <param name="chiefId">
+        /// The chief leading it, or null for a council whose leadership position is vacant.
+        /// Guid.Empty is treated as vacant: the column became nullable in Chief Phase C and
+        /// the foreign key is enforced, so an empty identifier is not a chief that exists.
+        /// </param>
         /// <param name="province">The province it is in, which villages read from it.</param>
         /// <returns>The council's identifier.</returns>
-        public Guid GivenACouncil(Guid id, string name, Guid chiefId, eProvince province = eProvince.FreeState)
+        public Guid GivenACouncil(Guid id, string name, Guid? chiefId = null, eProvince province = eProvince.FreeState)
         {
             Context.Add(new Domain.Entities.TraditionalCouncil
             {
                 Id = id,
                 Name = name,
                 ReferenceNumber = $"TC-{name}",
-                ChiefId = chiefId,
+                ChiefId = chiefId == Guid.Empty ? null : chiefId,
                 MunicipalityId = MunicipalityId,
                 Province = province,
                 Region = "Thabo Mofutsanyana",
@@ -249,6 +263,105 @@ namespace ForekBase.Tests.Infrastructure
             Context.ChangeTracker.Clear();
 
             return id;
+        }
+
+        /// <summary>
+        /// Adds a registered community member, with the graph their record requires.
+        /// </summary>
+        /// <param name="id">The member's identifier.</param>
+        /// <param name="firstName">The member's given name.</param>
+        /// <param name="surname">The member's surname.</param>
+        /// <param name="idNumber">The member's South African identification number.</param>
+        /// <param name="villageId">The village they live in.</param>
+        /// <returns>The member's identifier.</returns>
+        /// <remarks>
+        /// <c>CommunityMember</c> has five required relationships - contact details, a
+        /// qualification, an address, a ward and a village - so appointing "an existing
+        /// community member" cannot be arranged in one row. Built here once rather than in
+        /// every test.
+        /// </remarks>
+        public Guid GivenACommunityMember(
+            Guid id,
+            string firstName,
+            string surname,
+            string idNumber,
+            Guid villageId)
+        {
+            var wardId = Guid.NewGuid();
+            var contactId = Guid.NewGuid();
+            var qualificationId = Guid.NewGuid();
+            var addressId = Guid.NewGuid();
+
+            // A ward is identified by its number, unique within its municipality, so each
+            // resident the harness builds gets the next free one.
+            Context.Add(new Domain.Entities.Ward
+            {
+                Id = wardId,
+                Number = Context.Set<Domain.Entities.Ward>().Count() + 500,
+                Description = $"Ward for {firstName}",
+                MunicipalityId = MunicipalityId,
+            });
+
+            Context.Add(new Domain.Entities.ContactDetails
+            {
+                Id = contactId,
+                PrimaryCellphoneNumber = "0820000000",
+                Email = $"{firstName.ToLowerInvariant()}@residents.test",
+            });
+
+            Context.Add(new Domain.Entities.Qualification
+            {
+                Id = qualificationId,
+                Name = $"Qualification for {firstName}",
+            });
+
+            Context.Add(new Domain.Entities.Address
+            {
+                Id = addressId,
+                StreetLine = "1 Main Road",
+                city = "Phuthaditjhaba",
+                Province = eProvince.FreeState,
+                PostalCode = 9866,
+                AddressType = eAddressType.Residential,
+            });
+
+            Context.SaveChanges();
+
+            Context.Add(new Domain.Entities.CommunityMember
+            {
+                Id = id,
+                Name = $"{firstName} {surname}",
+                FullName = firstName,
+                LastName = surname,
+                IDNumber = idNumber,
+                Title = eTitle.Mr,
+                Gender = eGender.Male,
+                ContactDetailsId = contactId,
+                QualificationId = qualificationId,
+                AddressId = addressId,
+                WardId = wardId,
+                VillageId = villageId,
+                DateOfBirth = new DateTime(1980, 1, 1),
+                YearOfDwellership = 2000,
+            });
+
+            Context.SaveChanges();
+            Context.ChangeTracker.Clear();
+
+            return id;
+        }
+
+        /// <summary>
+        /// Reloads a council membership from the database, bypassing the change tracker.
+        /// </summary>
+        /// <param name="id">The membership's identifier.</param>
+        /// <returns>The membership as it is stored.</returns>
+        public Domain.Entities.TraditionalCouncilMembers ReloadMember(Guid id)
+        {
+            Context.ChangeTracker.Clear();
+
+            return Context.Set<Domain.Entities.TraditionalCouncilMembers>()
+                .Single(m => m.Id == id);
         }
 
         /// <summary>

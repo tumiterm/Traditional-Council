@@ -181,13 +181,16 @@
                                         </span>
                                     </td>
                                     <td class="text-end">
-                                        <button type="button"
-                                                class="btn btn-sm btn-outline-dark"
-                                                data-bs-toggle="modal"
-                                                data-bs-target="#registerCouncilMemberModal"
-                                                data-id="@o.TraditionalCouncilId">
-                                            <i class="fa-solid fa-user-plus me-1"></i> Add Member
-                                        </button>
+                                        @* The council membership register is its own screen
+                                           now. Registering a member from here asked for the
+                                           member's name in a text box beside the community
+                                           member dropdown, and there was nowhere to look at
+                                           the member afterwards. *@
+                                        <a class="btn btn-sm btn-outline-dark"
+                                           asp-controller="CouncilMembers" asp-action="Index"
+                                           asp-route-councilId="@o.TraditionalCouncilId">
+                                            <i class="fa-solid fa-users me-1"></i> Members
+                                        </a>
                                     </td>
                                 </tr>
                                 <tr class="office-detail-row d-none" data-detail="@o.TraditionalCouncilId">
@@ -235,13 +238,11 @@
                                                 </div>
                                             </div>
                                             <div class="mt-3">
-                                                <button type="button"
-                                                        class="btn btn-sm btn-dark"
-                                                        data-bs-toggle="modal"
-                                                        data-bs-target="#registerCouncilMemberModal"
-                                                        data-id="@o.TraditionalCouncilId">
-                                                    <i class="fa-solid fa-user-plus me-1"></i> Quick Add Member
-                                                </button>
+                                                <a class="btn btn-sm btn-dark"
+                                                   asp-controller="CouncilMembers" asp-action="Index"
+                                                   asp-route-councilId="@o.TraditionalCouncilId">
+                                                    <i class="fa-solid fa-users me-1"></i> Membership Register
+                                                </a>
                                             </div>
                                         </div>
                                     </td>
@@ -263,64 +264,6 @@
     </div>
 </section>
 
-<!-- Modal: Register Traditional Council Member -->
-<div class="modal fade" id="registerCouncilMemberModal" tabindex="-1" aria-labelledby="registerCouncilMemberLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-        <form asp-action="RegisterTraditionalCouncilMember" asp-controller="CouncilMembers" method="post" class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title fw-semibold" id="registerCouncilMemberLabel">
-                    <i class="fa-solid fa-user-plus me-2 text-primary"></i> Council Member Registration
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <input type="hidden" name="TraditionalCouncilId" id="TraditionalCouncilId" />
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label small fw-semibold">Community Member</label>
-                        <select name="CommunityMemberId" class="form-select form-select-sm" required asp-items="@(ViewData["members"] as IEnumerable<SelectListItem>)">
-                            <option value="">Select Community Member</option>
-                        </select>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-semibold">Full Name(s)</label>
-                        <input name="Name" type="text" class="form-control form-control-sm" required autocomplete="off" />
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label small fw-semibold">Appointment Date</label>
-                        <input name="AppointmentDate" type="date" class="form-control form-control-sm" />
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label small fw-semibold">Term Start</label>
-                        <input name="TermStart" type="date" class="form-control form-control-sm" />
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label small fw-semibold">Term End</label>
-                        <input name="TermEnd" type="date" class="form-control form-control-sm" />
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-semibold">Position</label>
-                        <select name="Position" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eTraditionalCouncilMemberPosition>()">
-                            <option value="">Select Position</option>
-                        </select>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-semibold">Notes</label>
-                        <textarea name="Notes" class="form-control form-control-sm" rows="2" placeholder="Add notes..."></textarea>
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer d-flex justify-content-between">
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
-                    <i class="fa-solid fa-xmark me-1"></i> Close
-                </button>
-                <button type="submit" class="btn btn-primary btn-sm">
-                    <i class="fa-solid fa-floppy-disk me-1"></i> Save
-                </button>
-            </div>
-        </form>
-    </div>
-</div>
 <script>
         (function () {
             const rows = Array.from(document.querySelectorAll('.office-row'));
@@ -521,16 +464,6 @@
                 document.body.removeChild(a);
                 URL.revokeObjectURL(url);
             }
-
-            // Modal id transfer
-            const memberModal = document.getElementById('registerCouncilMemberModal');
-            memberModal.addEventListener('show.bs.modal', function (e) {
-                const btn = e.relatedTarget;
-                if (!btn) return;
-                const id = btn.getAttribute('data-id');
-                const hidden = memberModal.querySelector('#TraditionalCouncilId');
-                hidden.value = id;
-            });
 
             // Events
             searchInput.addEventListener('input', applyFilters);

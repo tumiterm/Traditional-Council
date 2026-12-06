@@ -1,0 +1,490 @@
+@using ForekBase.Domain.Entities.Enums
+@using ForekBase.Domain.Entities.ViewModels
+@using ForekBase.Application.Common.Utility
+@model ForekBase.Domain.Entities.ViewModels.TraditionalCouncilMemberViewModel
+
+@*
+    Requirements 35 to 49 and 65. The consolidated profile requirement 70 asks for also wants
+    committees, responsibilities and documents, none of which exist yet; what is here is the
+    appointment, the standing, the term and the complete history of how they changed.
+*@
+@{
+    var history = ViewBag.History as List<CouncilMembershipChangeViewModel>
+        ?? new List<CouncilMembershipChangeViewModel>();
+    var endedStatuses = new[]
+    {
+        eAppointmentStatus.Resigned, eAppointmentStatus.Retired, eAppointmentStatus.Deceased,
+        eAppointmentStatus.Dismissed, eAppointmentStatus.TermExpired,
+    };
+}
+
+<section class="container-fluid py-4">
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3 px-3 d-flex justify-content-between align-items-center">
+                <div>
+                    <h6 class="text-white text-capitalize mb-0">@Model.Name</h6>
+                    <span class="text-white text-xs opacity-8">
+                        @Model.Position.GetDisplayName() · @Model.TraditionalCouncilName · @Model.MembershipReference
+                    </span>
+                </div>
+                <a asp-action="Index" asp-route-councilId="@Model.TraditionalCouncilId"
+                   class="btn btn-sm btn-outline-light mb-0">
+                    <i class="fa-solid fa-arrow-left me-1"></i> Register
+                </a>
+            </div>
+        </div>
+
+        <div class="card-body">
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <span class="badge @(Model.IsActive ? "bg-success" : "bg-secondary")">
+                    @Model.MembershipStatus.GetDisplayName()
+                </span>
+                @if (!Model.IsActive)
+                {
+                    <span class="badge bg-light text-dark border">Former member</span>
+                }
+                @if (Model.HasExpiredTerm)
+                {
+                    <span class="badge bg-warning text-dark">Term expired @(Model.TermEnd?.ToString("yyyy-MM-dd"))</span>
+                }
+                @if (Model.IsRegisteredResident)
+                {
+                    <span class="badge bg-info text-dark">On the residents' register</span>
+                }
+            </div>
+
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <h6 class="fw-semibold">The person</h6>
+                    <dl class="row small mb-0">
+                        <dt class="col-5 text-muted">Name</dt>
+                        <dd class="col-7">@Model.Name</dd>
+
+                        <dt class="col-5 text-muted">Identification number</dt>
+                        <dd class="col-7">@(Model.DisplayIdNumber ?? "—")</dd>
+
+                        <dt class="col-5 text-muted">Contact number</dt>
+                        <dd class="col-7">@(Model.ContactNumber ?? "—")</dd>
+
+                        <dt class="col-5 text-muted">Email</dt>
+                        <dd class="col-7">@(Model.Email ?? "—")</dd>
+
+                        <dt class="col-5 text-muted">Residential address</dt>
+                        <dd class="col-7">
+                            @if (Model.IsRegisteredResident)
+                            {
+                                <span class="text-muted">Held on the community member's record</span>
+                            }
+                            else if (Model.StreetLine == null && Model.Province == null)
+                            {
+                                <span>—</span>
+                            }
+                            else
+                            {
+                                @($"{Model.StreetLine} {Model.City} {Model.Province?.GetDisplayName()} {Model.PostalCode}".Trim())
+                            }
+                        </dd>
+                    </dl>
+                </div>
+
+                <div class="col-md-6">
+                    <h6 class="fw-semibold">The appointment</h6>
+                    <dl class="row small mb-0">
+                        <dt class="col-5 text-muted">Position</dt>
+                        <dd class="col-7">
+                            @Model.Position.GetDisplayName()
+                            @if (Model.Position.IsSingleOccupant())
+                            {
+                                <span class="text-xs text-muted">(one holder only)</span>
+                            }
+                        </dd>
+
+                        <dt class="col-5 text-muted">Appointed / elected</dt>
+                        <dd class="col-7">@Model.AppointmentDate.ToString("yyyy-MM-dd")</dd>
+
+                        <dt class="col-5 text-muted">Term of office</dt>
+                        <dd class="col-7">
+                            @(Model.TermStart?.ToString("yyyy-MM-dd") ?? "—")
+                            to
+                            @(Model.TermEnd?.ToString("yyyy-MM-dd") ?? "open-ended")
+                        </dd>
+
+                        <dt class="col-5 text-muted">Appointing authority</dt>
+                        <dd class="col-7">@(Model.AppointingAuthority ?? "—")</dd>
+
+                        <dt class="col-5 text-muted">Appointment reference</dt>
+                        <dd class="col-7">@(Model.AppointmentReference ?? "—")</dd>
+
+                        <dt class="col-5 text-muted">Last changed</dt>
+                        <dd class="col-7">@Model.ModifiedOn.ToString("yyyy-MM-dd") by @Model.ModifiedBy</dd>
+                    </dl>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(Model.Notes))
+            {
+                <div class="mt-3">
+                    <h6 class="fw-semibold">Notes</h6>
+                    <p class="small mb-0">@Model.Notes</p>
+                </div>
+            }
+        </div>
+
+        <div class="card-body border-top d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-outline-dark mb-0"
+                    data-bs-toggle="modal" data-bs-target="#editModal">
+                <i class="fa-solid fa-pen me-1"></i> Correct details
+            </button>
+            @if (Model.IsActive)
+            {
+                <button type="button" class="btn btn-sm btn-outline-dark mb-0"
+                        data-bs-toggle="modal" data-bs-target="#positionModal">
+                    <i class="fa-solid fa-exchange-alt me-1"></i> Change position
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-dark mb-0"
+                        data-bs-toggle="modal" data-bs-target="#statusModal">
+                    <i class="fa-solid fa-flag me-1"></i> Record a change in standing
+                </button>
+            }
+            @if (Model.IsActive || Model.MembershipStatus == eAppointmentStatus.TermExpired)
+            {
+                <button type="button" class="btn btn-sm btn-outline-dark mb-0"
+                        data-bs-toggle="modal" data-bs-target="#termModal">
+                    <i class="fa-solid fa-calendar-plus me-1"></i> Renew or extend the term
+                </button>
+            }
+        </div>
+    </div>
+
+    @* Requirement 65. Appended to and never edited, which is what makes requirement 36
+       possible: a member can move position without losing where they came from. *@
+    <div class="card border-0 shadow-sm">
+        <div class="card-header">
+            <h6 class="fw-semibold mb-0">
+                <i class="fa-solid fa-clock-rotate-left me-2 text-primary"></i>
+                Appointment and position history
+            </h6>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="text-xs text-uppercase text-muted">
+                    <tr>
+                        <th class="ps-4">Effective</th>
+                        <th>What changed</th>
+                        <th>From</th>
+                        <th>To</th>
+                        <th>Reason</th>
+                        <th>Authority</th>
+                        <th class="pe-4">Recorded</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!history.Any())
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                Nothing recorded yet.
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var h in history)
+                    {
+                        <tr>
+                            <td class="ps-4 text-xs">@h.EffectiveOn.ToString("yyyy-MM-dd")</td>
+                            <td><span class="badge bg-light text-dark border">@h.ChangeTypeName</span></td>
+                            <td class="text-xs">@(h.PreviousValue ?? "—")</td>
+                            <td class="text-xs">@(h.NewValue ?? "—")</td>
+                            <td class="text-xs">@(h.Reason ?? "—")</td>
+                            <td class="text-xs">@(h.Authority ?? "—")</td>
+                            <td class="pe-4 text-xs text-muted">
+                                @h.RecordedBy, @h.RecordedOn.ToString("yyyy-MM-dd")
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="card-footer small text-muted py-3">
+            Membership records and their history are retained after a member leaves office and
+            cannot be deleted.
+        </div>
+    </div>
+</section>
+
+<!-- Correct details -->
+<div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <form asp-action="Edit" method="post" class="modal-content">
+            <input type="hidden" name="Id" value="@Model.Id" />
+            <input type="hidden" name="TraditionalCouncilId" value="@Model.TraditionalCouncilId" />
+
+            <div class="modal-header">
+                <h5 class="modal-title fw-semibold">Correct @Model.Name's details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                @if (Model.IsRegisteredResident)
+                {
+                    <div class="alert alert-info small">
+                        This member is on the residents' register, so their name, identification
+                        number, contact details and address are corrected on their community
+                        member record — not here. That is deliberate: one person's particulars
+                        are kept in one place.
+                    </div>
+                }
+                else
+                {
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Title</label>
+                            <select name="Title" class="form-select form-select-sm">
+                                @foreach (var t in Enum.GetValues<eTitle>())
+                                {
+                                    <option value="@t">@t.GetDisplayName()</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">First name(s)</label>
+                            <input name="FullName" value="@Model.FullName" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">Surname</label>
+                            <input name="LastName" value="@Model.LastName" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">Identification number</label>
+                            <input name="IDNumber" value="@Model.IDNumber" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-md-3 d-flex align-items-end">
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="checkbox" name="IsForeigner"
+                                       value="true" id="editForeigner" checked="@Model.IsForeigner" />
+                                <label class="form-check-label small" for="editForeigner">Passport</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Contact number</label>
+                            <input name="ContactNumber" value="@Model.ContactNumber" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Email</label>
+                            <input name="Email" type="email" value="@Model.Email" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Street address</label>
+                            <input name="StreetLine" value="@Model.StreetLine" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Town / city</label>
+                            <input name="City" value="@Model.City" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">Province</label>
+                            <select name="Province" class="form-select form-select-sm">
+                                <option value="">Not captured</option>
+                                @foreach (var p in Enum.GetValues<eProvince>())
+                                {
+                                    <option value="@p" selected="@(Model.Province == p)">@p.GetDisplayName()</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Postal code</label>
+                            <input name="PostalCode" type="number" value="@Model.PostalCode" class="form-control form-control-sm" />
+                        </div>
+                    </div>
+                }
+
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Appointment / election date</label>
+                        <input name="AppointmentDate" type="date" class="form-control form-control-sm"
+                               value="@Model.AppointmentDate.ToString("yyyy-MM-dd")" required />
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold">Appointing / recognising authority</label>
+                        <input name="AppointingAuthority" value="@Model.AppointingAuthority"
+                               class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold">Appointment reference</label>
+                        <input name="AppointmentReference" value="@Model.AppointmentReference"
+                               class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Notes</label>
+                        <textarea name="Notes" class="form-control form-control-sm" rows="2">@Model.Notes</textarea>
+                    </div>
+                </div>
+
+                <div class="alert alert-light border small mt-3 mb-0">
+                    The position, the standing and the term of office are changed through their
+                    own actions, each of which records what happened and why.
+                </div>
+            </div>
+
+            <div class="modal-footer d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                <button type="submit" class="btn btn-primary btn-sm">Save corrections</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Change position -->
+<div class="modal fade" id="positionModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form asp-action="ChangePosition" method="post" class="modal-content">
+            <input type="hidden" name="id" value="@Model.Id" />
+
+            <div class="modal-header">
+                <h5 class="modal-title fw-semibold">Move @Model.Name to another position</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">New position</label>
+                    <select name="position" class="form-select form-select-sm" required>
+                        @foreach (var p in Enum.GetValues<eTraditionalCouncilMemberPosition>())
+                        {
+                            @if (p != Model.Position)
+                            {
+                                <option value="@p">@p.GetDisplayName()</option>
+                            }
+                        }
+                    </select>
+                    <div class="form-text">
+                        A position only one member may hold is refused while somebody else is
+                        serving in it, suspended members included.
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Effective from</label>
+                    <input name="effectiveOn" type="date" class="form-control form-control-sm" />
+                </div>
+                <div class="mb-0">
+                    <label class="form-label small fw-semibold">Reason</label>
+                    <textarea name="reason" class="form-control form-control-sm" rows="2"
+                              placeholder="Recorded in the member's history"></textarea>
+                </div>
+            </div>
+
+            <div class="modal-footer d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                <button type="submit" class="btn btn-primary btn-sm">Record the move</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Record a change in standing -->
+<div class="modal fade" id="statusModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form asp-action="SetStatus" method="post" class="modal-content">
+            <input type="hidden" name="id" value="@Model.Id" />
+
+            <div class="modal-header">
+                <h5 class="modal-title fw-semibold">@Model.Name's standing</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">New standing</label>
+                    <select name="status" class="form-select form-select-sm" required>
+                        @foreach (var s in new[]
+                        {
+                            eAppointmentStatus.Active, eAppointmentStatus.Suspended,
+                            eAppointmentStatus.Resigned, eAppointmentStatus.Retired,
+                            eAppointmentStatus.TermExpired, eAppointmentStatus.Dismissed,
+                            eAppointmentStatus.Deceased,
+                        })
+                        {
+                            @if (s != Model.MembershipStatus)
+                            {
+                                <option value="@s">@s.GetDisplayName()</option>
+                            }
+                        }
+                    </select>
+                    <div class="form-text">
+                        A suspension keeps the member's seat, so it can be lifted.
+                        @foreach (var s in endedStatuses)
+                        {
+                            @(s == endedStatuses.First() ? "" : ", ")<text>@s.GetDisplayName().ToLowerInvariant()</text>
+                        }
+                        end the membership and free the position.
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Effective from</label>
+                    <input name="effectiveOn" type="date" class="form-control form-control-sm" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Authority</label>
+                    <input name="authority" class="form-control form-control-sm"
+                           placeholder="Who decided — required for a suspension or removal in practice" />
+                </div>
+                <div class="mb-0">
+                    <label class="form-label small fw-semibold">Reason</label>
+                    <textarea name="reason" class="form-control form-control-sm" rows="2"
+                              placeholder="Required for anything other than reinstatement"></textarea>
+                </div>
+            </div>
+
+            <div class="modal-footer d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                <button type="submit" class="btn btn-primary btn-sm">Record it</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Renew or extend the term -->
+<div class="modal fade" id="termModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form asp-action="RenewTerm" method="post" class="modal-content">
+            <input type="hidden" name="id" value="@Model.Id" />
+
+            <div class="modal-header">
+                <h5 class="modal-title fw-semibold">@Model.Name's term of office</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                @if (Model.MembershipStatus == eAppointmentStatus.TermExpired)
+                {
+                    <div class="alert alert-warning small">
+                        This member's term has expired, so they are recorded as a former member.
+                        Renewing the term returns them to active — which is refused if somebody
+                        else has since been appointed to
+                        @Model.Position.GetDisplayName().ToLowerInvariant().
+                    </div>
+                }
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Term start</label>
+                    <input name="newTermStart" type="date" class="form-control form-control-sm"
+                           value="@(Model.TermStart?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">New term end</label>
+                    <input name="newTermEnd" type="date" class="form-control form-control-sm" />
+                    <div class="form-text">Leave empty to make the appointment open-ended.</div>
+                </div>
+                <div class="mb-0">
+                    <label class="form-label small fw-semibold">Reason</label>
+                    <textarea name="reason" class="form-control form-control-sm" rows="2" required
+                              placeholder="Re-elected, term extended by resolution, and so on"></textarea>
+                </div>
+            </div>
+
+            <div class="modal-footer d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                <button type="submit" class="btn btn-primary btn-sm">Record the renewal</button>
+            </div>
+        </form>
+    </div>
+</div>

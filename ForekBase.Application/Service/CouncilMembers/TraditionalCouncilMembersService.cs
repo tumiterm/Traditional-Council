@@ -6,119 +6,1352 @@
 // Purpose:         Defines the Traditional Council Members Service
 
 #region Usings
-using AutoMapper;
 using ForekBase.Application.Common.Interfaces;
-using ForekBase.Application.Service.Fam;
+using ForekBase.Application.Common.Utility;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels;
-using ForekBase.Domain.Entities.ViewModels.Family;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 #endregion
 
 namespace ForekBase.Application.Service.CouncilMembers
 {
     /// <summary>
-    /// Service responsible for managing traditional council members operations.
+    /// Provides traditional council membership operations.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// What this service was: one working method and four that threw. The one that worked
+    /// guarded against duplicates with
+    /// <c>DoesEntityExistAsync&lt;TraditionalCouncil&gt;(tc =&gt; tc.Name == model.Name)</c> -
+    /// the wrong entity entirely, so it asked whether a <i>council</i> existed whose name
+    /// matched the <i>member's</i> name. A member who shared a council's name was refused
+    /// with a message about duplicate members, and two identical members both registered. It
+    /// also hardcoded "System" as the actor, assigned a whole <c>CommunityMember</c> from the
+    /// posted view model, validated nothing, and rethrew exceptions as
+    /// <c>new Exception(ex.Message)</c>, losing the stack trace.
+    /// </para>
+    /// <para>
+    /// The model now distinguishes a membership from the person holding it: a registered
+    /// resident is pointed at rather than copied, and the membership carries its own
+    /// particulars only for someone who is not on the residents' register.
+    /// </para>
+    /// </remarks>
     public class TraditionalCouncilMembersService : ITraditionalCouncilMembersService
     {
-        #region Private Fields
+        #region Fields
+
+        /// <summary>Audit actor used when no user is attached to the request.</summary>
+        private const string SystemActor = "System";
+
+        /// <summary>Prefix of a generated membership reference.</summary>
+        private const string ReferencePrefix = "TCM";
+
+        /// <summary>Navigations a membership needs to be displayed.</summary>
+        private const string MemberIncludes =
+            "TraditionalCouncil,CommunityMember,ContactDetails,Address";
+
+        /// <summary>
+        /// The standings a council membership may hold.
+        /// </summary>
+        /// <remarks>
+        /// Requirement 49 names exactly these seven. <see cref="eAppointmentStatus"/> is
+        /// shared with traditional leaders and councillors and carries several more -
+        /// Pending Recognition, Acting, Disputed, Awaiting Approval - which mean nothing for a
+        /// council membership, so the service refuses them rather than storing a standing no
+        /// screen can explain. Acting appointments (requirements 39 and 40) are a separate
+        /// arrangement with its own dates, not a status.
+        /// </remarks>
+        private static readonly eAppointmentStatus[] MembershipStatuses =
+        {
+            eAppointmentStatus.Active,
+            eAppointmentStatus.Suspended,
+            eAppointmentStatus.Resigned,
+            eAppointmentStatus.Retired,
+            eAppointmentStatus.TermExpired,
+            eAppointmentStatus.Dismissed,
+            eAppointmentStatus.Deceased,
+        };
+
         private readonly IUnitOfWork _context;
         private readonly ILogger<TraditionalCouncilMembersService> _logger;
-        private readonly IMapper _mapper;
+        private readonly ICurrentUserContext _currentUser;
+
         #endregion
 
         /// <summary>
         /// Initializes a new instance of the <see cref="TraditionalCouncilMembersService"/> class.
         /// </summary>
-        /// <param name="context">The database context.</param>
+        /// <param name="context">The unit of work for data access and persistence.</param>
         /// <param name="logger">The logger instance.</param>
-        /// <param name="mapper">The auto mapper instance.</param>
-        public TraditionalCouncilMembersService(IUnitOfWork context, ILogger<TraditionalCouncilMembersService> logger, IMapper mapper)
+        /// <param name="currentUser">Supplies the acting user for the audit columns.</param>
+        public TraditionalCouncilMembersService(
+            IUnitOfWork context,
+            ILogger<TraditionalCouncilMembersService> logger,
+            ICurrentUserContext currentUser)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-            _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
+            _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         }
-    
-        public async Task<ValidationResponse> CreateTraditionalCouncilMemberAsync(TraditionalCouncilMemberViewModel traditionalCouncilMemberViewModel)
+
+        #region Registration
+
+        /// <inheritdoc />
+        public async Task<ValidationResponse> CreateTraditionalCouncilMemberAsync(
+            TraditionalCouncilMemberViewModel model,
+            CancellationToken cancellationToken = default)
         {
-            if(traditionalCouncilMemberViewModel == null)
+            if (model == null)
             {
-                var errorMessage = string.Format($"Error: traditionalCouncilMemberViewModel is null");
-                _logger.LogError(errorMessage);
-                throw new InvalidOperationException(errorMessage);
+                return new ValidationResponse("No council member details were supplied.");
             }
 
-            var exists = await _context.CouncilMembers.DoesEntityExistAsync<Domain.Entities.TraditionalCouncil>(tc => tc.Name == traditionalCouncilMemberViewModel.Name);
+            var shape = ValidateShape(model);
 
-            if (exists)
+            if (shape.IsError)
             {
-                return new ValidationResponse("council members with this name already exists");
+                return shape;
             }
 
             try
             {
-                TraditionalCouncilMembers councilMembers = new()
+                var council = await _context.TraditionalCouncil.GetEntityAsync<Domain.Entities.TraditionalCouncil>(
+                    c => c.Id == model.TraditionalCouncilId, cancellationToken: cancellationToken);
+
+                if (council == null)
                 {
-                    Id = Guid.NewGuid(),    
-                    AppointmentDate = traditionalCouncilMemberViewModel.AppointmentDate,
-                    TermStart = traditionalCouncilMemberViewModel.TermStart,
-                    TermEnd = traditionalCouncilMemberViewModel.TermEnd,
-                    Name = traditionalCouncilMemberViewModel.Name,
-                    Notes = traditionalCouncilMemberViewModel.Notes,
-                    Position = traditionalCouncilMemberViewModel.Position,
-                    TraditionalCouncilId = traditionalCouncilMemberViewModel.TraditionalCouncilId,
-                    CommunityMember = traditionalCouncilMemberViewModel.CommunityMember,
-                    CommunityMemberId = traditionalCouncilMemberViewModel.CommunityMemberId,
-                    CreatedBy = "System",
-                    CreatedOn = DateTime.UtcNow,
-                    ModifiedBy = "System",
-                    ModifiedOn = DateTime.UtcNow,
+                    return new ValidationResponse("The traditional council was not found.");
+                }
+
+                var identity = await ResolveIdentityAsync(model, cancellationToken);
+
+                if (identity.Response.IsError)
+                {
+                    return identity.Response;
+                }
+
+                var duplicate = await FindActiveMembershipAsync(
+                    model.TraditionalCouncilId, model.CommunityMemberId, identity.IdNumber, null, cancellationToken);
+
+                if (duplicate != null)
+                {
+                    return new ValidationResponse(
+                        $"{duplicate.Name} already holds a current membership of {council.Name}.");
+                }
+
+                var occupied = await FindPositionHolderAsync(
+                    model.TraditionalCouncilId, model.Position, null, cancellationToken);
+
+                if (occupied != null)
+                {
+                    return new ValidationResponse(
+                        $"{model.Position.GetDisplayName()} is already held by {occupied.Name}. " +
+                        "Record their departure or move them to another position first.");
+                }
+
+                var reference = await ResolveReferenceAsync(cancellationToken);
+
+                if (reference.Response != null)
+                {
+                    return reference.Response;
+                }
+
+                var actor = GetActor();
+                var timestamp = DateTime.UtcNow;
+
+                var member = new TraditionalCouncilMembers
+                {
+                    Id = Guid.NewGuid(),
+                    TraditionalCouncilId = model.TraditionalCouncilId,
+                    CommunityMemberId = model.CommunityMemberId,
+                    MembershipReference = reference.Value,
+                    Name = identity.DisplayName,
+                    Position = model.Position,
+                    MembershipStatus = eAppointmentStatus.Active,
+                    AppointmentDate = model.AppointmentDate.Date,
+                    TermStart = model.TermStart?.Date,
+                    TermEnd = model.TermEnd?.Date,
+                    AppointingAuthority = Trimmed(model.AppointingAuthority),
+                    AppointmentReference = Trimmed(model.AppointmentReference),
+                    Notes = Trimmed(model.Notes),
+                    CreatedBy = actor,
+                    CreatedOn = timestamp,
+                    ModifiedBy = actor,
+                    ModifiedOn = timestamp,
                     IsActive = true,
-                    Version = "1.0.0"
+                    Version = "1.0.0",
                 };
 
-                var results = await _context.CouncilMembers.CreateEntityAsync(councilMembers);
-
-                if (results == null)
+                // Own particulars only for a member who is not on the residents' register.
+                // For a registered resident these stay null on purpose: the resident record
+                // is the single place their name, ID, contact details and address live, which
+                // is requirement 3.
+                if (model.CommunityMemberId == null)
                 {
-                    return new ValidationResponse("Something went wrong while creating the councilMembers"); //overload == failure;
+                    member.FullName = Trimmed(model.FullName);
+                    member.LastName = Trimmed(model.LastName);
+                    member.IDNumber = identity.IdNumber;
+                    member.ContactDetails = BuildContactDetails(model, actor);
+                    member.Address = BuildAddress(model, actor);
                 }
-                var finalResults = await _context.SaveChangesAsync();
+
+                var created = await _context.CouncilMembers.CreateEntityAsync(
+                    member, cancellationToken: cancellationToken);
+
+                if (created == null)
+                {
+                    return new ValidationResponse("Something went wrong while recording the council membership.");
+                }
+
+                await AppendChangeAsync(
+                    member.Id,
+                    eCouncilMembershipChangeType.Appointment,
+                    previous: null,
+                    next: model.Position.GetDisplayName(),
+                    reason: Trimmed(model.AppointmentReference) == null
+                        ? null
+                        : $"Appointment reference {Trimmed(model.AppointmentReference)}",
+                    authority: Trimmed(model.AppointingAuthority),
+                    effectiveOn: member.AppointmentDate,
+                    label: $"Appointed as {model.Position.GetDisplayName()}",
+                    actor: actor,
+                    cancellationToken: cancellationToken);
+
+                await _context.SaveChangesAsync(cancellationToken);
+
+                _logger.LogInformation(
+                    "Council membership {Reference} recorded for {Name} as {Position} on {Council} by {Actor}.",
+                    member.MembershipReference, member.Name, member.Position, council.Name, actor);
+
+                model.Id = member.Id;
+                model.MembershipReference = member.MembershipReference;
+                model.Name = member.Name;
 
                 return new ValidationResponse();
             }
             catch (Exception ex)
             {
-                throw new Exception(ex.Message);
+                _logger.LogError(ex, "Failed to record a council membership on council {CouncilId}.", model.TraditionalCouncilId);
+                return new ValidationResponse("An unexpected error occurred while recording the council membership.");
             }
         }
 
-        public Task<ValidationResponse> DeleteTraditionalCouncilMemberAsync(Guid id)
+        /// <inheritdoc />
+        public async Task<ValidationResponse> UpdateTraditionalCouncilMemberAsync(
+            TraditionalCouncilMemberViewModel model,
+            CancellationToken cancellationToken = default)
         {
-            throw new NotImplementedException();
+            if (model == null)
+            {
+                return new ValidationResponse("No council member details were supplied.");
+            }
+
+            if (model.Id == Guid.Empty)
+            {
+                return new ValidationResponse("A council member must be identified.");
+            }
+
+            try
+            {
+                var member = await _context.CouncilMembers.GetEntityAsync<TraditionalCouncilMembers>(
+                    m => m.Id == model.Id,
+                    includes: MemberIncludes,
+                    asNoTracking: false,
+                    cancellationToken: cancellationToken);
+
+                if (member == null)
+                {
+                    return new ValidationResponse("Council member not found.");
+                }
+
+                // The council a membership belongs to is not a correction. Moving a member to
+                // another council is a new appointment there and a departure from this one,
+                // and quietly reassigning the row would take the appointment history with it.
+                model = model with
+                {
+                    TraditionalCouncilId = member.TraditionalCouncilId,
+                    CommunityMemberId = member.CommunityMemberId,
+                    Position = member.Position,
+                };
+
+                var shape = ValidateShape(model, requirePosition: false);
+
+                if (shape.IsError)
+                {
+                    return shape;
+                }
+
+                var identity = await ResolveIdentityAsync(model, cancellationToken);
+
+                if (identity.Response.IsError)
+                {
+                    return identity.Response;
+                }
+
+                if (member.CommunityMemberId == null && identity.IdNumber != member.IDNumber)
+                {
+                    var clash = await FindActiveMembershipAsync(
+                        member.TraditionalCouncilId, null, identity.IdNumber, member.Id, cancellationToken);
+
+                    if (clash != null)
+                    {
+                        return new ValidationResponse(
+                            $"{clash.Name} already holds a current membership with identification number '{identity.IdNumber}'.");
+                    }
+                }
+
+                var actor = GetActor();
+
+                member.Name = identity.DisplayName;
+                member.AppointmentDate = model.AppointmentDate.Date;
+                member.AppointingAuthority = Trimmed(model.AppointingAuthority);
+                member.AppointmentReference = Trimmed(model.AppointmentReference);
+                member.Notes = Trimmed(model.Notes);
+                member.ModifiedBy = actor;
+                member.ModifiedOn = DateTime.UtcNow;
+
+                if (member.CommunityMemberId == null)
+                {
+                    member.FullName = Trimmed(model.FullName);
+                    member.LastName = Trimmed(model.LastName);
+                    member.IDNumber = identity.IdNumber;
+
+                    await ApplyContactDetailsAsync(member, model, actor, cancellationToken);
+                    await ApplyAddressAsync(member, model, actor, cancellationToken);
+                }
+
+                await _context.CouncilMembers.Update(member);
+                await _context.SaveChangesAsync(cancellationToken);
+
+                _logger.LogInformation(
+                    "Council membership {Reference} corrected by {Actor}.", member.MembershipReference, actor);
+
+                return new ValidationResponse();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to correct council membership {MemberId}.", model.Id);
+                return new ValidationResponse("An unexpected error occurred while correcting the council membership.");
+            }
         }
 
-        public Task<IEnumerable<TraditionalCouncilMemberViewModel>> GetAllTraditionalCouncilMembersAsync()
+        /// <inheritdoc />
+        public Task<ValidationResponse> DeleteTraditionalCouncilMemberAsync(
+            Guid id, CancellationToken cancellationToken = default)
         {
-            throw new NotImplementedException();
+            // Requirements 71 and 72. There is no delete, and this does not pretend to be
+            // one: a membership record is the council's account of who served and when, and
+            // removing it is exactly what the specification forbids. It is also what the
+            // generic repository would quietly do, because its soft delete is commented out.
+            _logger.LogInformation(
+                "Refused a request to delete council membership {MemberId}: membership records are retained.", id);
+
+            return Task.FromResult(new ValidationResponse(
+                "Council membership records are retained and cannot be deleted. " +
+                "Record how the membership ended instead - a resignation, retirement, removal or death."));
         }
 
-        public Task<TraditionalCouncilMemberViewModel> GetTraditionalCouncilMemberAsync(Guid id)
+        #endregion
+
+        #region Standing, position and term
+
+        /// <inheritdoc />
+        public async Task<ValidationResponse> SetMembershipStatusAsync(
+            Guid id,
+            eAppointmentStatus status,
+            string reason,
+            DateTime? effectiveOn = null,
+            string authority = null,
+            CancellationToken cancellationToken = default)
         {
-            throw new NotImplementedException();
+            if (id == Guid.Empty)
+            {
+                return new ValidationResponse("A council member must be identified.");
+            }
+
+            if (!MembershipStatuses.Contains(status))
+            {
+                return new ValidationResponse(
+                    $"'{status.GetDisplayName()}' is not a council membership status.");
+            }
+
+            if (status != eAppointmentStatus.Active && string.IsNullOrWhiteSpace(reason))
+            {
+                return new ValidationResponse(
+                    $"A reason is required to record a council member as {status.GetDisplayName().ToLowerInvariant()}.");
+            }
+
+            try
+            {
+                var member = await _context.CouncilMembers.GetEntityAsync<TraditionalCouncilMembers>(
+                    m => m.Id == id, asNoTracking: false, cancellationToken: cancellationToken);
+
+                if (member == null)
+                {
+                    return new ValidationResponse("Council member not found.");
+                }
+
+                if (member.MembershipStatus == status)
+                {
+                    return new ValidationResponse(
+                        $"{member.Name} is already recorded as {status.GetDisplayName().ToLowerInvariant()}.");
+                }
+
+                // Requirement 48 is reinstatement of a *suspended* member, which is the only
+                // way back to active. A member who resigned, retired, was removed or died has
+                // no membership to reinstate - someone returning to the council is a new
+                // appointment - and an expired term is renewed, not re-flagged.
+                if (status == eAppointmentStatus.Active && EndsMembership(member.MembershipStatus))
+                {
+                    return new ValidationResponse(
+                        member.MembershipStatus == eAppointmentStatus.TermExpired
+                            ? $"{member.Name}'s term has expired. Renew or extend the term instead of changing the status."
+                            : $"{member.Name}'s membership ended ({member.MembershipStatus.GetDisplayName().ToLowerInvariant()}). "
+                              + "Record a new appointment rather than reinstating this one.");
+                }
+
+                var actor = GetActor();
+                var effective = (effectiveOn ?? DateTime.UtcNow).Date;
+                var previous = member.MembershipStatus;
+
+                member.MembershipStatus = status;
+                member.ModifiedBy = actor;
+                member.ModifiedOn = DateTime.UtcNow;
+
+                // IsActive follows the standing. Keeping the two in step is what frees the
+                // person's identification number and their position for a later membership:
+                // both uniqueness indexes are filtered on the status. A suspension is
+                // deliberately not an ending - a suspended member keeps their seat, which is
+                // why requirement 48 can reinstate them into it.
+                member.IsActive = !EndsMembership(status);
+
+                await _context.CouncilMembers.Update(member);
+
+                await AppendChangeAsync(
+                    member.Id,
+                    eCouncilMembershipChangeType.Status,
+                    previous.GetDisplayName(),
+                    status.GetDisplayName(),
+                    Trimmed(reason),
+                    Trimmed(authority),
+                    effective,
+                    $"{previous.GetDisplayName()} to {status.GetDisplayName()}",
+                    actor,
+                    cancellationToken);
+
+                await _context.SaveChangesAsync(cancellationToken);
+
+                _logger.LogInformation(
+                    "Council member {Name} moved from {Previous} to {Status} by {Actor}. Reason: {Reason}",
+                    member.Name, previous, status, actor, Trimmed(reason) ?? "(none given)");
+
+                return new ValidationResponse();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to change the status of council member {MemberId}.", id);
+                return new ValidationResponse("An unexpected error occurred while changing the member's status.");
+            }
         }
 
-        public Task<ValidationResponse> UpdateTraditionalCouncilMemberAsync(TraditionalCouncilMemberViewModel traditionalCouncilMemberViewModel)
+        /// <inheritdoc />
+        public async Task<ValidationResponse> ChangePositionAsync(
+            Guid id,
+            eTraditionalCouncilMemberPosition position,
+            string reason,
+            DateTime? effectiveOn = null,
+            CancellationToken cancellationToken = default)
         {
-            throw new NotImplementedException();
+            if (id == Guid.Empty)
+            {
+                return new ValidationResponse("A council member must be identified.");
+            }
+
+            if (!Enum.IsDefined(typeof(eTraditionalCouncilMemberPosition), position))
+            {
+                return new ValidationResponse("A valid council position must be selected.");
+            }
+
+            try
+            {
+                var member = await _context.CouncilMembers.GetEntityAsync<TraditionalCouncilMembers>(
+                    m => m.Id == id, asNoTracking: false, cancellationToken: cancellationToken);
+
+                if (member == null)
+                {
+                    return new ValidationResponse("Council member not found.");
+                }
+
+                if (member.Position == position)
+                {
+                    return new ValidationResponse(
+                        $"{member.Name} already holds the position of {position.GetDisplayName()}.");
+                }
+
+                if (EndsMembership(member.MembershipStatus))
+                {
+                    return new ValidationResponse(
+                        $"{member.Name}'s membership has ended, so they cannot be moved to another position.");
+                }
+
+                var occupied = await FindPositionHolderAsync(
+                    member.TraditionalCouncilId, position, member.Id, cancellationToken);
+
+                if (occupied != null)
+                {
+                    return new ValidationResponse(
+                        $"{position.GetDisplayName()} is already held by {occupied.Name}. " +
+                        "Record their departure or move them to another position first.");
+                }
+
+                var actor = GetActor();
+                var previous = member.Position;
+
+                member.Position = position;
+                member.ModifiedBy = actor;
+                member.ModifiedOn = DateTime.UtcNow;
+
+                await _context.CouncilMembers.Update(member);
+
+                // Requirement 36. The appointment history is a separate record precisely so
+                // that moving position does not overwrite where the member came from.
+                await AppendChangeAsync(
+                    member.Id,
+                    eCouncilMembershipChangeType.Position,
+                    previous.GetDisplayName(),
+                    position.GetDisplayName(),
+                    Trimmed(reason),
+                    authority: null,
+                    effectiveOn: (effectiveOn ?? DateTime.UtcNow).Date,
+                    label: $"{previous.GetDisplayName()} to {position.GetDisplayName()}",
+                    actor: actor,
+                    cancellationToken: cancellationToken);
+
+                await _context.SaveChangesAsync(cancellationToken);
+
+                _logger.LogInformation(
+                    "Council member {Name} moved from {Previous} to {Position} by {Actor}.",
+                    member.Name, previous, position, actor);
+
+                return new ValidationResponse();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to change the position of council member {MemberId}.", id);
+                return new ValidationResponse("An unexpected error occurred while changing the member's position.");
+            }
         }
+
+        /// <inheritdoc />
+        public async Task<ValidationResponse> RenewTermAsync(
+            Guid id,
+            DateTime? newTermEnd,
+            string reason,
+            DateTime? newTermStart = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (id == Guid.Empty)
+            {
+                return new ValidationResponse("A council member must be identified.");
+            }
+
+            if (string.IsNullOrWhiteSpace(reason))
+            {
+                return new ValidationResponse("A reason is required to renew or extend a term of office.");
+            }
+
+            try
+            {
+                var member = await _context.CouncilMembers.GetEntityAsync<TraditionalCouncilMembers>(
+                    m => m.Id == id, asNoTracking: false, cancellationToken: cancellationToken);
+
+                if (member == null)
+                {
+                    return new ValidationResponse("Council member not found.");
+                }
+
+                if (EndsMembership(member.MembershipStatus)
+                    && member.MembershipStatus != eAppointmentStatus.TermExpired)
+                {
+                    return new ValidationResponse(
+                        $"{member.Name}'s membership ended ({member.MembershipStatus.GetDisplayName().ToLowerInvariant()}), "
+                        + "so there is no term to renew. Record a new appointment instead.");
+                }
+
+                var start = (newTermStart ?? member.TermStart)?.Date;
+                var end = newTermEnd?.Date;
+
+                if (end != null && start != null && end <= start)
+                {
+                    return new ValidationResponse("A term of office must end after it commences.");
+                }
+
+                if (end != null && end < DateTime.UtcNow.Date)
+                {
+                    return new ValidationResponse(
+                        "A renewed term cannot expire in the past. Record the membership as term expired instead.");
+                }
+
+                if (end == member.TermEnd && start == member.TermStart)
+                {
+                    return new ValidationResponse("The term of office is already recorded as that.");
+                }
+
+                // A member whose term had run out lost their seat, so somebody else may be
+                // serving in it by now. Restoring them without checking would put two people
+                // in a position only one may hold.
+                if (member.MembershipStatus == eAppointmentStatus.TermExpired)
+                {
+                    var occupied = await FindPositionHolderAsync(
+                        member.TraditionalCouncilId, member.Position, member.Id, cancellationToken);
+
+                    if (occupied != null)
+                    {
+                        return new ValidationResponse(
+                            $"{member.Position.GetDisplayName()} has since been filled by {occupied.Name}, "
+                            + $"so {member.Name}'s term cannot be renewed into it.");
+                    }
+                }
+
+                var actor = GetActor();
+                var previousEnd = member.TermEnd;
+                var wasExpired = member.MembershipStatus == eAppointmentStatus.TermExpired;
+
+                member.TermStart = start;
+                member.TermEnd = end;
+                member.ModifiedBy = actor;
+                member.ModifiedOn = DateTime.UtcNow;
+
+                await _context.CouncilMembers.Update(member);
+
+                await AppendChangeAsync(
+                    member.Id,
+                    eCouncilMembershipChangeType.Term,
+                    Describe(previousEnd),
+                    Describe(end),
+                    Trimmed(reason),
+                    authority: null,
+                    effectiveOn: (start ?? DateTime.UtcNow).Date,
+                    label: $"Term to {Describe(end)}",
+                    actor: actor,
+                    cancellationToken: cancellationToken);
+
+                // Requirement 38: a re-elected member whose term had expired is serving again,
+                // and the status has to say so or every screen still calls them a former
+                // member. Recorded as its own entry, because it is its own fact.
+                if (wasExpired)
+                {
+                    member.MembershipStatus = eAppointmentStatus.Active;
+                    member.IsActive = true;
+
+                    await AppendChangeAsync(
+                        member.Id,
+                        eCouncilMembershipChangeType.Status,
+                        eAppointmentStatus.TermExpired.GetDisplayName(),
+                        eAppointmentStatus.Active.GetDisplayName(),
+                        Trimmed(reason),
+                        authority: null,
+                        effectiveOn: (start ?? DateTime.UtcNow).Date,
+                        label: "Reappointed",
+                        actor: actor,
+                        cancellationToken: cancellationToken);
+                }
+
+                await _context.SaveChangesAsync(cancellationToken);
+
+                _logger.LogInformation(
+                    "Council member {Name}'s term moved from {Previous} to {New} by {Actor}.",
+                    member.Name, Describe(previousEnd), Describe(end), actor);
+
+                return new ValidationResponse();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to renew the term of council member {MemberId}.", id);
+                return new ValidationResponse("An unexpected error occurred while renewing the member's term.");
+            }
+        }
+
+        #endregion
+
+        #region Reads
+
+        /// <inheritdoc />
+        public async Task<TraditionalCouncilMemberViewModel> GetTraditionalCouncilMemberAsync(
+            Guid id, CancellationToken cancellationToken = default)
+        {
+            if (id == Guid.Empty)
+            {
+                return null;
+            }
+
+            var member = await _context.CouncilMembers.GetEntityAsync<TraditionalCouncilMembers>(
+                m => m.Id == id, includes: MemberIncludes, cancellationToken: cancellationToken);
+
+            return member == null ? null : ToViewModel(member);
+        }
+
+        /// <inheritdoc />
+        public async Task<IEnumerable<TraditionalCouncilMemberViewModel>> GetAllTraditionalCouncilMembersAsync(
+            CancellationToken cancellationToken = default)
+            => await GetMembersAsync(cancellationToken: cancellationToken);
+
+        /// <inheritdoc />
+        public async Task<IEnumerable<TraditionalCouncilMemberViewModel>> GetMembersAsync(
+            Guid? traditionalCouncilId = null,
+            string search = null,
+            eTraditionalCouncilMemberPosition? position = null,
+            eAppointmentStatus? status = null,
+            bool includeFormer = false,
+            CancellationToken cancellationToken = default)
+        {
+            var term = Trimmed(search);
+
+            var members = await _context.CouncilMembers.GetAllAsync<TraditionalCouncilMembers>(
+                filter: m =>
+                    (traditionalCouncilId == null || m.TraditionalCouncilId == traditionalCouncilId)
+                    && (position == null || m.Position == position)
+                    && (status == null || m.MembershipStatus == status)
+                    && (includeFormer || m.IsActive)
+                    && (term == null
+                        || m.Name.Contains(term)
+                        || m.MembershipReference.Contains(term)
+                        || (m.IDNumber != null && m.IDNumber.Contains(term))
+                        || (m.CommunityMember != null && m.CommunityMember.IDNumber.Contains(term))),
+                includes: MemberIncludes,
+                cancellationToken: cancellationToken);
+
+            return members
+                .OrderByDescending(m => m.IsActive)
+                .ThenBy(m => m.Position)
+                .ThenBy(m => m.Name)
+                .Select(ToViewModel)
+                .ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<IEnumerable<CouncilMembershipChangeViewModel>> GetMembershipHistoryAsync(
+            Guid id, CancellationToken cancellationToken = default)
+        {
+            if (id == Guid.Empty)
+            {
+                return Enumerable.Empty<CouncilMembershipChangeViewModel>();
+            }
+
+            var changes = await _context.CouncilMembershipChange.GetAllAsync<CouncilMembershipChange>(
+                filter: c => c.TraditionalCouncilMemberId == id, cancellationToken: cancellationToken);
+
+            return changes
+                .OrderByDescending(c => c.EffectiveOn)
+                .ThenByDescending(c => c.CreatedOn)
+                .Select(c => new CouncilMembershipChangeViewModel
+                {
+                    Id = c.Id,
+                    ChangeType = c.ChangeType,
+                    ChangeTypeName = c.ChangeType.GetDisplayName(),
+                    PreviousValue = c.PreviousValue,
+                    NewValue = c.NewValue,
+                    Reason = c.Reason,
+                    Authority = c.Authority,
+                    EffectiveOn = c.EffectiveOn,
+                    RecordedBy = c.CreatedBy,
+                    RecordedOn = c.CreatedOn,
+                })
+                .ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<IEnumerable<VacantCouncilPositionViewModel>> GetVacantPositionsAsync(
+            Guid traditionalCouncilId, CancellationToken cancellationToken = default)
+        {
+            if (traditionalCouncilId == Guid.Empty)
+            {
+                return Enumerable.Empty<VacantCouncilPositionViewModel>();
+            }
+
+            var council = await _context.TraditionalCouncil.GetEntityAsync<Domain.Entities.TraditionalCouncil>(
+                c => c.Id == traditionalCouncilId, cancellationToken: cancellationToken);
+
+            if (council == null)
+            {
+                return Enumerable.Empty<VacantCouncilPositionViewModel>();
+            }
+
+            var members = await _context.CouncilMembers.GetAllAsync<TraditionalCouncilMembers>(
+                filter: m => m.TraditionalCouncilId == traditionalCouncilId,
+                cancellationToken: cancellationToken);
+
+            var vacancies = new List<VacantCouncilPositionViewModel>();
+
+            foreach (var position in CouncilPositionRules.SingleOccupantPositions)
+            {
+                if (members.Any(m => m.Position == position && !EndsMembership(m.MembershipStatus)))
+                {
+                    continue;
+                }
+
+                // Whoever held it last, so the screen can say what happened rather than only
+                // that nobody is there.
+                var last = members
+                    .Where(m => m.Position == position)
+                    .OrderByDescending(m => m.ModifiedOn)
+                    .FirstOrDefault();
+
+                vacancies.Add(new VacantCouncilPositionViewModel
+                {
+                    TraditionalCouncilId = traditionalCouncilId,
+                    TraditionalCouncilName = council.Name,
+                    Position = position,
+                    PositionName = position.GetDisplayName(),
+                    PreviousHolder = last?.Name,
+                    EndedBecause = last == null ? null : last.MembershipStatus.GetDisplayName(),
+                    VacantSince = last?.ModifiedOn.Date,
+                });
+            }
+
+            return vacancies;
+        }
+
+        /// <inheritdoc />
+        public async Task<IEnumerable<TraditionalCouncilMemberViewModel>> GetExpiredTermsAsync(
+            Guid? traditionalCouncilId = null, CancellationToken cancellationToken = default)
+        {
+            var today = DateTime.UtcNow.Date;
+
+            // Requirement 51. Derived rather than stored: a term with an end date in the past
+            // has expired whether or not anyone has got round to recording it, so this finds
+            // the members nobody has acted on yet as well as the ones already marked.
+            var members = await _context.CouncilMembers.GetAllAsync<TraditionalCouncilMembers>(
+                filter: m =>
+                    (traditionalCouncilId == null || m.TraditionalCouncilId == traditionalCouncilId)
+                    && m.TermEnd != null
+                    && m.TermEnd < today
+                    && (m.MembershipStatus == eAppointmentStatus.Active
+                        || m.MembershipStatus == eAppointmentStatus.Suspended
+                        || m.MembershipStatus == eAppointmentStatus.TermExpired),
+                includes: MemberIncludes,
+                cancellationToken: cancellationToken);
+
+            return members
+                .OrderBy(m => m.TermEnd)
+                .Select(ToViewModel)
+                .ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<CouncilCompositionViewModel> GetCompositionAsync(
+            Guid traditionalCouncilId, CancellationToken cancellationToken = default)
+        {
+            if (traditionalCouncilId == Guid.Empty)
+            {
+                return null;
+            }
+
+            var council = await _context.TraditionalCouncil.GetEntityAsync<Domain.Entities.TraditionalCouncil>(
+                c => c.Id == traditionalCouncilId, cancellationToken: cancellationToken);
+
+            if (council == null)
+            {
+                return null;
+            }
+
+            var members = await _context.CouncilMembers.GetAllAsync<TraditionalCouncilMembers>(
+                filter: m => m.TraditionalCouncilId == traditionalCouncilId,
+                cancellationToken: cancellationToken);
+
+            var today = DateTime.UtcNow.Date;
+            var serving = members.Where(m => !EndsMembership(m.MembershipStatus)).ToList();
+
+            return new CouncilCompositionViewModel
+            {
+                TraditionalCouncilId = traditionalCouncilId,
+                TraditionalCouncilName = council.Name,
+                ActiveMembers = serving.Count,
+                FormerMembers = members.Count - serving.Count,
+                SuspendedMembers = serving.Count(m => m.MembershipStatus == eAppointmentStatus.Suspended),
+                ExpiredTerms = serving.Count(m => m.TermEnd != null && m.TermEnd < today),
+                RegisteredResidents = serving.Count(m => m.CommunityMemberId != null),
+                Vacancies = (await GetVacantPositionsAsync(traditionalCouncilId, cancellationToken)).ToList(),
+                ByPosition = Enum.GetValues(typeof(eTraditionalCouncilMemberPosition))
+                    .Cast<eTraditionalCouncilMemberPosition>()
+                    .Select(p => new CouncilPositionCountViewModel
+                    {
+                        Position = p,
+                        PositionName = p.GetDisplayName(),
+                        Count = serving.Count(m => m.Position == p),
+                        IsSingleOccupant = p.IsSingleOccupant(),
+                    })
+                    .Where(p => p.Count > 0 || p.IsSingleOccupant)
+                    .ToList(),
+            };
+        }
+
+        #endregion
+
+        #region Helpers
+
+        /// <summary>
+        /// Checks the posted shape of a membership before anything is looked up.
+        /// </summary>
+        /// <param name="model">The posted membership.</param>
+        /// <param name="requirePosition">Whether the position must be a defined value.</param>
+        /// <returns>A failed response describing the first problem, or a successful one.</returns>
+        private static ValidationResponse ValidateShape(
+            TraditionalCouncilMemberViewModel model, bool requirePosition = true)
+        {
+            if (model.TraditionalCouncilId == Guid.Empty)
+            {
+                return new ValidationResponse("A traditional council must be selected.");
+            }
+
+            if (requirePosition && !Enum.IsDefined(typeof(eTraditionalCouncilMemberPosition), model.Position))
+            {
+                return new ValidationResponse("A valid council position must be selected.");
+            }
+
+            if (model.AppointmentDate == default)
+            {
+                return new ValidationResponse("An appointment or election date is required.");
+            }
+
+            if (model.AppointmentDate.Date > DateTime.UtcNow.Date)
+            {
+                return new ValidationResponse("The appointment or election date cannot be in the future.");
+            }
+
+            if (model.TermStart != null && model.TermEnd != null
+                && model.TermEnd.Value.Date <= model.TermStart.Value.Date)
+            {
+                return new ValidationResponse("A term of office must end after it commences.");
+            }
+
+            return new ValidationResponse();
+        }
+
+        /// <summary>
+        /// Works out who the member is, from the resident record or from the membership's own
+        /// particulars, and refuses to take both.
+        /// </summary>
+        /// <param name="model">The posted membership.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>The resolved display name and identification number, or a failure.</returns>
+        /// <remarks>
+        /// Requirements 2 and 3. The registration form used to offer a community member
+        /// dropdown <i>and</i> a free-text name box, and the service stored both, so one
+        /// person's name was held in two places with nothing keeping them in step. Taking one
+        /// or the other is what makes the duplication the requirement forbids impossible
+        /// rather than merely discouraged.
+        /// </remarks>
+        private async Task<(ValidationResponse Response, string DisplayName, string IdNumber)> ResolveIdentityAsync(
+            TraditionalCouncilMemberViewModel model, CancellationToken cancellationToken)
+        {
+            var hasOwnParticulars =
+                !string.IsNullOrWhiteSpace(model.FullName)
+                || !string.IsNullOrWhiteSpace(model.LastName)
+                || !string.IsNullOrWhiteSpace(model.IDNumber);
+
+            if (model.CommunityMemberId != null && model.CommunityMemberId != Guid.Empty)
+            {
+                if (hasOwnParticulars)
+                {
+                    return (
+                        new ValidationResponse(
+                            "This member is a registered community member, so their name and identification "
+                            + "number come from their community record. Leave those fields empty, or clear the "
+                            + "community member to capture the details here."),
+                        null,
+                        null);
+                }
+
+                var resident = await _context.CommunityMembers.GetEntityAsync<CommunityMember>(
+                    c => c.Id == model.CommunityMemberId, cancellationToken: cancellationToken);
+
+                if (resident == null)
+                {
+                    return (new ValidationResponse("The community member was not found."), null, null);
+                }
+
+                return (new ValidationResponse(), PersonValidation.ToDisplayName(resident), resident.IDNumber);
+            }
+
+            if (!hasOwnParticulars)
+            {
+                return (
+                    new ValidationResponse(
+                        "Select the registered community member being appointed, or capture the member's "
+                        + "name and identification number."),
+                    null,
+                    null);
+            }
+
+            var names = PersonValidation.ValidateNames(
+                model.FullName, model.LastName, model.IDNumber, model.IsForeigner);
+
+            if (names.IsError)
+            {
+                return (names, null, null);
+            }
+
+            var display = string.Join(
+                " ",
+                new[] { model.Title.GetDisplayName(), Trimmed(model.FullName), Trimmed(model.LastName) }
+                    .Where(p => !string.IsNullOrWhiteSpace(p)));
+
+            return (new ValidationResponse(), display, Trimmed(model.IDNumber));
+        }
+
+        /// <summary>
+        /// Finds a current membership of the same council held by the same person.
+        /// </summary>
+        /// <param name="councilId">The council.</param>
+        /// <param name="communityMemberId">The resident, when the member is one.</param>
+        /// <param name="idNumber">The identification number, when the member is not a resident.</param>
+        /// <param name="excluding">A membership to disregard, when correcting one.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>The clashing membership, or null.</returns>
+        /// <remarks>
+        /// Requirement 21, and the thing the old misdirected check was reaching for. Matched
+        /// on the resident link where there is one and on the identification number where
+        /// there is not, because those are the two ways this system knows a person. Both are
+        /// also enforced by filtered unique indexes, so two concurrent registrations cannot
+        /// both pass this check and then both save.
+        /// </remarks>
+        private async Task<TraditionalCouncilMembers> FindActiveMembershipAsync(
+            Guid councilId,
+            Guid? communityMemberId,
+            string idNumber,
+            Guid? excluding,
+            CancellationToken cancellationToken)
+        {
+            if (communityMemberId != null && communityMemberId != Guid.Empty)
+            {
+                return await _context.CouncilMembers.GetEntityAsync<TraditionalCouncilMembers>(
+                    m => m.TraditionalCouncilId == councilId
+                         && m.CommunityMemberId == communityMemberId
+                         && m.IsActive
+                         && (excluding == null || m.Id != excluding),
+                    cancellationToken: cancellationToken);
+            }
+
+            if (string.IsNullOrWhiteSpace(idNumber))
+            {
+                return null;
+            }
+
+            return await _context.CouncilMembers.GetEntityAsync<TraditionalCouncilMembers>(
+                m => m.TraditionalCouncilId == councilId
+                     && m.IDNumber == idNumber
+                     && m.IsActive
+                     && (excluding == null || m.Id != excluding),
+                cancellationToken: cancellationToken);
+        }
+
+        /// <summary>
+        /// Finds the serving member holding a single-occupant position, if there is one.
+        /// </summary>
+        /// <param name="councilId">The council.</param>
+        /// <param name="position">The position asked about.</param>
+        /// <param name="excluding">A membership to disregard.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>The holder, or null when the position is open or admits several.</returns>
+        /// <remarks>
+        /// Requirement 20. A suspended member still holds their seat, so they still block it:
+        /// a council with a suspended secretary has a secretary, and appointing a second one
+        /// is how a suspension quietly becomes a removal.
+        /// </remarks>
+        private async Task<TraditionalCouncilMembers> FindPositionHolderAsync(
+            Guid councilId,
+            eTraditionalCouncilMemberPosition position,
+            Guid? excluding,
+            CancellationToken cancellationToken)
+        {
+            if (!position.IsSingleOccupant())
+            {
+                return null;
+            }
+
+            return await _context.CouncilMembers.GetEntityAsync<TraditionalCouncilMembers>(
+                m => m.TraditionalCouncilId == councilId
+                     && m.Position == position
+                     && m.IsActive
+                     && (excluding == null || m.Id != excluding),
+                cancellationToken: cancellationToken);
+        }
+
+        /// <summary>
+        /// Generates a free membership reference.
+        /// </summary>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>The reference, or a failure when none could be generated.</returns>
+        /// <remarks>
+        /// The same approach as the council's reference number, and for the same reason: the
+        /// unique index is the backstop, so if two registrations generate the same reference
+        /// the second save is refused rather than quietly duplicating it.
+        /// </remarks>
+        private async Task<(ValidationResponse Response, string Value)> ResolveReferenceAsync(
+            CancellationToken cancellationToken)
+        {
+            var existing = await _context.CouncilMembers.CountAsync<TraditionalCouncilMembers>(
+                cancellationToken: cancellationToken);
+
+            for (var attempt = 1; attempt <= 25; attempt++)
+            {
+                var candidate = $"{ReferencePrefix}-{existing + attempt:00000}";
+
+                var taken = await _context.CouncilMembers.DoesEntityExistAsync<TraditionalCouncilMembers>(
+                    m => m.MembershipReference == candidate, cancellationToken);
+
+                if (!taken)
+                {
+                    return (null, candidate);
+                }
+            }
+
+            _logger.LogError("Could not generate a free membership reference after 25 attempts.");
+
+            return (new ValidationResponse("Could not generate a membership reference. Please try again."), null);
+        }
+
+        /// <summary>Appends one entry to a membership's history.</summary>
+        /// <param name="memberId">The membership.</param>
+        /// <param name="type">What changed.</param>
+        /// <param name="previous">The value before.</param>
+        /// <param name="next">The value after.</param>
+        /// <param name="reason">Why it changed.</param>
+        /// <param name="authority">On whose authority.</param>
+        /// <param name="effectiveOn">When it took effect.</param>
+        /// <param name="label">A short label for the entry.</param>
+        /// <param name="actor">The acting user.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <remarks>
+        /// Deliberately does not save. Every caller changes the membership and appends its
+        /// history, and those two have to land together or neither: a history entry with no
+        /// change, or a change with no history, is worse than either on its own.
+        /// </remarks>
+        private async Task AppendChangeAsync(
+            Guid memberId,
+            eCouncilMembershipChangeType type,
+            string previous,
+            string next,
+            string reason,
+            string authority,
+            DateTime effectiveOn,
+            string label,
+            string actor,
+            CancellationToken cancellationToken)
+        {
+            await _context.CouncilMembershipChange.CreateEntityAsync(
+                new CouncilMembershipChange
+                {
+                    Id = Guid.NewGuid(),
+                    TraditionalCouncilMemberId = memberId,
+                    ChangeType = type,
+                    PreviousValue = previous,
+                    NewValue = next,
+                    Reason = reason,
+                    Authority = authority,
+                    EffectiveOn = effectiveOn,
+                    Name = label,
+                    CreatedBy = actor,
+                    ModifiedBy = actor,
+                },
+                cancellationToken: cancellationToken);
+        }
+
+        /// <summary>Builds the contact details of a member who is not a registered resident.</summary>
+        /// <param name="model">The posted membership.</param>
+        /// <param name="actor">The acting user.</param>
+        /// <returns>The contact details, or null when none were captured.</returns>
+        private static ContactDetails BuildContactDetails(
+            TraditionalCouncilMemberViewModel model, string actor)
+        {
+            if (Trimmed(model.ContactNumber) == null && Trimmed(model.Email) == null)
+            {
+                return null;
+            }
+
+            return new ContactDetails
+            {
+                Id = Guid.NewGuid(),
+                PrimaryCellphoneNumber = Trimmed(model.ContactNumber),
+                Email = Trimmed(model.Email),
+            };
+        }
+
+        /// <summary>Builds the residential address of a member who is not a registered resident.</summary>
+        /// <param name="model">The posted membership.</param>
+        /// <param name="actor">The acting user.</param>
+        /// <returns>The address, or null when none was captured.</returns>
+        private static Address BuildAddress(TraditionalCouncilMemberViewModel model, string actor)
+        {
+            if (Trimmed(model.StreetLine) == null && model.Province == null)
+            {
+                return null;
+            }
+
+            return new Address
+            {
+                Id = Guid.NewGuid(),
+                StreetLine = Trimmed(model.StreetLine),
+                city = Trimmed(model.City),
+                Province = model.Province ?? default,
+                PostalCode = model.PostalCode ?? 0,
+                AddressType = eAddressType.Residential,
+                CreatedBy = actor,
+                ModifiedBy = actor,
+                IsActive = true,
+            };
+        }
+
+        /// <summary>Applies corrected contact details to a membership.</summary>
+        /// <param name="member">The membership being corrected.</param>
+        /// <param name="model">The corrected details.</param>
+        /// <param name="actor">The acting user.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <remarks>
+        /// A membership that had no contact details and is now given some needs the new row
+        /// <i>added</i>, not hung off the navigation and left to the update. The repository's
+        /// update marks the whole graph as modified, so an unsaved child becomes an UPDATE
+        /// against a row that does not exist - which fails as a concurrency conflict with
+        /// nothing to say it was really a missed insert.
+        /// </remarks>
+        private async Task ApplyContactDetailsAsync(
+            TraditionalCouncilMembers member,
+            TraditionalCouncilMemberViewModel model,
+            string actor,
+            CancellationToken cancellationToken)
+        {
+            if (member.ContactDetails == null)
+            {
+                var contact = BuildContactDetails(model, actor);
+
+                if (contact != null)
+                {
+                    await _context.CouncilMembers.CreateEntityAsync(contact, cancellationToken: cancellationToken);
+                    member.ContactDetails = contact;
+                }
+
+                return;
+            }
+
+            member.ContactDetails.PrimaryCellphoneNumber = Trimmed(model.ContactNumber);
+            member.ContactDetails.Email = Trimmed(model.Email);
+        }
+
+        /// <summary>Applies a corrected residential address to a membership.</summary>
+        /// <param name="member">The membership being corrected.</param>
+        /// <param name="model">The corrected details.</param>
+        /// <param name="actor">The acting user.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        private async Task ApplyAddressAsync(
+            TraditionalCouncilMembers member,
+            TraditionalCouncilMemberViewModel model,
+            string actor,
+            CancellationToken cancellationToken)
+        {
+            if (member.Address == null)
+            {
+                var address = BuildAddress(model, actor);
+
+                if (address != null)
+                {
+                    await _context.CouncilMembers.CreateEntityAsync(address, cancellationToken: cancellationToken);
+                    member.Address = address;
+                }
+
+                return;
+            }
+
+            member.Address.StreetLine = Trimmed(model.StreetLine);
+            member.Address.city = Trimmed(model.City);
+            member.Address.Province = model.Province ?? member.Address.Province;
+            member.Address.PostalCode = model.PostalCode ?? member.Address.PostalCode;
+            member.Address.ModifiedBy = actor;
+            member.Address.ModifiedOn = DateTime.UtcNow;
+        }
+
+        /// <summary>Builds the view of a membership.</summary>
+        /// <param name="member">The membership.</param>
+        /// <returns>The view model.</returns>
+        private static TraditionalCouncilMemberViewModel ToViewModel(TraditionalCouncilMembers member)
+            => new()
+            {
+                Id = member.Id,
+                TraditionalCouncilId = member.TraditionalCouncilId,
+                TraditionalCouncilName = member.TraditionalCouncil?.Name,
+                CommunityMemberId = member.CommunityMemberId,
+                IsRegisteredResident = member.CommunityMemberId != null,
+                Name = member.Name,
+                MembershipReference = member.MembershipReference,
+                FullName = member.CommunityMember?.FullName ?? member.FullName,
+                LastName = member.CommunityMember?.LastName ?? member.LastName,
+                IDNumber = member.IDNumber,
+                DisplayIdNumber = member.CommunityMember?.IDNumber ?? member.IDNumber,
+                Position = member.Position,
+                MembershipStatus = member.MembershipStatus,
+                AppointmentDate = member.AppointmentDate,
+                TermStart = member.TermStart,
+                TermEnd = member.TermEnd,
+                HasExpiredTerm = member.TermEnd != null && member.TermEnd < DateTime.UtcNow.Date,
+                AppointingAuthority = member.AppointingAuthority,
+                AppointmentReference = member.AppointmentReference,
+                Notes = member.Notes,
+                ContactNumber = member.CommunityMember?.ContactDetails?.PrimaryCellphoneNumber
+                                ?? member.ContactDetails?.PrimaryCellphoneNumber,
+                Email = member.CommunityMember?.ContactDetails?.Email ?? member.ContactDetails?.Email,
+                StreetLine = member.Address?.StreetLine,
+                City = member.Address?.city,
+                Province = member.Address?.Province,
+                PostalCode = member.Address?.PostalCode,
+                IsActive = member.IsActive,
+                ModifiedBy = member.ModifiedBy,
+                ModifiedOn = member.ModifiedOn,
+            };
+
+        /// <summary>
+        /// Returns whether a standing ends the membership, as opposed to interrupting it.
+        /// </summary>
+        /// <param name="status">The standing.</param>
+        /// <returns><c>true</c> when the person is no longer a member of the council.</returns>
+        /// <remarks>
+        /// Suspension is deliberately absent. A suspended member is still a member - that is
+        /// what makes requirement 48's reinstatement possible, and what stops their seat being
+        /// given away while the matter is being decided.
+        /// </remarks>
+        private static bool EndsMembership(eAppointmentStatus status)
+            => status is eAppointmentStatus.Resigned
+                or eAppointmentStatus.Retired
+                or eAppointmentStatus.Deceased
+                or eAppointmentStatus.Dismissed
+                or eAppointmentStatus.TermExpired;
+
+        /// <summary>Describes a term end date for the history, including an open-ended one.</summary>
+        /// <param name="date">The date, or null.</param>
+        /// <returns>The date as text, or "open-ended".</returns>
+        private static string Describe(DateTime? date)
+            => date?.ToString("yyyy-MM-dd") ?? "open-ended";
+
+        /// <summary>Returns <paramref name="value"/> trimmed, or null when it holds nothing.</summary>
+        /// <param name="value">The value to trim.</param>
+        /// <returns>The trimmed value, or null.</returns>
+        private static string Trimmed(string value)
+            => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+        /// <summary>Returns the acting user for the audit columns.</summary>
+        /// <returns>The user's name, or the system actor when the request has none.</returns>
+        private string GetActor()
+        {
+            var name = _currentUser.Principal?.Identity?.Name;
+            return string.IsNullOrWhiteSpace(name) ? SystemActor : name;
+        }
+
+        #endregion
     }
 }
