@@ -3007,3 +3007,55 @@ was presented as one. A membership count that links to the register replaces it.
   They still appear in the register of serving leaders with no "Former" badge, and their
   identification number remains claimed by the filtered unique index. The fix is one statement
   and belongs in a migration. Offered, not written.
+
+## 2026-12-06 — Registration could record someone as departed and still serving
+
+Offered as a one-statement backfill for a stale `tms_local` row. It was not that. The row was
+a symptom; the defect is live and in the code.
+
+`ChiefService` and `CouncillorService` both took `AppointmentStatus` straight from the form and
+then hardcoded `IsActive = true`. So registering a leader or councillor as retired, resigned,
+deceased, dismissed or term-expired produced a row whose status said the tenure had ended and
+whose `IsActive` said it had not. Such a person stayed in the register of serving office
+holders with no "Former" badge, kept their identification number claimed by the duplicate
+index, and was treated as in office by any path trusting `IsActive` alone.
+
+Both edit paths were already correct — `ChiefService` line 367 refuses to take status from the
+edit form, deliberately — and `SetStatusAsync` has always set both columns together. Only
+registration was wrong, which is why it survived: every test exercised the status *change*.
+
+`IsActive` now follows the standing at registration, via the same `EndsTenure` / `LeavesOffice`
+predicates the status-change paths use. Registering someone whose tenure has already ended is
+still allowed, because capturing a predecessor for the historical record is legitimate. What is
+no longer allowed is the two columns disagreeing.
+
+### The ward consequence
+
+Worse on the councillor side. The ward assignment written at registration is substantive and
+open-ended, and `IX` on ward occupancy is filtered on exactly `EndedOn IS NULL AND
+IsSubstantive = 1 AND IsActive = 1`. A councillor captured as resigned therefore took a live
+ward seat and **held it against the person actually serving**, and the refusal surfaced when
+the real councillor was registered rather than at the bad row. A departed councillor now takes
+no ward.
+
+### Why the record was not simply deleted
+
+The stale row is seed data (`CreatedBy = 'Seed'`, a hand-typed GUID), so deleting it was the
+obvious move and I checked what it would cost first. `Headsman.ChiefId` is `CASCADE`: removing
+that one chief would have silently deleted **both** headsmen in the database — every one there
+is — and collided with the `NO_ACTION` FK from the `CouncilLeadershipChange` row that records
+their departure. A retired chief is also exactly the historical record requirement 71 exists to
+retain. The row stays; one `UPDATE` settles it.
+
+Chief Phase C's migration had already vacated the council seat and written the leadership
+change. What it missed was `IsActive` and a `ChiefChange` row.
+
+### Headsmen have the fields and no rule
+
+`Headsman` carries `AppointmentStatus` and `IsActive` and **nothing links them** — no
+`IsActive = !…` anywhere in `HeadsmenService`, and no status-change path at all. So a headsman
+can be recorded as retired and keep serving, and there is no history table. That is a missing
+feature rather than a drift, and it belongs to the Headman module's Phase B. Not fixed here.
+
+Suite 264 → 283. Three mutations — hardcoding `IsActive` in each service, and dropping the
+ward guard — produced 11 failures between them.

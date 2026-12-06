@@ -299,6 +299,66 @@ namespace ForekBase.Tests.TraditionalLeaders
             Assert.Empty(harness.Context.Chief.AsNoTracking());
         }
 
+        /// <summary>
+        /// Registration took <c>AppointmentStatus</c> from the form and hardcoded
+        /// <c>IsActive = true</c>, so a leader could be registered with a standing that had
+        /// already ended and still count as serving. `tms_local` held exactly that: a retired
+        /// chief, written by the seeder, still flagged active - so they stayed in the register
+        /// of serving leaders with no "Former" badge, and any path trusting <c>IsActive</c>
+        /// alone treated them as in office.
+        /// </summary>
+        /// <param name="status">A standing that ends the tenure.</param>
+        [Theory]
+        [InlineData(eAppointmentStatus.Retired)]
+        [InlineData(eAppointmentStatus.Resigned)]
+        [InlineData(eAppointmentStatus.Deceased)]
+        [InlineData(eAppointmentStatus.Dismissed)]
+        [InlineData(eAppointmentStatus.TermExpired)]
+        public async Task A_leader_registered_with_a_standing_that_has_ended_is_not_serving(
+            eAppointmentStatus status)
+        {
+            using var harness = new ServiceHarness();
+
+            var response = await harness.Chiefs.AddChiefAsync(
+                AValidLeader(MosesId, "Moses", "Mokoena") with { AppointmentStatus = status });
+
+            // Capturing a predecessor for the historical record is legitimate, so this is
+            // allowed. What must not happen is the two columns disagreeing.
+            Assert.False(response.IsError, response.Message);
+
+            var stored = harness.Context.Chief.AsNoTracking().Single(c => c.IDNumber == MosesId);
+
+            Assert.Equal(status, stored.AppointmentStatus);
+            Assert.False(stored.IsActive);
+        }
+
+        /// <summary>
+        /// The other half of the rule: a leader registered as serving, or in any standing that
+        /// does not end the tenure, is active. Without this the fix above could be "always
+        /// false" and still pass.
+        /// </summary>
+        /// <param name="status">A standing that leaves the tenure in place.</param>
+        [Theory]
+        [InlineData(eAppointmentStatus.Active)]
+        [InlineData(eAppointmentStatus.Acting)]
+        [InlineData(eAppointmentStatus.Suspended)]
+        [InlineData(eAppointmentStatus.Disputed)]
+        [InlineData(eAppointmentStatus.PendingRecognition)]
+        public async Task A_leader_whose_tenure_stands_is_serving(eAppointmentStatus status)
+        {
+            using var harness = new ServiceHarness();
+
+            var response = await harness.Chiefs.AddChiefAsync(
+                AValidLeader(MosesId, "Moses", "Mokoena") with { AppointmentStatus = status });
+
+            Assert.False(response.IsError, response.Message);
+
+            var stored = harness.Context.Chief.AsNoTracking().Single(c => c.IDNumber == MosesId);
+
+            Assert.Equal(status, stored.AppointmentStatus);
+            Assert.True(stored.IsActive);
+        }
+
         /// <summary>Builds a leader that passes validation, for a test to vary.</summary>
         /// <param name="idNumber">The leader's ID number.</param>
         /// <param name="givenName">The leader's given name.</param>

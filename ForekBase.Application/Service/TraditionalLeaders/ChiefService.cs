@@ -152,7 +152,21 @@ namespace ForekBase.Application.Service.TraditionalLeaders
                     CreatedOn = timestamp,
                     ModifiedBy = actor,
                     ModifiedOn = timestamp,
-                    IsActive = true,
+
+                    // IsActive follows the standing, exactly as SetStatusAsync makes it. This
+                    // was hardcoded `true` while AppointmentStatus came straight off the form,
+                    // so registering a leader as retired, deceased or dismissed produced a row
+                    // whose status said the tenure had ended and whose IsActive said it had
+                    // not. Such a leader stayed in the register of serving leaders with no
+                    // "Former" badge, kept their identification number claimed by the
+                    // duplicate index, and could be installed into a position by any path that
+                    // trusted IsActive alone. `tms_local` held one: a retired chief, created by
+                    // the seeder, still flagged active.
+                    //
+                    // Registering someone whose tenure has already ended is legitimate - a
+                    // predecessor captured for the historical record - so it is allowed. What
+                    // is not allowed is the two columns disagreeing.
+                    IsActive = !EndsTenure(chiefViewModel.AppointmentStatus),
                 };
 
                 // Was created through _unitOfWork.Project -- the project repository -- which

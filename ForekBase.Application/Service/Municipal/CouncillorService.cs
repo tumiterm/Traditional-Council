@@ -151,7 +151,13 @@ namespace ForekBase.Application.Service.Municipal
                     AppointmentStatus = councillorViewModel.AppointmentStatus,
                     CreatedBy = actor,
                     ModifiedBy = actor,
-                    IsActive = true,
+
+                    // IsActive follows the standing, exactly as SetStatusAsync makes it. It was
+                    // hardcoded `true` while AppointmentStatus came off the form, so a
+                    // councillor could be registered as resigned, retired or term-expired and
+                    // still count as serving. The same defect was in ChiefService and is fixed
+                    // there in the same change.
+                    IsActive = !LeavesOffice(councillorViewModel.AppointmentStatus),
                 };
 
                 var result = await _context.Councillor.CreateEntityAsync(councillor, cancellationToken: cancellationToken);
@@ -163,8 +169,16 @@ namespace ForekBase.Application.Service.Municipal
 
                 // A ward councillor named a ward on the form, so the assignment is created in
                 // the same save. The ward rule is checked above, before anything is written.
+                //
+                // Someone registered with a standing that has already ended does NOT take the
+                // ward. The assignment would be substantive and open-ended, and the ward's
+                // occupancy index is filtered on exactly that - so a councillor captured as
+                // resigned for the historical record would hold the ward against the person
+                // actually serving it, and the refusal would arrive when the real councillor
+                // was registered rather than here.
                 if (councillorViewModel.CouncillorType == eCouncillorType.WardCouncillor
-                    && councillorViewModel.WardId.HasValue)
+                    && councillorViewModel.WardId.HasValue
+                    && !LeavesOffice(councillorViewModel.AppointmentStatus))
                 {
                     await _context.CouncillorWard.CreateEntityAsync(
                         new CouncillorWard

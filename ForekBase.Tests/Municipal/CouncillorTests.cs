@@ -228,6 +228,86 @@ namespace ForekBase.Tests.Municipal
             Assert.False(harness.Context.Municipalities.Any(m => m.Name == "Injected"));
         }
 
+        /// <summary>
+        /// Registration took <c>AppointmentStatus</c> from the form and hardcoded
+        /// <c>IsActive = true</c>, so a councillor could be registered with a standing that
+        /// had already ended and still count as serving. The same defect was in
+        /// <c>ChiefService</c>.
+        /// </summary>
+        /// <param name="status">A standing that ends the term of office.</param>
+        [Theory]
+        [InlineData(eAppointmentStatus.Retired)]
+        [InlineData(eAppointmentStatus.Resigned)]
+        [InlineData(eAppointmentStatus.Deceased)]
+        [InlineData(eAppointmentStatus.Dismissed)]
+        [InlineData(eAppointmentStatus.TermExpired)]
+        public async Task A_councillor_registered_with_a_standing_that_has_ended_is_not_serving(
+            eAppointmentStatus status)
+        {
+            using var harness = AHarness();
+
+            var result = await harness.Councillors.AddCouncillorAsync(
+                ACouncillor() with { AppointmentStatus = status });
+
+            Assert.False(result.IsError, result.Message);
+
+            var stored = Reload(harness, ValidId);
+
+            Assert.Equal(status, stored.AppointmentStatus);
+            Assert.False(stored.IsActive);
+        }
+
+        /// <summary>
+        /// The other half of the rule, so the fix cannot be "always false" and still pass.
+        /// </summary>
+        /// <param name="status">A standing that leaves the term in place.</param>
+        [Theory]
+        [InlineData(eAppointmentStatus.Active)]
+        [InlineData(eAppointmentStatus.Acting)]
+        [InlineData(eAppointmentStatus.Suspended)]
+        public async Task A_councillor_whose_term_stands_is_serving(eAppointmentStatus status)
+        {
+            using var harness = AHarness();
+
+            var result = await harness.Councillors.AddCouncillorAsync(
+                ACouncillor() with { AppointmentStatus = status });
+
+            Assert.False(result.IsError, result.Message);
+            Assert.True(Reload(harness, ValidId).IsActive);
+        }
+
+        /// <summary>
+        /// The consequence that made this worth fixing rather than noting. The ward assignment
+        /// written at registration is substantive and open-ended, and the ward's occupancy
+        /// index is filtered on exactly that - so a councillor captured as resigned for the
+        /// historical record held the ward against the person actually serving it, and the
+        /// refusal arrived when the real councillor was registered rather than at the bad row.
+        /// </summary>
+        [Fact]
+        public async Task A_departed_councillor_does_not_hold_the_ward_against_the_serving_one()
+        {
+            using var harness = AHarness();
+
+            var departed = await harness.Councillors.AddCouncillorAsync(
+                ACouncillor(wardId: WardOne) with { AppointmentStatus = eAppointmentStatus.Resigned });
+
+            Assert.False(departed.IsError, departed.Message);
+
+            // No ward was taken, so there is nothing to collide with.
+            Assert.Empty(harness.Context.CouncillorWards.AsNoTracking()
+                .Where(a => a.WardId == WardOne && a.EndedOn == null && a.IsSubstantive));
+
+            var serving = await harness.Councillors.AddCouncillorAsync(
+                ACouncillor("Lebo", "Khumalo", OtherValidId, wardId: WardOne));
+
+            Assert.False(serving.IsError, serving.Message);
+
+            var held = harness.Context.CouncillorWards.AsNoTracking()
+                .Single(a => a.WardId == WardOne && a.EndedOn == null && a.IsSubstantive);
+
+            Assert.Equal(Reload(harness, OtherValidId).Id, held.CouncillorId);
+        }
+
         #endregion
 
         #region Duplicates
