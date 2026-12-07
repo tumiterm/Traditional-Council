@@ -4136,3 +4136,16 @@ and Mahlakeng is seeded inactive on purpose so the case stays reachable by hand.
   where it previously listed four of Bakoena's residents by name; as an unconfined administrator
   on Mokoena the same four are offered, each reading "— Bakoena Traditional Council"; and on
   Bakoena's own register its four residents are offered unlabelled, Mahlakeng's two included.
+
+### A note on the suite and LocalDB
+
+Two tests failed in the full run taken while the web app was still running — one in Module 02,
+unrelated to anything changed — and took 55 and 43 seconds doing it. Both pass in isolation in
+seven. The suite creates a database per test on the same LocalDB instance the app was holding
+open, and under that contention the slow ones time out. **Do not take a failure from a run made
+while the app is up at face value**: stop the app and re-run before believing it. With the app
+stopped: 465 passed, 0 failed.
+
+This is also an argument for the per-test databases the suite still creates, which is the one
+piece of the "one database" instruction not yet addressed — those are test isolation rather than
+a working database, and changing them is a separate decision.
