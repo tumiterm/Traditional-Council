@@ -746,6 +746,15 @@
     <!-- Github buttons -->
     <script async defer src="https://buttons.github.io/buttons.js"></script>
     <!-- Control Center for Material Dashboard: parallax effects, scripts for the example pages etc -->
+
+    @*
+        A view's own scripts. Without this, a view that writes @@section Scripts fails the whole
+        request with "the following sections have been defined but have not been rendered", and
+        two views already did: Auth/AssignRoles and Headsmen/Index both returned HTTP 500 on
+        every request until this line was added. required: false so every other view is
+        unaffected.
+    *@
+    @await RenderSectionAsync("Scripts", required: false)
 </body>
 
 </html>

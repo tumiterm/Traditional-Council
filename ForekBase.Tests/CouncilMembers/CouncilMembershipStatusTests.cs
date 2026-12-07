@@ -474,6 +474,96 @@ namespace ForekBase.Tests.CouncilMembers
         }
 
         /// <summary>
+        /// Requirement 41's other half. Where a council's determined size is recorded, the
+        /// seats that are nobody's office in particular are listed as a count beside the named
+        /// offices.
+        /// </summary>
+        /// <remarks>
+        /// The arithmetic is the part worth pinning. Twelve determined seats, one chairperson
+        /// serving, and the other four named offices vacant leaves seven seats unaccounted
+        /// for — not eleven, which is what counting the whole shortfall would say while the
+        /// four vacant offices are already listed above it.
+        /// </remarks>
+        [Fact]
+        public async Task Empty_ordinary_seats_are_listed_once_a_size_is_determined()
+        {
+            using var harness = new ServiceHarness();
+            GivenACouncil(harness);
+
+            await GivenAMemberAsync(harness);
+
+            // No size recorded: the named offices and nothing else.
+            Assert.DoesNotContain(
+                await harness.CouncilMembers.GetVacantPositionsAsync(CouncilId),
+                v => v.IsOrdinarySeat);
+
+            await GivenADeterminedSizeAsync(harness, 12);
+
+            var vacancies = (await harness.CouncilMembers.GetVacantPositionsAsync(CouncilId)).ToList();
+
+            var ordinary = Assert.Single(vacancies.Where(v => v.IsOrdinarySeat));
+
+            Assert.Equal(7, ordinary.Seats);
+            Assert.Equal(eTraditionalCouncilMemberPosition.Member, ordinary.Position);
+            Assert.Null(ordinary.PreviousHolder);
+            Assert.Null(ordinary.VacantSince);
+
+            // The named offices keep a seat each, so the register's total is the shortfall.
+            Assert.Equal(4, vacancies.Count(v => !v.IsOrdinarySeat));
+            Assert.Equal(11, vacancies.Sum(v => v.Seats));
+        }
+
+        /// <summary>
+        /// A council at or over its determined size has no empty ordinary seats, and is not
+        /// told it has a negative number of them.
+        /// </summary>
+        [Fact]
+        public async Task A_council_at_its_determined_size_has_no_empty_ordinary_seats()
+        {
+            using var harness = new ServiceHarness();
+            GivenACouncil(harness);
+
+            await GivenAMemberAsync(harness);
+
+            // One serving member, four vacant named offices, five determined seats: full.
+            await GivenADeterminedSizeAsync(harness, 5);
+
+            Assert.DoesNotContain(
+                await harness.CouncilMembers.GetVacantPositionsAsync(CouncilId),
+                v => v.IsOrdinarySeat);
+
+            // And a size smaller than the council, which is requirement 67's finding and must
+            // not become a negative seat count here.
+            await GivenADeterminedSizeAsync(harness, 2);
+
+            Assert.DoesNotContain(
+                await harness.CouncilMembers.GetVacantPositionsAsync(CouncilId),
+                v => v.IsOrdinarySeat);
+        }
+
+        /// <summary>
+        /// The determined size reaches the register's composition, so that a register listing
+        /// no empty ordinary seats can say which of the two reasons it is.
+        /// </summary>
+        [Fact]
+        public async Task The_composition_carries_the_determined_size()
+        {
+            using var harness = new ServiceHarness();
+            GivenACouncil(harness);
+
+            await GivenAMemberAsync(harness);
+
+            Assert.Null((await harness.CouncilMembers.GetCompositionAsync(CouncilId)).DeterminedSize);
+
+            await GivenADeterminedSizeAsync(harness, 12);
+
+            var composition = await harness.CouncilMembers.GetCompositionAsync(CouncilId);
+
+            Assert.Equal(12, composition.DeterminedSize);
+            Assert.Equal(11, composition.Vacancies.Sum(v => v.Seats));
+        }
+
+        /// <summary>
         /// An unknown council has no vacancies and no composition, rather than five invented
         /// ones.
         /// </summary>
@@ -665,6 +755,22 @@ namespace ForekBase.Tests.CouncilMembers
             harness.GivenAMunicipality();
             harness.GivenACouncil(CouncilId, "Bakoena Traditional Council");
             harness.GivenAVillage(VillageId, "Tholang", CouncilId);
+        }
+
+        /// <summary>Records the council's determined size, as requirement 67's screen does.</summary>
+        /// <param name="harness">The harness under test.</param>
+        /// <param name="seats">The determined number of seats.</param>
+        private static async Task GivenADeterminedSizeAsync(ServiceHarness harness, int seats)
+        {
+            var response = await harness.Compliance.SaveRuleAsync(new CouncilCompositionRuleViewModel
+            {
+                TraditionalCouncilId = CouncilId,
+                MaximumMembers = seats,
+                DeterminedBy = "The Premier's determination of 12 March 2024",
+                DeterminedOn = new DateTime(2024, 3, 12),
+            });
+
+            Assert.False(response.IsError, response.Message);
         }
 
         /// <summary>Appoints a chairperson and returns the membership's identifier.</summary>

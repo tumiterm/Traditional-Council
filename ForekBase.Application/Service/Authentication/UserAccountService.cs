@@ -39,6 +39,7 @@ namespace ForekBase.Application.Service.Authentication
         private readonly IPasswordHasher<UserAccount> _passwordHasher;
         private readonly IProductKeyService _productKeyService;
         private readonly ITenantContext _tenantContext;
+        private readonly ICouncilContext _councilContext;
 
         private const string SystemUser = "System";
         private const int ResetCodeBytes = 32;
@@ -56,7 +57,7 @@ namespace ForekBase.Application.Service.Authentication
         /// <param name="productKeyService">The service for handling product key operations. Cannot be null.</param>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="context"/>, <paramref name="logger"/>, <paramref name="mapper"/>, or <paramref
         /// name="productKeyService"/> is null.</exception>
-        public UserAccountService(IUnitOfWork context, ILogger<UserAccountService> logger, IMapper mapper, IProductKeyService productKeyService, ITenantContext tenantContext)
+        public UserAccountService(IUnitOfWork context, ILogger<UserAccountService> logger, IMapper mapper, IProductKeyService productKeyService, ITenantContext tenantContext, ICouncilContext councilContext = null)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -64,6 +65,10 @@ namespace ForekBase.Application.Service.Authentication
             _passwordHasher = new PasswordHasher<UserAccount>();
             _productKeyService = productKeyService ?? throw new ArgumentNullException(nameof(productKeyService));
             _tenantContext = tenantContext ?? throw new ArgumentNullException(nameof(tenantContext));
+
+            // Optional, unlike the tenant: an absent council context means nobody is confined,
+            // which is both the correct reading and what every existing caller expects.
+            _councilContext = councilContext;
         }
 
         /// <summary>
@@ -436,6 +441,125 @@ namespace ForekBase.Application.Service.Authentication
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Unhandled exception updating user {UserId}.", userAccountVM.Id);
+                return new ValidationResponse("An internal error occurred.");
+            }
+        }
+
+        /// <inheritdoc />
+        /// <remarks>
+        /// <para>
+        /// The council lookup is left tenant-filtered on purpose: an administrator of one
+        /// tenant must not be able to confine their user to another tenant's council, and the
+        /// filter refuses that without this method having to know anything about tenants.
+        /// </para>
+        /// <para>
+        /// The account, by contrast, is read with the tenant filter in place as well — the
+        /// <c>UserAccount</c> filter admits accounts of this tenant and accounts belonging to
+        /// none, which is what administering your own tenant's users means.
+        /// </para>
+        /// </remarks>
+        public async Task<ValidationResponse> AssignCouncilAsync(
+            Guid userId, Guid? traditionalCouncilId, CancellationToken ct = default)
+        {
+            if (userId == Guid.Empty)
+            {
+                return new ValidationResponse("No account was supplied.");
+            }
+
+            // A confined administrator may only hand out their own council. Without this, the
+            // one screen that decides confinement would be the way out of it.
+            if (traditionalCouncilId != null)
+            {
+                var outsideScope = CouncilScope.Refuse(
+                    _councilContext, traditionalCouncilId.Value, "accounts");
+
+                if (outsideScope != null)
+                {
+                    return outsideScope;
+                }
+            }
+
+            try
+            {
+                // asNoTracking: false, which is the module's convention on every write path:
+                // a detached entity loses its shadow TenantId and is saved back hidden from
+                // everybody behind the tenant filter. UserAccount is the one entity where that
+                // particular harm cannot happen — its TenantId is a real mapped column with a
+                // real foreign key, so it survives detachment — but the convention is kept so
+                // that write paths all read the same and none has to be reasoned about afresh.
+                var user = await _context.UserAccount.GetEntityAsync<UserAccount>(
+                    u => u.Id == userId, asNoTracking: false, cancellationToken: ct);
+
+                if (user == null)
+                {
+                    _logger.LogWarning("AssignCouncil: account {UserId} not found.", userId);
+                    return new ValidationResponse("The account was not found.");
+                }
+
+                string councilName = null;
+
+                if (traditionalCouncilId != null)
+                {
+                    var council = await _context.TraditionalCouncil.GetEntityAsync<Domain.Entities.TraditionalCouncil>(
+                        c => c.Id == traditionalCouncilId.Value, cancellationToken: ct);
+
+                    if (council == null)
+                    {
+                        return new ValidationResponse("The traditional council was not found.");
+                    }
+
+                    councilName = council.Name;
+                }
+
+                // Clearing a council that was never set, or setting the one already held, is
+                // reported as what it is rather than as a change nobody made.
+                if (user.TraditionalCouncilId == traditionalCouncilId)
+                {
+                    return new ValidationResponse
+                    {
+                        Message = traditionalCouncilId == null
+                            ? "The account was already unconfined."
+                            : $"The account was already confined to {councilName}.",
+                    };
+                }
+
+                var previous = user.TraditionalCouncilId;
+
+                user.TraditionalCouncilId = traditionalCouncilId;
+                user.ModifiedOn = DateTime.UtcNow;
+                user.ModifiedBy = SystemUser;
+
+                await _context.UserAccount.UpdateEntityAsync(user);
+
+                var saveResult = await _context.SaveChangesAsync(ct);
+
+                if (saveResult.IsError)
+                {
+                    _logger.LogError(
+                        "AssignCouncil failed for account {UserId}: {Message}", userId, saveResult.Message);
+
+                    return new ValidationResponse("Failed to change the account's traditional council.");
+                }
+
+                // Logged at information level because this changes what a person can see and
+                // write, and "who confined this account, and when" is a question somebody will
+                // eventually ask. Both ends of the change are recorded.
+                _logger.LogInformation(
+                    "Account {UserId} moved from council {Previous} to council {Next}.",
+                    userId,
+                    previous?.ToString() ?? "(none)",
+                    traditionalCouncilId?.ToString() ?? "(none)");
+
+                return new ValidationResponse
+                {
+                    Message = traditionalCouncilId == null
+                        ? "The account is no longer confined to a traditional council."
+                        : $"The account is confined to {councilName}. It takes effect on their next request: if they are signed in now, they will be signed out.",
+                };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unhandled exception assigning a council to account {UserId}.", userId);
                 return new ValidationResponse("An internal error occurred.");
             }
         }

@@ -1,6 +1,10 @@
 ﻿@model ForekBase.Domain.Entities.ViewModels.AssignUserRolesViewModel
 @{
     ViewData["Title"] = "Assign Roles";
+
+    // Phase H. Its own model, handed over separately, because roles and the council are two
+    // different decisions about an account saved by two different forms.
+    var council = ViewBag.Council as ForekBase.Domain.Entities.ViewModels.AssignUserCouncilViewModel;
 }
 <section class="container py-4">
     <div class="mb-3">
@@ -21,6 +25,18 @@
     {
         <div class="alert alert-danger py-2 small">
             <i class="fa-solid fa-triangle-exclamation me-1"></i>@TempData["RoleAssignError"]
+        </div>
+    }
+    @if (TempData["CouncilAssignSuccess"] != null)
+    {
+        <div class="alert alert-success py-2 small">
+            <i class="fa-solid fa-circle-check me-1"></i>@TempData["CouncilAssignSuccess"]
+        </div>
+    }
+    @if (TempData["CouncilAssignError"] != null)
+    {
+        <div class="alert alert-danger py-2 small">
+            <i class="fa-solid fa-triangle-exclamation me-1"></i>@TempData["CouncilAssignError"]
         </div>
     }
 
@@ -58,6 +74,80 @@
                     <div class="mt-3">
                         <small class="text-muted tiny">Tip: Revoking a role removes its permissions on next request after cache invalidation.</small>
                     </div>
+
+                    @* Phase H. Roles say what this account may do; this says whose records it
+                       may do it to. Until this panel existed the council was a column and a
+                       claim with nothing to set it. *@
+                    @if (council != null)
+                    {
+                        <hr class="my-3" />
+                        <h6 class="fw-semibold small text-uppercase mb-2">
+                            <i class="fa-solid fa-landmark me-1"></i> Traditional Council
+                        </h6>
+
+                        @if (council.Councils.Count == 0)
+                        {
+                            <p class="text-muted small mb-0">
+                                There are no traditional councils on record yet, so there is nothing to
+                                confine this account to.
+                            </p>
+                        }
+                        else
+                        {
+                            <form asp-action="AssignCouncil" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="userId" value="@council.UserId" />
+
+                                <select name="traditionalCouncilId" class="form-select form-select-sm">
+                                    @* The empty option is a real choice, not a prompt: an account with
+                                       no council is not restricted, it is unrestricted, which is what an
+                                       administrator is. *@
+                                    <option value="" selected="@(council.TraditionalCouncilId == null)">
+                                        Not confined — sees every council
+                                    </option>
+                                    @foreach (var c in council.Councils)
+                                    {
+                                        <option value="@c.Id" selected="@(council.TraditionalCouncilId == c.Id)">
+                                            @c.Name
+                                        </option>
+                                    }
+                                </select>
+
+                                <div class="mt-2 d-flex gap-2">
+                                    <button type="submit" class="btn btn-dark btn-sm">
+                                        <i class="fa-solid fa-floppy-disk me-1"></i> Save council
+                                    </button>
+                                </div>
+
+                                <div class="mt-2">
+                                    @if (council.TraditionalCouncilId == null)
+                                    {
+                                        <small class="text-muted tiny">
+                                            Currently not confined: this account can see and change every
+                                            council's records in this tenant.
+                                        </small>
+                                    }
+                                    else
+                                    {
+                                        <small class="text-muted tiny">
+                                            Currently confined to <strong>@council.CurrentCouncilName</strong>.
+                                            This account cannot see or change any other council's records.
+                                        </small>
+                                    }
+
+                                    @if (council.IsOwnAccount)
+                                    {
+                                        <div class="alert alert-warning py-2 small mt-2 mb-0">
+                                            <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                                            This is your own account. Changing it signs you out on your next
+                                            request, and if yours is the only unconfined account there will be
+                                            nobody left who can undo it.
+                                        </div>
+                                    }
+                                </div>
+                            </form>
+                        }
+                    }
                 </div>
             </div>
         </div>

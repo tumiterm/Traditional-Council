@@ -213,7 +213,7 @@ measurement of anything; it is presented to the user as though it were.
 | 38 | Reappointment or re-election | **Done** | Renewing the term of a member whose term had expired restores them to Active and writes a **second** history entry for the standing, so the reappointment reads as one in the history rather than as a silent date edit. Occupancy is re-checked, because the seat may have been filled while the term was lapsed. |
 | 39 | Record acting or temporary appointments | **Done** | Phase C. `CouncilMemberPosition.IsActing`, a holding of its own rather than a status — which is why a member can act in one position while substantively holding another, the usual arrangement when the substantive holder is suspended. An acting appointment **must** carry an end date: acting without one is simply holding the position, and the limit is the whole value of the distinction. Acting rows are excluded from the occupancy index for the same reason. |
 | 40 | Commencement and expiry of acting appointments | **Done** | Phase C. `HeldFrom` and `HeldUntil`, with the end refused before the start. `GetLapsedActingAsync` lists acting appointments that have run past their end date, and the member's screen says so at the top — an acting appointment nobody closed is somebody exercising a position they are no longer entitled to. A departure brings a later end date **forward** rather than leaving it standing; that was a real bug, found over HTTP after the unit tests passed, and it now has a test of its own. |
-| 41 | Record vacancies against council positions | **Partial** | `GetVacantPositionsAsync` derives the vacancies in the five single-occupant offices and the register lists them with an Appoint button. A vacancy is **derived, never stored** — storing it would mean a second thing to keep in step with the memberships, and the departure that created it is already in the history. What cannot be expressed is a vacancy among *ordinary member* seats, because nothing records how many seats a council has. **Requirement 67 has now removed that obstacle**: `CouncilCompositionRule.MaximumMembers` records the determined size, so a vacancy among ordinary seats is derivable as the determined size less the seats filled. It is not built yet — 67 reports being under the determined size as a finding, which is the compliance question, not the same thing as listing the empty seats on the register beside the named offices. That listing is the remaining half of 41 and is now a small piece of work rather than a blocked one. |
+| 41 | Record vacancies against council positions | **Met** | `GetVacantPositionsAsync` derives the vacancies in the five single-occupant offices, and now also the empty **ordinary** seats, which requirement 67 unblocked by recording the determined size on `CouncilCompositionRule.MaximumMembers`. Both halves are derived and never stored: a stored seat count is a second thing to keep in step with the memberships. The named offices are subtracted from the shortfall so a vacant chairpersonship is not counted twice — twelve determined seats with one chairperson serving and four offices vacant is seven empty ordinary seats, not eleven. Where no size has been determined the register says so in words rather than showing nothing, because "no empty ordinary seats" and "nobody has recorded how many seats there are" are different facts and only one of them is reassuring. Verified over HTTP as well as by test, and the empty-seats arithmetic caught all eight mutations put to it. |
 | 42 | Appoint a replacement to a vacant position | **Done** | The vacant-offices table appoints straight into the named seat. |
 | 43 | Record a resignation | **Done** | `SetMembershipStatusAsync` with `Resigned`: the standing changes, `IsActive` follows it, and a `Status` history row records the previous value, the reason, the effective date and the authority. Exercised over HTTP. |
 | 44 | Record a retirement | **Done** | As 43, `Retired`. |
@@ -432,13 +432,10 @@ brand-new database seeded no positions at all; and a departure that left a resig
 acting as chairperson for another four months, because the release looked only for holdings
 with no end date and an acting appointment always has one.
 
-The three cheapest things left, in order:
+The cheapest things left, in order:
 
-1. **The other half of requirement 41** — listing the empty ordinary seats on the register
-   beside the named offices, now that `MaximumMembers` records the establishment size. Small,
-   and the only piece 67 left behind.
-2. **Phase F, committees** — self-contained, and the last thing holding requirement 70 at
+1. **Phase F, committees** — self-contained, and the last thing holding requirement 70 at
    Partial together with documents.
-3. **Phase H, row-level authorisation**, is now shared across five modules and is the single
+2. **Phase H, row-level authorisation**, is now shared across five modules and is the single
    largest piece of unclaimed work in the system. It gets more expensive every module that
    passes. Three Partials in this module alone (73, 74, 75) wait on it, plus 34 and 48.

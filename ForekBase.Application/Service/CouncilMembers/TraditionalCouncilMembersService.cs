@@ -985,7 +985,78 @@ namespace ForekBase.Application.Service.CouncilMembers
                 });
             }
 
+            await AddEmptyOrdinarySeatsAsync(
+                traditionalCouncilId, council.Name, members, vacancies, cancellationToken);
+
             return vacancies;
+        }
+
+        /// <summary>
+        /// Adds the empty ordinary seats — the other half of requirement 41 — to a council's
+        /// vacancies.
+        /// </summary>
+        /// <param name="traditionalCouncilId">The council.</param>
+        /// <param name="councilName">Its name, for display.</param>
+        /// <param name="members">Its memberships, serving and ended.</param>
+        /// <param name="vacancies">The named-office vacancies already found, added to in place.</param>
+        /// <param name="cancellationToken">A cancellation token.</param>
+        /// <remarks>
+        /// <para>
+        /// A vacancy among ordinary seats could not be expressed at all until requirement 67
+        /// recorded what size a council was determined to have. Nothing in code can work that
+        /// size out: it comes from a formula published against the size of the community, so
+        /// where no size has been recorded this adds nothing. That is deliberate — no row is a
+        /// truthful answer to "how many seats are empty?" when nobody has said how many seats
+        /// there are, and it is very different from answering "none".
+        /// </para>
+        /// <para>
+        /// <b>Why the named offices are subtracted.</b> The determined size counts the whole
+        /// council, office-holders included, so a vacant chairpersonship is already part of the
+        /// shortfall. Listing it as a vacant office and then counting it again among the
+        /// ordinary seats would tell a council it has one more empty seat than it has. What is
+        /// left after subtracting the offices already listed is the seats that are nobody's
+        /// office in particular.
+        /// </para>
+        /// <para>
+        /// <b>Why it is derived and never stored.</b> The same reason the offices are: a stored
+        /// seat count is a second thing to keep in step with the memberships, and it would be
+        /// wrong from the first appointment nobody remembered to adjust it for.
+        /// </para>
+        /// </remarks>
+        private async Task AddEmptyOrdinarySeatsAsync(
+            Guid traditionalCouncilId,
+            string councilName,
+            IEnumerable<TraditionalCouncilMembers> members,
+            List<VacantCouncilPositionViewModel> vacancies,
+            CancellationToken cancellationToken)
+        {
+            var rule = await _context.CouncilCompositionRule.GetEntityAsync<CouncilCompositionRule>(
+                r => r.TraditionalCouncilId == traditionalCouncilId,
+                cancellationToken: cancellationToken);
+
+            if (rule?.MaximumMembers == null)
+            {
+                return;
+            }
+
+            var serving = members.Count(m => !EndsMembership(m.MembershipStatus));
+
+            var empty = rule.MaximumMembers.Value - serving - vacancies.Count;
+
+            if (empty <= 0)
+            {
+                return;
+            }
+
+            vacancies.Add(new VacantCouncilPositionViewModel
+            {
+                TraditionalCouncilId = traditionalCouncilId,
+                TraditionalCouncilName = councilName,
+                Position = eTraditionalCouncilMemberPosition.Member,
+                PositionName = eTraditionalCouncilMemberPosition.Member.GetDisplayName(),
+                Seats = empty,
+                IsOrdinarySeat = true,
+            });
         }
 
         /// <inheritdoc />
@@ -1048,8 +1119,16 @@ namespace ForekBase.Application.Service.CouncilMembers
                 asNoTracking: true,
                 cancellationToken: cancellationToken)) ?? new List<Village>();
 
+            // Read for the determined size alone. The register has to be able to say "nobody
+            // has recorded how many seats this council has" rather than silently showing no
+            // empty ordinary seats, which reads as a council at full strength.
+            var compositionRule = await _context.CouncilCompositionRule.GetEntityAsync<CouncilCompositionRule>(
+                r => r.TraditionalCouncilId == traditionalCouncilId,
+                cancellationToken: cancellationToken);
+
             return new CouncilCompositionViewModel
             {
+                DeterminedSize = compositionRule?.MaximumMembers,
                 TraditionalCouncilId = traditionalCouncilId,
                 TraditionalCouncilName = council.Name,
                 ActiveMembers = serving.Count,

@@ -9,6 +9,7 @@
 using ForekBase.Application.Common.Interfaces.Licensing;
 using ForekBase.Application.Service.Authentication;
 using ForekBase.Application.Service.Permissions;
+using ForekBase.Application.Service.TradCouncil;
 using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Domain.Entities.ViewModels.Authentication;
@@ -33,6 +34,7 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
         private readonly IUserAccountService _userAccountService;
         private readonly IProductKeyService _productKeyService;
         private readonly IUserRoleService _userRoleService;
+        private readonly ITraditionalCouncilService _councilService;
         private static readonly Guid DefaultUnlicensedTenantId = Guid.Parse("c3e7078b-118e-4775-9346-01b5f61997a2");
 
         /// <summary>Rate-limit policy guarding the credential endpoints. Defined in Program.cs.</summary>
@@ -61,13 +63,15 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
         /// <param name="productKeyService">The service responsible for handling product keys. Cannot be null.</param>
         /// <exception cref="ArgumentException">Thrown if <paramref name="userAccountService"/> is null.</exception>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="productKeyService"/> is null.</exception>
-        public AuthController(IConfiguration configuration, ILogger<AuthController> logger, IUserAccountService userAccountService, IProductKeyService productKeyService, IUserRoleService userRoleService)
+        /// <param name="councilService">Supplies the councils an account may be confined to. Phase H.</param>
+        public AuthController(IConfiguration configuration, ILogger<AuthController> logger, IUserAccountService userAccountService, IProductKeyService productKeyService, IUserRoleService userRoleService, ITraditionalCouncilService councilService)
         {
             _configuration = configuration;
             _logger = logger;
             _userAccountService = userAccountService ?? throw new ArgumentException(nameof(userAccountService));
             _productKeyService = productKeyService ?? throw new ArgumentNullException(nameof(productKeyService));
             _userRoleService = userRoleService ?? throw new ArgumentNullException(nameof(userRoleService));
+            _councilService = councilService ?? throw new ArgumentNullException(nameof(councilService));
         }
 
         /// <summary>
@@ -251,8 +255,23 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
                     Tenant = u.Tenant,
                     LastLoginDate = u.LastLoginDate,
                     IsActive = u.IsActive,
-                    Role = u.Role
+                    Role = u.Role,
+
+                    // Phase H. This projection is hand-written, so a new column on the account
+                    // is invisible here until it is named - which is why the council has to be
+                    // added deliberately rather than arriving with the mapping.
+                    TraditionalCouncilId = u.TraditionalCouncilId,
                 });
+
+                // Named once for the whole list rather than per row. The council service is
+                // itself confined, so a confined administrator sees their own council's name
+                // and nothing else - and an account confined elsewhere simply shows as
+                // confined without naming where, which is correct: that is not their business.
+                var councils = await _councilService.GetTraditionalCouncilsAsync();
+
+                ViewBag.CouncilNames = councils
+                    .GroupBy(c => c.Id)
+                    .ToDictionary(g => g.Key, g => g.First().Name);
 
                 _logger.LogInformation("Fetched {Count} users.", result.Count());
                 return View(result);
@@ -338,7 +357,95 @@ namespace ForekBase.Web.Controllers.Handlers.Authentication
                     Method = p.HttpMethod
                 });
             }
+
+            // Phase H. The council shares this screen because this is where an account is
+            // administered, but it is its own model and its own form: roles say what an
+            // account may do, the council says whose records it may do it to, and saving one
+            // must never quietly save the other.
+            ViewBag.Council = await BuildCouncilPanelAsync(id, user);
+
             return View("AssignRoles", model);
+        }
+
+        /// <summary>
+        /// Confines an account to one traditional council, or lifts the confinement.
+        /// </summary>
+        /// <param name="userId">The account to change.</param>
+        /// <param name="traditionalCouncilId">
+        /// The council to confine it to. Empty means "not confined", which is what an
+        /// administrator is.
+        /// </param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A redirect back to the account.</returns>
+        /// <remarks>
+        /// Phase H. Until this existed, the council was a column and a claim with nothing to
+        /// set it, so the confinement built in the first half of the phase could not actually
+        /// be applied to anybody.
+        /// </remarks>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AssignCouncil(
+            Guid userId, Guid? traditionalCouncilId, CancellationToken cancellationToken)
+        {
+            if (userId == Guid.Empty)
+            {
+                return BadRequest();
+            }
+
+            // An empty Guid arrives from the "not confined" option, and it is not a council.
+            var council = traditionalCouncilId == Guid.Empty ? null : traditionalCouncilId;
+
+            var response = await _userAccountService.AssignCouncilAsync(
+                userId, council, cancellationToken);
+
+            TempData[response.IsError ? "CouncilAssignError" : "CouncilAssignSuccess"] =
+                response.IsError
+                    ? response.Message ?? "Unable to change the account's traditional council."
+                    : response.Message;
+
+            return RedirectToAction(nameof(AssignRoles), new { id = userId });
+        }
+
+        /// <summary>
+        /// Builds the council panel for an account.
+        /// </summary>
+        /// <param name="userId">The account.</param>
+        /// <param name="user">The account, already loaded by the caller.</param>
+        /// <returns>The panel.</returns>
+        /// <remarks>
+        /// The council list comes from the council service, which is itself confined — so a
+        /// confined administrator is offered only their own council and cannot hand out
+        /// another one from this screen even before the service refuses it.
+        /// </remarks>
+        private async Task<AssignUserCouncilViewModel> BuildCouncilPanelAsync(
+            Guid userId, UserAccountViewModel user)
+        {
+            var councils = await _councilService.GetTraditionalCouncilsAsync();
+
+            var panel = new AssignUserCouncilViewModel
+            {
+                UserId = userId,
+                UserDisplayName = $"{user.Name} {user.LastName}".Trim(),
+                TraditionalCouncilId = user.TraditionalCouncilId,
+                IsOwnAccount = User?.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                    == userId.ToString(),
+            };
+
+            foreach (var c in councils.OrderBy(c => c.Name))
+            {
+                panel.Councils.Add(new AssignUserCouncilViewModel.CouncilChoice
+                {
+                    Id = c.Id,
+                    Name = c.Name,
+                });
+
+                if (c.Id == user.TraditionalCouncilId)
+                {
+                    panel.CurrentCouncilName = c.Name;
+                }
+            }
+
+            return panel;
         }
 
         /// <summary>

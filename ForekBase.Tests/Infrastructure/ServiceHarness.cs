@@ -6,13 +6,16 @@
 #region Usings
 using AutoMapper;
 using ForekBase.Application.Common.Interfaces;
+using ForekBase.Application.Common.Interfaces.Licensing;
 using ForekBase.Application.Service;
+using ForekBase.Application.Service.Authentication;
 using ForekBase.Application.Service.Municipal;
 using ForekBase.Application.Service.TradCouncil;
 using ForekBase.Application.Service.TraditionalLeaders;
 using ForekBase.Application.Service.CouncilMembers;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Enums;
+using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Infrastructure.Data;
 using ForekBase.Infrastructure.Repository;
 
@@ -23,6 +26,7 @@ using System.Linq;
 using System.Collections.Generic;
 
 using System.Security.Claims;
+using System.Threading.Tasks;
 #endregion
 
 namespace ForekBase.Tests.Infrastructure
@@ -144,7 +148,22 @@ namespace ForekBase.Tests.Infrastructure
                 NullLogger<CouncilComplianceService>.Instance,
                 user,
                 _councilContext);
+
+            // Phase H. Only the council assignment is exercised through this, and that path
+            // touches neither the mapper's configuration nor licensing - but the constructor
+            // insists on both, so a stub licence service stands in rather than the suite
+            // growing a dependency on the real one.
+            Accounts = new UserAccountService(
+                unitOfWork,
+                NullLogger<UserAccountService>.Instance,
+                mapper,
+                new StubProductKeyService(),
+                _tenantContext,
+                _councilContext);
         }
+
+        /// <summary>Gets the user account service. Phase H uses it to confine an account.</summary>
+        public IUserAccountService Accounts { get; }
 
         /// <summary>Gets the council position and responsibility service.</summary>
         public ICouncilPositionService Positions { get; }
@@ -252,6 +271,54 @@ namespace ForekBase.Tests.Infrastructure
             });
 
             Context.SaveChanges();
+
+            return id;
+        }
+
+        /// <summary>
+        /// Adds a user account, so the council assignment has something to confine.
+        /// </summary>
+        /// <param name="id">The account's identifier.</param>
+        /// <param name="username">The account's username, which is its email address.</param>
+        /// <param name="councilId">The council it starts confined to, or null for unconfined.</param>
+        /// <returns>The account's identifier.</returns>
+        /// <remarks>
+        /// The password is a fixed string and never hashed: nothing here signs in, and a hash
+        /// in a fixture only invites somebody to treat it as a credential. <c>UserAccount</c> is
+        /// exempt from tenant isolation and carries a real <c>TenantId</c>, so this sets it
+        /// explicitly rather than relying on the stamping that covers every other entity.
+        /// </remarks>
+        public Guid GivenAnAccount(Guid id, string username, Guid? councilId = null)
+        {
+            // The tenant has to exist as a row. Every other entity carries the tenant as a
+            // shadow column with no foreign key behind it, so a fixture can invent one freely;
+            // UserAccount carries a real TenantId with a real constraint, and inserting an
+            // account for a tenant that was never created fails on that constraint.
+            if (!Context.Tenants.Any(t => t.Id == TenantId))
+            {
+                Context.Add(new Domain.Entities.Tenant
+                {
+                    Id = TenantId,
+                    Name = "Harness Tenant",
+                });
+
+                Context.SaveChanges();
+            }
+
+            Context.Add(new Domain.Entities.Authentication.UserAccount
+            {
+                Id = id,
+                Name = "Clerk",
+                LastName = "Account",
+                Username = username,
+                Password = "not-a-credential",
+                TenantId = TenantId,
+                TraditionalCouncilId = councilId,
+                Role = eRole.Admin,
+            });
+
+            Context.SaveChanges();
+            Context.ChangeTracker.Clear();
 
             return id;
         }
@@ -724,6 +791,12 @@ namespace ForekBase.Tests.Infrastructure
                     .ForMember(d => d.TribalAuthorityId, o => o.Ignore())
                     .ForMember(d => d.TraditionalCouncil, o => o.Ignore());
 
+                // The account map, exactly as the application registers it in
+                // MappingProfiles. Without it the account read path returns null from inside
+                // its own catch, which looks like a missing row rather than a missing map.
+                cfg.CreateMap<Domain.Entities.ViewModels.Authentication.UserAccountViewModel, Domain.Entities.Authentication.UserAccount>()
+                    .ReverseMap();
+
                 cfg.CreateMap<Domain.Entities.Village, Domain.Entities.ViewModels.Village.VillageViewModel>();
                 cfg.CreateMap<Domain.Entities.ViewModels.Village.CreateVillageViewModel, Domain.Entities.Village>();
             })
@@ -758,6 +831,50 @@ namespace ForekBase.Tests.Infrastructure
         /// has to find a user before any tenant is known.
         /// </summary>
         public IDisposable SuppressTenantFiltering() => _tenantContext.SuppressFilter();
+
+        /// <summary>
+        /// Stands in for the licence service, which the account service's constructor requires
+        /// and the council assignment never calls.
+        /// </summary>
+        /// <remarks>
+        /// Every member throws rather than returning a plausible-looking nothing. A stub that
+        /// quietly answers "no licence" would let a test pass through a licensing path without
+        /// anybody noticing it had been exercised at all; this way, the first test that reaches
+        /// one fails and says so.
+        /// </remarks>
+        private sealed class StubProductKeyService : IProductKeyService
+        {
+            public Task<ProductKeyActivationResult> ActivateWithResultAsync(string key, Guid tenantId, string user)
+                => throw new NotSupportedException(NotUsed);
+
+            public Task<ProductKey> GetActiveAsync() => throw new NotSupportedException(NotUsed);
+
+            public Task<bool> HasValidActiveAsync() => throw new NotSupportedException(NotUsed);
+
+            public Task<ProductKey> FindByKeyAsync(string key) => throw new NotSupportedException(NotUsed);
+
+            public Task<(bool Success, string Error, ProductKey Entity)> ActivateAsync(string key, Guid tenantId, string user)
+                => throw new NotSupportedException(NotUsed);
+
+            public Task<ProductKey> GenerateAsync(Guid tenantId, int durationInDays, decimal price, string user)
+                => throw new NotSupportedException(NotUsed);
+
+            public Task RevokeAsync(Guid id, string user) => throw new NotSupportedException(NotUsed);
+
+            public Task<IEnumerable<ProductKey>> GetTenantKeysAsync(Guid tenantId)
+                => throw new NotSupportedException(NotUsed);
+
+            public Task ExpireIfNeededAsync() => throw new NotSupportedException(NotUsed);
+
+            public Task<bool> HasValidActiveAsync(Guid tenantId) => throw new NotSupportedException(NotUsed);
+
+            public Task<LicenseValidationResult> ValidateTenantLicenseAsync(Guid tenantId, int projectedUserCount = 0)
+                => throw new NotSupportedException(NotUsed);
+
+            private const string NotUsed =
+                "The test harness's licence service is a stub. A test reached a licensing path, " +
+                "which means it needs the real service rather than this.";
+        }
 
         /// <summary>Supplies a fixed tenant, as the request-scoped one would.</summary>
         /// <remarks>

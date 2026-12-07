@@ -93,6 +93,13 @@ builder.Services
 
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true;
+
+        // Phase H. The council a user is confined to is carried in this cookie, so without
+        // this an administrator could confine somebody and have it take effect only at that
+        // person's next sign-in - up to eight hours of an open session that still saw every
+        // council, while the screen said the change was saved. See CouncilClaimValidator for
+        // why the cookie is rejected rather than quietly re-issued.
+        options.Events.OnValidatePrincipal = CouncilClaimValidator.ValidateAsync;
     });
 
 // Defence in depth. The application has no [Authorize] attributes at all, so

@@ -5,6 +5,10 @@
     var users = Model?.ToList() ?? new List<UserAccountViewModel>();
     var roles = users.Select(u => u.Role).Where(r => !string.IsNullOrWhiteSpace(r.ToString())).Distinct().OrderBy(r => r).ToList();
     var tenants = users.Select(u => u.Tenant?.Name).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct().OrderBy(t => t).ToList();
+
+    // Phase H. Supplied by the controller rather than looked up per row, so a hundred
+    // accounts do not become a hundred queries. Empty when no councils exist.
+    var councilNames = ViewBag.CouncilNames as Dictionary<Guid, string> ?? new Dictionary<Guid, string>();
 }
 
 <section class="users-wrapper container-fluid py-4">
@@ -132,6 +136,26 @@
                                 var active = u.IsActive;
                                 var login = u.LastLoginDate?.ToString("yyyy-MM-dd") ?? "Never";
                                 var collapseId = $"userx_{i}";
+
+                                // Phase H. Shown as a badge beside the name rather than as a
+                                // ninth column: this table's colspans, sorting and card view
+                                // are all written to eight, and "which accounts are confined"
+                                // is a yes/no that reads better as a mark than as a column of
+                                // mostly blanks.
+                                //
+                                // Confined and named are two different things. The council list
+                                // is itself confined, so an account held to a council the
+                                // viewer cannot see is still marked as confined - just not
+                                // named. Collapsing that into "not confined" would have been a
+                                // lie in exactly the case the whole phase is about.
+                                var isConfined = u.TraditionalCouncilId != null;
+                                var councilName = isConfined
+                                    && councilNames.TryGetValue(u.TraditionalCouncilId.Value, out var found)
+                                        ? found
+                                        : null;
+                                var councilLabel = isConfined
+                                    ? councilName ?? "Another council"
+                                    : null;
                                 <tr class="user-row"
                                     data-name="@name.ToLowerInvariant()"
                                     data-last="@last.ToLowerInvariant()"
@@ -146,7 +170,16 @@
                                             <span class="chevron"></span>
                                         </button>
                                     </td>
-                                    <td><span class="fw-semibold">@name</span></td>
+                                    <td>
+                                        <span class="fw-semibold">@name</span>
+                                        @if (councilLabel != null)
+                                        {
+                                            <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"
+                                                  title="Confined to @councilLabel — this account sees no other council">
+                                                <i class="fa-solid fa-landmark me-1"></i>@councilLabel
+                                            </span>
+                                        }
+                                    </td>
                                     <td>@last</td>
                                     <td>@tenant</td>
                                     <td>@login</td>
@@ -191,6 +224,12 @@
                                                 <div class="col-sm-6 col-lg-3">
                                                     <div class="detail-label">Role</div>
                                                     <div class="detail-value">@role</div>
+                                                </div>
+                                                <div class="col-sm-6 col-lg-3">
+                                                    <div class="detail-label">Traditional Council</div>
+                                                    <div class="detail-value">
+                                                        @(councilLabel ?? "Not confined — sees every council")
+                                                    </div>
                                                 </div>
                                                 <div class="col-sm-6 col-lg-3">
                                                     <div class="detail-label">Last Login</div>

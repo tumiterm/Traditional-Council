@@ -188,8 +188,9 @@
                         <div class="h5 mb-0">@composition.RegisteredResidents of @composition.ActiveMembers</div>
                     </div>
                     <div class="col-md-2">
-                        <div class="text-xs text-uppercase text-muted fw-bold">Vacant offices</div>
-                        <div class="h5 mb-0">@composition.Vacancies.Count</div>
+                        @* Seats, not rows: the ordinary-seat row stands for several of them. *@
+                        <div class="text-xs text-uppercase text-muted fw-bold">Empty seats</div>
+                        <div class="h5 mb-0">@composition.Vacancies.Sum(v => v.Seats)</div>
                     </div>
                 </div>
 
@@ -531,8 +532,26 @@
                nobody serving in it - so it cannot fall out of step with the memberships. *@
             <div class="card-body border-bottom">
                 <h6 class="fw-semibold mb-2">
-                    <i class="fa-solid fa-chair text-warning me-1"></i> Vacant council offices
+                    <i class="fa-solid fa-chair text-warning me-1"></i> Vacant seats
                 </h6>
+                @if (composition.DeterminedSize == null)
+                {
+                    @* Said rather than left out. A council with no determined size has no
+                       answer to "how many ordinary seats are empty?", and that is not the
+                       same as the answer being none. *@
+                    <p class="text-muted tiny mb-2">
+                        Named offices only. Empty ordinary seats can be listed once the
+                        council's determined size is recorded under its composition
+                        requirements.
+                    </p>
+                }
+                else if (!composition.Vacancies.Any(v => v.IsOrdinarySeat))
+                {
+                    <p class="text-muted tiny mb-2">
+                        No ordinary seats are empty: @composition.ActiveMembers of the
+                        @composition.DeterminedSize determined seats are filled.
+                    </p>
+                }
                 <div class="table-responsive">
                     <table class="table table-sm align-middle mb-0">
                         <thead class="text-xs text-uppercase text-muted">
@@ -548,7 +567,18 @@
                             @foreach (var v in composition.Vacancies)
                             {
                                 <tr>
-                                    <td class="fw-semibold">@v.PositionName</td>
+                                    <td class="fw-semibold">
+                                        @v.PositionName
+                                        @if (v.IsOrdinarySeat)
+                                        {
+                                            @* Requirement 41's other half. A count, not a chair:
+                                               these seats are empty against the council's
+                                               determined size and are nobody's office. *@
+                                            <span class="badge bg-warning text-dark ms-1">
+                                                @v.Seats seat@(v.Seats == 1 ? "" : "s") empty
+                                            </span>
+                                        }
+                                    </td>
                                     <td>@(v.PreviousHolder ?? "—")</td>
                                     <td>@(v.EndedBecause ?? "—")</td>
                                     <td>@(v.VacantSince?.ToString("yyyy-MM-dd") ?? "—")</td>

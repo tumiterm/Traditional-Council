@@ -81,6 +81,30 @@ namespace ForekBase.Domain.Entities.ViewModels
 
         /// <summary>Gets or sets when the position fell vacant, if that is known.</summary>
         public DateTime? VacantSince { get; set; }
+
+        /// <summary>Gets or sets how many seats this row stands for.</summary>
+        /// <remarks>
+        /// One for each of the named offices, which exist singly: there is one secretary's
+        /// chair and either somebody is in it or nobody is. The other half of requirement 41 is
+        /// the seats that are not named offices, and those come as a number — a council
+        /// determined to have twenty members with fourteen serving and one named office vacant
+        /// has five ordinary seats empty — so a row carries a count rather than the register
+        /// listing five indistinguishable empty chairs.
+        /// </remarks>
+        public int Seats { get; set; } = 1;
+
+        /// <summary>
+        /// Gets or sets a value indicating whether this row stands for ordinary seats rather
+        /// than a named office.
+        /// </summary>
+        /// <remarks>
+        /// The two are different kinds of fact and the register should not present them as the
+        /// same one. A vacant office is a specific chair with a history: somebody held it and
+        /// something ended that. Empty ordinary seats are a shortfall against a determined
+        /// size, with no holder and no date, and they exist only where that size has been
+        /// recorded.
+        /// </remarks>
+        public bool IsOrdinarySeat { get; set; }
     }
 
     /// <summary>
@@ -118,6 +142,18 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// <summary>Gets or sets the single-occupant positions nobody holds.</summary>
         public IReadOnlyList<VacantCouncilPositionViewModel> Vacancies { get; set; }
             = new List<VacantCouncilPositionViewModel>();
+
+        /// <summary>
+        /// Gets or sets the size this council has been determined to have, or
+        /// <see langword="null"/> where that has not been recorded.
+        /// </summary>
+        /// <remarks>
+        /// Requirement 41's other half needs this, and so does saying why it cannot be
+        /// answered. A screen that lists no empty ordinary seats is saying one of two very
+        /// different things — that the council is at its determined size, or that nobody has
+        /// recorded what that size is — and it can only tell them apart if it is told the size.
+        /// </remarks>
+        public int? DeterminedSize { get; set; }
 
         /// <summary>Gets or sets how many serving members hold each position.</summary>
         public IReadOnlyList<CouncilPositionCountViewModel> ByPosition { get; set; }

@@ -1,0 +1,226 @@
+-- <copyright>
+--     Copyright © Forek ICT.
+-- </copyright>
+-- Purpose:         Demo data for the local development database.
+--
+-- WHY THIS FILE EXISTS
+-- --------------------
+-- Verifying a feature by driving the screens needs records to drive them with, and those
+-- records were being re-typed, or re-invented in a throwaway database, every time. This
+-- script is the record of what the local database is seeded with, so that nobody has to
+-- recreate it and so that two people checking the same feature are looking at the same data.
+--
+-- HOW TO RUN IT
+-- -------------
+--     cd ForekBase.Infrastructure/Data/Seed
+--     sqlcmd -S "(localdb)\MSSQLLocalDB" -d tms_local -E -I -l 60 -i local-demo-data.sql
+--
+-- It is idempotent: every insert is guarded, so running it twice changes nothing and running
+-- it after a partial run fills in only what is missing. It never deletes and never updates
+-- anything a person may have changed by hand.
+--
+-- WHAT IT ASSUMES
+-- ---------------
+-- The application has started once against this database, so the migrations have run and the
+-- bootstrap tenant and administrator exist (DatabaseSeederHostedService creates those; this
+-- script does not, because the administrator's password belongs in user-secrets and not in a
+-- file in the repository). The clerk account below copies the administrator's stored password
+-- hash, so the clerk signs in with the same password as the administrator — no password text
+-- appears here or anywhere else in the repository.
+--
+-- WHAT IT CREATES
+-- ---------------
+--   Municipality   Thabo Mofutsanyana
+--   Councils       Bakoena (three villages), Mokoena (one village)
+--   Members        one in each council, so that confining an account to one of them is
+--                  visible as a difference in what the register shows
+--   Account        clerk@forek.co.za, unconfined, to be confined from the Assign Roles screen
+--
+-- Two councils in one tenant is the arrangement that matters: the tenant is the licensing
+-- boundary and holds both, which is why tenant isolation alone never confined a clerk to a
+-- council, and why there is a council claim at all.
+
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+
+DECLARE @TenantId uniqueidentifier = (SELECT TOP 1 Id FROM Authentication.Tenant ORDER BY CreatedOn);
+
+IF @TenantId IS NULL
+BEGIN
+    THROW 60001, 'No tenant exists. Start the application against this database once so the bootstrap tenant and administrator are created, then run this script again.', 1;
+END
+
+DECLARE @MunicipalityId uniqueidentifier = '11111111-1111-1111-1111-111111111111';
+DECLARE @BakoenaId      uniqueidentifier = '33333333-3333-3333-3333-333333333333';
+DECLARE @MokoenaId      uniqueidentifier;
+DECLARE @Now            datetime2 = SYSUTCDATETIME();
+DECLARE @By             nvarchar(100) = N'local-demo-data.sql';
+
+-------------------------------------------------------------------------------
+-- Municipality
+-------------------------------------------------------------------------------
+IF NOT EXISTS (SELECT 1 FROM Location.Municipality WHERE Id = @MunicipalityId)
+BEGIN
+    -- Municipality is tenant-exempt: it has no TenantId column, because municipal
+    -- boundaries are the same for every tenant.
+    INSERT INTO Location.Municipality (Id, Name, Category, Province, CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive)
+    VALUES (@MunicipalityId, N'Thabo Mofutsanyana', 0, 0, @By, @Now, @By, @Now, 1);
+END
+
+-------------------------------------------------------------------------------
+-- Councils. Bakoena has a fixed id because the tests and the notes refer to it;
+-- Mokoena is matched by name, because it already exists with a generated id.
+-------------------------------------------------------------------------------
+IF NOT EXISTS (SELECT 1 FROM MasterData.TraditionalCouncil WHERE Id = @BakoenaId)
+   AND NOT EXISTS (SELECT 1 FROM MasterData.TraditionalCouncil WHERE Name = N'Bakoena Traditional Council' AND TenantId = @TenantId)
+BEGIN
+    INSERT INTO MasterData.TraditionalCouncil (Id, Name, Province, MunicipalityId, EstablishedDate, CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, TenantId)
+    VALUES (@BakoenaId, N'Bakoena Traditional Council', 0, @MunicipalityId, @Now, @By, @Now, @By, @Now, 1, @TenantId);
+END
+
+SELECT @BakoenaId = Id FROM MasterData.TraditionalCouncil
+WHERE Name = N'Bakoena Traditional Council' AND TenantId = @TenantId;
+
+IF NOT EXISTS (SELECT 1 FROM MasterData.TraditionalCouncil WHERE Name = N'Mokoena Traditional Council' AND TenantId = @TenantId)
+BEGIN
+    INSERT INTO MasterData.TraditionalCouncil (Id, Name, Province, MunicipalityId, EstablishedDate, CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, TenantId)
+    VALUES (NEWID(), N'Mokoena Traditional Council', 0, @MunicipalityId, @Now, @By, @Now, @By, @Now, 1, @TenantId);
+END
+
+SELECT @MokoenaId = Id FROM MasterData.TraditionalCouncil
+WHERE Name = N'Mokoena Traditional Council' AND TenantId = @TenantId;
+
+-------------------------------------------------------------------------------
+-- Villages. Language, Culture and Tribe are int enums, not names: 0 is the
+-- first member of each, which is all a demo village needs.
+-------------------------------------------------------------------------------
+DECLARE @Villages TABLE (Id uniqueidentifier, Name nvarchar(100), CouncilId uniqueidentifier);
+
+INSERT INTO @Villages (Id, Name, CouncilId) VALUES
+    ('66666666-6666-6666-6666-66666666AAAA', N'Mahlakeng', @BakoenaId),
+    ('66666666-6666-6666-6666-66666666BBBB', N'Tshiame',   @BakoenaId),
+    ('66666666-6666-6666-6666-66666666CCCC', N'Makeneng',  @MokoenaId);
+
+INSERT INTO MasterData.Villages
+    (Id, Name, Description, Code, FoundedDate, Region, Language, Culture, Tribe,
+     LandHectares, Population, Latitude, Longitude, TraditionalCouncilId,
+     CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, TenantId)
+SELECT v.Id, v.Name, N'Demo village', NULL, @Now, N'Free State', 0, 0, 0,
+       120, 2500, -28.25, 28.75, v.CouncilId,
+       @By, @Now, @By, @Now, 1, @TenantId
+FROM @Villages v
+WHERE NOT EXISTS (SELECT 1 FROM MasterData.Villages e WHERE e.Id = v.Id)
+  AND NOT EXISTS (SELECT 1 FROM MasterData.Villages e WHERE e.Name = v.Name AND e.TenantId = @TenantId);
+
+-------------------------------------------------------------------------------
+-- One member in each council. The ID numbers are Luhn-valid South African ID
+-- numbers, because the application's validator rejects anything else; they are
+-- invented, and belong to nobody.
+--
+-- MembershipReference follows the TCM-00001 shape the service generates, and
+-- the numbers start high enough (900xx) that the next one the service hands out
+-- cannot collide with these.
+-------------------------------------------------------------------------------
+DECLARE @Members TABLE (
+    Id uniqueidentifier, CouncilId uniqueidentifier, VillageId uniqueidentifier,
+    FullName nvarchar(100), LastName nvarchar(100), IDNumber nvarchar(20),
+    Position int, Reference nvarchar(50));
+
+INSERT INTO @Members VALUES
+    ('77777777-7777-7777-7777-77777777AAAA', @BakoenaId, '66666666-6666-6666-6666-66666666AAAA',
+     N'Thabo', N'Mokoena', N'7505065800089', 1, N'TCM-90001'),
+    ('77777777-7777-7777-7777-77777777BBBB', @MokoenaId, '66666666-6666-6666-6666-66666666CCCC',
+     N'Palesa', N'Radebe', N'8001015009087', 1, N'TCM-90002');
+
+INSERT INTO MasterData.CouncilMembers
+    (Id, TraditionalCouncilId, VillageId, AppointmentDate, TermStart, TermEnd, Position,
+     Name, FullName, LastName, IDNumber, MembershipReference, MembershipStatus,
+     AppointmentType, AppointingAuthority, AppointmentReference,
+     CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, TenantId)
+SELECT m.Id, m.CouncilId, m.VillageId, @Now, @Now, NULL, m.Position,
+       m.FullName + N' ' + m.LastName, m.FullName, m.LastName, m.IDNumber, m.Reference, 0,
+       0, N'Premier of the Free State', N'DEMO-APPT-' + RIGHT(m.Reference, 5),
+       @By, @Now, @By, @Now, 1, @TenantId
+FROM @Members m
+WHERE NOT EXISTS (SELECT 1 FROM MasterData.CouncilMembers e WHERE e.Id = m.Id)
+  AND NOT EXISTS (SELECT 1 FROM MasterData.CouncilMembers e WHERE e.IDNumber = m.IDNumber AND e.TenantId = @TenantId)
+  AND NOT EXISTS (SELECT 1 FROM MasterData.CouncilMembers e WHERE e.MembershipReference = m.Reference AND e.TenantId = @TenantId);
+
+-------------------------------------------------------------------------------
+-- A second account to confine, so that confinement can be checked on somebody
+-- other than the person doing the confining. It copies the administrator's
+-- stored password hash: same password, no password text in this file. It is
+-- left unconfined on purpose — assigning the council is the thing being
+-- checked, and it is done from the Assign Roles screen.
+-------------------------------------------------------------------------------
+DECLARE @AdminPassword nvarchar(max) =
+    (SELECT TOP 1 Password FROM Authentication.UserAccount
+     WHERE Username = N'admin@forek.co.za' ORDER BY CreatedOn);
+
+IF @AdminPassword IS NULL
+BEGIN
+    THROW 60002, 'The bootstrap administrator admin@forek.co.za was not found, so there is no password hash to copy for the clerk account. Start the application against this database once and run this script again.', 1;
+END
+
+IF NOT EXISTS (SELECT 1 FROM Authentication.UserAccount WHERE Username = N'clerk@forek.co.za')
+BEGIN
+    INSERT INTO Authentication.UserAccount
+        (Id, Name, LastName, Username, Password, IsEmailVerified, Role,
+         CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, TenantId)
+    VALUES ('88888888-8888-8888-8888-88888888AAAA', N'Lerato', N'Clerk', N'clerk@forek.co.za',
+            @AdminPassword, 1, 7, @By, @Now, @By, @Now, 1, @TenantId);
+END
+
+-------------------------------------------------------------------------------
+-- Bakoena's determined size, so that requirement 41's empty ordinary seats have
+-- something to be empty against. Twelve seats with one chairperson serving and
+-- the other four named offices vacant shows as seven empty ordinary seats.
+--
+-- Mokoena deliberately has no rule row: a council with no determined size is
+-- the other case the register has to handle, and it has to say so rather than
+-- show no empty seats and let that read as a full council.
+-------------------------------------------------------------------------------
+IF NOT EXISTS (SELECT 1 FROM MasterData.CouncilCompositionRule WHERE TraditionalCouncilId = @BakoenaId)
+BEGIN
+    INSERT INTO MasterData.CouncilCompositionRule
+        (Id, TraditionalCouncilId, MaximumMembers,
+         RequireEveryVillageRepresented, RequireSeniorTraditionalLeaderSeat,
+         RequireSingleOccupantPositionsFilled, DeterminedBy, DeterminedOn,
+         CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, TenantId)
+    VALUES (NEWID(), @BakoenaId, 12, 0, 0, 0,
+            N'The Premier''s determination of 12 March 2024', '2024-03-12',
+            @By, @Now, @By, @Now, 1, @TenantId);
+END
+
+-------------------------------------------------------------------------------
+-- The clerk's role. Permissions are table-driven: without a role the clerk
+-- signs in and then gets 403 from the authorisation middleware on every screen.
+-- SuperAdmin is the only role the bootstrap seeder creates, so it is the one
+-- granted here. A narrower council-clerk role is Phase G's business (accounts
+-- and permissions); what is being demonstrated here is confinement to a
+-- council, which is a different boundary from what a role lets somebody do.
+--
+-- Name follows the stored convention "<user id lowercased>:<role name>".
+-------------------------------------------------------------------------------
+DECLARE @ClerkId uniqueidentifier =
+    (SELECT TOP 1 Id FROM Authentication.UserAccount WHERE Username = N'clerk@forek.co.za');
+DECLARE @SuperAdminRoleId uniqueidentifier =
+    (SELECT TOP 1 Id FROM Authentication.Role WHERE Name = N'SuperAdmin');
+
+IF @ClerkId IS NOT NULL AND @SuperAdminRoleId IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM Authentication.UserRole WHERE UserId = @ClerkId AND RoleId = @SuperAdminRoleId)
+BEGIN
+    INSERT INTO Authentication.UserRole (Id, UserId, RoleId, Name, CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive)
+    VALUES (NEWID(), @ClerkId, @SuperAdminRoleId,
+            LOWER(CAST(@ClerkId AS nvarchar(40))) + N':SuperAdmin',
+            @By, @Now, @By, @Now, 1);
+END
+
+-------------------------------------------------------------------------------
+-- What is there now
+-------------------------------------------------------------------------------
+SELECT Thing = 'councils',       Total = COUNT(*) FROM MasterData.TraditionalCouncil WHERE TenantId = @TenantId
+UNION ALL SELECT 'villages',     COUNT(*) FROM MasterData.Villages WHERE TenantId = @TenantId
+UNION ALL SELECT 'members',      COUNT(*) FROM MasterData.CouncilMembers WHERE TenantId = @TenantId
+UNION ALL SELECT 'accounts',     COUNT(*) FROM Authentication.UserAccount WHERE TenantId = @TenantId
+UNION ALL SELECT 'municipalities', COUNT(*) FROM Location.Municipality;

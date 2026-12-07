@@ -78,6 +78,25 @@ namespace ForekBase.Application.Service.Authentication
         Task<ValidationResponse> UpdateUserAsync(UserAccountViewModel userAccount, CancellationToken ct = default);
 
         /// <summary>
+        /// Confines an account to one traditional council, or lifts the confinement.
+        /// </summary>
+        /// <param name="userId">The account to change.</param>
+        /// <param name="traditionalCouncilId">
+        /// The council to confine the account to, or <see langword="null"/> to leave it
+        /// unconfined — which is what an administrator is.
+        /// </param>
+        /// <param name="ct">Cancellation token.</param>
+        /// <returns>Validation response indicating success or failure.</returns>
+        /// <remarks>
+        /// Phase H. Deliberately not part of <see cref="UpdateUserAsync"/>, which exists to
+        /// correct a name or an email address: this decides what an account can see and write,
+        /// it is the one act that confines somebody, and it should be auditable and testable on
+        /// its own rather than arriving as a side effect of editing a profile.
+        /// </remarks>
+        Task<ValidationResponse> AssignCouncilAsync(
+            Guid userId, Guid? traditionalCouncilId, CancellationToken ct = default);
+
+        /// <summary>
         /// Deletes (hard) a user by identifier (no error if not found).
         /// </summary>
         /// <param name="userId">User ID.</param>

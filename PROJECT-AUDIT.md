@@ -3936,3 +3936,121 @@ newer than the restored source. The fix appeared not to work and was nearly reve
 HTTP result contradicts a passing test, check what the running process is actually made of
 before doubting the code** — comparing the assembly timestamps in `bin` against the source was
 what settled it.
+
+## Phase H, second half: the screen that confines an account, and requirement 41 finished (2026-12-07)
+
+The first half built the confinement — the column, the claim, the query-filter conjunct and the
+save-time refusal — and deliberately left it unreachable, because nothing set a council on an
+account. This half makes it reachable, answers the question the first half left open about
+revocation, and then closes the other half of requirement 41.
+
+### The screen
+
+`UserAccountService.AssignCouncilAsync` is the whole of it. It refuses an empty account id,
+refuses a council the signed-in administrator cannot themselves see (`CouncilScope.Refuse`, the
+same guard the member and composition services use), verifies the council exists rather than
+writing an id that would leave the account seeing nothing, and reports "already confined" or
+"already unconfined" when nothing changes — saying "confined" about a change nobody made would
+leave an administrator believing they had just done something. Both ends of every change are
+logged at information level, because "who confined this account, and when" is a question
+somebody eventually asks.
+
+**One decision pinned by a test rather than left implicit.** A confined administrator may still
+*lift* a confinement, though they cannot hand out a council other than their own. It looks like
+a hole and is not one: an account's confinement is not its permissions, and whoever reaches this
+screen can already change roles. Refusing it would mean a clerk who confines the wrong colleague
+cannot undo their own mistake.
+
+The panel lives on the existing Assign Roles screen rather than a new one, with an explicit "Not
+confined — sees every council" option, the current state in words, and a warning when it is the
+administrator's own account. The user list carries a badge.
+
+### The revocation question, answered
+
+The first half recorded that assigning a council took effect only at the next sign-in, because
+the claim lives in the cookie, and that this was tolerable for granting and wrong for revoking.
+`CouncilClaimValidator` now runs on `OnValidatePrincipal`: one primary-key read per authenticated
+request, comparing the cookie's `councilId` against the account's recorded council, and rejecting
+the principal and signing the user out when they differ or the account is gone.
+
+It **rejects rather than re-issues** on purpose. Re-issuing the cookie would be smoother and
+would silently change what a signed-in person can see mid-session, with the screen in front of
+them still showing records they can no longer open. Signing them out is the honest outcome.
+
+The read has to suppress **tenant** filtering, because it runs inside the cookie handler before
+the principal reaches `HttpContext.User`, so `TenantContext` cannot see a tenant claim yet and
+every account would filter itself out of its own validation — signing every user out on their
+next request. Sign-in suppresses it for exactly the same reason.
+
+### Requirement 41's other half
+
+Empty ordinary seats are now listed on the register beside the named offices, derived from
+`CouncilCompositionRule.MaximumMembers` and never stored. Two things are worth recording about
+the arithmetic:
+
+- **The named offices are subtracted.** The determined size counts the whole council,
+  office-holders included, so a vacant chairpersonship is already part of the shortfall. Listing
+  it as a vacant office *and* counting it again among the ordinary seats would tell a council it
+  has one more empty seat than it has. Twelve determined seats, one chairperson serving and four
+  named offices vacant is **seven** empty ordinary seats, not eleven.
+- **No determined size is not "no empty seats".** Where nothing has been recorded, the register
+  says so in words. Silently showing no empty ordinary seats reads as a council at full strength,
+  which is a different and false claim. `CouncilCompositionViewModel.DeterminedSize` exists so the
+  screen can tell the two apart.
+
+### Verification
+
+- **461 tests passing** (457 before this half), including 10 on the account screen and 3 on the
+  empty seats.
+- **Mutation testing, one mutation at a time.** 11 mutations on `AssignCouncilAsync`: 9 caught,
+  2 survived and both were real test gaps (no test for an empty account id; the lift's success
+  message was never asserted) — both now have tests, and both re-run as caught. 8 mutations on
+  the empty-seats code: 8 caught.
+- **One documented equivalence, and a comment corrected because of it.** `asNoTracking: false`
+  on the account read survives mutation, and genuinely cannot be caught: `UserAccount.TenantId`
+  is a real mapped column with a real foreign key, not a shadow property, so detaching does not
+  drop it. The comment claiming otherwise was wrong and has been rewritten to say why the
+  convention is kept anyway. The test that existed to catch it now says honestly what it does
+  catch.
+- **One branch left uncovered, stated rather than papered over.** The `saveResult.IsError`
+  branch survives mutation and has no test: forcing a save failure would need a seam the
+  codebase does not have. It is uncovered, not equivalent.
+- **The whole HTTP matrix driven against `tms_local`**: sign-in still works at all (the
+  `OnValidatePrincipal` hook could have broken every request); the council panel renders with
+  both councils; assignment succeeds and the badge appears; a confined clerk's register shows
+  only their own council with the picker replaced by a fixed label and the other council's name
+  absent from the page; **changing the confinement while the clerk was signed in bounced their
+  next request to the sign-in page**, which is the behaviour the first half could not provide;
+  lifting restores the picker and both councils; and the register shows "7 seats empty" against
+  a determined size of 12, with the tile reading 11 empty seats in total.
+
+### Two things the HTTP pass found
+
+1. **`/Auth/AssignRoles` and `/Headsmen/Index` were returning HTTP 500 on every request, and had
+   been for some time.** Both views define `@section Scripts` and **no shared layout rendered a
+   Scripts section at all**, which fails the whole request with "the following sections have been
+   defined but have not been rendered". Pre-existing, nothing to do with this change — but the
+   screen this work extends was unreachable, which is why it surfaced now. Fixed once in
+   `_Layout.cshtml` with `@await RenderSectionAsync("Scripts", required: false)`. **A view that
+   nobody has opened is not a view that works**, and neither of these had a test that rendered it.
+2. **A confined clerk can still see another council's residents in the "link a resident"
+   picker.** Demonstrated, not theoretical: signed in as Mokoena's clerk, the resident dropdown
+   listed Alice Mofokeng, who lives in a Bakoena village. This is the gap
+   `CouncilModelConfiguration` already documents — a resident's council follows their village, so
+   it is indirect and the entity is not in the council allow-list — but it is now reproducible
+   rather than predicted. The member list itself is correctly filtered; the picker is not. Fixing
+   it needs an indirect council predicate (a subquery through `Village`), which is a design
+   question of its own and deliberately not bolted onto this change.
+
+### The test data is now a file in the repository
+
+`ForekBase.Infrastructure/Data/Seed/local-demo-data.sql` holds the demo data: a municipality, two
+councils in one tenant (Bakoena with three villages and a determined size of 12, Mokoena with one
+village and no determined size, so both branches of the empty-seats logic are visible), one member
+in each, and a `clerk@forek.co.za` account confined to Mokoena. It is idempotent — every insert is
+guarded, it never deletes and never updates anything changed by hand — and it copies the
+administrator's stored password hash rather than containing any password text, so the clerk signs
+in with the same password as the administrator and nothing secret is in the repository.
+
+This replaces the habit of seeding a throwaway database per verification pass. One database,
+`tms_local`, with the records left in place.
