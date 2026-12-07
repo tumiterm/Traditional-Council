@@ -196,10 +196,10 @@ measurement of anything; it is presented to the user as though it were.
 
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
-| 29 | Create a system user account for a council member | **Missing** | `UserAccount` exists and works. No link from a member, no flow. |
-| 30 | Assign system roles and permissions to a council member | **Partial** | `Role`, `UserRole`, `RolePermission` and `ControllerAction` exist and are enforced for users. Nothing connects a member to a user account, so this cannot be done *for a member*. |
-| 31 | Must not automatically grant administrative permissions for membership | **Done** | Satisfied by absence: nothing grants anything on the strength of membership. Worth keeping deliberately when 29 is built. |
-| 32 | Modify a member's responsibilities and permissions | **Partial** | Permissions, yes, through the role screens. Responsibilities do not exist (18, 24). |
+| 29 | Create a system user account for a council member | **Done** | Phase G. `CouncilMembers.UserAccountId` joins a membership to a login, with a real foreign key and `IX_CouncilMembers_UserAccount_Active` - filtered unique - so one account serves at most one *current* membership and a person re-appointed later keeps the account they had. The member profile carries a System access panel that creates an account or links one that already exists; account creation goes through `UserAccountService.RegisterAsync`, so the cross-tenant username uniqueness, the email format, the password rules and the licensed-seat check are the ones that already existed rather than a second set written here. The account is created **confined to the membership's own council** - registration had been dropping `TraditionalCouncilId` on the floor, so every account was created able to read every council whatever the form said, which is fixed here. An account confined elsewhere, or not confined at all, is **refused** rather than quietly confined: confining an account decides what a person can see, and doing it as a side effect of linking somebody to a seat would silently cut an administrator off from every other council. Nothing is created for a membership that has ended or is suspended. |
+| 30 | Assign system roles and permissions to a council member | **Done** | Phase G. The System access panel on the member's profile grants roles to the account the membership signs in with, and `UserRole.TraditionalCouncilMemberId` records that the grant was made on the strength of that seat. That provenance is the whole point: the account's own screen and the member's screen own different grants, so setting a member's roles cannot strip an administrator's, and the account screen cannot silently undo what a seat was given — it says so in words rather than appearing to obey and not obeying. A role the account already holds in its own right is reported rather than granted a second time, because the filtered unique index allows one live grant of a role per account and a duplicate would make a membership ending look as though it had taken away access that was never the seat's. |
+| 31 | Must not automatically grant administrative permissions for membership | **Done** | Still Done, and now deliberately rather than by absence. Phase G built 29 and 30 without giving the membership any power to confer a role: creating an account for a member grants nothing, linking one grants nothing, and no position, standing or committee seat implies a permission anywhere in the code. Three tests assert exactly that — a created account, a linked account, and a member's grant list after each — so it is a property that will break loudly rather than erode. |
+| 32 | Modify a member's responsibilities and permissions | **Done** | Both halves now. Responsibilities were closed by Phase C (18 and 24) and are editable from the member's profile; permissions are closed by Phase G, and *for a member* rather than only for an account — the panel sets the seat's roles to exactly what is ticked, which is a change rather than an accumulation: a role removed is revoked and the revoked row stays as the record that it was once held. |
 | 33 | Assign approval authority to eligible members | **Missing** | No approval authority anywhere; the plot approval chain in Module 05 (requirements 39–44) is where this will land. |
 | 34 | Prevent members acting outside their authorised responsibilities | **Partial** | `RolePermission` over `ControllerAction` is endpoint-level authorisation and does work. Responsibility-level and row-level scoping are missing — the same shared piece of work as 73–75. |
 
@@ -220,11 +220,11 @@ measurement of anything; it is presented to the user as though it were.
 | 45 | Record a death | **Done** | As 43, `Deceased`. |
 | 46 | Record a suspension or removal, subject to procedure and authority | **Partial** | Both are recorded, with the reason and an `Authority` field added to the change record for exactly this requirement. A suspension deliberately does **not** end the membership or free the seat. What is missing is *procedure*: there is no approval step, so the system records that an authority was claimed and cannot establish that one was obtained. |
 | 47 | Reasons and supporting documentation for termination | **Partial** | The reason is required and stored. Supporting documentation follows 15 — this system has no document upload yet. |
-| 48 | Reinstate a suspended member where authorised | **Partial** | Reinstatement works, and suspension is the **only** route back to Active: a member who resigned, retired, was removed or died is a new appointment, and an expired term is renewed rather than re-flagged — each refused with a message saying which. "Where authorised" is the gap: any user who can reach the screen can do it. That is Phase G and H. |
+| 48 | Reinstate a suspended member where authorised | **Partial** | Reinstatement works, and suspension is the **only** route back to Active: a member who resigned, retired, was removed or died is a new appointment, and an expired term is renewed rather than re-flagged — each refused with a message saying which. "Where authorised" is still the gap. Phase G built the grant side of it — a member's account, the roles it carries, and permissions that go when the seat goes — but reinstatement itself is gated only by the table-driven controller-and-action check that already covered the whole screen, so "who may reinstate" is a matter of how the role table happens to be configured rather than something the code insists on. Naming the act as a permission of its own is what is left. |
 | 49 | Statuses: Active, Suspended, Resigned, Retired, Term Expired, Removed, Deceased | **Done** | `MembershipStatus` on the member, using the existing `eAppointmentStatus` — no second enum. The service accepts exactly the seven the specification names and refuses the rest. `Dismissed` serves "Removed"; its display name was left alone because the Chief and Councillor screens share the enum. |
 | 50 | Notify authorised officials of upcoming term expirations | **Missing** | The notification pipeline is dead — recorded in `PROJECT-AUDIT.md`. |
 | 51 | Identify members whose terms have expired | **Done** | `GetExpiredTermsAsync` finds serving members whose `TermEnd` has passed — whether or not anyone has marked them expired — and the register shows them in an alert. Renewing or recording the expiry clears it. |
-| 52 | Restrict membership-dependent permissions when membership ends or is suspended | **Missing** | Follows 29, 30 and 49. |
+| 52 | Restrict membership-dependent permissions when membership ends or is suspended | **Done** | Phase G. `SetMembershipStatusAsync` withdraws every grant tagged with the membership, in its own `SaveChangesAsync` beside the release of positions and committee seats — a cross-service call would save separately, and a failure between the two saves would leave a removed member still able to act for the council. Both cases the requirement names are handled and they are not the same: an ending is final, a suspension is current and reversible, so a suspension withdraws the seat's permissions while leaving the seat itself intact. Reinstatement (48) gives back **what the suspension took and nothing else** — `UserRole.WithdrawnWithMembership`, held to a revoked, membership-earned grant by `CK_UserRole_WithdrawnWithMembership`, is how a withdrawal is told from a decision, so a role an administrator deliberately removed stays removed. A role the account has acquired in the meantime is skipped rather than restored on top of itself. The permission cache is invalidated after the save, because a withdrawal that waits out a sixty-second cache is not a withdrawal. Whatever the account holds in its own right survives throughout: losing a seat is not a reason to take away a person's other access. |
 
 ## Meetings, tasks and declarations
 
@@ -356,10 +356,11 @@ not built — see 41.
 ### Where this leaves the module
 
 A and B were built together, as you asked, then C, then D, then E, then requirement 67 on its
-own. Of 77 requirements: **48 Done, 10 Partial, 19 Missing** (A and B left it at 31 / 15 / 31;
+own. Of 77 requirements: **52 Done, 8 Partial, 17 Missing** (A and B left it at 31 / 15 / 31;
 C closed 9, 10, 11, 18, 19, 24, 39 and 40; D closed 7, 25 and 28; E closed 63 and 66 and left
 70 Partial on committees and documents alone; 67 closed itself and removed the obstacle in
-41; F closed 22 and 23, and left 70 Partial on documents alone). Nothing was marked Done that I have not either exercised over HTTP or covered with a test
+41; F closed 22 and 23, and left 70 Partial on documents alone; G closed 29, 30, 32 and 52, and
+kept 31 true deliberately rather than by absence). Nothing was marked Done that I have not either exercised over HTTP or covered with a test
 that I then broke on purpose to prove it bites.
 
 Phase E's own count: no new columns and no migration — it is all reads — plus one enum, five
@@ -439,6 +440,18 @@ so every committee would have read "nobody has been seated on this committee" ho
 members sat on it. The tests did not catch it because they asked the single-committee read,
 which does load the seats.
 
+Phase G's own count: three columns, two migrations, one check constraint, two foreign keys and
+two indexes — and four pre-existing faults in the permission table that had to be fixed before
+any of it could stand up. `UserRole.UserId` held a `UserAccount` identifier with no foreign key
+and no index, while two invented shadow columns carried the only indexes on the user side, one
+of them a live foreign key from the permissions table into the survey tables that no row had
+ever used. Re-granting a revoked role inserted a second row rather than reviving the first, with
+nothing to stop it. And the permission cache invalidation was commented out, which — not
+anything in the authentication cookie — is why granting a role appeared to need a restart. 41
+tests and eighteen deliberate mutations. One survivor was a genuine equivalence (`.IsRequired()`
+on a non-nullable `Guid`, which EF infers anyway) and one was a real test gap: the tests revived
+*a* revoked grant without caring which, so a test now names the row that must come back.
+
 The cheapest things left, in order:
 
 1. **Phase H, row-level authorisation**, is now shared across five modules and is the single
@@ -447,3 +460,9 @@ The cheapest things left, in order:
 2. **Documents (15–17)** are now the only thing holding requirement 70 at Partial, and the
    only committee-adjacent gap left: a committee's minutes and resolutions have nowhere to
    live, which is Phase I's business.
+3. **Naming the acts that need authority of their own (34, 48).** Phase G built the grants; the
+   gap now is that reinstating a member, or approving anything, is gated only by the
+   controller-and-action check that covers the whole screen. This is small next to Phase H and
+   is the half of "where authorised" that does not need row-level anything.
+4. **Employment (26)**, still awaiting your decision, and **approval authority (33)**, which
+   belongs with Module 05's plot approval chain (39–44) rather than here.

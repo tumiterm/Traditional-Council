@@ -2919,22 +2919,34 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<Guid>("RoleId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("TraditionalCouncilMemberId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("WithdrawnWithMembership")
+                        .HasColumnType("bit");
+
                     b.HasKey("Id");
 
                     b.HasIndex("RoleId");
+
+                    b.HasIndex("TraditionalCouncilMemberId")
+                        .HasDatabaseName("IX_UserRole_TraditionalCouncilMember");
 
                     b.HasIndex("UserId", "RoleId")
                         .IsUnique()
                         .HasDatabaseName("IX_UserRole_User_Role_Active")
                         .HasFilter("[IsActive] = 1");
 
-                    b.ToTable("UserRole", "Authentication");
+                    b.ToTable("UserRole", "Authentication", t =>
+                        {
+                            t.HasCheckConstraint("CK_UserRole_WithdrawnWithMembership", "[WithdrawnWithMembership] = 0 OR ([IsActive] = 0 AND [TraditionalCouncilMemberId] IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Plot", b =>
@@ -4213,6 +4225,9 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<Guid?>("TraditionalCouncilOfficeId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("UserAccountId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
 
@@ -4241,6 +4256,8 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.HasIndex("TraditionalCouncilOfficeId");
 
+                    b.HasIndex("UserAccountId");
+
                     b.HasIndex("VillageId");
 
                     b.HasIndex("VillageSectionId");
@@ -4251,6 +4268,11 @@ namespace ForekBase.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("IX_CouncilMembers_TenantId_MembershipReference")
                         .HasFilter("[MembershipReference] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "UserAccountId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CouncilMembers_UserAccount_Active")
+                        .HasFilter("[IsActive] = 1 AND [UserAccountId] IS NOT NULL");
 
                     b.HasIndex("TraditionalCouncilId", "MembershipStatus");
 
@@ -5382,6 +5404,11 @@ namespace ForekBase.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("ForekBase.Domain.Entities.TraditionalCouncilMembers", null)
+                        .WithMany()
+                        .HasForeignKey("TraditionalCouncilMemberId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("ForekBase.Domain.Entities.Authentication.UserAccount", null)
                         .WithMany("UserRoles")
                         .HasForeignKey("UserId")
@@ -5693,6 +5720,11 @@ namespace ForekBase.Infrastructure.Migrations
                         .HasForeignKey("TraditionalCouncilOfficeId")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("ForekBase.Domain.Entities.Authentication.UserAccount", "UserAccount")
+                        .WithMany()
+                        .HasForeignKey("UserAccountId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("ForekBase.Domain.Entities.Village", "Village")
                         .WithMany()
                         .HasForeignKey("VillageId")
@@ -5721,6 +5753,8 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("TraditionalCouncil");
 
                     b.Navigation("TraditionalCouncilOffice");
+
+                    b.Navigation("UserAccount");
 
                     b.Navigation("Village");
 

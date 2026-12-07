@@ -4386,3 +4386,148 @@ injected and invalidated. This corrects my own earlier, incomplete explanation o
   reachable in the model only through the bogus navigation, and removing it made them
   unreachable. `modelBuilder.Entity<SurveyResponse>()` now names them explicitly so they stay
   mapped on their own account, and the migration refuses to pass if they ever go.
+
+## Module 03 Phase G — a member's login, what it may do, and what the seat loses (requirements 29, 30, 31, 32, 52, 2026-12-07)
+
+The foundation above made the grant table able to answer "whose grant is this". This is what
+was built on it.
+
+### What was missing
+
+Memberships lived in `MasterData.CouncilMembers` and logins in `Authentication.UserAccount`,
+and **nothing joined them.** So the system could not say whether a member had access;
+requirement 30 could not grant a role *to a member* because there was no account to grant it
+on; and requirement 52 was unanswerable in principle, because no grant recorded that it had
+come from a seat — the only choices were to take everything away from an account or to leave a
+departed member with the access their seat had given them.
+
+### The three columns, and why they are where they are
+
+`CouncilMembers.UserAccountId` — the link, on the membership rather than on the account. The
+membership is already the join record: it points at the resident, the chief, the headman, the
+village, the ward, the office. A person may hold memberships over time, and a new appointment
+is a new membership record, so putting the link on the account would mean one account could
+only ever belong to one appointment. `IX_CouncilMembers_UserAccount_Active` is unique and
+filtered on `IsActive`, so an account serves at most one *current* membership and somebody
+re-appointed keeps the account they had — the same shape the identification number and position
+indexes already have.
+
+`UserRole.TraditionalCouncilMemberId` — the provenance. Null is the ordinary case and
+deliberately so: an administrator's grants are the account's and survive every membership
+change. Mapped as a foreign key with **no navigation property**, because a navigation on that
+class is exactly what produced the two shadow columns the foundation had to drop.
+
+`UserRole.WithdrawnWithMembership` — the difference between "the suspension took this away" and
+"somebody decided to take this away". Without it, reinstatement would also restore roles an
+administrator had deliberately removed. `CK_UserRole_WithdrawnWithMembership` holds it to a
+revoked, membership-earned grant, so a meaningless flag cannot sit on a live row waiting to
+mean something.
+
+### Decisions worth recording
+
+- **An unconfined account is refused, not confined.** Phase H's `UserAccount.TraditionalCouncilId`
+  is what confines an account to one council, and a member's account must be confined to the
+  membership's council. The obvious move is to set it while linking. That is refused: confining
+  an account is the one act that decides what a person can see and write, it belongs on the
+  screen that does it with its own audit line, and an administrator's unconfined account linked
+  to a seat would otherwise be silently cut off from every other council. The refusal says where
+  to go instead.
+- **Registration was dropping the council on the floor.** `UserAccountViewModel` has carried
+  `TraditionalCouncilId` since Phase H and the Register screen offers it, but `RegisterAsync`
+  never copied it onto the entity — so every account was created *unconfined* whatever the form
+  said, and had to be confined afterwards through a different screen. An account meant to belong
+  to one council and silently created able to read all of them is the Phase H guarantee leaking.
+  Fixed where the account is made, which is also what lets requirement 29 create a confined
+  account in one save rather than three.
+- **Two screens, two sets of grants.** The account's own screen (`ReplaceUserRolesAsync`) owns
+  the grants with no membership behind them; the member's access panel owns the grants a seat
+  earned. Each leaves the other's alone. The account screen lists every role the person holds,
+  so a seat's role shows as ticked there — unticking it does nothing, and the screen **says so**
+  rather than appearing to obey and not obeying. The alternative, letting that screen revoke a
+  seat's grant, would destroy the record that makes a lifted suspension able to give it back.
+- **Requirement 31 kept deliberately rather than by absence.** It was Done before because
+  nothing granted anything at all. Building 29 and 30 is exactly where that could quietly stop
+  being true, so creating an account grants nothing, linking grants nothing, and no position,
+  standing or committee seat implies a permission anywhere. Three tests assert it.
+- **A role held outright is not granted again through the seat.** The filtered unique index
+  allows one live grant of a role per account, and a duplicate would make a membership ending
+  look as though it had taken away access that was never the seat's. Reported rather than
+  silently skipped.
+- **The withdrawal runs inside the membership service's own save**, beside `ReleasePositionsAsync`
+  and `ReleaseCommitteeSeatsAsync`, for the reason recorded in Phase F: a call out to the
+  permissions service would save separately, and a failure between the two saves would leave a
+  removed member still able to act for the council — the exact state the requirement exists to
+  prevent. Setting a member's roles, which has no such atomicity requirement, *does* go through
+  the permissions service, because that service owns that table.
+- **A suspension is not an ending.** Requirement 52 names both and they behave differently: an
+  ending is final, a suspension is current and reversible (requirement 48 reinstates into the
+  same seat). A suspension therefore withdraws the seat's permissions and leaves the seat
+  intact, and reinstatement gives back what the suspension took — skipping any role the account
+  has acquired in the meantime, because restoring it would fail the whole reinstatement over an
+  access the person already has.
+- **The password is set by whoever creates the account.** `RequestPasswordResetAsync` stores a
+  reset code and the dispatch of it is still a TODO, so an account created with a password
+  nobody can deliver is an account nobody can use. The honest flow today is that the clerk sets
+  a first password — validated by the existing strength rules — and the member changes it. The
+  password is never logged, never put in TempData or a query string, and never written to the
+  seed.
+
+### Out of scope, and said so
+
+Requirement 33, approval authority, belongs with Module 05's plot approval chain (requirements
+39–44), not here. Requirement 48's "where authorised" is still Partial: Phase G built the
+grants, but reinstating a member is gated only by the controller-and-action check that covers
+the whole screen, so *who* may reinstate is a matter of how the role table happens to be
+configured. Naming that act as a permission of its own is small, separate work.
+
+### Verification
+
+- **543 tests, 0 failures**, with the web app stopped. Thirty are new, in
+  `ForekBase.Tests/CouncilMembers/CouncilMemberAccessTests.cs`, and two of them assert that the
+  *database* refuses what the service refuses: one account serving two current memberships, and
+  the withdrawal flag on a live grant.
+- **Twelve deliberate mutations, every one caught**, run one at a time: the unconfined-account
+  guard, the other-council guard, the already-serving guard, a suspension counted as carrying
+  access, the account screen stripping a seat's grants, a role held outright granted twice, a
+  suspension that does not withdraw, a withdrawal that leaves the cache alone, a reinstatement
+  that ignores the withdrawal flag, a reinstatement that restores over a live grant, the
+  membership-account index made non-unique, and the check constraint made vacuous.
+- **Over HTTP against `tms_local`**, as the administrator and as the confined clerk:
+  - **Requirement 29.** An account created for Dineo Letsie from her profile: confined to
+    Bakoena, and holding **no grants at all**.
+  - **Requirement 31.** That zero is checked by row count rather than read off the screen.
+  - **Requirement 30 and 52 end to end.** The clerk's account was linked to Palesa Radebe's
+    seat, its own SuperAdmin grant revoked from the account screen and re-granted through the
+    membership. The clerk, signed in in a second session, reached the register (200). Palesa was
+    then suspended: her seat's grant went inactive with `WithdrawnWithMembership = 1`, and the
+    clerk's **very next request** was 403 — no restart, no waiting out the sixty-second cache.
+    Reinstated: the grant came back, the flag cleared, and the next request was 200.
+  - **Five refusals fired with their real messages and wrote nothing** (confirmed by row count
+    afterwards): the unconfined administrator account onto a seat — and the account was left
+    unconfined, not quietly confined; Mokoena's clerk onto a Bakoena seat; roles for a member
+    with no account; a second account for a member who has one; and a role already held on the
+    account, which reported "1 role was already held on the account in its own right, so it was
+    not granted again through the membership" and inserted nothing.
+  - The *already-serving-another-member* refusal could not be reached over HTTP: the council
+    check fires first, and the demo data has only one member on Mokoena. It is covered by two
+    tests instead, one on the service and one on the index.
+  - Everything is reproduced in `Data/Seed/local-demo-data.sql` with the identifiers the
+    application actually gave, and re-running the seed left every count unchanged. The three
+    states the panel has to render are all present: Thabo with no account, Dineo with a role
+    held on her account, Palesa with a role held through her seat.
+- **The migration's guards ran for real**: five preconditions and seven verification checks,
+  including that Phase G's own foreign key and filtered unique index are still standing and that
+  neither shadow column has come back. All passed.
+
+### Two things found along the way
+
+- **There is no role-management screen anywhere.** `RoleService` and `RolePermission` exist and
+  nothing in the web project reaches them, so SuperAdmin — created by the bootstrap seeder — is
+  the only role in the system. Requirement 30 is about granting roles to a member, not about
+  authoring roles, so this is not a gap in Phase G; but it does mean the only grant anyone can
+  make today is the whole of the system, and the seed note now says so.
+- **An account created for a member on this database is inactive.** The tenant has no product
+  key, so `RegisterAsync` validated the licence, found none, and created the account inactive
+  with an advisory. That is correct — a member's login is a licensed seat like any other — and
+  it is recorded in the seed rather than tidied away, because a reader finding an inactive
+  account there would otherwise assume a mistake.

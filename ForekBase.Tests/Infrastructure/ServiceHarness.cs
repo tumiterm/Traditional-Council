@@ -128,11 +128,20 @@ namespace ForekBase.Tests.Infrastructure
                 NullLogger<CouncilMunicipalWardService>.Instance,
                 user);
 
+            // Phase G. The cache is counted rather than stubbed into silence: whether a role
+            // change invalidates it is the difference between a grant taking effect now and
+            // taking effect in up to a minute, and that is a thing to assert, not assume.
+            PermissionCache = new CountingPermissionCache();
+
+            // Takes the cache because requirement 52's withdrawal has to bite at once: a
+            // membership that ends while the grants it earned stay cached for a minute is a
+            // departed member still acting for the council.
             CouncilMembers = new TraditionalCouncilMembersService(
                 unitOfWork,
                 NullLogger<TraditionalCouncilMembersService>.Instance,
                 user,
-                _councilContext);
+                _councilContext,
+                PermissionCache);
 
             Headsmen = new HeadsmenService(
                 unitOfWork,
@@ -144,11 +153,6 @@ namespace ForekBase.Tests.Infrastructure
                 unitOfWork,
                 NullLogger<CouncilPositionService>.Instance,
                 user);
-
-            // Phase G. The cache is counted rather than stubbed into silence: whether a role
-            // change invalidates it is the difference between a grant taking effect now and
-            // taking effect in up to a minute, and that is a thing to assert, not assume.
-            PermissionCache = new CountingPermissionCache();
 
             UserRoles = new UserRoleService(
                 unitOfWork,
@@ -180,7 +184,24 @@ namespace ForekBase.Tests.Infrastructure
                 new StubProductKeyService(),
                 _tenantContext,
                 _councilContext);
+
+            // Phase G, requirements 29, 30, 31 and 32. It owns no permission mechanics of its
+            // own, so it is given the two services that do - the grant table's and the
+            // account's - and the real ones rather than stubs, because what is being asserted
+            // is that a membership, an account and a council agree.
+            MemberAccess = new CouncilMemberAccountService(
+                unitOfWork,
+                NullLogger<CouncilMemberAccountService>.Instance,
+                user,
+                UserRoles,
+                Accounts,
+                _tenantContext);
         }
+
+        /// <summary>
+        /// Gets the member access service. Phase G, requirements 29, 30, 31 and 32.
+        /// </summary>
+        public ICouncilMemberAccountService MemberAccess { get; }
 
         /// <summary>Gets the user account service. Phase H uses it to confine an account.</summary>
         public IUserAccountService Accounts { get; }
@@ -305,6 +326,34 @@ namespace ForekBase.Tests.Infrastructure
         }
 
         /// <summary>
+        /// Makes sure the harness tenant exists as a row.
+        /// </summary>
+        /// <remarks>
+        /// Every other entity carries the tenant as a shadow column with no foreign key behind
+        /// it, so a fixture can invent one freely; <c>UserAccount</c> carries a real
+        /// <c>TenantId</c> with a real constraint, and creating an account for a tenant that
+        /// was never created fails on it. Phase G needs this on its own as well as through
+        /// <see cref="GivenAnAccount"/>, because requirement 29 creates the account through the
+        /// account service rather than writing the row.
+        /// </remarks>
+        public void GivenATenant()
+        {
+            if (Context.Tenants.Any(t => t.Id == TenantId))
+            {
+                return;
+            }
+
+            Context.Add(new Domain.Entities.Tenant
+            {
+                Id = TenantId,
+                Name = "Harness Tenant",
+            });
+
+            Context.SaveChanges();
+            Context.ChangeTracker.Clear();
+        }
+
+        /// <summary>
         /// Adds a user account, so the council assignment has something to confine.
         /// </summary>
         /// <param name="id">The account's identifier.</param>
@@ -319,20 +368,7 @@ namespace ForekBase.Tests.Infrastructure
         /// </remarks>
         public Guid GivenAnAccount(Guid id, string username, Guid? councilId = null)
         {
-            // The tenant has to exist as a row. Every other entity carries the tenant as a
-            // shadow column with no foreign key behind it, so a fixture can invent one freely;
-            // UserAccount carries a real TenantId with a real constraint, and inserting an
-            // account for a tenant that was never created fails on that constraint.
-            if (!Context.Tenants.Any(t => t.Id == TenantId))
-            {
-                Context.Add(new Domain.Entities.Tenant
-                {
-                    Id = TenantId,
-                    Name = "Harness Tenant",
-                });
-
-                Context.SaveChanges();
-            }
+            GivenATenant();
 
             Context.Add(new Domain.Entities.Authentication.UserAccount
             {
@@ -947,8 +983,26 @@ namespace ForekBase.Tests.Infrastructure
 
             public Task<bool> HasValidActiveAsync(Guid tenantId) => throw new NotSupportedException(NotUsed);
 
+            /// <summary>Answers that the tenant is licensed, with room for the seat.</summary>
+            /// <param name="tenantId">The tenant, which this stub does not look at.</param>
+            /// <param name="projectedUserCount">The seats wanted, which it always has.</param>
+            /// <returns>A valid licence.</returns>
+            /// <remarks>
+            /// The one licensing path the suite genuinely reaches. Phase G's requirement 29
+            /// creates a member's account through the account service, which checks the
+            /// licensed-seat count before activating it - correctly, since a member's login is
+            /// a seat. Whether an over-subscribed tenant gets an inactive account is the
+            /// account service's own behaviour and has its own place to be tested; what the
+            /// council member tests are about is the membership, the account and the grants,
+            /// so this answers yes rather than making every one of them a licensing test.
+            /// </remarks>
             public Task<LicenseValidationResult> ValidateTenantLicenseAsync(Guid tenantId, int projectedUserCount = 0)
-                => throw new NotSupportedException(NotUsed);
+                => Task.FromResult(new LicenseValidationResult(
+                    IsValid: true,
+                    Error: null,
+                    ActiveKey: null,
+                    ActiveUserCount: 0,
+                    MaxAllowedUsers: int.MaxValue));
 
             private const string NotUsed =
                 "The test harness's licence service is a stub. A test reached a licensing path, " +

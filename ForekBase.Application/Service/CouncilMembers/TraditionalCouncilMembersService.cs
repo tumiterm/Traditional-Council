@@ -8,9 +8,11 @@
 #region Usings
 using ForekBase.Application.Common.Interfaces;
 using ForekBase.Application.Common.Utility;
+using ForekBase.Application.Service.Permissions;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Common;
 using ForekBase.Domain.Entities.Enums;
+using ForekBase.Domain.Entities.Permissions;
 using ForekBase.Domain.Entities.ViewModels;
 using Microsoft.Extensions.Logging;
 using System;
@@ -109,6 +111,7 @@ namespace ForekBase.Application.Service.CouncilMembers
         private readonly ILogger<TraditionalCouncilMembersService> _logger;
         private readonly ICurrentUserContext _currentUser;
         private readonly ICouncilContext _councilContext;
+        private readonly IPermissionCache _permissionCache;
 
         #endregion
 
@@ -122,16 +125,23 @@ namespace ForekBase.Application.Service.CouncilMembers
         /// The council a confined user is held to. Optional: when it is absent the service
         /// behaves as it did before Phase H, which keeps every existing caller working.
         /// </param>
+        /// <param name="permissionCache">
+        /// The permission cache. Phase G: a membership ending or being suspended withdraws the
+        /// permissions it carried (requirement 52), and a withdrawal that takes up to a minute
+        /// to bite is not a withdrawal. Optional for the same reason the council context is.
+        /// </param>
         public TraditionalCouncilMembersService(
             IUnitOfWork context,
             ILogger<TraditionalCouncilMembersService> logger,
             ICurrentUserContext currentUser,
-            ICouncilContext councilContext = null)
+            ICouncilContext councilContext = null,
+            IPermissionCache permissionCache = null)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
             _councilContext = councilContext;
+            _permissionCache = permissionCache;
         }
 
         #region Registration
@@ -576,7 +586,46 @@ namespace ForekBase.Application.Service.CouncilMembers
                         cancellationToken);
                 }
 
+                // Requirement 52. The permissions the seat earned go when the seat goes - and
+                // when it is suspended, which is the case the requirement names separately and
+                // which is not an ending: a suspended member keeps their seat and gets it back
+                // on reinstatement, but is not to be acting for the council in the meantime.
+                var withdrawing = !member.IsActive || status == eAppointmentStatus.Suspended;
+
+                // The only route back to active is from suspension - every other ending is
+                // refused above - so this is reinstatement, and reinstatement gives back what
+                // the suspension took and nothing else.
+                var restoring = status == eAppointmentStatus.Active;
+
+                var grantsTouched = 0;
+
+                if (withdrawing)
+                {
+                    grantsTouched = await WithdrawMembershipGrantsAsync(
+                        member.Id, actor, cancellationToken);
+                }
+                else if (restoring)
+                {
+                    grantsTouched = await RestoreMembershipGrantsAsync(
+                        member.Id, actor, cancellationToken);
+                }
+
                 await _context.SaveChangesAsync(cancellationToken);
+
+                // After the save, and only if something changed. The cache keys a user's
+                // grants on a generation counter behind a sixty-second expiry, so without this
+                // a member removed from the council would keep acting for it for up to a
+                // minute - which is the whole of what requirement 52 is trying to prevent.
+                if (grantsTouched > 0)
+                {
+                    _permissionCache?.Invalidate();
+
+                    _logger.LogInformation(
+                        "{Count} role grant(s) of council member {MemberId} {Action} with the membership.",
+                        grantsTouched,
+                        member.Id,
+                        withdrawing ? "withdrawn" : "restored");
+                }
 
                 _logger.LogInformation(
                     "Council member {Name} moved from {Previous} to {Status} by {Actor}. Reason: {Reason}",
@@ -2370,6 +2419,135 @@ namespace ForekBase.Application.Service.CouncilMembers
                 await _context.CouncilCommitteeMember.UpdateEntityAsync(
                     seat, cancellationToken: cancellationToken);
             }
+        }
+
+        /// <summary>
+        /// Withdraws every permission the membership earned, and marks them as the
+        /// membership's doing so that reinstatement can give exactly those back.
+        /// </summary>
+        /// <param name="memberId">The membership whose standing has changed.</param>
+        /// <param name="actor">The acting user, for the audit columns.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>How many grants were withdrawn.</returns>
+        /// <remarks>
+        /// <para>
+        /// Requirement 52. Here rather than on the permissions service for the reason
+        /// <see cref="ReleaseCommitteeSeatsAsync"/> is here: it must run inside this method's
+        /// own <c>SaveChangesAsync</c>, so that a membership never ends or is suspended
+        /// without its permissions going with it. A call out to
+        /// <c>IUserRoleService.SetMembershipGrantsAsync</c> would save separately, and a
+        /// failure between the two saves would leave a removed member still able to act for
+        /// the council - the exact state this exists to prevent.
+        /// </para>
+        /// <para>
+        /// Only grants tagged with this membership are touched. Whatever the account holds in
+        /// its own right is the account's, and losing a seat is not a reason to take away a
+        /// person's other access.
+        /// </para>
+        /// </remarks>
+        private async Task<int> WithdrawMembershipGrantsAsync(
+            Guid memberId,
+            string actor,
+            CancellationToken cancellationToken)
+        {
+            var grants = await _context.UserRole.GetAllAsync<UserRole>(
+                filter: g => g.TraditionalCouncilMemberId == memberId && g.IsActive,
+                asNoTracking: false,
+                cancellationToken: cancellationToken);
+
+            if (grants == null || grants.Count == 0)
+            {
+                return 0;
+            }
+
+            var timestamp = DateTime.UtcNow;
+
+            foreach (var grant in grants)
+            {
+                grant.IsActive = false;
+                grant.WithdrawnWithMembership = true;
+                grant.ModifiedBy = actor;
+                grant.ModifiedOn = timestamp;
+
+                await _context.UserRole.UpdateEntityAsync(
+                    grant, cancellationToken: cancellationToken);
+            }
+
+            return grants.Count;
+        }
+
+        /// <summary>
+        /// Gives back the permissions a suspension took away, and only those.
+        /// </summary>
+        /// <param name="memberId">The membership being reinstated.</param>
+        /// <param name="actor">The acting user, for the audit columns.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>How many grants were restored.</returns>
+        /// <remarks>
+        /// <para>
+        /// Requirement 52's other half, with requirement 48. A grant is restored only if it
+        /// carries <see cref="UserRole.WithdrawnWithMembership"/> - a role an administrator
+        /// deliberately took away stays taken away, because a lifted suspension is not a
+        /// reason to overturn somebody's decision.
+        /// </para>
+        /// <para>
+        /// A role the account has acquired in the meantime is skipped rather than restored.
+        /// The filtered unique index allows one live grant of a role per account, so
+        /// restoring it would fail the whole reinstatement over an access the person already
+        /// has.
+        /// </para>
+        /// </remarks>
+        private async Task<int> RestoreMembershipGrantsAsync(
+            Guid memberId,
+            string actor,
+            CancellationToken cancellationToken)
+        {
+            var withdrawn = await _context.UserRole.GetAllAsync<UserRole>(
+                filter: g => g.TraditionalCouncilMemberId == memberId
+                    && !g.IsActive
+                    && g.WithdrawnWithMembership,
+                asNoTracking: false,
+                cancellationToken: cancellationToken);
+
+            if (withdrawn == null || withdrawn.Count == 0)
+            {
+                return 0;
+            }
+
+            var accountIds = withdrawn.Select(g => g.UserId).Distinct().ToList();
+
+            var live = (await _context.UserRole.GetAllAsync<UserRole>(
+                filter: g => accountIds.Contains(g.UserId) && g.IsActive,
+                cancellationToken: cancellationToken))
+                .Select(g => (g.UserId, g.RoleId))
+                .ToHashSet();
+
+            var timestamp = DateTime.UtcNow;
+            var restored = 0;
+
+            foreach (var grant in withdrawn)
+            {
+                if (live.Contains((grant.UserId, grant.RoleId)))
+                {
+                    // Already held. The flag is cleared so that it is no longer waiting to be
+                    // restored by some later reinstatement.
+                    grant.WithdrawnWithMembership = false;
+                }
+                else
+                {
+                    grant.IsActive = true;
+                    grant.WithdrawnWithMembership = false;
+                    restored++;
+                }
+
+                grant.ModifiedBy = actor;
+                grant.ModifiedOn = timestamp;
+
+                await _context.UserRole.UpdateEntityAsync(
+                    grant, cancellationToken: cancellationToken);
+            }
+
+            return restored;
         }
 
         /// <summary>Builds the contact details of a member who is not a registered resident.</summary>

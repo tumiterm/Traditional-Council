@@ -56,6 +56,54 @@ namespace ForekBase.Domain.Entities.Permissions
         /// </summary>
         public Role Role { get; set; }
 
+        /// <summary>
+        /// Gets or sets the council membership this role was granted on the strength of, or
+        /// <see langword="null"/> when the grant has nothing to do with a membership.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Module 03 requirement 52: when a membership ends or is suspended, the permissions
+        /// it carried have to go with it. That is only answerable if a grant records
+        /// <i>why</i> it was made, and nothing did - a grant was a grant, so the only choices
+        /// were to take everything away from the account or to leave a departed member with
+        /// the access their seat had given them.
+        /// </para>
+        /// <para>
+        /// Null is the ordinary case and deliberately so. An administrator's grants, made
+        /// through the account's own screen, are the account's and survive every membership
+        /// change. Requirement 31 - that membership must not confer administrative permissions
+        /// by itself - stays true because nothing writes this column except an explicit grant
+        /// made on a member's access screen.
+        /// </para>
+        /// <para>
+        /// Mapped as a foreign key with no navigation property, for the reason
+        /// <see cref="UserId"/> records: a navigation on this class is what produced the two
+        /// invented columns Phase G had to drop.
+        /// </para>
+        /// </remarks>
+        public Guid? TraditionalCouncilMemberId { get; set; }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether this grant was withdrawn by a change in the
+        /// membership rather than by somebody's decision.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Requirement 52 has two halves, and the second is reinstatement: a suspension lifted
+        /// should give back the access the suspension took, and nothing more. Without this
+        /// flag the two kinds of revoked grant are indistinguishable, so reinstating a member
+        /// would also restore the roles an administrator had deliberately taken away.
+        /// </para>
+        /// <para>
+        /// True only on a revoked grant that carries a <see cref="TraditionalCouncilMemberId"/>,
+        /// which <c>CK_UserRole_WithdrawnWithMembership</c> enforces in the database. Cleared
+        /// the moment the grant is restored, or whenever somebody sets the member's roles by
+        /// hand - at that point the grants are what they were told to be, not what a
+        /// suspension left behind.
+        /// </para>
+        /// </remarks>
+        public bool WithdrawnWithMembership { get; set; }
+
         #region IEntity
 
         /// <summary>

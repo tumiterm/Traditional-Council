@@ -314,6 +314,15 @@
                 }
             </div>
 
+            @* Requirements 29, 30, 31, 32 and the reading half of 52. *@
+            @{
+                var access = ViewBag.Access as CouncilMemberAccessViewModel;
+            }
+            @if (access != null)
+            {
+                <partial name="_MemberAccess" model="access" />
+            }
+
             @if (!string.IsNullOrWhiteSpace(Model.Notes))
             {
                 <div class="mt-3">

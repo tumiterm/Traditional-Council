@@ -355,6 +355,7 @@ builder.Services.AddScoped<IProjectSubcontractorService, ProjectSubcontractorSer
 builder.Services.AddScoped<ITraditionalCouncilMembersService, TraditionalCouncilMembersService>();
 builder.Services.AddScoped<ICouncilPositionService, CouncilPositionService>();
 builder.Services.AddScoped<ICouncilCommitteeService, CouncilCommitteeService>();
+builder.Services.AddScoped<ICouncilMemberAccountService, CouncilMemberAccountService>();
 builder.Services.AddScoped<ICouncilComplianceService, CouncilComplianceService>();
 builder.Services.AddScoped<ICemeteryService, CemeteryService>();
 builder.Services.AddScoped<IBurialSiteService, BurialSiteService>();

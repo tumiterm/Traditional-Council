@@ -247,7 +247,18 @@ namespace ForekBase.Application.Service.Authentication
                     ModifiedOn = DateTime.UtcNow,
                     Role = userAccountVM.Role == eRole.None ? eRole.Basic : userAccountVM.Role,
                     Version = "1.0.0",
-                    TenantId = effectiveTenantId
+                    TenantId = effectiveTenantId,
+
+                    // Phase G. The view model has carried this since Phase H and the screen
+                    // offers it, but registration dropped it on the floor: every account was
+                    // created unconfined, whatever the form said, and had to be confined
+                    // afterwards through AssignCouncil. An account that is meant to belong to
+                    // one council and is silently created able to read all of them is the
+                    // Phase H guarantee leaking, so it is set here, where the account is made.
+                    TraditionalCouncilId =
+                        userAccountVM.TraditionalCouncilId == Guid.Empty
+                            ? null
+                            : userAccountVM.TraditionalCouncilId
                 };
 
                 userAccount.Password = _passwordHasher.HashPassword(userAccount, userAccountVM.Password);

@@ -1,0 +1,240 @@
+@using ForekBase.Domain.Entities.ViewModels
+@model CouncilMemberAccessViewModel
+
+@*
+    Requirements 29, 30, 31, 32's permissions half and the reading half of 52.
+
+    Three things have to be legible at once and they are easy to confuse: whether the member
+    has a login, what that login may do, and whether their standing has taken any of it away.
+    So the panel says all three in words rather than leaving an empty checklist to be
+    interpreted - an empty list means "nothing granted" when the membership is current and
+    "withdrawn, and coming back" when it is suspended, and those are not the same thing.
+*@
+
+<div class="mt-3 border-top pt-3">
+    <div class="d-flex justify-content-between align-items-center">
+        <h6 class="fw-semibold mb-0">System access</h6>
+        @if (Model.UserAccountId != null)
+        {
+            <span class="text-xs text-muted">@Model.Username</span>
+        }
+    </div>
+
+    @if (Model.UserAccountId == null)
+    {
+        @* Requirement 29. Nothing exists yet, so the panel is the two ways to make one. *@
+        <p class="small text-muted mb-2 mt-2">
+            @Model.MemberName has no system account and cannot sign in.
+        </p>
+
+        @if (!Model.MembershipCarriesAccess)
+        {
+            <p class="text-xs text-muted mb-0">
+                This membership is recorded as
+                @Model.MembershipStatusName.ToLowerInvariant(), so no account can be given to
+                it. Reinstate or re-appoint the member first.
+            </p>
+        }
+        else
+        {
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-outline-dark mb-0"
+                        data-bs-toggle="modal" data-bs-target="#createAccountModal">
+                    <i class="fa-solid fa-user-plus me-1"></i> Create an account
+                </button>
+                @if (Model.LinkableAccounts.Count > 0)
+                {
+                    <button type="button" class="btn btn-sm btn-outline-secondary mb-0"
+                            data-bs-toggle="modal" data-bs-target="#linkAccountModal">
+                        <i class="fa-solid fa-link me-1"></i> Link an existing account
+                    </button>
+                }
+            </div>
+        }
+    }
+    else
+    {
+        <ul class="list-unstyled small mb-2 mt-2">
+            <li>
+                <span class="text-muted">Signs in as</span>
+                <span class="fw-semibold">@Model.Username</span>
+                @if (!Model.AccountIsActive)
+                {
+                    <span class="badge badge-sm bg-gradient-secondary">Account disabled</span>
+                }
+                @if (!Model.AccountEmailVerified)
+                {
+                    <span class="badge badge-sm bg-light text-dark">Email unverified</span>
+                }
+            </li>
+            <li>
+                <span class="text-muted">Last signed in</span>
+                @(Model.AccountLastLogin?.ToString("yyyy-MM-dd HH:mm") ?? "never")
+            </li>
+            @if (Model.AccountCouncilId != Model.TraditionalCouncilId)
+            {
+                @* Should be impossible through this screen; said out loud if it ever is not,
+                   because an account that is not confined to this council can read past it. *@
+                <li class="text-danger">
+                    This account is not confined to @Model.CouncilName.
+                </li>
+            }
+        </ul>
+
+        <form asp-action="SetMemberRoles" method="post">
+            <input type="hidden" name="id" value="@Model.TraditionalCouncilMemberId" />
+
+            @if (Model.Roles.Count == 0)
+            {
+                <p class="text-xs text-muted mb-2">No roles are configured on this system yet.</p>
+            }
+            else
+            {
+                <div class="mb-2">
+                    @foreach (var role in Model.Roles)
+                    {
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="checkbox" name="roleIds"
+                                   value="@role.RoleId"
+                                   id="role-@role.RoleId"
+                                   checked="@role.GrantedThroughMembership"
+                                   disabled="@(role.HeldOnAccount || !Model.MembershipCarriesAccess)" />
+                            <label class="form-check-label text-xs" for="role-@role.RoleId">
+                                @role.RoleName
+                                @if (role.HeldOnAccount)
+                                {
+                                    <span class="text-muted">(held on the account)</span>
+                                }
+                                else if (role.WithdrawnWithMembership)
+                                {
+                                    <span class="text-warning">(withdrawn)</span>
+                                }
+                            </label>
+                        </div>
+                    }
+                </div>
+            }
+
+            @if (!Model.MembershipCarriesAccess)
+            {
+                <p class="text-xs text-muted mb-2">
+                    @if (Model.WithdrawnRoleCount > 0)
+                    {
+                        <text>
+                            @Model.WithdrawnRoleCount
+                            @(Model.WithdrawnRoleCount == 1 ? "role was" : "roles were")
+                            withdrawn with the membership
+                            (@Model.MembershipStatusName.ToLowerInvariant()).
+                        </text>
+                    }
+                    else
+                    {
+                        <text>
+                            This membership is @Model.MembershipStatusName.ToLowerInvariant() and
+                            carries no system permissions.
+                        </text>
+                    }
+                </p>
+            }
+            else
+            {
+                <p class="text-xs text-muted mb-2">
+                    Membership grants nothing on its own. These roles are held only while the
+                    membership is current.
+                </p>
+                <button type="submit" class="btn btn-sm btn-outline-dark mb-0">
+                    <i class="fa-solid fa-shield-halved me-1"></i> Save permissions
+                </button>
+            }
+        </form>
+
+        <form asp-action="UnlinkMemberAccount" method="post" class="mt-2">
+            <input type="hidden" name="id" value="@Model.TraditionalCouncilMemberId" />
+            <button type="submit" class="btn btn-sm btn-outline-secondary mb-0"
+                    @* The username is not interpolated into this string. Phase F's lesson: a
+                       value with an apostrophe in it breaks inline script, and the account is
+                       named just above in any case. *@
+                    onclick="return confirm('Separate this membership from its system account? The account keeps any roles granted to it in its own right.');">
+                <i class="fa-solid fa-link-slash me-1"></i> Unlink the account
+            </button>
+        </form>
+    }
+</div>
+
+@if (Model.UserAccountId == null && Model.MembershipCarriesAccess)
+{
+    <div class="modal fade" id="createAccountModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form asp-action="CreateMemberAccount" method="post" class="modal-content">
+                <input type="hidden" name="TraditionalCouncilMemberId"
+                       value="@Model.TraditionalCouncilMemberId" />
+                <div class="modal-header">
+                    <h6 class="modal-title">An account for @Model.MemberName</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label text-xs">Email address (this is the login)</label>
+                        <input type="email" name="Username" class="form-control form-control-sm"
+                               value="@Model.SuggestedUsername" required />
+                        @if (!string.IsNullOrWhiteSpace(Model.SuggestedUsername))
+                        {
+                            <span class="text-xs text-muted">
+                                Taken from the member's contact details.
+                            </span>
+                        }
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label text-xs">First password</label>
+                        <input type="password" name="Password" class="form-control form-control-sm"
+                               autocomplete="new-password" required />
+                        <span class="text-xs text-muted">
+                            This system cannot email a sign-up link yet, so set one here and
+                            have @Model.MemberName change it. The account is created with no
+                            roles at all.
+                        </span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-outline-secondary mb-0"
+                            data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm btn-dark mb-0">Create the account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (Model.LinkableAccounts.Count > 0)
+    {
+        <div class="modal fade" id="linkAccountModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <form asp-action="LinkMemberAccount" method="post" class="modal-content">
+                    <input type="hidden" name="id" value="@Model.TraditionalCouncilMemberId" />
+                    <div class="modal-header">
+                        <h6 class="modal-title">Link an account to @Model.MemberName</h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label class="form-label text-xs">Account</label>
+                        <select name="userAccountId" class="form-select form-select-sm" required>
+                            <option value="">Choose an account</option>
+                            @foreach (var account in Model.LinkableAccounts)
+                            {
+                                <option value="@account.Id">@account.Username (@account.FullName)</option>
+                            }
+                        </select>
+                        <span class="text-xs text-muted">
+                            Only accounts confined to @Model.CouncilName and not already serving
+                            a current membership are listed.
+                        </span>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-sm btn-outline-secondary mb-0"
+                                data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-sm btn-dark mb-0">Link the account</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
+}

@@ -546,6 +546,36 @@ namespace ForekBase.Infrastructure.Data
                     .HasDatabaseName("IX_UserRole_User_Role_Active")
                     .IsUnique()
                     .HasFilter("[IsActive] = 1");
+
+                // Requirement 52. A grant may record the council membership it was given on
+                // the strength of, so that the membership ending can take it away again and
+                // leave the account's own grants standing.
+                //
+                // No navigation property, deliberately: a navigation on this class is what
+                // produced UserId1 and UserAccountId above. NoAction because memberships are
+                // retained and never deleted (requirements 71 and 72), so the cascade would
+                // never fire - and if a delete were ever attempted it should fail rather than
+                // quietly take someone's permissions with it.
+                e.HasOne<TraditionalCouncilMembers>()
+                    .WithMany()
+                    .HasForeignKey(ur => ur.TraditionalCouncilMemberId)
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired(false);
+
+                // "Which grants did this membership earn" is asked every time a membership's
+                // standing changes, so it is indexed. Not unique: a membership may earn
+                // several roles, and the revoked history of each of them stays.
+                e.HasIndex(ur => ur.TraditionalCouncilMemberId)
+                    .HasDatabaseName("IX_UserRole_TraditionalCouncilMember");
+
+                // The withdrawal flag only means anything on a revoked, membership-earned
+                // grant: it is how reinstatement tells "the suspension took this away" from
+                // "somebody decided to take this away". Saying so here makes it true of the
+                // row rather than merely of the code path that wrote it.
+                e.ToTable(t => t.HasCheckConstraint(
+                    "CK_UserRole_WithdrawnWithMembership",
+                    "[WithdrawnWithMembership] = 0"
+                    + " OR ([IsActive] = 0 AND [TraditionalCouncilMemberId] IS NOT NULL)"));
             });
 
 
@@ -1051,7 +1081,25 @@ namespace ForekBase.Infrastructure.Data
 
                 e.HasOne(m => m.Headsman).WithMany()
                     .HasForeignKey(m => m.HeadsmanId).OnDelete(DeleteBehavior.NoAction);
+
+                // Requirement 29. NoAction for the same reason as the rest: deleting an
+                // account must not take a membership record with it, and requirements 71 and
+                // 72 say membership records are retained.
+                e.HasOne(m => m.UserAccount).WithMany()
+                    .HasForeignKey(m => m.UserAccountId).OnDelete(DeleteBehavior.NoAction);
             });
+
+            // Requirement 29's guarantee, and the one the service cannot give on its own: an
+            // account serves at most one current membership. Filtered on IsActive so that a
+            // person whose membership ended and who is appointed again keeps the same account,
+            // exactly as the identification number and the position indexes already allow.
+            modelBuilder.Entity<TraditionalCouncilMembers>()
+                .HasIndex(
+                    TenantModelConfiguration.TenantIdProperty,
+                    nameof(TraditionalCouncilMembers.UserAccountId))
+                .HasDatabaseName("IX_CouncilMembers_UserAccount_Active")
+                .IsUnique()
+                .HasFilter("[IsActive] = 1 AND [UserAccountId] IS NOT NULL");
 
             // Requirement 7's register view: "who are this council's members from Ha Mofokeng".
             modelBuilder.Entity<TraditionalCouncilMembers>()

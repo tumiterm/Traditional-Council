@@ -208,9 +208,17 @@ END
 -- The clerk's role. Permissions are table-driven: without a role the clerk
 -- signs in and then gets 403 from the authorisation middleware on every screen.
 -- SuperAdmin is the only role the bootstrap seeder creates, so it is the one
--- granted here. A narrower council-clerk role is Phase G's business (accounts
--- and permissions); what is being demonstrated here is confinement to a
--- council, which is a different boundary from what a role lets somebody do.
+-- granted here. What is being demonstrated is confinement to a council, which
+-- is a different boundary from what a role lets somebody do.
+--
+-- Phase G note: there is still no narrower council-clerk role, and there is no
+-- screen anywhere for creating one — `RoleService` exists and nothing reaches
+-- it. Phase G built granting roles to a member, not authoring the roles
+-- themselves, so SuperAdmin remains the only role in the system.
+--
+-- Phase G moves this grant: see the system-access block further down, which
+-- revokes it on the account and re-grants it against Palesa's seat, so that
+-- requirement 52 has something real to withdraw.
 --
 -- Name follows the stored convention "<user id lowercased>:<role name>".
 -------------------------------------------------------------------------------
@@ -325,6 +333,113 @@ BEGIN
 END
 
 -------------------------------------------------------------------------------
+-- System access. Phase G, requirements 29, 30, 31, 32 and 52.
+--
+-- Three states, because the access panel reads differently in each and a demo
+-- database with only one of them teaches the wrong thing:
+--
+--   Thabo  — no system account at all, which is what most members are.
+--   Dineo  — an account of her own, holding SuperAdmin **on the account**
+--            rather than through her seat, so the panel shows a role as held
+--            and refuses to grant it through the membership as well.
+--   Palesa — the clerk's account, holding SuperAdmin **through her seat**, so
+--            suspending her membership withdraws it and reinstating her gives
+--            it back. That is requirement 52 with something real to take away.
+--
+-- Dineo's account was created through the screens during Phase G's
+-- verification and is reproduced with the identifier it was given, so a fresh
+-- database and the working one agree. It copies the administrator's stored
+-- password hash: same password, no password text in this file.
+--
+-- It is left **inactive**, which is not an oversight. This tenant has no
+-- product key, so `RegisterAsync` validated the licence, found none and
+-- created the account inactive with an advisory saying so — a licensed seat is
+-- a licensed seat whether the person is a council member or not. That is what
+-- the application actually did, so it is what this records.
+-------------------------------------------------------------------------------
+DECLARE @DineoAccountId uniqueidentifier = 'F87383C1-CB3C-49E3-8B12-27B071FD722C';
+DECLARE @PalesaId       uniqueidentifier = '77777777-7777-7777-7777-77777777BBBB';
+
+IF @SuperAdminRoleId IS NOT NULL AND EXISTS (SELECT 1 FROM MasterData.CouncilMembers WHERE Id = @DineoId)
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM Authentication.UserAccount WHERE Id = @DineoAccountId)
+       AND NOT EXISTS (SELECT 1 FROM Authentication.UserAccount WHERE Username = N'dineo.letsie@bakoena.test')
+    BEGIN
+        INSERT INTO Authentication.UserAccount
+            (Id, Name, LastName, Username, Password, IsEmailVerified, ActivationCode,
+             ResetPasswordCode, Role, TraditionalCouncilId,
+             CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, TenantId)
+        VALUES (@DineoAccountId, N'Dineo', N'Letsie', N'dineo.letsie@bakoena.test',
+                @AdminPassword, 0, NEWID(), N'', 1, @BakoenaId,
+                @By, @Now, @By, @Now, 0, @TenantId);
+    END
+
+    -- Requirement 29's link. The filtered unique index allows one account per
+    -- current membership, so this is checked rather than assumed.
+    UPDATE MasterData.CouncilMembers
+       SET UserAccountId = @DineoAccountId, ModifiedBy = @By, ModifiedOn = @Now
+     WHERE Id = @DineoId
+       AND UserAccountId IS NULL
+       AND NOT EXISTS (SELECT 1 FROM MasterData.CouncilMembers o
+                       WHERE o.UserAccountId = @DineoAccountId AND o.IsActive = 1);
+
+    -- Held on the account, not through the seat: TraditionalCouncilMemberId
+    -- stays null, which is what makes the panel show it as the account's own.
+    IF NOT EXISTS (SELECT 1 FROM Authentication.UserRole
+                   WHERE UserId = @DineoAccountId AND RoleId = @SuperAdminRoleId)
+    BEGIN
+        INSERT INTO Authentication.UserRole
+            (Id, UserId, RoleId, TraditionalCouncilMemberId, WithdrawnWithMembership,
+             Name, CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive)
+        VALUES (NEWID(), @DineoAccountId, @SuperAdminRoleId, NULL, 0,
+                N'UserRole-' + LOWER(CAST(@DineoAccountId AS nvarchar(40))) + N'-'
+                    + LOWER(CAST(@SuperAdminRoleId AS nvarchar(40))),
+                @By, @Now, @By, @Now, 1);
+    END
+END
+
+-- Palesa's seat carries the clerk's access. The account grant made further up
+-- is revoked rather than deleted — that is what the screens do, and the revoked
+-- row is the record that the access was once held in its own right.
+IF @ClerkId IS NOT NULL AND @SuperAdminRoleId IS NOT NULL
+   AND EXISTS (SELECT 1 FROM MasterData.CouncilMembers WHERE Id = @PalesaId)
+BEGIN
+    UPDATE MasterData.CouncilMembers
+       SET UserAccountId = @ClerkId, ModifiedBy = @By, ModifiedOn = @Now
+     WHERE Id = @PalesaId
+       AND UserAccountId IS NULL
+       AND NOT EXISTS (SELECT 1 FROM MasterData.CouncilMembers o
+                       WHERE o.UserAccountId = @ClerkId AND o.IsActive = 1);
+
+    IF EXISTS (SELECT 1 FROM MasterData.CouncilMembers
+               WHERE Id = @PalesaId AND UserAccountId = @ClerkId)
+    BEGIN
+        -- One live grant of a role per account: the account's own goes inactive
+        -- before the seat's is inserted, or IX_UserRole_User_Role_Active refuses
+        -- the second row — correctly.
+        UPDATE Authentication.UserRole
+           SET IsActive = 0, ModifiedBy = @By, ModifiedOn = @Now
+         WHERE UserId = @ClerkId
+           AND RoleId = @SuperAdminRoleId
+           AND TraditionalCouncilMemberId IS NULL
+           AND IsActive = 1;
+
+        IF NOT EXISTS (SELECT 1 FROM Authentication.UserRole
+                       WHERE UserId = @ClerkId AND RoleId = @SuperAdminRoleId
+                         AND TraditionalCouncilMemberId = @PalesaId)
+        BEGIN
+            INSERT INTO Authentication.UserRole
+                (Id, UserId, RoleId, TraditionalCouncilMemberId, WithdrawnWithMembership,
+                 Name, CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive)
+            VALUES (NEWID(), @ClerkId, @SuperAdminRoleId, @PalesaId, 0,
+                    N'UserRole-' + LOWER(CAST(@ClerkId AS nvarchar(40))) + N'-'
+                        + LOWER(CAST(@SuperAdminRoleId AS nvarchar(40))),
+                    @By, @Now, @By, @Now, 1);
+        END
+    END
+END
+
+-------------------------------------------------------------------------------
 -- What is there now
 -------------------------------------------------------------------------------
 SELECT Thing = 'councils',       Total = COUNT(*) FROM MasterData.TraditionalCouncil WHERE TenantId = @TenantId
@@ -333,4 +448,8 @@ UNION ALL SELECT 'members',      COUNT(*) FROM MasterData.CouncilMembers WHERE T
 UNION ALL SELECT 'accounts',     COUNT(*) FROM Authentication.UserAccount WHERE TenantId = @TenantId
 UNION ALL SELECT 'committees',   COUNT(*) FROM MasterData.CouncilCommittee WHERE TenantId = @TenantId
 UNION ALL SELECT 'committee seats', COUNT(*) FROM MasterData.CouncilCommitteeMember WHERE TenantId = @TenantId
+UNION ALL SELECT 'members with a login', COUNT(*) FROM MasterData.CouncilMembers
+    WHERE TenantId = @TenantId AND UserAccountId IS NOT NULL
+UNION ALL SELECT 'grants earned by a seat', COUNT(*) FROM Authentication.UserRole
+    WHERE TraditionalCouncilMemberId IS NOT NULL AND IsActive = 1
 UNION ALL SELECT 'municipalities', COUNT(*) FROM Location.Municipality;

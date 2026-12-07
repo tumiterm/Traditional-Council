@@ -41,6 +41,7 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
         private readonly ITraditionalCouncilMembersService _councilMembersService;
         private readonly ICouncilPositionService _positionService;
         private readonly ICouncilCommitteeService _committeeService;
+        private readonly ICouncilMemberAccountService _accessService;
         private readonly ICouncilComplianceService _complianceService;
         private readonly ITraditionalCouncilService _councilService;
         private readonly ICouncilContext _councilContext;
@@ -54,6 +55,7 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
         /// <param name="councilMembersService">Service for council membership operations.</param>
         /// <param name="positionService">Service for positions and responsibilities.</param>
         /// <param name="committeeService">Service for committees and their seats. Phase F.</param>
+        /// <param name="accessService">Service for a member's system access. Phase G.</param>
         /// <param name="complianceService">Service for composition requirements. Requirement 67.</param>
         /// <param name="councilService">Service for traditional council operations.</param>
         /// <param name="councilContext">The council a confined user is held to. Phase H.</param>
@@ -62,6 +64,7 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
             ITraditionalCouncilMembersService councilMembersService,
             ICouncilPositionService positionService,
             ICouncilCommitteeService committeeService,
+            ICouncilMemberAccountService accessService,
             ICouncilComplianceService complianceService,
             ITraditionalCouncilService councilService,
             ICouncilContext councilContext,
@@ -70,6 +73,7 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
             _councilMembersService = councilMembersService ?? throw new ArgumentNullException(nameof(councilMembersService));
             _positionService = positionService ?? throw new ArgumentNullException(nameof(positionService));
             _committeeService = committeeService ?? throw new ArgumentNullException(nameof(committeeService));
+            _accessService = accessService ?? throw new ArgumentNullException(nameof(accessService));
             _complianceService = complianceService ?? throw new ArgumentNullException(nameof(complianceService));
             _councilService = councilService ?? throw new ArgumentNullException(nameof(councilService));
             _councilContext = councilContext ?? throw new ArgumentNullException(nameof(councilContext));
@@ -186,6 +190,12 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
             // committees answers only part of its own question.
             ViewBag.Committees = (await _committeeService.GetMemberCommitteesAsync(
                 id, cancellationToken)).ToList();
+
+            // Requirements 29, 30, 32 and the reading half of 52. On the profile rather than a
+            // screen of its own because "does this person sign in, and as what" is part of who
+            // they are on this council, and it has to be read beside the standing: a suspended
+            // member showing no permissions makes sense only next to the suspension.
+            ViewBag.Access = await _accessService.GetAccessAsync(id, cancellationToken);
 
             // The edit modal corrects the member's village, section, ward and office, so it
             // needs this council's choices. The membership itself is excluded so that the
@@ -570,6 +580,109 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
             return memberId != null && memberId != Guid.Empty
                 ? RedirectToAction(nameof(Responsibilities), new { id = memberId })
                 : RedirectToAction(nameof(Positions));
+        }
+
+        #endregion
+
+        #region System access
+
+        /// <summary>
+        /// Creates a system user account for a member who has none.
+        /// </summary>
+        /// <param name="request">The membership, the login and the first password.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A redirect back to the member's profile.</returns>
+        /// <remarks>
+        /// Requirement 29, and requirement 31 with it: the account is created holding no
+        /// roles. The password is posted and passed straight to the service; it is never put
+        /// in TempData, a query string or a log line.
+        /// </remarks>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateMemberAccount(
+            CouncilMemberAccountRequest request,
+            CancellationToken cancellationToken)
+        {
+            if (!ModelState.IsValid)
+            {
+                TempData["error"] = FirstModelError();
+            }
+            else
+            {
+                var response = await _accessService.CreateAccountAsync(request, cancellationToken);
+
+                TempData[response.IsError ? "error" : "success"] = response.Message;
+            }
+
+            return RedirectToAction(
+                nameof(Details), new { id = request?.TraditionalCouncilMemberId });
+        }
+
+        /// <summary>
+        /// Links an account that already exists to a member who has none.
+        /// </summary>
+        /// <param name="id">The membership.</param>
+        /// <param name="userAccountId">The account.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A redirect back to the member's profile.</returns>
+        /// <remarks>Requirement 29, for a member whose login already exists.</remarks>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> LinkMemberAccount(
+            Guid id,
+            Guid userAccountId,
+            CancellationToken cancellationToken)
+        {
+            var response = await _accessService.LinkAccountAsync(id, userAccountId, cancellationToken);
+
+            TempData[response.IsError ? "error" : "success"] = response.Message;
+
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        /// <summary>
+        /// Separates a member from the account they were signing in with.
+        /// </summary>
+        /// <param name="id">The membership.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A redirect back to the member's profile.</returns>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UnlinkMemberAccount(
+            Guid id,
+            CancellationToken cancellationToken)
+        {
+            var response = await _accessService.UnlinkAccountAsync(id, cancellationToken);
+
+            TempData[response.IsError ? "error" : "success"] = response.Message;
+
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        /// <summary>
+        /// Makes the roles a member holds through their membership exactly the ones ticked.
+        /// </summary>
+        /// <param name="id">The membership.</param>
+        /// <param name="roleIds">The roles ticked; none means all of the seat's access goes.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A redirect back to the member's profile.</returns>
+        /// <remarks>
+        /// Requirements 30 and 32's permissions half. Nothing is inferred from the position or
+        /// the standing: the roles are the ones somebody ticked, which is requirement 31.
+        /// </remarks>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetMemberRoles(
+            Guid id,
+            Guid[] roleIds,
+            CancellationToken cancellationToken)
+        {
+            var response = await _accessService.SetRolesAsync(
+                id, roleIds ?? Array.Empty<Guid>(), cancellationToken);
+
+            TempData[response.IsError ? "error" : "success"] = response.Message;
+
+            return RedirectToAction(nameof(Details), new { id });
         }
 
         #endregion

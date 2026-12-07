@@ -93,8 +93,22 @@ namespace ForekBase.Application.Service.Permissions
                 .ToList();
 
             var existingAssignments = await _uow.UserRole.GetAllAsync<UserRole>(ur => ur.UserId == userId);
-            // Deactivate removed
-            foreach (var old in existingAssignments.Where(e => !requestedIds.Contains(e.RoleId) && e.IsActive))
+
+            // Deactivate removed - but only the grants this screen is responsible for.
+            //
+            // A grant a council membership earned (requirement 30) is not the account's own,
+            // and taking it away here would mean this screen silently undoing what a member's
+            // access screen decided - and, worse, taking away the record of what the seat
+            // carried, which is the only thing that lets a lifted suspension give it back.
+            // Membership-earned grants are set on the member's screen and withdrawn by the
+            // membership's own standing.
+            var heldByMembership = existingAssignments
+                .Where(e => e.IsActive && e.TraditionalCouncilMemberId != null)
+                .Select(e => e.RoleId)
+                .ToHashSet();
+
+            foreach (var old in existingAssignments.Where(e =>
+                !requestedIds.Contains(e.RoleId) && e.IsActive && e.TraditionalCouncilMemberId == null))
             {
                 old.IsActive = false;
                 old.ModifiedBy = actor;
@@ -111,8 +125,13 @@ namespace ForekBase.Application.Service.Permissions
             // because the read path runs Distinct() over the roles.
             var existingActiveRoleIds = existingAssignments.Where(e => e.IsActive).Select(e => e.RoleId).ToHashSet();
 
+            // Only the account's own revoked grants are candidates for revival. A grant a
+            // membership earned is that membership's to revive, through
+            // SetMembershipGrantsAsync: reviving one here would hand it back the provenance
+            // and it would vanish again the next time the membership's standing changed,
+            // which is not what anybody ticking a box on the account screen means.
             var revokedByRole = existingAssignments
-                .Where(e => !e.IsActive)
+                .Where(e => !e.IsActive && e.TraditionalCouncilMemberId == null)
                 .GroupBy(e => e.RoleId)
                 .ToDictionary(g => g.Key, g => g.OrderByDescending(e => e.ModifiedOn).First());
 
@@ -151,6 +170,161 @@ namespace ForekBase.Application.Service.Permissions
             // here took up to a minute to mean anything, and the symptom at the keyboard was
             // a grant that "needed a restart". It does not.
             _permissionCache.Invalidate();
+
+            // Said rather than left as a puzzle. Unticking a role the member's seat earned
+            // does nothing here, and a screen that appears to have obeyed and has not is
+            // worse than one that explains itself.
+            var untickedMembershipRoles = heldByMembership.Where(r => !requestedIds.Contains(r)).ToList();
+
+            if (untickedMembershipRoles.Count > 0)
+            {
+                return new ValidationResponse
+                {
+                    Message =
+                        $"Roles updated. {untickedMembershipRoles.Count} "
+                        + (untickedMembershipRoles.Count == 1 ? "role is" : "roles are")
+                        + " held through this person's council membership and "
+                        + (untickedMembershipRoles.Count == 1 ? "was" : "were")
+                        + " left in place; change those on the member's access screen.",
+                };
+            }
+
+            return new ValidationResponse();
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<UserRole>> GetMembershipGrantsAsync(Guid membershipId)
+        {
+            if (membershipId == Guid.Empty)
+            {
+                return Array.Empty<UserRole>();
+            }
+
+            var grants = await _uow.UserRole.GetAllAsync<UserRole>(
+                ur => ur.TraditionalCouncilMemberId == membershipId,
+                includes: "Role");
+
+            return grants.OrderByDescending(g => g.ModifiedOn).ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<ValidationResponse> SetMembershipGrantsAsync(
+            Guid userId, Guid membershipId, IEnumerable<Guid> roleIds, string actor)
+        {
+            if (userId == Guid.Empty) return new ValidationResponse("User ID invalid.");
+            if (membershipId == Guid.Empty) return new ValidationResponse("Council membership invalid.");
+
+            var targetUser = await _uow.UserAccount.GetEntityAsync<UserAccount>(u => u.Id == userId);
+            if (targetUser == null) return new ValidationResponse("User not found.");
+
+            var requestedIds = (roleIds ?? Array.Empty<Guid>())
+                .Where(g => g != Guid.Empty)
+                .Distinct()
+                .ToList();
+
+            if (requestedIds.Count > 0)
+            {
+                var known = await _uow.Role.GetAllAsync<Role>(r => r.IsActive && requestedIds.Contains(r.Id));
+
+                if (known.Count() != requestedIds.Count)
+                {
+                    return new ValidationResponse("One of the roles selected no longer exists.");
+                }
+            }
+
+            var all = await _uow.UserRole.GetAllAsync<UserRole>(ur => ur.UserId == userId);
+
+            // A role the account already holds in its own right is not granted again. The
+            // filtered unique index would refuse the second live row, and it is right to:
+            // the person already has the access, and recording it twice would mean a
+            // membership ending appeared to take away a grant that was never the seat's.
+            var heldOutright = all
+                .Where(e => e.IsActive && e.TraditionalCouncilMemberId == null)
+                .Select(e => e.RoleId)
+                .ToHashSet();
+
+            var mine = all.Where(e => e.TraditionalCouncilMemberId == membershipId).ToList();
+            var timestamp = DateTime.UtcNow;
+            var refused = new List<Guid>();
+
+            // Withdraw what is no longer asked for.
+            foreach (var drop in mine.Where(e => e.IsActive && !requestedIds.Contains(e.RoleId)))
+            {
+                drop.IsActive = false;
+
+                // Not withdrawn *with* the membership - somebody decided this. A lifted
+                // suspension must not hand it back.
+                drop.WithdrawnWithMembership = false;
+                drop.ModifiedBy = actor;
+                drop.ModifiedOn = timestamp;
+                await _uow.UserRole.Update(drop);
+            }
+
+            var liveMine = mine.Where(e => e.IsActive).Select(e => e.RoleId).ToHashSet();
+
+            var revokedMine = mine
+                .Where(e => !e.IsActive)
+                .GroupBy(e => e.RoleId)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(e => e.ModifiedOn).First());
+
+            foreach (var addId in requestedIds.Where(r => !liveMine.Contains(r)))
+            {
+                if (heldOutright.Contains(addId))
+                {
+                    refused.Add(addId);
+                    continue;
+                }
+
+                if (revokedMine.TryGetValue(addId, out var revoked))
+                {
+                    revoked.IsActive = true;
+
+                    // Granted by hand, so it is no longer a suspension's leftover.
+                    revoked.WithdrawnWithMembership = false;
+                    revoked.ModifiedBy = actor;
+                    revoked.ModifiedOn = timestamp;
+                    await _uow.UserRole.Update(revoked);
+                    continue;
+                }
+
+                await _uow.UserRole.CreateEntityAsync(new UserRole
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = userId,
+                    RoleId = addId,
+                    TraditionalCouncilMemberId = membershipId,
+                    Name = $"UserRole-{userId}-{addId}",
+                    CreatedBy = actor,
+                });
+            }
+
+            var save = await _uow.SaveChangesAsync();
+
+            if (save.IsError)
+            {
+                _logger.LogWarning(
+                    "Failed updating membership {MembershipId} roles for user {UserId}: {Error}",
+                    membershipId, userId, save.ErrorDescription);
+
+                return save;
+            }
+
+            _permissionCache.Invalidate();
+
+            if (refused.Count > 0)
+            {
+                return new ValidationResponse
+                {
+                    Message =
+                        $"Access updated. {refused.Count} "
+                        + (refused.Count == 1 ? "role was" : "roles were")
+                        + " already held on the account in "
+                        + (refused.Count == 1 ? "its" : "their")
+                        + " own right, so "
+                        + (refused.Count == 1 ? "it was" : "they were")
+                        + " not granted again through the membership.",
+                };
+            }
 
             return new ValidationResponse();
         }

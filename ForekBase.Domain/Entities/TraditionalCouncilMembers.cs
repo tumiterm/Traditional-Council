@@ -327,6 +327,36 @@ namespace ForekBase.Domain.Entities
         public Headsman Headsman { get; set; }
 
         /// <summary>
+        /// Gets or sets the system user account this member signs in with, or
+        /// <see langword="null"/> when the member has no system access.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Requirement 29. Both ends existed - memberships here, accounts in
+        /// <c>Authentication.UserAccount</c> - and there was no link at all, so the system
+        /// could not say whether a member had access, and requirement 30 could not grant a
+        /// role <i>to a member</i> because there was no account to grant it on.
+        /// </para>
+        /// <para>
+        /// Null is the normal state and must stay cheap to be in: most members never sign in,
+        /// and requirement 31 is satisfied by this column meaning nothing on its own. An
+        /// account linked here is granted no roles by the act of linking.
+        /// </para>
+        /// <para>
+        /// The account must be confined to this membership's council - that is Phase H's
+        /// <c>UserAccount.TraditionalCouncilId</c> - and the service refuses to link one that
+        /// is unconfined or confined elsewhere rather than quietly confining it, because
+        /// confining an account is the one act that decides what a person can see and belongs
+        /// on the screen that does it. <c>IX_CouncilMembers_UserAccount_Active</c> keeps one
+        /// account from serving two current memberships at once.
+        /// </para>
+        /// </remarks>
+        public Guid? UserAccountId { get; set; }
+
+        /// <summary>Gets or sets the account this member signs in with.</summary>
+        public Authentication.UserAccount UserAccount { get; set; }
+
+        /// <summary>
         /// Gets or sets the member's own contact details, for a member who is not a
         /// registered resident.
         /// </summary>
