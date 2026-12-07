@@ -440,6 +440,155 @@ BEGIN
 END
 
 -------------------------------------------------------------------------------
+-- A section and a resident in each council. Phase H, second pass.
+--
+-- Both tables carry a denormalised TraditionalCouncilId that the application never
+-- lets a caller set: ApplicationDbContext.StampCouncilFromVillage derives it from the
+-- village on every save. Raw SQL goes round that, so the inserts below have to do what
+-- the stamp would have done - and they take it from the village by join rather than
+-- writing a literal, so there is no second place holding an opinion about it.
+--
+-- One of each per council is the point. With everything under one council, a clerk
+-- confined to the other sees an empty screen, and an empty screen proves nothing: it
+-- looks the same whether the filter works or the table is empty.
+-------------------------------------------------------------------------------
+DECLARE @Sections TABLE (
+    Id uniqueidentifier, VillageId uniqueidentifier, SectionName nvarchar(100));
+
+INSERT INTO @Sections (Id, VillageId, SectionName) VALUES
+    ('AAAAAAAA-0000-4000-8000-0000000AA001', '66666666-6666-6666-6666-66666666BBBB', N'Tshiame Section A'),
+    ('AAAAAAAA-0000-4000-8000-0000000AA002', '66666666-6666-6666-6666-66666666CCCC', N'Makeneng Section A');
+
+INSERT INTO MasterData.VillageSection
+    (Id, VillageId, TraditionalCouncilId, SectionType, SectionName, Code, Description,
+     Name, CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, Version, TenantId)
+SELECT s.Id, s.VillageId, v.TraditionalCouncilId, 0, s.SectionName, NULL, N'Demo section',
+       s.SectionName, @By, @Now, @By, @Now, 1, N'1.0.0', @TenantId
+  FROM @Sections s
+  JOIN MasterData.Villages v ON v.Id = s.VillageId
+ WHERE NOT EXISTS (SELECT 1 FROM MasterData.VillageSection e WHERE e.Id = s.Id)
+   AND NOT EXISTS (SELECT 1 FROM MasterData.VillageSection e
+                    WHERE e.VillageId = s.VillageId AND e.Name = s.SectionName);
+
+-- A resident needs a ward, contact details, a qualification and an address before they
+-- can exist at all: five required relationships, which is why this is longer than it
+-- looks like it ought to be.
+DECLARE @Residents TABLE (
+    Id uniqueidentifier, FirstName nvarchar(100), Surname nvarchar(100),
+    IDNumber nvarchar(20), VillageId uniqueidentifier, WardNumber int,
+    WardId uniqueidentifier, ContactId uniqueidentifier,
+    QualificationId uniqueidentifier, AddressId uniqueidentifier);
+
+INSERT INTO @Residents (Id, FirstName, Surname, IDNumber, VillageId, WardNumber,
+                        WardId, ContactId, QualificationId, AddressId) VALUES
+    ('BBBBBBBB-0000-4000-8000-0000000BB001', N'Thandi', N'Mofokeng', N'8203015800085',
+     '66666666-6666-6666-6666-66666666BBBB', 701,
+     'BBBBBBBB-0000-4000-8000-0000000B7001', 'BBBBBBBB-0000-4000-8000-0000000BC001',
+     'BBBBBBBB-0000-4000-8000-0000000BD001', 'BBBBBBBB-0000-4000-8000-0000000BE001'),
+    ('BBBBBBBB-0000-4000-8000-0000000BB002', N'Lindiwe', N'Sithole', N'8506155800081',
+     '66666666-6666-6666-6666-66666666CCCC', 702,
+     'BBBBBBBB-0000-4000-8000-0000000B7002', 'BBBBBBBB-0000-4000-8000-0000000BC002',
+     'BBBBBBBB-0000-4000-8000-0000000BD002', 'BBBBBBBB-0000-4000-8000-0000000BE002');
+
+-- Wards are public government geography and deliberately not tenant-scoped, so these
+-- carry no TenantId. The numbers are high on purpose: a ward number is unique within
+-- its municipality, and 701 and 702 will not collide with a real one.
+INSERT INTO Location.Ward (Id, Number, Description, MunicipalityId,
+                           CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, Version)
+SELECT r.WardId, r.WardNumber, N'Demo ward for ' + r.FirstName, @MunicipalityId,
+       @By, @Now, @By, @Now, 1, N'1.0.0'
+  FROM @Residents r
+ WHERE NOT EXISTS (SELECT 1 FROM Location.Ward e WHERE e.Id = r.WardId)
+   AND NOT EXISTS (SELECT 1 FROM Location.Ward e
+                    WHERE e.Number = r.WardNumber AND e.MunicipalityId = @MunicipalityId);
+
+INSERT INTO MasterData.Contacts (Id, PrimaryCellphoneNumber, Email, TenantId)
+SELECT r.ContactId, N'0820000701', LOWER(r.FirstName) + N'@residents.test', @TenantId
+  FROM @Residents r
+ WHERE NOT EXISTS (SELECT 1 FROM MasterData.Contacts e WHERE e.Id = r.ContactId);
+
+INSERT INTO MasterData.Qualifications (Id, HighestGradePassed, HasPostMatricQualification, Status,
+                                       Name, CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, Version, TenantId)
+SELECT r.QualificationId, 0, 0, 0,
+       N'Qualification for ' + r.FirstName, @By, @Now, @By, @Now, 1, N'1.0.0', @TenantId
+  FROM @Residents r
+ WHERE NOT EXISTS (SELECT 1 FROM MasterData.Qualifications e WHERE e.Id = r.QualificationId);
+
+INSERT INTO Location.Addresses (Id, StreetLine, city, Province, PostalCode, AddressType,
+                                CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, Version, TenantId)
+SELECT r.AddressId, N'1 Main Road', N'Phuthaditjhaba', 1, 9866, 0,
+       @By, @Now, @By, @Now, 1, N'1.0.0', @TenantId
+  FROM @Residents r
+ WHERE NOT EXISTS (SELECT 1 FROM Location.Addresses e WHERE e.Id = r.AddressId);
+
+INSERT INTO MasterData.Members
+    (Id, FullName, LastName, IDNumber, Title, Gender, Race, IsForeigner, IsDisabled,
+     IsEmployed, IsDeceased, DateOfBirth, YearOfDwellership, ContactDetailsId,
+     QualificationId, AddressId, WardId, VillageId, TraditionalCouncilId,
+     Name, CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, Version, TenantId)
+SELECT r.Id, r.FirstName, r.Surname, r.IDNumber, 1, 1, 0, 0, 0,
+       0, 0, '1985-06-15', 2005, r.ContactId,
+       r.QualificationId, r.AddressId, r.WardId, r.VillageId, v.TraditionalCouncilId,
+       r.FirstName + N' ' + r.Surname, @By, @Now, @By, @Now, 1, N'1.0.0', @TenantId
+  FROM @Residents r
+  JOIN MasterData.Villages v ON v.Id = r.VillageId
+ WHERE NOT EXISTS (SELECT 1 FROM MasterData.Members e WHERE e.Id = r.Id)
+   AND NOT EXISTS (SELECT 1 FROM MasterData.Members e WHERE e.IDNumber = r.IDNumber);
+
+-------------------------------------------------------------------------------
+-- A municipal ward only one council has declared, and a councillor holding it.
+--
+-- Module 04's councillor list is derived from the wards a council has declared, not
+-- from a column on the councillor: a ward councillor commonly serves communities under
+-- more than one traditional council, so the person is shared and the visibility is
+-- each council's own. Phase H made that derivation real - it had been reading every
+-- declaration in the tenant.
+--
+-- Both councils here declare ward 7, which is the arrangement requirement 19 is about
+-- and which makes a councillor visible to both. That cannot show the confinement, so
+-- Bakoena alone declares ward 12 and Sipho Khumalo holds it: the administrator sees
+-- him, a clerk confined to Mokoena does not. The ward is found by number rather than
+-- by id, because its id was generated on this database and is not a fact anyone can
+-- write down in advance.
+-------------------------------------------------------------------------------
+DECLARE @Ward12Id uniqueidentifier =
+    (SELECT TOP 1 Id FROM Location.Ward WHERE Number = 12 AND MunicipalityId = @MunicipalityId);
+DECLARE @SiphoId uniqueidentifier = 'CCCCCCCC-0000-4000-8000-0000000CC001';
+
+IF @Ward12Id IS NOT NULL
+BEGIN
+    INSERT INTO MasterData.TraditionalCouncilMunicipalWard
+        (Id, TraditionalCouncilId, WardId, Notes,
+         Name, CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, Version, TenantId)
+    SELECT NEWID(), @BakoenaId, @Ward12Id, N'Declared so that one council sees a councillor the other does not',
+           N'Ward 12', @By, @Now, @By, @Now, 1, N'1.0.0', @TenantId
+     WHERE NOT EXISTS (SELECT 1 FROM MasterData.TraditionalCouncilMunicipalWard e
+                        WHERE e.TraditionalCouncilId = @BakoenaId AND e.WardId = @Ward12Id);
+
+    -- Councillor is shared across councils on purpose and carries no TenantId column.
+    INSERT INTO MasterData.Councillor
+        (Id, Title, FullName, LastName, IdNumber, PartyAffiliation, MunicipalityId,
+         AppointmentStatus, CouncillorType, Gender, Race, TermStartDate,
+         CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, Version)
+    SELECT @SiphoId, 1, N'Sipho', N'Khumalo', N'7506125800085', N'Independent', @MunicipalityId,
+           0, 0, 0, 0, '2021-11-01',
+           @By, @Now, @By, @Now, 1, N'1.0.0'
+     WHERE NOT EXISTS (SELECT 1 FROM MasterData.Councillor e WHERE e.IdNumber = N'7506125800085');
+
+    -- The assignment is what the derivation actually reads. One substantive councillor
+    -- per ward is enforced by an index, so this is guarded on the ward and not just on
+    -- the person.
+    INSERT INTO Location.CouncillorWard
+        (Id, CouncillorId, WardId, StartedOn, EndedOn, IsSubstantive, EndReason,
+         Name, CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, Version)
+    SELECT NEWID(), @SiphoId, @Ward12Id, '2021-11-01', NULL, 1, NULL,
+           N'Sipho Khumalo - Ward 12', @By, @Now, @By, @Now, 1, N'1.0.0'
+     WHERE EXISTS (SELECT 1 FROM MasterData.Councillor e WHERE e.Id = @SiphoId)
+       AND NOT EXISTS (SELECT 1 FROM Location.CouncillorWard e
+                        WHERE e.WardId = @Ward12Id AND e.EndedOn IS NULL AND e.IsSubstantive = 1);
+END
+
+-------------------------------------------------------------------------------
 -- What is there now
 -------------------------------------------------------------------------------
 SELECT Thing = 'councils',       Total = COUNT(*) FROM MasterData.TraditionalCouncil WHERE TenantId = @TenantId
@@ -452,4 +601,15 @@ UNION ALL SELECT 'members with a login', COUNT(*) FROM MasterData.CouncilMembers
     WHERE TenantId = @TenantId AND UserAccountId IS NOT NULL
 UNION ALL SELECT 'grants earned by a seat', COUNT(*) FROM Authentication.UserRole
     WHERE TraditionalCouncilMemberId IS NOT NULL AND IsActive = 1
-UNION ALL SELECT 'municipalities', COUNT(*) FROM Location.Municipality;
+UNION ALL SELECT 'municipalities', COUNT(*) FROM Location.Municipality
+UNION ALL SELECT 'village sections', COUNT(*) FROM MasterData.VillageSection WHERE TenantId = @TenantId
+UNION ALL SELECT 'residents',      COUNT(*) FROM MasterData.Members WHERE TenantId = @TenantId
+UNION ALL SELECT 'residents on an empty council', COUNT(*) FROM MasterData.Members
+    WHERE TenantId = @TenantId AND TraditionalCouncilId = '00000000-0000-0000-0000-000000000000'
+UNION ALL SELECT 'ward declarations', COUNT(*) FROM MasterData.TraditionalCouncilMunicipalWard WHERE TenantId = @TenantId
+UNION ALL SELECT 'councillors (shared, not tenant-scoped)', COUNT(*) FROM MasterData.Councillor
+UNION ALL SELECT 'rows whose council disagrees with their village',
+    (SELECT COUNT(*) FROM MasterData.Members m JOIN MasterData.Villages v ON v.Id = m.VillageId
+      WHERE m.TraditionalCouncilId <> v.TraditionalCouncilId)
+  + (SELECT COUNT(*) FROM MasterData.VillageSection s JOIN MasterData.Villages v ON v.Id = s.VillageId
+      WHERE s.TraditionalCouncilId <> v.TraditionalCouncilId);

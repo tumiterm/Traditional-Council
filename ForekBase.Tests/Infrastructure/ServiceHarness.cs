@@ -12,6 +12,7 @@ using ForekBase.Application.Service.Authentication;
 using ForekBase.Application.Service.Municipal;
 using ForekBase.Application.Service.TradCouncil;
 using ForekBase.Application.Service.TraditionalLeaders;
+using ForekBase.Application.Service.Community;
 using ForekBase.Application.Service.CouncilMembers;
 using ForekBase.Application.Service.Permissions;
 using ForekBase.Domain.Entities;
@@ -96,6 +97,12 @@ namespace ForekBase.Tests.Infrastructure
             Villages = new VillageService(
                 unitOfWork,
                 NullLogger<VillageService>.Instance,
+                mapper,
+                user);
+
+            Residents = new CommunityMembersService(
+                unitOfWork,
+                NullLogger<CommunityMembersService>.Instance,
                 mapper,
                 user);
 
@@ -291,6 +298,9 @@ namespace ForekBase.Tests.Infrastructure
 
         /// <summary>Gets the traditional council service.</summary>
         public ITraditionalCouncilService Service { get; }
+
+        /// <summary>Gets the community member service - the residents' register.</summary>
+        public ICommunityMembersService Residents { get; }
 
         /// <summary>Gets the village service.</summary>
         public IVillageService Villages { get; }

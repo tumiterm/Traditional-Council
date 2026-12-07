@@ -476,6 +476,74 @@ namespace ForekBase.Tests.Municipal
             Assert.Equal("Maluti-a-Phofung", declared.MunicipalityName);
         }
 
+        /// <summary>
+        /// And the rule this service already stated - "a council that has declared no
+        /// municipal wards sees no councillors" - was not true until Phase H's second pass.
+        /// </summary>
+        /// <remarks>
+        /// The derivation reads the declarations, and the query it reads them with filters on
+        /// <c>IsActive</c> and nothing else. So it was reading every declaration in the tenant:
+        /// a clerk of a council that had declared nothing saw every councillor, and a clerk of
+        /// a council that had declared ward 1 saw ward 2's councillor as well. Opting the
+        /// declarations into the council filter is what makes the stated rule hold, and the
+        /// service itself did not change - which is why the test is written against the
+        /// service rather than the declarations.
+        /// </remarks>
+        [Fact]
+        public async Task A_confined_clerk_sees_only_the_councillors_of_their_own_declared_wards()
+        {
+            using var harness = AHarness();
+
+            var secondChief = Guid.Parse("33333333-3333-3333-3333-33333333333b");
+            harness.GivenAChief(secondChief, "Mokoena");
+            harness.GivenACouncil(CouncilB, "Mokoena", secondChief);
+
+            await harness.CouncilWards.DeclareAsync(CouncilA, WardOne);
+            await harness.CouncilWards.DeclareAsync(CouncilB, WardTwo);
+
+            await harness.Councillors.AddCouncillorAsync(ACouncillor());
+            await harness.Councillors.AddCouncillorAsync(
+                ACouncillor(fullName: "Sipho", idNumber: OtherValidId, wardId: WardTwo));
+
+            // Unconfined, both are in scope: two councils of this tenant between them have
+            // declared both wards.
+            Assert.Equal(2, (await harness.Councillors.GetAllCouncillorsAsync()).Count());
+
+            harness.ConfineTo(CouncilA);
+
+            var seen = (await harness.Councillors.GetAllCouncillorsAsync()).ToList();
+
+            Assert.Single(seen);
+            Assert.Equal("Nomsa", seen[0].FullName);
+
+            // The other direction, so this is scoping rather than the second councillor
+            // being unreachable for some reason of its own.
+            harness.ConfineTo(CouncilB);
+
+            Assert.Equal("Sipho", (await harness.Councillors.GetAllCouncillorsAsync()).Single().FullName);
+        }
+
+        /// <summary>
+        /// The companion to the rule: a council that has declared no wards now really does
+        /// see no councillors, where before it saw all of them.
+        /// </summary>
+        [Fact]
+        public async Task A_council_that_has_declared_no_wards_sees_no_councillors()
+        {
+            using var harness = AHarness();
+
+            var secondChief = Guid.Parse("33333333-3333-3333-3333-33333333333b");
+            harness.GivenAChief(secondChief, "Mokoena");
+            harness.GivenACouncil(CouncilB, "Mokoena", secondChief);
+
+            await harness.CouncilWards.DeclareAsync(CouncilA, WardOne);
+            await harness.Councillors.AddCouncillorAsync(ACouncillor());
+
+            harness.ConfineTo(CouncilB);
+
+            Assert.Empty(await harness.Councillors.GetAllCouncillorsAsync());
+        }
+
         #endregion
     }
 }

@@ -1147,12 +1147,35 @@ namespace ForekBase.Infrastructure.Data
                 .ToTable(t => t.HasCheckConstraint(
                     "CK_CouncilMembers_SectionNeedsVillage",
                     "[VillageSectionId] IS NULL OR [VillageId] IS NOT NULL"));
+
+            // Phase H, the places and the people in them. Both of these carry a council derived
+            // from their village, and both are now read through the council query filter - so
+            // the column is indexed, because every single read of either table now has that
+            // predicate on it.
+            //
+            // No foreign key to TraditionalCouncil on either. The column is a derived copy of
+            // the village's council, not a claim of its own, and a constraint on it would say
+            // that it is one thing the row asserts - which is exactly the reading
+            // StampCouncilFromVillage exists to prevent. The village's own foreign key is what
+            // keeps the value honest.
+            modelBuilder.Entity<CommunityMember>()
+                .HasIndex(
+                    TenantModelConfiguration.TenantIdProperty,
+                    nameof(CommunityMember.TraditionalCouncilId))
+                .HasDatabaseName("IX_CommunityMember_Council");
+
+            modelBuilder.Entity<VillageSection>()
+                .HasIndex(
+                    TenantModelConfiguration.TenantIdProperty,
+                    nameof(VillageSection.TraditionalCouncilId))
+                .HasDatabaseName("IX_VillageSection_Council");
         }
 
         /// <inheritdoc />
         public override int SaveChanges(bool acceptAllChangesOnSuccess)
         {
             StampTenantOnNewEntities();
+            StampCouncilFromVillage();
             RefuseCouncilEscape();
             return base.SaveChanges(acceptAllChangesOnSuccess);
         }
@@ -1163,8 +1186,133 @@ namespace ForekBase.Infrastructure.Data
             CancellationToken cancellationToken = default)
         {
             StampTenantOnNewEntities();
+            StampCouncilFromVillage();
             RefuseCouncilEscape();
             return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        /// <summary>
+        /// Derives the council of a row whose council is its village's, and writes it.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Phase H. A resident's council is a fact about the village they live in, and a
+        /// section's is a fact about the village it subdivides. Neither is something a form
+        /// should be able to assert, so neither is left to a caller: the column is derived here
+        /// on every insert and on every change of village, for the same reason the shadow
+        /// tenant column is stamped centrally — a column no caller can set is a column no
+        /// caller can get wrong or forget.
+        /// </para>
+        /// <para>
+        /// It runs <b>before</b> <see cref="RefuseCouncilEscape"/>, which then checks the
+        /// derived value like any other. That ordering is the point of doing it here rather
+        /// than in a service: a confined clerk who names another council's village gets the
+        /// council of that village stamped on the row, and the refusal that follows names what
+        /// actually happened instead of letting the row through on a council nobody checked.
+        /// </para>
+        /// <para>
+        /// The village is looked for among the tracked entities first, so that a village and a
+        /// resident of it created in one <c>SaveChanges</c> work; failing that it is read from
+        /// the database <b>with both filters suppressed</b>. Suppression is right here and
+        /// nowhere else in a request: this is deriving a fact about a row, not deciding what
+        /// somebody may see, and reading the village through the council filter would make an
+        /// out-of-council village look as though it did not exist — which would stamp
+        /// <see cref="Guid.Empty"/> and create a row no council could ever read. The refusal
+        /// below is what confines the write; this only has to get the fact right.
+        /// </para>
+        /// </remarks>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when the village named by the row cannot be found at all, because the
+        /// alternative is a row belonging to no council.
+        /// </exception>
+        private void StampCouncilFromVillage()
+        {
+            foreach (var entry in ChangeTracker.Entries().ToList())
+            {
+                if (entry.State != EntityState.Added && entry.State != EntityState.Modified)
+                {
+                    continue;
+                }
+
+                var villageProperty = CouncilModelConfiguration.GetVillageProperty(entry.Metadata.ClrType);
+
+                if (villageProperty == null)
+                {
+                    continue;
+                }
+
+                var councilProperty = CouncilModelConfiguration.GetCouncilProperty(entry.Metadata.ClrType);
+
+                if (councilProperty == null)
+                {
+                    // The two dictionaries have drifted apart: this row's council would be
+                    // maintained and never read. Said out loud rather than ignored.
+                    throw new InvalidOperationException(
+                        $"{entry.Metadata.ClrType.Name} derives its council from a village but is "
+                        + "not council-scoped. Add it to CouncilModelConfiguration.");
+                }
+
+                var village = entry.Property(villageProperty).CurrentValue;
+
+                if (village is not Guid villageId || villageId == Guid.Empty)
+                {
+                    continue;
+                }
+
+                var council = entry.Property(councilProperty);
+
+                // Nothing to do on a modification that did not move the row to another
+                // village. Checked rather than always rewritten so that a correction to a
+                // name does not quietly re-derive a council somebody has already looked at.
+                if (entry.State == EntityState.Modified
+                    && !entry.Property(villageProperty).IsModified
+                    && council.CurrentValue is Guid held && held != Guid.Empty)
+                {
+                    continue;
+                }
+
+                council.CurrentValue = CouncilOfVillage(villageId, entry.Metadata.ClrType.Name);
+            }
+        }
+
+        /// <summary>
+        /// Finds the council a village belongs to, among the tracked entities or in the
+        /// database.
+        /// </summary>
+        /// <param name="villageId">The village.</param>
+        /// <param name="entityName">The entity being stamped, for the error message.</param>
+        /// <returns>The council the village belongs to.</returns>
+        private Guid CouncilOfVillage(Guid villageId, string entityName)
+        {
+            var tracked = ChangeTracker.Entries<Village>()
+                .FirstOrDefault(e => e.Entity.Id == villageId
+                    && e.State != EntityState.Deleted
+                    && e.State != EntityState.Detached);
+
+            if (tracked != null && tracked.Entity.TraditionalCouncilId != Guid.Empty)
+            {
+                return tracked.Entity.TraditionalCouncilId;
+            }
+
+            using (_tenantContext?.SuppressFilter() ?? NullScope.Instance)
+            using (_councilContext?.SuppressFilter() ?? NullScope.Instance)
+            {
+                var council = Villages
+                    .AsNoTracking()
+                    .Where(v => v.Id == villageId)
+                    .Select(v => v.TraditionalCouncilId)
+                    .FirstOrDefault();
+
+                if (council == Guid.Empty)
+                {
+                    throw new InvalidOperationException(
+                        $"Cannot write a {entityName} for village {villageId}: no such village. "
+                        + "A row whose council cannot be derived would belong to no council and "
+                        + "would be invisible to everyone.");
+                }
+
+                return council;
+            }
         }
 
         /// <summary>

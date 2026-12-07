@@ -209,7 +209,7 @@ The group that maps most directly onto work already done.
 | 83 | Preserve other valid roles when the appointment ends | **Missing** | Worth noting as a genuine subtlety: revoking "chief" must not revoke "community member". |
 | 92 | Prevent unauthorised changes to recognition, jurisdiction and status | **Missing** | Endpoint permissions only. |
 | 93 | Prevent unauthorised access to confidential leadership information | **Missing** | Row-level authorisation. |
-| 94 | Prevent a Chief accessing another Traditional Council's records | **Partial** | Tenant isolation already does this for a user signed in to one council (Module 02 slice 3, verified). What is missing is the finer scoping *within* a council. |
+| 94 | Prevent a Chief accessing another Traditional Council's records | **Partial** | The first sentence of this row used to say tenant isolation already did this, which was wrong: a tenant holds several councils, so it separated customers and not councils. Phase H built the real confinement, and it now reaches this module's neighbours — the council itself, its villages, their sections and the people living in them — so a chief confined to a council can no longer read another council's places or residents. `Chief` and `Headman` themselves are **not** in it: a council points at its chief (`TraditionalCouncil.ChiefId`) rather than the other way round, so there is no council column on the row for a query filter to read, and a succession record deliberately spans the gap between two councils' claims. Scoping them is its own decision, not a line in a dictionary. |
 
 ## Search, listing and reporting
 

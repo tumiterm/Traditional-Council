@@ -28,19 +28,16 @@ namespace ForekBase.Infrastructure.Data
     /// which module the entity belongs to.
     /// </para>
     /// <para>
-    /// This slice covers Module 03 only. That is the point: it proves the mechanism on the
-    /// module with the most coverage, and the remaining modules are then additions to this
-    /// dictionary rather than a redesign. The names left out deliberately, and why:
+    /// The first slice covered Module 03 only, to prove the mechanism on the module with the
+    /// most coverage; the second adds the places and the people in them -
+    /// <c>Village</c>, <c>VillageSection</c>, <c>CommunityMember</c> and the municipal ward
+    /// declarations - which is what the first slice deferred. Both of the deferrals it recorded
+    /// have now been settled, and the reasons are kept beside the entries themselves.
+    /// </para>
+    /// <para>
+    /// What is still left out deliberately, and why:
     /// </para>
     /// <list type="bullet">
-    /// <item><description>
-    /// <c>Village</c> carries a council and would scope cleanly, but it is read by Modules 01,
-    /// 02 and 04, so adding it changes those modules' behaviour and belongs with their pass.
-    /// </description></item>
-    /// <item><description>
-    /// <c>TraditionalCouncilMunicipalWard</c> carries a council, but councillor visibility is
-    /// already derived from it in application code, so scoping it needs that path read first.
-    /// </description></item>
     /// <item><description>
     /// <c>CouncilPosition</c> is configured per tenant, not per council — it has no council
     /// column, and a query filter cannot invent one.
@@ -84,7 +81,71 @@ namespace ForekBase.Infrastructure.Data
             // council precisely so this filter has something on the row to read.
             [typeof(CouncilCommittee)] = nameof(CouncilCommittee.TraditionalCouncilId),
             [typeof(CouncilCommitteeMember)] = nameof(CouncilCommitteeMember.TraditionalCouncilId),
+
+            // --- The places, and the people living in them ---
+
+            // A village belongs to exactly one council and always has. It was left out of the
+            // first slice because Modules 01, 02 and 04 read it, and changing what they see is
+            // the point rather than a side effect - so it waited for a pass that says so.
+            [typeof(Village)] = nameof(Village.TraditionalCouncilId),
+
+            // Both of these carry a denormalised council stamped from their village by
+            // ApplicationDbContext.StampCouncilFromVillage. The column exists so that this
+            // filter has something on the row to read: the alternative, reaching through the
+            // required Village navigation, makes the scoping a consequence of EF's inner join
+            // rather than a property of the data.
+            [typeof(VillageSection)] = nameof(VillageSection.TraditionalCouncilId),
+            [typeof(CommunityMember)] = nameof(CommunityMember.TraditionalCouncilId),
+
+            // --- Module 04: councillors, reached through the wards a council declares ---
+
+            // CouncillorService already scopes councillors by the wards the council declared,
+            // and says so in a comment: "A council that has declared no municipal wards sees
+            // no councillors." That was not true. The query it derives the ward list from
+            // filters on IsActive and nothing else, so it was reading every declaration in the
+            // tenant and every council saw every councillor. Opting this row in is what makes
+            // the rule the code already states hold.
+            [typeof(TraditionalCouncilMunicipalWard)] = nameof(TraditionalCouncilMunicipalWard.TraditionalCouncilId),
         };
+
+        /// <summary>
+        /// Entity types whose council is not theirs to state but their village's, mapped to
+        /// the property naming the village.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// These are the denormalised entries above. A resident's council is a fact about where
+        /// they live, and a section's is a fact about the village it subdivides; neither is
+        /// something a form should be able to assert. So the column is stamped from the village
+        /// centrally, in <c>ApplicationDbContext.StampCouncilFromVillage</c>, exactly as the
+        /// shadow tenant column is - a column no caller can set is a column no caller can get
+        /// wrong or forget.
+        /// </para>
+        /// <para>
+        /// Keeping the two dictionaries beside each other is deliberate: an entity added to the
+        /// one below but not the one above would be stamped and never filtered, and an entity
+        /// added above with a village-derived council but not below would be filtered on a
+        /// column nothing maintains. A test asserts that every entry here appears there.
+        /// </para>
+        /// </remarks>
+        private static readonly IReadOnlyDictionary<Type, string> VillageDerived = new Dictionary<Type, string>
+        {
+            [typeof(VillageSection)] = nameof(VillageSection.VillageId),
+            [typeof(CommunityMember)] = nameof(CommunityMember.VillageId),
+        };
+
+        /// <summary>
+        /// Returns the property naming the village an entity's council is derived from, or
+        /// <see langword="null"/> when the entity states its own council.
+        /// </summary>
+        /// <param name="clrType">The entity type to look up.</param>
+        internal static string GetVillageProperty(Type clrType)
+            => clrType != null && VillageDerived.TryGetValue(clrType, out var property) ? property : null;
+
+        /// <summary>
+        /// Returns the types whose council is derived from a village, for tests.
+        /// </summary>
+        internal static IReadOnlyDictionary<Type, string> GetVillageDerived() => VillageDerived;
 
         /// <summary>
         /// Indicates whether an entity type is confined to a user's council.
@@ -155,6 +216,30 @@ namespace ForekBase.Infrastructure.Data
                 Expression.OrElse(Expression.Not(isScoped), matches));
 
             return true;
+        }
+    }
+
+    /// <summary>
+    /// A disposable that does nothing, for a suppression there is no context to ask for.
+    /// </summary>
+    /// <remarks>
+    /// The tenant and council contexts are both optional on the context — a migration, a
+    /// design-time factory or a seeding run has neither — and "no context" already means
+    /// "not filtered", so there is nothing to suppress. This saves the alternative, which is
+    /// two nested null checks around a block that has to run either way.
+    /// </remarks>
+    internal sealed class NullScope : IDisposable
+    {
+        /// <summary>Gets the single instance; it holds no state.</summary>
+        internal static readonly NullScope Instance = new();
+
+        private NullScope()
+        {
+        }
+
+        /// <inheritdoc />
+        public void Dispose()
+        {
         }
     }
 

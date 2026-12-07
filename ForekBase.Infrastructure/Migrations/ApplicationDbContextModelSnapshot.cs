@@ -893,6 +893,9 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<int>("Title")
                         .HasColumnType("int");
 
+                    b.Property<Guid>("TraditionalCouncilId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
 
@@ -926,6 +929,9 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasIndex("VillageId");
 
                     b.HasIndex("WardId");
+
+                    b.HasIndex("TenantId", "TraditionalCouncilId")
+                        .HasDatabaseName("IX_CommunityMember_Council");
 
                     b.ToTable("Members", "MasterData");
                 });
@@ -4581,6 +4587,9 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("TraditionalCouncilId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Version")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
@@ -4591,6 +4600,9 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "TraditionalCouncilId")
+                        .HasDatabaseName("IX_VillageSection_Council");
 
                     b.HasIndex("VillageId", "Name")
                         .IsUnique()

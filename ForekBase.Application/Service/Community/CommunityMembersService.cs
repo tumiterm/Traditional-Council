@@ -101,6 +101,30 @@ namespace ForekBase.Application.Service.Community
                     return new ValidationResponse($"A community member with ID number '{idNumber}' already exists.");
                 }
 
+                // Phase H. A resident's council is a fact about the village they live in, so
+                // the village has to be one this user can actually see. Nothing checked that
+                // the village existed at all before this, and the two ways it can fail arrive
+                // at the same place: a village that is not there, and a village belonging to
+                // another council, which the council query filter makes not there for a
+                // confined user.
+                //
+                // Both are refused with one message, deliberately. Saying which of the two it
+                // was would confirm that a village with that identifier exists and name the
+                // council it belongs to, which is the disclosure being prevented. And both
+                // were already refused at save time - by the foreign key, or by
+                // RefuseCouncilEscape once the council had been stamped from the village - but
+                // as a throw, which the catch below reports as "an unexpected error occurred".
+                // That is untrue of the most expected outcome there is.
+                if (!await _unitOfWork.Village.DoesEntityExistAsync<Village>(v => v.Id == request.VillageId))
+                {
+                    _logger.LogInformation(
+                        "Rejected community member registration: village {VillageId} is not available to this user.",
+                        request.VillageId);
+
+                    return new ValidationResponse(
+                        "That village could not be found. Choose a village of your own traditional council.");
+                }
+
                 var actor = GetActor();
                 var timestamp = DateTime.UtcNow;
 
@@ -552,6 +576,24 @@ namespace ForekBase.Application.Service.Community
                 {
                     _logger.LogWarning("Update failed: community member {MemberId} not found.", communityMemberViewModel.Id);
                     return new ValidationResponse("Community member not found.");
+                }
+
+                // Phase H, and the same refusal as registration: moving a resident between
+                // villages is how their council changes, because the stamp re-derives it from
+                // the new village. A move into a village this user cannot see would be a move
+                // out of their own council - refused here, before anything on the record is
+                // touched, rather than at the point the village is assigned.
+                if (communityMemberViewModel.VillageId != Guid.Empty
+                    && communityMemberViewModel.VillageId != member.VillageId
+                    && !await _unitOfWork.Village.DoesEntityExistAsync<Village>(
+                        v => v.Id == communityMemberViewModel.VillageId))
+                {
+                    _logger.LogInformation(
+                        "Rejected community member update: village {VillageId} is not available to this user.",
+                        communityMemberViewModel.VillageId);
+
+                    return new ValidationResponse(
+                        "That village could not be found. Choose a village of your own traditional council.");
                 }
 
                 var actor = GetActor();

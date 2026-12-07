@@ -7,7 +7,10 @@
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels;
+using ForekBase.Domain.Entities.ViewModels.Community;
 using ForekBase.Tests.Infrastructure;
+
+using Microsoft.EntityFrameworkCore;
 
 using System;
 using System.Linq;
@@ -55,6 +58,8 @@ namespace ForekBase.Tests.CouncilMembers
         private static readonly Guid OtherCouncilId = Guid.Parse("33333333-3333-3333-3333-3333333333f2");
         private static readonly Guid VillageId = Guid.Parse("55555555-5555-5555-5555-5555555555f1");
         private static readonly Guid OtherVillageId = Guid.Parse("55555555-5555-5555-5555-5555555555f2");
+        private static readonly Guid WardId = Guid.Parse("77777777-7777-7777-7777-7777777777f1");
+        private static readonly Guid OtherWardId = Guid.Parse("77777777-7777-7777-7777-7777777777f2");
 
         #region Reading
 
@@ -613,6 +618,335 @@ namespace ForekBase.Tests.CouncilMembers
 
         #endregion
 
+        #region The places, and the people in them
+
+        /// <summary>
+        /// A village belongs to exactly one council, and until this slice every council saw
+        /// every village in the tenant - including in the pickers Modules 01, 02 and 04 build
+        /// their forms from.
+        /// </summary>
+        [Fact]
+        public async Task A_confined_clerk_sees_only_their_own_councils_villages()
+        {
+            using var harness = AHarness();
+
+            Assert.Equal(2, (await harness.Villages.GetAllVillagesAsync()).Count());
+
+            harness.ConfineTo(CouncilId);
+
+            var seen = (await harness.Villages.GetAllVillagesAsync()).ToList();
+
+            Assert.Single(seen);
+            Assert.Equal(VillageId, seen[0].Id);
+
+            // And by its own identifier, which names no council, so nothing in the request
+            // could have been checked.
+            Assert.Null(await harness.Villages.GetVillageAsync(OtherVillageId));
+
+            // The village's own filter, read with nothing included.
+            //
+            // The two assertions above are not enough on their own, and a mutation that took
+            // Village out of the scoped list altogether survived them: both service calls
+            // include TraditionalCouncil, which is a required navigation, so EF inner-joins
+            // to a table that is already filtered and the village disappears with it. That is
+            // the inner-join trap wearing the other hat - scoping that holds because of the
+            // shape of a join rather than because of a column, and that stops holding the day
+            // somebody removes an include. This reads the table on its own terms.
+            Assert.Empty(harness.Context.Villages.Where(v => v.Id == OtherVillageId).ToList());
+
+            Assert.Single(harness.Context.Villages.IgnoreQueryFilters()
+                .Where(v => v.Id == OtherVillageId)
+                .ToList());
+        }
+
+        /// <summary>
+        /// A section subdivides a village, so its council is its village's. It carries a
+        /// denormalised column for the filter to read rather than reaching through the
+        /// village navigation, which would have made the scoping a side effect of EF's inner
+        /// join.
+        /// </summary>
+        [Fact]
+        public async Task A_confined_clerk_sees_only_their_own_councils_village_sections()
+        {
+            using var harness = AHarness();
+
+            var ours = harness.GivenASection(Guid.NewGuid(), VillageId, "Lenting");
+            var theirs = harness.GivenASection(Guid.NewGuid(), OtherVillageId, "Mafika");
+
+            harness.ConfineTo(CouncilId);
+
+            var seen = harness.Context.VillageSections.Select(s => s.Id).ToList();
+
+            Assert.Contains(ours, seen);
+            Assert.DoesNotContain(theirs, seen);
+
+            // The one they cannot see exists, so this is scoping and not an empty fixture.
+            Assert.Equal(
+                2,
+                harness.Context.VillageSections.IgnoreQueryFilters()
+                    .Count(s => s.Id == ours || s.Id == theirs));
+        }
+
+        /// <summary>
+        /// The council on a section or a resident is stamped from their village centrally, by
+        /// <c>ApplicationDbContext.StampCouncilFromVillage</c>, and never set by a caller.
+        /// </summary>
+        /// <remarks>
+        /// A column no caller can set is a column no caller can get wrong or forget, which is
+        /// the same reason the tenant is a shadow property. Nothing in any form, view model or
+        /// service mentions it: the harness's section helper above does not set it either, and
+        /// the value asserted here is the one the save put there.
+        /// </remarks>
+        [Fact]
+        public async Task A_sections_council_is_stamped_from_its_village()
+        {
+            using var harness = AHarness();
+
+            var section = harness.GivenASection(Guid.NewGuid(), OtherVillageId, "Mafika");
+
+            Assert.Equal(
+                OtherCouncilId,
+                harness.Context.VillageSections.IgnoreQueryFilters().AsNoTracking()
+                    .Single(s => s.Id == section).TraditionalCouncilId);
+        }
+
+        /// <summary>
+        /// The village the council is derived from may be in the same <c>SaveChanges</c> as
+        /// the row deriving from it, in which case there is nothing in the database to read it
+        /// from yet.
+        /// </summary>
+        /// <remarks>
+        /// This is how a village and its sections arrive from one form, and the case that
+        /// makes the stamp look in the change tracker before it queries. Without that it
+        /// would either throw "no such village" on perfectly ordinary work, or - worse -
+        /// stamp an empty council and leave the section invisible to everybody.
+        /// </remarks>
+        [Fact]
+        public async Task A_section_of_a_village_created_in_the_same_save_is_still_stamped()
+        {
+            using var harness = AHarness();
+
+            var villageId = Guid.NewGuid();
+            var sectionId = Guid.NewGuid();
+
+            harness.Context.Add(new Domain.Entities.Village
+            {
+                Id = villageId,
+                Name = "Qholaqhoe",
+                TraditionalCouncilId = CouncilId,
+                IsActive = true,
+            });
+
+            harness.Context.Add(new VillageSection
+            {
+                Id = sectionId,
+                VillageId = villageId,
+                SectionName = "Section A",
+                Name = "Section A",
+                IsActive = true,
+            });
+
+            await harness.Context.SaveChangesAsync();
+            harness.Context.ChangeTracker.Clear();
+
+            Assert.Equal(
+                CouncilId,
+                harness.Context.VillageSections.IgnoreQueryFilters().AsNoTracking()
+                    .Single(s => s.Id == sectionId).TraditionalCouncilId);
+        }
+
+        /// <summary>
+        /// A row whose council cannot be derived is refused rather than written, because it
+        /// would belong to no council and be invisible to everyone.
+        /// </summary>
+        [Fact]
+        public async Task A_section_of_an_unknown_village_is_refused()
+        {
+            using var harness = AHarness();
+
+            harness.Context.Add(new VillageSection
+            {
+                Id = Guid.NewGuid(),
+                VillageId = Guid.NewGuid(),
+                SectionName = "Nowhere",
+                Name = "Nowhere",
+                IsActive = true,
+            });
+
+            var refusal = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => harness.Context.SaveChangesAsync());
+
+            Assert.Contains("no such village", refusal.Message);
+        }
+
+        /// <summary>
+        /// The write half, on a derived council: a confined clerk cannot put a section into
+        /// another council's village. The stamp runs first, so the council the refusal reads
+        /// is the one the village says and not one the caller asserted.
+        /// </summary>
+        [Fact]
+        public async Task Putting_a_section_in_another_councils_village_is_refused()
+        {
+            using var harness = AHarness();
+            harness.ConfineTo(CouncilId);
+
+            harness.Context.Add(new VillageSection
+            {
+                Id = Guid.NewGuid(),
+                VillageId = OtherVillageId,
+                SectionName = "Reaching across",
+                Name = "Reaching across",
+                IsActive = true,
+            });
+
+            var refusal = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => harness.Context.SaveChangesAsync());
+
+            Assert.Contains("signed in to council", refusal.Message);
+        }
+
+        /// <summary>
+        /// Requirement 73's residents. A resident's council follows the village they live in,
+        /// and <c>CommunityMembersService</c> mentioned no council at all - so a confined
+        /// clerk's residents' register held every resident in the installation.
+        /// </summary>
+        [Fact]
+        public async Task A_confined_clerk_sees_only_their_own_councils_residents()
+        {
+            using var harness = AHarness();
+
+            var ours = harness.GivenACommunityMember(
+                Guid.NewGuid(), "Thabo", "Mokoena", ThabosId, VillageId);
+            var theirs = harness.GivenACommunityMember(
+                Guid.NewGuid(), "Palesa", "Radebe", PalesasId, OtherVillageId);
+
+            harness.ConfineTo(CouncilId);
+
+            var seen = harness.Context.Members.Select(c => c.Id).ToList();
+
+            Assert.Contains(ours, seen);
+            Assert.DoesNotContain(theirs, seen);
+
+            Assert.Equal(
+                2,
+                harness.Context.Members.IgnoreQueryFilters()
+                    .Count(c => c.Id == ours || c.Id == theirs));
+
+            // The register screen itself is not read here, and deliberately: its list path
+            // maps through AutoMapper, and the profiles live in ForekBase.Web, which the test
+            // project does not reference - so the map is missing, the service returns empty
+            // from inside its own catch, and the assertion would pass for a reason that has
+            // nothing to do with scoping. The context read above is the real evidence, and the
+            // register was exercised over HTTP as the confined clerk instead.
+        }
+
+        /// <summary>
+        /// The write half of the residents' register. Registering somebody into another
+        /// council's village is refused with a message, which is a lower bar than it sounds:
+        /// nothing checked that the village existed at all.
+        /// </summary>
+        /// <remarks>
+        /// Both refusals this covers arrived at the same place before - a throw, from the
+        /// foreign key or from the save-time council check, reported by the service's catch as
+        /// "an unexpected error occurred". The message is the same for a village that does not
+        /// exist and a village belonging to another council on purpose: saying which would
+        /// confirm the village exists and name the council it belongs to.
+        /// </remarks>
+        [Fact]
+        public async Task Registering_a_resident_in_another_councils_village_is_refused()
+        {
+            using var harness = AHarness();
+            harness.ConfineTo(CouncilId);
+
+            var response = await harness.Residents.AddCommunityMemberAsync(AResident(OtherVillageId));
+
+            Assert.True(response.IsError);
+            Assert.Contains("could not be found", response.Message);
+            Assert.DoesNotContain("unexpected", response.Message, StringComparison.OrdinalIgnoreCase);
+
+            // Refused, not hidden: the other council is not left holding a resident nobody
+            // there registered.
+            Assert.Empty(harness.Context.Members.IgnoreQueryFilters()
+                .Where(c => c.IDNumber == PalesasId)
+                .ToList());
+        }
+
+        /// <summary>
+        /// And the write a clerk is supposed to be able to make, in their own village.
+        /// </summary>
+        [Fact]
+        public async Task A_confined_clerk_still_registers_residents_of_their_own_council()
+        {
+            using var harness = AHarness();
+            harness.ConfineTo(CouncilId);
+
+            var response = await harness.Residents.AddCommunityMemberAsync(AResident(VillageId));
+
+            Assert.False(response.IsError, response.Message);
+
+            var stored = harness.Context.Members.Single(c => c.IDNumber == PalesasId);
+
+            // Stamped from the village by the save, with nothing in the form or the view model
+            // mentioning a council.
+            Assert.Equal(CouncilId, stored.TraditionalCouncilId);
+        }
+
+        /// <summary>
+        /// Moving a resident into a village this user cannot see would move them out of this
+        /// user's council, because the stamp re-derives the council from the new village. It
+        /// is refused on the same terms as registration.
+        /// </summary>
+        [Fact]
+        public async Task Moving_a_resident_into_another_councils_village_is_refused()
+        {
+            using var harness = AHarness();
+
+            var resident = harness.GivenACommunityMember(
+                Guid.NewGuid(), "Palesa", "Radebe", PalesasId, VillageId);
+
+            harness.ConfineTo(CouncilId);
+
+            var edit = AResident(OtherVillageId);
+            edit.Id = resident;
+
+            var response = await harness.Residents.UpdateCommunityMemberAsync(edit);
+
+            Assert.True(response.IsError);
+            Assert.Contains("could not be found", response.Message);
+
+            // Still this council's resident, and still in the village they were in - the
+            // refusal came before anything on the record was touched.
+            harness.Context.ChangeTracker.Clear();
+
+            var stored = harness.Context.Members.Single(c => c.Id == resident);
+
+            Assert.Equal(VillageId, stored.VillageId);
+            Assert.Equal(CouncilId, stored.TraditionalCouncilId);
+        }
+
+        /// <summary>
+        /// Requirement 74. The municipal wards a council declares are its own declarations,
+        /// and that matters beyond the list itself: Module 04 derives which councillors a
+        /// council may see from exactly this query.
+        /// </summary>
+        [Fact]
+        public async Task A_confined_clerk_sees_only_their_own_councils_ward_declarations()
+        {
+            using var harness = AHarness();
+
+            Assert.False((await harness.CouncilWards.DeclareAsync(CouncilId, WardId)).IsError);
+            Assert.False((await harness.CouncilWards.DeclareAsync(OtherCouncilId, OtherWardId)).IsError);
+
+            harness.ConfineTo(CouncilId);
+
+            var declared = harness.Context.TraditionalCouncilMunicipalWards.ToList();
+
+            Assert.Single(declared);
+            Assert.Equal(WardId, declared[0].WardId);
+        }
+
+        #endregion
+
         #region Helpers
 
         /// <summary>
@@ -628,6 +962,8 @@ namespace ForekBase.Tests.CouncilMembers
             harness.GivenACouncil(OtherCouncilId, "Batlokoa Traditional Council");
             harness.GivenAVillage(VillageId, "Tholang", CouncilId);
             harness.GivenAVillage(OtherVillageId, "Elsewhere", OtherCouncilId);
+            harness.GivenAWard(WardId, 7, ServiceHarness.MunicipalityId);
+            harness.GivenAWard(OtherWardId, 12, ServiceHarness.MunicipalityId);
             harness.GivenTheCouncilPositions();
 
             return harness;
@@ -664,6 +1000,29 @@ namespace ForekBase.Tests.CouncilMembers
                 AppointmentDate = new DateTime(2024, 1, 15),
                 TermStart = new DateTime(2024, 2, 1),
                 TermEnd = new DateTime(2029, 1, 31),
+            };
+
+        /// <summary>A resident of the given village, with the fields registration requires.</summary>
+        /// <remarks>
+        /// Nothing here names a council, and nothing can: the resident's council is derived
+        /// from the village by the save.
+        /// </remarks>
+        private static CommunityMemberViewModel AResident(Guid villageId)
+            => new()
+            {
+                Title = eTitle.Ms,
+                FullName = "Palesa",
+                LastName = "Radebe",
+                IDNumber = PalesasId,
+                Gender = eGender.Female,
+                DateOfBirth = new DateTime(1980, 1, 1),
+                VillageId = villageId,
+                WardId = WardId,
+                YearOfOccupancy = 2005,
+                StreetLine = "1 Main Road",
+                City = "Phuthaditjhaba",
+                Province = eProvince.FreeState,
+                PostalCode = 9866,
             };
 
         #endregion

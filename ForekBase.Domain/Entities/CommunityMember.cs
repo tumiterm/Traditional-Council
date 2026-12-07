@@ -176,6 +176,38 @@ namespace ForekBase.Domain.Entities
         public Village Village { get; set; }
 
         /// <summary>
+        /// Gets or sets the traditional council this resident lives under, derived from
+        /// <see cref="VillageId"/>.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Phase H. A resident's council is a fact about their village, not about them, so this
+        /// column is a <b>denormalisation and nothing else</b>: it is never set by a service, a
+        /// controller or a form. <c>ApplicationDbContext.StampCouncilFromVillage</c> derives it
+        /// from the village on every insert and on every change of village, which is the same
+        /// reasoning the shadow tenant column is stamped centrally for — a column no caller can
+        /// set is a column no caller can get wrong or forget.
+        /// </para>
+        /// <para>
+        /// It exists because a query filter has to read a column <i>on the row</i>. The obvious
+        /// alternative, comparing <c>Village.TraditionalCouncilId</c> through the navigation,
+        /// is the trap Phase H already fell into once: EF Core inner-joins a required
+        /// navigation, so the scoping would be a side effect of the join's shape rather than a
+        /// property of the data, and it would silently drop rows wherever the join was not
+        /// there to be made. A security property that holds because of a join's shape is not a
+        /// security property.
+        /// </para>
+        /// <para>
+        /// Residents were readable across every council within a tenant until this: nothing in
+        /// <c>CommunityMembersService</c> mentioned a council at all, so a confined clerk
+        /// browsing the residents' register saw every resident the installation held. That is
+        /// Module 03's requirements 73 and 75, and it is the register the member registration
+        /// picker had to be patched for in its own right.
+        /// </para>
+        /// </remarks>
+        public Guid TraditionalCouncilId { get; set; }
+
+        /// <summary>
         /// Indicates whether the community member is deceased.
         /// </summary>
         public bool IsDeceased { get; set; } = false;

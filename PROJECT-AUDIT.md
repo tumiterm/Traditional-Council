@@ -4531,3 +4531,145 @@ configured. Naming that act as a permission of its own is small, separate work.
   with an advisory. That is correct — a member's login is a licensed seat like any other — and
   it is recorded in the seed rather than tidied away, because a reader finding an inactive
   account there would otherwise assume a mistake.
+
+---
+
+## Module 03 Phase H, second pass — the places, and the people in them (2026-12-07)
+
+The first pass confined a user to their own council across Module 03: a council conjunct ANDed
+onto the global query filter, and a save-time refusal for the writes a filter cannot see. It
+covered the council, its membership, its leadership and its committees, and it deliberately
+stopped there — the villages and the people living in them were left for a pass that could say
+what changing them meant, because Modules 01, 02 and 04 all read them.
+
+This is that pass. It adds four entity types, and the fourth one is the reason the pass matters
+more than a line in a dictionary.
+
+### The four, and why each one is a different problem
+
+- **`Village`** already had a real `TraditionalCouncilId`. Opting it in was a one-line change and
+  the easiest thing here.
+- **`VillageSection`** and **`CommunityMember`** reach their council through a **required**
+  `VillageId`. A query filter that reached through that navigation would make EF inner-join to
+  `Village`, and the scoping would then be a property of the join's shape rather than of the
+  data — the trap this project has now hit three times. So both carry a **denormalised**
+  `TraditionalCouncilId`, stamped from the village by `StampCouncilFromVillage` and settable by
+  nobody: no form, no view model and no service mentions it.
+- **`TraditionalCouncilMunicipalWard`** was the find. `CouncillorService` derives which
+  councillors a council may see from the municipal wards that council has declared, and says so
+  in a comment: *"A council that has declared no municipal wards sees no councillors."* That was
+  not true. The query it derived the list from filtered on `IsActive` and nothing else, so it
+  read **every declaration in the tenant** — a council that had declared nothing saw every
+  councillor, and a council that had declared ward 1 saw ward 2's councillor as well. The comment
+  described the intended rule; nothing implemented it. Opting the declarations in is what made
+  the code's own claim become true.
+
+### `CommunityMembersService` mentioned no council anywhere
+
+The residents' register was the real leak. Nothing in that service had any notion of a council,
+so a clerk confined to one council was shown every resident the installation held, with their
+identification numbers — requirement 73. The filter closes the reads. Two things had to be fixed
+for the writes:
+
+- **Nothing checked that the village existed at all.** A posted village id that was stale,
+  forged, or another council's reached `SaveChanges` and came back through the catch as *"An
+  unexpected error occurred"* — which is what Phase H's own test condemns as a refusal. Both
+  the registration and the move-between-villages path now refuse with one message that names
+  neither the village nor its council, because saying which of the two failures it was would
+  confirm the village exists and say whose it is.
+- **A move is how a resident's council changes.** The stamp re-derives the council when the
+  village is modified, so moving somebody into a village you cannot see would move them out of
+  your own council. Refused before anything on the record is touched.
+
+### A guard deleted rather than fixed
+
+Phase D gave the resident picker an explicit by-name refusal: *"X does not live in a village
+under your traditional council."* With the filter on `CommunityMember` that guard is
+unreachable — the row is not there to be named — so it was deleted and the test that pinned its
+message now pins the not-found refusal instead. "Not found" is also the better answer: naming
+the person and the council they live under is precisely the disclosure being prevented. A guard
+that cannot fire reads like the thing doing the work, which is worse than no guard at all.
+
+### Two corrections to this document's own record
+
+- **Requirements 92 and 99 (Module 01) and 48 and 49 (Module 02) were marked Done citing tenant
+  isolation.** That was wrong, and the requirement docs now say so: a tenant is a licensing
+  boundary holding several councils, so tenant isolation separated customers and said nothing
+  about one council reading another's rows. `Plot` has a required `VillageId` and is not scoped,
+  so an official still sees every plot in the tenant. That is Module 01's own slice — plots carry
+  occupants, transactions and history, and each needs the same treatment or the scoping has a
+  hole.
+- **Requirement 94 (Module 02)** said tenant isolation already prevented a chief reading another
+  council's records. Same correction. `Chief` and `Headman` are still unscoped, and for a reason
+  worth keeping: a council points at its chief rather than the other way round, so there is no
+  column on the row for a filter to read.
+
+### What the mutations said, including the one that was right to survive
+
+- **A mutation that removed `Village` from the scoped list survived the first run**, and it was a
+  real test gap rather than an equivalent mutant. `GetAllVillagesAsync` and `GetVillageAsync`
+  both include `TraditionalCouncil`, a *required* navigation, so EF inner-joined to a table that
+  was already filtered and the village vanished with it. Village scoping held without the column
+  being read at all — the inner-join trap wearing the other hat, and it would have stopped
+  holding the day somebody removed an include. The test now reads `Context.Villages` with
+  nothing included, and the mutation is caught.
+- **A mutation that removed `VillageSection` from the scoped list was caught 42 times over**, but
+  for the wrong reason: dropping it from one dictionary and not the other trips the drift
+  tripwire in the stamp, so every section write throws. The coherent mutation — out of **both**
+  dictionaries at once — was run by hand, and failed 5 tests on the filter itself.
+- **One survivor is deliberate.** The drift tripwire — the throw when a village-derived type is
+  not also council-scoped — cannot fire while the two dictionaries agree, so no test can catch
+  its removal. It exists for the edit somebody makes next year, and it is kept as what it is: a
+  tripwire, not behaviour.
+
+### Verification
+
+- **558 tests, 0 failures**, with the web app stopped. Fifteen are new and one was rewritten:
+  village, section, resident and ward-declaration scoping; the stamp, including a village
+  created in the same `SaveChanges` and a resident who moves between councils; the refusal when
+  a village cannot be found; and two in `CouncillorWardTests` for the rule Module 04 only now
+  obeys.
+- **Twelve mutations, every one caught**, run one at a time — after two of them were not, and
+  both survivors were worth the trouble: one exposed the inner-join reliance described above,
+  the other is the deliberate tripwire.
+- **Over HTTP against `tms_local`**, as the administrator and as the clerk confined to Mokoena:
+  - **Villages.** The administrator's register lists all four (Mahlakeng, Makeneng, Tshepiso,
+    Tshiame); the clerk's lists Makeneng alone. One of Bakoena's villages opened by its own
+    identifier: 200 for the administrator, *"could not be found"* for the clerk.
+  - **Residents.** The administrator sees the register; the clerk sees only Mokoena's resident.
+    This is requirement 73's leak, closed and shown closed.
+  - **The refusal fired with its real message and wrote nothing** — the clerk posting a resident
+    into one of Bakoena's villages got *"That village could not be found. Choose a village of
+    your own traditional council."*, and the row count for that identification number afterwards
+    was 0.
+  - **Ordinary work still works.** The clerk registered a resident in their own village, and the
+    council on the row came back as Mokoena's, stamped from the village by the save — nothing in
+    the form, the view model or the service mentions a council.
+  - **Councillors.** Both councils declare ward 7, which is requirement 19's arrangement and
+    makes a councillor visible to both, so that could not show the confinement. Bakoena alone
+    then declared ward 12 and a councillor was registered holding it: the administrator sees
+    Sipho Khumalo, the clerk does not. Before this pass, every council saw every councillor.
+- **The migration's guards ran for real** against `tms_local`: eight preconditions and six
+  verification checks. The backfill was read back two ways — nothing left on an empty council,
+  and nothing disagreeing with its village. 4 residents and 2 sections at the time; both indexes
+  present.
+- **Everything is reproduced in `Data/Seed/local-demo-data.sql`**, which now creates a section and
+  a resident in each council and the one-council ward declaration, and reports four new counts
+  including *residents on an empty council* and *rows whose council disagrees with their
+  village*. Run twice: every count unchanged. The seed takes the council from the village by
+  join rather than writing a literal, because raw SQL goes round the stamp and a second opinion
+  about a derived column is how they drift.
+
+### A note on the test run, and 78 abandoned databases
+
+The first full run after this work reported **15 failures** — `Could not obtain exclusive lock on
+database 'model'`, login timeouts, and services reporting "an unexpected error" where the cause
+was a connection that never opened. None of it was real. The xUnit harness builds a
+`tms_test_<guid>` database per test, and the crashed runs had left **78** of them behind; LocalDB
+was spending its connections on them. Dropping those (and nothing else — `tms_local` and the
+other projects' databases were not touched) took the same suite from 15 failures in 6 minutes to
+**0 failures in 2 minutes 44**.
+
+This is the one part of "one database, not throwaways" still outstanding. It is the harness's own
+scratch space rather than anybody's data, but it accumulates silently and then presents as a
+dozen unrelated-looking failures, which is the worst way for an environmental problem to arrive.

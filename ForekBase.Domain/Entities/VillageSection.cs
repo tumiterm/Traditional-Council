@@ -45,6 +45,18 @@ namespace ForekBase.Domain.Entities
         public Village Village { get; set; }
 
         /// <summary>
+        /// The traditional council this section belongs to, derived from <see cref="VillageId"/>.
+        /// </summary>
+        /// <remarks>
+        /// Phase H, and a denormalisation for the same reason
+        /// <see cref="CommunityMember.TraditionalCouncilId"/> is one: the council query filter
+        /// has to read a column on the row, and reaching it through the required village
+        /// navigation would make the scoping a side effect of an inner join. Stamped centrally
+        /// by <c>ApplicationDbContext.StampCouncilFromVillage</c>; never set by a caller.
+        /// </remarks>
+        public Guid TraditionalCouncilId { get; set; }
+
+        /// <summary>
         /// What the council calls this subdivision — a section, a traditional ward, a zone.
         /// The label varies by customary governance structure, so it is recorded rather than
         /// assumed.

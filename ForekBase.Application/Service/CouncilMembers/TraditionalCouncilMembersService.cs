@@ -1758,36 +1758,32 @@ namespace ForekBase.Application.Service.CouncilMembers
                 var resident = await _context.CommunityMembers.GetEntityAsync<CommunityMember>(
                     c => c.Id == model.CommunityMemberId, cancellationToken: cancellationToken);
 
+                // Phase H, second pass. A confined user cannot reach a resident living under
+                // another council, and the read above is where that is now settled: the
+                // council query filter applies to CommunityMember, so the row simply is not
+                // there and this is the refusal they get.
+                //
+                // There used to be an explicit guard here that loaded the resident's village,
+                // compared councils and refused by name - "that resident does not live in a
+                // village under your traditional council". It is gone because the filter makes
+                // it unreachable, and a guard that cannot fire is worse than no guard: it reads
+                // like the thing doing the work. Two reasons not to mourn the message:
+                //
+                //   - "Not found" is the better answer to a confined user. Naming the person
+                //     and their council confirms that somebody with that identifier exists and
+                //     says where they live, which is the disclosure being prevented.
+                //   - The filter covers every read of a resident, not this one path. The guard
+                //     covered appointment and nothing else.
+                //
+                // Phase D's latitude is untouched, and for the reason it always rested on:
+                // what Phase H says is who may *act*, not who may be appointed. An unconfined
+                // administrator sees every resident, so they may still appoint somebody living
+                // outside the council's area - with the outsiders labelled in the picker -
+                // because "no council may appoint an outsider" is a rule about traditional
+                // councils that nobody here has stated.
                 if (resident == null)
                 {
                     return (new ValidationResponse("The community member was not found."), null, null);
-                }
-
-                // Phase H. A confined user may not reach a resident living under another
-                // council, even by posting the identifier directly - the picker offers nobody
-                // else, but a picker is a convenience and this is the rule.
-                //
-                // Deliberately conditional on confinement rather than applied to everybody.
-                // Phase D settled that the village a member answers for is not where they
-                // live, and an unconfined administrator keeps that latitude; what Phase H says
-                // is who may act, not who may be appointed. Making this unconditional would
-                // assert that no council may ever appoint somebody living outside its area,
-                // which is a rule about traditional councils that nobody here has stated.
-                if (_councilContext?.IsCouncilScoped == true)
-                {
-                    var residentsVillage = await _context.Village.GetEntityAsync<Village>(
-                        v => v.Id == resident.VillageId, cancellationToken: cancellationToken);
-
-                    if (residentsVillage == null
-                        || residentsVillage.TraditionalCouncilId != model.TraditionalCouncilId)
-                    {
-                        return (
-                            new ValidationResponse(
-                                "That registered resident does not live in a village under your "
-                                + "traditional council, so you cannot appoint them to it."),
-                            null,
-                            null);
-                    }
                 }
 
                 return (new ValidationResponse(), PersonValidation.ToDisplayName(resident), resident.IDNumber);

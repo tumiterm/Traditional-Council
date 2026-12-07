@@ -8,6 +8,8 @@ using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Tests.Infrastructure;
 
+using Microsoft.EntityFrameworkCore;
+
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -817,8 +819,15 @@ namespace ForekBase.Tests.CouncilMembers
 
         /// <summary>
         /// And the picker is a convenience, not the rule: a confined clerk who posts another
-        /// council's resident directly is refused by name.
+        /// council's resident directly is still refused.
         /// </summary>
+        /// <remarks>
+        /// The refusal used to name the person and the council they live under. Phase H's
+        /// second pass put the council query filter on <c>CommunityMember</c>, so the row is
+        /// not visible to this clerk at all and the answer is that there is no such resident.
+        /// That is the better answer: naming them would confirm that somebody with that
+        /// identifier exists and say where they live, which is the disclosure being prevented.
+        /// </remarks>
         [Fact]
         public async Task A_confined_clerk_cannot_appoint_another_councils_resident()
         {
@@ -836,7 +845,80 @@ namespace ForekBase.Tests.CouncilMembers
             var response = await harness.CouncilMembers.CreateTraditionalCouncilMemberAsync(model);
 
             Assert.True(response.IsError);
-            Assert.Contains("does not live in a village under your", response.Message);
+            Assert.Contains("not found", response.Message);
+
+            // Nothing was written: the membership does not exist, under either council.
+            Assert.Empty(harness.Context.CouncilMembers.IgnoreQueryFilters()
+                .Where(m => m.CommunityMemberId == theirs));
+        }
+
+        /// <summary>
+        /// The reason the refusal above is a refusal: a confined clerk cannot read another
+        /// council's resident by any route, not merely fail to appoint them.
+        /// </summary>
+        /// <remarks>
+        /// Phase H's second pass. Nothing in <c>CommunityMembersService</c> mentioned a council
+        /// at all, so the residents' register showed every resident the installation held -
+        /// requirements 73 and 75. This asserts the register itself, not the appointment path
+        /// that was patched for its own reasons.
+        /// </remarks>
+        [Fact]
+        public async Task A_confined_clerk_sees_only_their_own_councils_residents()
+        {
+            using var harness = await AHarnessAsync();
+
+            var ours = GivenAResident(harness, "Palesa", PalesasId, VillageId);
+            var theirs = GivenAResident(harness, "Dineo", DineosId, OtherVillageId);
+
+            harness.ConfineTo(CouncilId);
+
+            var visible = harness.Context.Members.Select(c => c.Id).ToList();
+
+            Assert.Contains(ours, visible);
+            Assert.DoesNotContain(theirs, visible);
+
+            // And the one they cannot see is there to be seen, so this is scoping rather than
+            // an empty fixture.
+            Assert.Equal(
+                2,
+                harness.Context.Members.IgnoreQueryFilters()
+                    .Count(c => c.Id == ours || c.Id == theirs));
+        }
+
+        /// <summary>
+        /// The derived council is the village's, and it follows the resident when they move.
+        /// </summary>
+        /// <remarks>
+        /// The column is a denormalisation stamped by <c>StampCouncilFromVillage</c>, never set
+        /// by a caller. A resident who moves to a village under another council stops being
+        /// this council's resident, and if the stamp did not follow the move they would stay
+        /// visible here for ever - which is the failure mode a denormalised column invites and
+        /// the reason it is stamped centrally rather than on registration.
+        /// </remarks>
+        [Fact]
+        public async Task A_resident_who_moves_takes_their_council_with_them()
+        {
+            using var harness = await AHarnessAsync();
+
+            var resident = GivenAResident(harness, "Palesa", PalesasId, VillageId);
+
+            Assert.Equal(
+                CouncilId,
+                harness.Context.Members.IgnoreQueryFilters().AsNoTracking()
+                    .Single(c => c.Id == resident).TraditionalCouncilId);
+
+            var moved = harness.Context.Members.IgnoreQueryFilters()
+                .Single(c => c.Id == resident);
+
+            moved.VillageId = OtherVillageId;
+
+            await harness.Context.SaveChangesAsync();
+            harness.Context.ChangeTracker.Clear();
+
+            Assert.Equal(
+                OtherCouncilId,
+                harness.Context.Members.IgnoreQueryFilters().AsNoTracking()
+                    .Single(c => c.Id == resident).TraditionalCouncilId);
         }
 
         #endregion
