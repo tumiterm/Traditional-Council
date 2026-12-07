@@ -42,7 +42,6 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
         private readonly ICouncilPositionService _positionService;
         private readonly ICouncilComplianceService _complianceService;
         private readonly ITraditionalCouncilService _councilService;
-        private readonly ICommunityMembersService _communityMembersService;
         private readonly ICouncilContext _councilContext;
         private readonly ILogger<CouncilMembersController> _logger;
 
@@ -55,7 +54,6 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
         /// <param name="positionService">Service for positions and responsibilities.</param>
         /// <param name="complianceService">Service for composition requirements. Requirement 67.</param>
         /// <param name="councilService">Service for traditional council operations.</param>
-        /// <param name="communityMembersService">Service for community member operations.</param>
         /// <param name="councilContext">The council a confined user is held to. Phase H.</param>
         /// <param name="logger">Logger instance for controller events.</param>
         public CouncilMembersController(
@@ -63,7 +61,6 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
             ICouncilPositionService positionService,
             ICouncilComplianceService complianceService,
             ITraditionalCouncilService councilService,
-            ICommunityMembersService communityMembersService,
             ICouncilContext councilContext,
             ILogger<CouncilMembersController> logger)
         {
@@ -71,7 +68,6 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
             _positionService = positionService ?? throw new ArgumentNullException(nameof(positionService));
             _complianceService = complianceService ?? throw new ArgumentNullException(nameof(complianceService));
             _councilService = councilService ?? throw new ArgumentNullException(nameof(councilService));
-            _communityMembersService = communityMembersService ?? throw new ArgumentNullException(nameof(communityMembersService));
             _councilContext = councilContext ?? throw new ArgumentNullException(nameof(councilContext));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
@@ -655,27 +651,29 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
                 .OrderBy(c => c.Text)
                 .ToList();
 
-            var residents = await _communityMembersService.GetCommunityMembersPartialInfoAsync();
-
-            ViewData["members"] = residents
-                .Select(x => new SelectListItem
-                {
-                    Value = x.Id.ToString(),
-                    Text = $"{x.Name} {x.LastName}".Trim(),
-                })
-                .OrderBy(x => x.Text)
-                .ToList();
-
-            // Requirements 7, 25 and 28. A village, section, ward, office or leader is only
-            // valid for the council it belongs to, so there is nothing to offer until a
-            // council is known. The register modal only appears once one is selected and
+            // Requirements 7, 25 and 28. A village, section, ward, office, leader or resident
+            // is only valid for the council it belongs to, so there is nothing to offer until
+            // a council is known. The register modal only appears once one is selected and
             // posts to that council, and the edit modal is already on a membership, so both
             // forms get their choices here - no second request on change, because the council
             // cannot change under either of them.
-            ViewBag.Places = councilId != null && councilId != Guid.Empty
+            var places = councilId != null && councilId != Guid.Empty
                 ? await _councilMembersService.GetPlaceChoicesAsync(
                     councilId.Value, excluding, cancellationToken)
                 : new CouncilMemberPlaceChoicesViewModel();
+
+            ViewBag.Places = places;
+
+            // The residents offered are the council's own. This list used to be every resident
+            // in the tenant, which showed a confined clerk people living under another council
+            // and offered anybody a resident they had no business appointing.
+            ViewData["members"] = places.Residents
+                .Select(r => new SelectListItem
+                {
+                    Value = r.Id.ToString(),
+                    Text = r.DisplayText,
+                })
+                .ToList();
         }
 
         /// <summary>Returns the first model binding error, for a redirect message.</summary>

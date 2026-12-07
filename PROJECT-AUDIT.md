@@ -4054,3 +4054,85 @@ in with the same password as the administrator and nothing secret is in the repo
 
 This replaces the habit of seeding a throwaway database per verification pass. One database,
 `tms_local`, with the records left in place.
+
+## The resident picker leak, closed (2026-12-07)
+
+Yesterday's HTTP pass recorded that a confined clerk could still see another council's residents
+in the "link a resident" picker, and left it as a design question. This is the answer.
+
+### What it actually was
+
+Two faults, not one, and only the first was about confinement.
+
+1. **The picker offered every resident in the tenant, with nothing to say which council any of
+   them lived under.** Signed in as Mokoena's clerk, four of Bakoena's residents sat in the list
+   by name, indistinguishable from Mokoena's own.
+2. **The save path never checked either.** `ResolveIdentityAsync` loaded the resident by id and
+   took their name and ID number without once asking where they lived. So this was not only a
+   leak of names: any resident in the tenant could be appointed to any council, and nothing said
+   a word. That half affects an unconfined administrator too, and had nothing to do with Phase H.
+
+### Why the obvious fix was wrong
+
+The obvious fix is to refuse any resident who does not live under the council. A test stopped
+it: `The_village_a_member_answers_for_is_not_where_they_live` exists to pin Phase D's decision
+that **the association is not the residence** — a resident of one village may perfectly well be
+the council's member *for* another.
+
+Reading Phase D's own entry settles how far that goes. Its example is two villages; it says
+nothing about two councils, and the test crosses a council boundary only because that is how the
+fixture happened to be built. So the honest split is:
+
+- **Confinement decides who may act,** which is Phase H's business and already justified. A
+  confined user is offered their own council's residents and nobody else's, and is refused by
+  name if they post an outsider's identifier directly.
+- **Who may be appointed** is a question about traditional councils that nobody here has asked.
+  An unconfined administrator keeps Phase D's latitude — but the outsiders are now **labelled
+  with the council they live under**. Offering a name silently is what made this a leak;
+  offering it marked is a choice somebody is making with their eyes open.
+
+If the harder rule is wanted — that no council may ever appoint somebody living outside its
+area — it is one condition, and it is a decision about the law, not about code.
+
+### The thing that would have rotted
+
+The first cut resolved each outsider's council with `includes: "Village,Village.TraditionalCouncil"`
+and the confinement guard appeared to work. It was not the guard doing the work. `Village.TraditionalCouncil`
+is a **required** navigation, so EF joins rather than left-joins it, and `TraditionalCouncil` *is*
+council-filtered — so under confinement the outsiders were being dropped through the join.
+Probed to be sure: two residents, two with `Village` included, **one** with
+`Village.TraditionalCouncil`.
+
+The mutation sweep is what exposed it. Removing the guard entirely changed nothing, because the
+join was closing the door. That meant the guard was untested, and anybody who later dropped the
+include to save a join would have reopened the leak with nothing failing. The council names are
+now resolved from two plain reads instead, the guard is the only thing holding the door, and
+removing it fails a test.
+
+**The lesson worth keeping: a query filter reaches through a required navigation, so an include
+can enforce a boundary by accident. A security property that holds because of a join's shape is
+not a security property.**
+
+### And one bug found only by driving it
+
+With the fix in, Bakoena's own register offered two of **Bakoena's** residents back to Bakoena
+labelled as outsiders. Their village, Mahlakeng, had `IsActive = 0`, and the list drew its "own"
+residents from the picker's village list — which is filtered on `IsActive`, because an inactive
+village may no longer be *chosen* as the area a member answers for. Whose resident somebody is
+and which villages may still be chosen are different questions. The residents are now matched
+against every village of the council, active or not. There is a test, it fails without the fix,
+and Mahlakeng is seeded inactive on purpose so the case stays reachable by hand.
+
+### Verification
+
+- **465 tests**, four of them new: the council's own residents offered first and the outsiders
+  labelled; a confined clerk offered nobody else's; a confined clerk refused when posting an
+  outsider's id directly; a resident of an inactive village still counted as the council's own.
+- **12 mutations, one at a time, all 12 caught** — after three survivors were fixed rather than
+  explained away: the confinement guard (the join was covering for it, see above), the label's
+  separator (my assertion could not see it), and the ordering of each group (one item in each,
+  so unobservable until the fixture had two).
+- **Over HTTP against `tms_local`**: as Mokoena's confined clerk the resident picker is empty,
+  where it previously listed four of Bakoena's residents by name; as an unconfined administrator
+  on Mokoena the same four are offered, each reading "— Bakoena Traditional Council"; and on
+  Bakoena's own register its four residents are offered unlabelled, Mahlakeng's two included.

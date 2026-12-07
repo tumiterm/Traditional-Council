@@ -59,6 +59,27 @@ namespace ForekBase.Domain.Entities.ViewModels
         /// </remarks>
         public IReadOnlyList<CouncilMemberLeaderChoiceViewModel> Leaders { get; set; }
             = new List<CouncilMemberLeaderChoiceViewModel>();
+
+        /// <summary>
+        /// Gets or sets the registered residents who may be appointed to this council.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The residents of the council's own villages, and nobody else's. The register screen
+        /// used to offer every resident in the tenant, which was wrong in two ways at once: it
+        /// showed a confined clerk the names of people living under another council, and it let
+        /// anybody appoint one of them to a council they have nothing to do with — the save path
+        /// accepted it, because nothing checked.
+        /// </para>
+        /// <para>
+        /// A resident's council is not recorded on the resident. It follows their village, so it
+        /// is reached the same way the sections are: the council's villages first, then the
+        /// people in them. That indirection is exactly why <c>CommunityMember</c> is not in the
+        /// council query filter's allow-list and why this had to be answered here, by the query
+        /// that already knows which council it is building choices for.
+        /// </para>
+        /// </remarks>
+        public IReadOnlyList<SelectViewModel> Residents { get; set; } = new List<SelectViewModel>();
     }
 
     /// <summary>A village section offered by the section picker.</summary>

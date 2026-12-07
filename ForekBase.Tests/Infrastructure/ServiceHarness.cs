@@ -388,6 +388,21 @@ namespace ForekBase.Tests.Infrastructure
         /// are about reading the jurisdiction chain, and the village service's own rules are
         /// covered by the village tests.
         /// </remarks>
+        /// <summary>
+        /// Marks a village inactive, as a council does when a village stops being one of its
+        /// own areas while the people living there stay where they are.
+        /// </summary>
+        /// <param name="villageId">The village.</param>
+        public void GivenTheVillageIsInactive(Guid villageId)
+        {
+            var village = Context.Set<Domain.Entities.Village>().First(v => v.Id == villageId);
+
+            village.IsActive = false;
+
+            Context.SaveChanges();
+            Context.ChangeTracker.Clear();
+        }
+
         public Guid GivenAVillage(Guid id, string name, Guid councilId)
         {
             Context.Add(new Domain.Entities.Village

@@ -1361,6 +1361,8 @@ namespace ForekBase.Application.Service.CouncilMembers
                 asNoTracking: true,
                 cancellationToken: cancellationToken)) ?? new List<TraditionalCouncilOffice>();
 
+            var residents = await GetResidentChoicesAsync(traditionalCouncilId, cancellationToken);
+
             choices = choices with
             {
                 Villages = villages
@@ -1386,7 +1388,118 @@ namespace ForekBase.Application.Service.CouncilMembers
                     .OrderBy(o => o.DisplayText)
                     .ToList(),
                 Leaders = await GetLeaderChoicesAsync(council, excluding, cancellationToken),
+                Residents = residents,
             };
+
+            return choices;
+        }
+
+        /// <summary>
+        /// Returns the registered residents who may be appointed to one council.
+        /// </summary>
+        /// <param name="traditionalCouncilId">The council being appointed to.</param>
+        /// <param name="villageIds">The identifiers of that council's villages.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>The residents to offer, the council's own first.</returns>
+        /// <remarks>
+        /// <para>
+        /// This list used to be every resident in the tenant, with nothing to say which council
+        /// any of them lived under. Driving the screens as a clerk confined to one council
+        /// showed what that meant: a resident of another council's village offered by name,
+        /// indistinguishable from the clerk's own people, and accepted by the save path, which
+        /// never checked either.
+        /// </para>
+        /// <para>
+        /// A confined user is offered the council's own residents and nobody else. For anybody
+        /// else the outsiders are still offered - Phase D settled that the village a member
+        /// answers for is not where they live, and removing the possibility outright would
+        /// decide a question about traditional councils that has not been asked here - but they
+        /// are labelled with the council they live under, which is the part that was missing.
+        /// Offering a name silently is what made this a leak; offering it marked is a choice.
+        /// </para>
+        /// </remarks>
+        private async Task<IReadOnlyList<SelectViewModel>> GetResidentChoicesAsync(
+            Guid traditionalCouncilId,
+            CancellationToken cancellationToken)
+        {
+            // Every village of this council, active or not, and deliberately not the picker's
+            // list of villages. Whether a village may still be *chosen* as the area a member
+            // answers for is a different question from whose resident somebody is: a person
+            // living in a village the council has since marked inactive is still the council's
+            // resident, and the first cut of this got that wrong. Driving the register found it
+            // — two of Bakoena's own residents were being offered back to Bakoena labelled as
+            // outsiders, because their village had IsActive = 0.
+            var ownVillages = (await _context.Village.GetAllAsync<Village>(
+                filter: v => v.TraditionalCouncilId == traditionalCouncilId,
+                asNoTracking: true,
+                cancellationToken: cancellationToken)) ?? new List<Village>();
+
+            var villageIds = ownVillages.Select(v => v.Id).ToList();
+
+            var own = villageIds.Count == 0
+                ? new List<CommunityMember>()
+                : (await _context.CommunityMembers.GetAllAsync<CommunityMember>(
+                    filter: m => villageIds.Contains(m.VillageId) && m.IsActive,
+                    asNoTracking: true,
+                    cancellationToken: cancellationToken)) ?? new List<CommunityMember>();
+
+            var choices = own
+                .Select(m => new SelectViewModel
+                {
+                    Id = m.Id,
+                    DisplayText = PersonValidation.ToDisplayName(m),
+                })
+                .OrderBy(m => m.DisplayText)
+                .ToList();
+
+            if (_councilContext?.IsCouncilScoped == true)
+            {
+                return choices;
+            }
+
+            var outsiders = (await _context.CommunityMembers.GetAllAsync<CommunityMember>(
+                filter: m => !villageIds.Contains(m.VillageId) && m.IsActive,
+                asNoTracking: true,
+                cancellationToken: cancellationToken)) ?? new List<CommunityMember>();
+
+            // The council each outsider lives under, resolved through their village rather than
+            // by including Village.TraditionalCouncil on the query above.
+            //
+            // That include is how this was first written and it was quietly wrong. The
+            // navigation is required, so EF joins it rather than left-joins it, and
+            // TraditionalCouncil *is* council-filtered — which meant that under confinement the
+            // outsiders disappeared through the join rather than because of the guard above.
+            // Proven by probe: two residents, two with Village included, one with
+            // Village.TraditionalCouncil. The leak was being closed by a side effect of a join,
+            // the guard was untested, and dropping the include to save a join would have
+            // reopened it with nothing failing. Two cheap reads instead, and the guard is the
+            // only thing holding the door.
+            var allVillages = (await _context.Village.GetAllAsync<Village>(
+                asNoTracking: true, cancellationToken: cancellationToken)) ?? new List<Village>();
+
+            var allCouncils = (await _context.TraditionalCouncil
+                .GetAllAsync<Domain.Entities.TraditionalCouncil>(
+                    asNoTracking: true, cancellationToken: cancellationToken))
+                ?? new List<Domain.Entities.TraditionalCouncil>();
+
+            var councilNameByVillage = allVillages
+                .GroupBy(v => v.Id)
+                .ToDictionary(
+                    g => g.Key,
+                    g => allCouncils.FirstOrDefault(c => c.Id == g.First().TraditionalCouncilId)?.Name);
+
+            choices.AddRange(outsiders
+                .Select(m => new SelectViewModel
+                {
+                    Id = m.Id,
+                    DisplayText = PersonValidation.ToDisplayName(m)
+                        + " — "
+                        + (councilNameByVillage.TryGetValue(m.VillageId, out var name)
+                            && !string.IsNullOrWhiteSpace(name)
+                                ? name
+                                : "another council"),
+                })
+                .OrderBy(m => m.DisplayText));
 
             return choices;
         }
@@ -1588,6 +1701,33 @@ namespace ForekBase.Application.Service.CouncilMembers
                 if (resident == null)
                 {
                     return (new ValidationResponse("The community member was not found."), null, null);
+                }
+
+                // Phase H. A confined user may not reach a resident living under another
+                // council, even by posting the identifier directly - the picker offers nobody
+                // else, but a picker is a convenience and this is the rule.
+                //
+                // Deliberately conditional on confinement rather than applied to everybody.
+                // Phase D settled that the village a member answers for is not where they
+                // live, and an unconfined administrator keeps that latitude; what Phase H says
+                // is who may act, not who may be appointed. Making this unconditional would
+                // assert that no council may ever appoint somebody living outside its area,
+                // which is a rule about traditional councils that nobody here has stated.
+                if (_councilContext?.IsCouncilScoped == true)
+                {
+                    var residentsVillage = await _context.Village.GetEntityAsync<Village>(
+                        v => v.Id == resident.VillageId, cancellationToken: cancellationToken);
+
+                    if (residentsVillage == null
+                        || residentsVillage.TraditionalCouncilId != model.TraditionalCouncilId)
+                    {
+                        return (
+                            new ValidationResponse(
+                                "That registered resident does not live in a village under your "
+                                + "traditional council, so you cannot appoint them to it."),
+                            null,
+                            null);
+                    }
                 }
 
                 return (new ValidationResponse(), PersonValidation.ToDisplayName(resident), resident.IDNumber);

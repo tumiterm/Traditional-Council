@@ -34,6 +34,8 @@ namespace ForekBase.Tests.CouncilMembers
     {
         private const string ThabosId = "7505065800089";
         private const string PalesasId = "8001015009087";
+        private const string DineosId = "7506155800005";
+        private const string KhotsosId = "6203015800000";
 
         private static readonly Guid CouncilId = Guid.Parse("33333333-3333-3333-3333-3333333333d1");
         private static readonly Guid OtherCouncilId = Guid.Parse("33333333-3333-3333-3333-3333333333d2");
@@ -723,6 +725,122 @@ namespace ForekBase.Tests.CouncilMembers
 
         #endregion
 
+        #region Which residents may be appointed
+
+        /// <summary>
+        /// The residents offered for appointment are the council's own, first, and an outsider
+        /// is never offered as though they were one of them.
+        /// </summary>
+        /// <remarks>
+        /// This list was every resident in the tenant, unlabelled, until driving the register
+        /// as a confined clerk showed another council's resident sitting in it by name.
+        /// </remarks>
+        [Fact]
+        public async Task The_residents_offered_are_the_councils_own_first()
+        {
+            using var harness = await AHarnessAsync();
+
+            // Two of our own, so the ordering is observable rather than incidental.
+            var zacharia = GivenAResident(harness, "Zacharia", ThabosId, VillageId);
+            var ours = GivenAResident(harness, "Palesa", PalesasId, VillageId);
+            var theirs = GivenAResident(harness, "Dineo", DineosId, OtherVillageId);
+            var farOff = GivenAResident(harness, "Khotso", KhotsosId, OtherVillageId);
+
+            var choices = await harness.CouncilMembers.GetPlaceChoicesAsync(CouncilId);
+
+            Assert.Equal(ours, choices.Residents.First().Id);
+            Assert.Equal(zacharia, choices.Residents[1].Id);
+            Assert.DoesNotContain("Batlokoa", choices.Residents.First().DisplayText);
+
+            // The outsider is still offered to an unconfined administrator - Phase D - but
+            // named with the council they live under rather than passed off as ours, separator
+            // and all: a label that runs the two together is not a label.
+            var outsider = choices.Residents.Single(r => r.Id == theirs);
+
+            Assert.Equal("Mr Dineo Mokoena — Batlokoa Traditional Council", outsider.DisplayText);
+
+            // The outsiders are sorted among themselves too, and all of them come after ours.
+            Assert.Equal(
+                new[] { ours, zacharia, theirs, farOff },
+                choices.Residents.Select(r => r.Id).ToArray());
+        }
+
+        /// <summary>
+        /// A clerk confined to one council is offered their own council's residents and
+        /// nobody else's - not even labelled.
+        /// </summary>
+        [Fact]
+        public async Task A_confined_clerk_is_offered_no_other_councils_residents()
+        {
+            using var harness = await AHarnessAsync();
+
+            var ours = GivenAResident(harness, "Palesa", PalesasId, VillageId);
+            GivenAResident(harness, "Dineo", DineosId, OtherVillageId);
+
+            harness.ConfineTo(CouncilId);
+
+            var choices = await harness.CouncilMembers.GetPlaceChoicesAsync(CouncilId);
+
+            Assert.Equal(ours, Assert.Single(choices.Residents).Id);
+        }
+
+        /// <summary>
+        /// A resident of a village the council has marked inactive is still the council's own
+        /// resident, not an outsider.
+        /// </summary>
+        /// <remarks>
+        /// Whether a village may still be chosen as the area a member answers for is a
+        /// different question from whose resident somebody is. The first cut of this list drew
+        /// its "own" residents from the picker's village list, which is filtered on IsActive,
+        /// so two of a council's own residents came back offered to that council labelled as
+        /// belonging to it — found by driving the register, not by a test.
+        /// </remarks>
+        [Fact]
+        public async Task A_resident_of_an_inactive_village_is_still_the_councils_own()
+        {
+            using var harness = await AHarnessAsync();
+
+            var resident = GivenAResident(harness, "Palesa", PalesasId, VillageId);
+
+            harness.GivenTheVillageIsInactive(VillageId);
+
+            var choices = await harness.CouncilMembers.GetPlaceChoicesAsync(CouncilId);
+
+            // Not offered as a village to answer for any more...
+            Assert.DoesNotContain(choices.Villages, v => v.Id == VillageId);
+
+            // ...but the person living in it is still ours, and unlabelled.
+            var offered = choices.Residents.Single(r => r.Id == resident);
+
+            Assert.DoesNotContain("—", offered.DisplayText);
+        }
+
+        /// <summary>
+        /// And the picker is a convenience, not the rule: a confined clerk who posts another
+        /// council's resident directly is refused by name.
+        /// </summary>
+        [Fact]
+        public async Task A_confined_clerk_cannot_appoint_another_councils_resident()
+        {
+            using var harness = await AHarnessAsync();
+            harness.GivenTheCouncilPositions();
+
+            var theirs = GivenAResident(harness, "Dineo", DineosId, OtherVillageId);
+
+            harness.ConfineTo(CouncilId);
+
+            var model = ALeaderMembership();
+            model.CommunityMemberId = theirs;
+            model.VillageId = VillageId;
+
+            var response = await harness.CouncilMembers.CreateTraditionalCouncilMemberAsync(model);
+
+            Assert.True(response.IsError);
+            Assert.Contains("does not live in a village under your", response.Message);
+        }
+
+        #endregion
+
         #region The residence contrast
 
         /// <summary>
@@ -818,6 +936,17 @@ namespace ForekBase.Tests.CouncilMembers
         /// A membership with no particulars of its own, for a member this system already
         /// knows - a traditional leader or a registered resident.
         /// </summary>
+        /// <summary>Adds a registered resident living in one village.</summary>
+        /// <param name="harness">The harness under test.</param>
+        /// <param name="firstName">The resident's given name.</param>
+        /// <param name="idNumber">Their identification number.</param>
+        /// <param name="villageId">The village they live in, which is what fixes their council.</param>
+        /// <returns>The resident's identifier.</returns>
+        private static Guid GivenAResident(
+            ServiceHarness harness, string firstName, string idNumber, Guid villageId)
+            => harness.GivenACommunityMember(
+                Guid.NewGuid(), firstName, "Mokoena", idNumber, villageId);
+
         private static TraditionalCouncilMemberViewModel ALeaderMembership(
             eTraditionalCouncilMemberPosition position = eTraditionalCouncilMemberPosition.Chairperson)
             => new()

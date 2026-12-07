@@ -94,12 +94,19 @@ WHERE Name = N'Mokoena Traditional Council' AND TenantId = @TenantId;
 -- Villages. Language, Culture and Tribe are int enums, not names: 0 is the
 -- first member of each, which is all a demo village needs.
 -------------------------------------------------------------------------------
-DECLARE @Villages TABLE (Id uniqueidentifier, Name nvarchar(100), CouncilId uniqueidentifier);
+-- Mahlakeng is seeded INACTIVE on purpose. A village a council has marked
+-- inactive can no longer be chosen as the area a member answers for, but the
+-- people living there are still that council's residents — and the resident
+-- picker got that wrong at first, offering two of Bakoena's own residents back
+-- to Bakoena labelled as outsiders. Keeping one inactive village in the data is
+-- what makes that case reachable by hand as well as by test.
+DECLARE @Villages TABLE (
+    Id uniqueidentifier, Name nvarchar(100), CouncilId uniqueidentifier, IsActive bit);
 
-INSERT INTO @Villages (Id, Name, CouncilId) VALUES
-    ('66666666-6666-6666-6666-66666666AAAA', N'Mahlakeng', @BakoenaId),
-    ('66666666-6666-6666-6666-66666666BBBB', N'Tshiame',   @BakoenaId),
-    ('66666666-6666-6666-6666-66666666CCCC', N'Makeneng',  @MokoenaId);
+INSERT INTO @Villages (Id, Name, CouncilId, IsActive) VALUES
+    ('66666666-6666-6666-6666-66666666AAAA', N'Mahlakeng', @BakoenaId, 0),
+    ('66666666-6666-6666-6666-66666666BBBB', N'Tshiame',   @BakoenaId, 1),
+    ('66666666-6666-6666-6666-66666666CCCC', N'Makeneng',  @MokoenaId, 1);
 
 INSERT INTO MasterData.Villages
     (Id, Name, Description, Code, FoundedDate, Region, Language, Culture, Tribe,
@@ -107,7 +114,7 @@ INSERT INTO MasterData.Villages
      CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, TenantId)
 SELECT v.Id, v.Name, N'Demo village', NULL, @Now, N'Free State', 0, 0, 0,
        120, 2500, -28.25, 28.75, v.CouncilId,
-       @By, @Now, @By, @Now, 1, @TenantId
+       @By, @Now, @By, @Now, v.IsActive, @TenantId
 FROM @Villages v
 WHERE NOT EXISTS (SELECT 1 FROM MasterData.Villages e WHERE e.Id = v.Id)
   AND NOT EXISTS (SELECT 1 FROM MasterData.Villages e WHERE e.Name = v.Name AND e.TenantId = @TenantId);
