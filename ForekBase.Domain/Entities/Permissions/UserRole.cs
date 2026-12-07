@@ -21,14 +21,30 @@ namespace ForekBase.Domain.Entities.Permissions
     public class UserRole : IEntity
     {
         /// <summary>
-        /// Gets or sets the unique identifier of the user.
+        /// Gets or sets the identifier of the account the role is granted to.
         /// </summary>
+        /// <remarks>
+        /// <para>
+        /// This is a <see cref="Authentication.UserAccount"/> identifier, and it is the column
+        /// the authorization path reads: <c>PermissionCache</c> loads a user's grants with
+        /// <c>ur.UserId == userId &amp;&amp; ur.IsActive</c>. It is mapped as a real foreign
+        /// key to <c>Authentication.UserAccount</c> in <c>ApplicationDbContext</c>.
+        /// </para>
+        /// <para>
+        /// <b>It had no foreign key and no index at all until Phase G.</b> A navigation
+        /// property on this class pointed at <see cref="Entities.User"/> — the legacy survey
+        /// entity, which the tenancy configuration already describes as a duplicate unused by
+        /// the authorization path — and because that entity keys on an <c>int</c>, EF could
+        /// not use <c>UserId</c> for it and invented a second column, <c>UserId1</c>, with a
+        /// real foreign key from the permissions table to the survey table. The
+        /// <c>UserAccount.UserRoles</c> collection likewise produced a third column,
+        /// <c>UserAccountId</c>. Nothing ever wrote either of them, so both sat null on every
+        /// row, they carried the only indexes on the user side of this table, and
+        /// <c>UserAccount.UserRoles</c> was permanently empty because it joined on one of
+        /// them. The navigation is gone and both columns are dropped.
+        /// </para>
+        /// </remarks>
         public Guid UserId { get; set; }
-
-        /// <summary>
-        /// Gets or sets the user associated with this role assignment.
-        /// </summary>
-        public User User { get; set; }
 
         /// <summary>
         /// Gets or sets the unique identifier of the role.

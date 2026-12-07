@@ -493,6 +493,61 @@ namespace ForekBase.Infrastructure.Data
                 e.Property(t => t.ContactEmail).HasMaxLength(256);
             });
 
+            // Kept in the model deliberately, and not because anything here uses them.
+            //
+            // The survey entities reached the model only through the bogus UserRole.User
+            // navigation removed below: UserRole.User pulled in User, and User.SurveyResponses
+            // pulled in SurveyResponse and its answers. Taking that navigation away made three
+            // tables unreachable, and EF duly scaffolded a migration that dropped Test.Answer's
+            // link column and the User and SurveyResponse tables outright. They are empty
+            // today, so nothing would have been lost - but dropping tables is not what fixing
+            // a foreign key is for, and whoever revives the survey feature should find their
+            // schema where they left it. Naming SurveyResponse keeps it and User mapped on
+            // their own account.
+            modelBuilder.Entity<SurveyResponse>();
+
+            // Phase G. A role grant now points at the account it was granted to, which is
+            // the one thing this table never did.
+            //
+            // UserRole.UserId holds a UserAccount identifier and is what the whole
+            // authorization path reads, but it was never configured as a relationship. EF
+            // therefore left it an unconstrained, unindexed column and built the two
+            // relationships it could infer instead: UserAccount.UserRoles became a shadow
+            // UserAccountId, and a navigation to the legacy survey User entity - which keys
+            // on an int, so UserId could not serve - became UserId1, a real foreign key from
+            // the permissions table to the survey table. Nothing wrote either column. So
+            // every permission check scanned the table, a grant could name an account that
+            // does not exist, deleting an account left its grants behind, and
+            // UserAccount.UserRoles always came back empty because it joined on a column that
+            // was always null.
+            //
+            // Naming UserId as the foreign key for the collection fixes all of that at once:
+            // the shadow columns have nothing left to come from, so the migration drops them.
+            modelBuilder.Entity<UserRole>(e =>
+            {
+                e.HasOne<UserAccount>()
+                    .WithMany(u => u.UserRoles)
+                    .HasForeignKey(ur => ur.UserId)
+
+                    // NoAction, like the rest of the system. An account with grants against
+                    // it should fail to delete loudly rather than have its permissions
+                    // silently swept away with it - and the account screens deactivate
+                    // rather than delete in any case.
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                // One active grant of a role to an account. Re-granting a role that was
+                // revoked used to insert a second row rather than revive the first, because
+                // the "add missing" pass compared against the *active* grants only - so every
+                // grant-and-revoke cycle left another row behind, with nothing to stop it.
+                // Filtered on IsActive so that the revoked rows, which are the history of who
+                // held what, can pile up as deep as they like without colliding.
+                e.HasIndex(ur => new { ur.UserId, ur.RoleId })
+                    .HasDatabaseName("IX_UserRole_User_Role_Active")
+                    .IsUnique()
+                    .HasFilter("[IsActive] = 1");
+            });
+
 
             modelBuilder.Entity<HeadmanJurisdiction>(e =>
             {

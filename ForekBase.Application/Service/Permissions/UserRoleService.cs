@@ -16,11 +16,29 @@ namespace ForekBase.Application.Service.Permissions
     {
         private readonly IUnitOfWork _uow;
         private readonly ILogger<UserRoleService> _logger;
+        private readonly IPermissionCache _permissionCache;
 
-        public UserRoleService(IUnitOfWork uow, ILogger<UserRoleService> logger)
+        /// <summary>
+        /// Initializes a new instance of the <see cref="UserRoleService"/> class.
+        /// </summary>
+        /// <param name="uow">The unit of work for data access and persistence.</param>
+        /// <param name="logger">The logger instance.</param>
+        /// <param name="permissionCache">
+        /// The permission cache, invalidated whenever a user's grants change.
+        /// </param>
+        /// <remarks>
+        /// Phase G added the cache. The invalidation call in
+        /// <see cref="ReplaceUserRolesAsync"/> was commented out because there was nothing
+        /// here to call it on, which is why granting a role appeared to need a restart.
+        /// </remarks>
+        public UserRoleService(
+            IUnitOfWork uow,
+            ILogger<UserRoleService> logger,
+            IPermissionCache permissionCache)
         {
-            _uow = uow;
-            _logger = logger;
+            _uow = uow ?? throw new ArgumentNullException(nameof(uow));
+            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+            _permissionCache = permissionCache ?? throw new ArgumentNullException(nameof(permissionCache));
         }
 
         public async Task<IReadOnlyList<Role>> GetAllActiveRolesAsync()
@@ -84,10 +102,32 @@ namespace ForekBase.Application.Service.Permissions
                 await _uow.UserRole.Update(old);
             }
 
-            // Add missing
+            // Add missing, reviving a revoked grant rather than inserting a second one.
+            //
+            // This compared the request against the *active* grants only, so a role that had
+            // been granted and later revoked was treated as absent and inserted again. The
+            // revoked row stayed, and every grant-and-revoke cycle left another row behind -
+            // unbounded, because nothing stopped it. The screens never showed the duplicates
+            // because the read path runs Distinct() over the roles.
             var existingActiveRoleIds = existingAssignments.Where(e => e.IsActive).Select(e => e.RoleId).ToHashSet();
+
+            var revokedByRole = existingAssignments
+                .Where(e => !e.IsActive)
+                .GroupBy(e => e.RoleId)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(e => e.ModifiedOn).First());
+
             foreach (var addId in requestedIds.Where(r => !existingActiveRoleIds.Contains(r)))
             {
+                if (revokedByRole.TryGetValue(addId, out var revoked))
+                {
+                    revoked.IsActive = true;
+                    revoked.ModifiedBy = actor;
+                    revoked.ModifiedOn = DateTime.UtcNow;
+                    await _uow.UserRole.Update(revoked);
+
+                    continue;
+                }
+
                 await _uow.UserRole.CreateEntityAsync(new UserRole
                 {
                     Id = Guid.NewGuid(),
@@ -105,7 +145,13 @@ namespace ForekBase.Application.Service.Permissions
                 return save;
             }
 
-            //_permissionCache.Invalidate(); 
+            // This was commented out, and RoleService calls it in three places for changes of
+            // the same kind. The cache keys a user's grants on a generation counter that only
+            // this call bumps, behind a sixty-second expiry - so a role granted or revoked
+            // here took up to a minute to mean anything, and the symptom at the keyboard was
+            // a grant that "needed a restart". It does not.
+            _permissionCache.Invalidate();
+
             return new ValidationResponse();
         }
     }

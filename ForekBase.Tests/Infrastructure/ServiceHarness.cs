@@ -13,12 +13,14 @@ using ForekBase.Application.Service.Municipal;
 using ForekBase.Application.Service.TradCouncil;
 using ForekBase.Application.Service.TraditionalLeaders;
 using ForekBase.Application.Service.CouncilMembers;
+using ForekBase.Application.Service.Permissions;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels;
 using ForekBase.Infrastructure.Data;
 using ForekBase.Infrastructure.Repository;
 
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using System;
@@ -143,6 +145,16 @@ namespace ForekBase.Tests.Infrastructure
                 NullLogger<CouncilPositionService>.Instance,
                 user);
 
+            // Phase G. The cache is counted rather than stubbed into silence: whether a role
+            // change invalidates it is the difference between a grant taking effect now and
+            // taking effect in up to a minute, and that is a thing to assert, not assume.
+            PermissionCache = new CountingPermissionCache();
+
+            UserRoles = new UserRoleService(
+                unitOfWork,
+                NullLogger<UserRoleService>.Instance,
+                PermissionCache);
+
             // Phase F. Takes the council context, because a confined clerk may not establish
             // a committee on another council's behalf.
             Committees = new CouncilCommitteeService(
@@ -175,6 +187,12 @@ namespace ForekBase.Tests.Infrastructure
 
         /// <summary>Gets the council position and responsibility service.</summary>
         public ICouncilPositionService Positions { get; }
+
+        /// <summary>Gets the user role service. Phase G, requirements 30 and 52.</summary>
+        public IUserRoleService UserRoles { get; }
+
+        /// <summary>Gets the permission cache, which counts its own invalidations.</summary>
+        public CountingPermissionCache PermissionCache { get; }
 
         /// <summary>Gets the committee service. Phase F, requirements 22 and 23.</summary>
         public ICouncilCommitteeService Committees { get; }
@@ -868,6 +886,41 @@ namespace ForekBase.Tests.Infrastructure
         /// anybody noticing it had been exercised at all; this way, the first test that reaches
         /// one fails and says so.
         /// </remarks>
+        /// <summary>
+        /// A permission cache that counts the times it was told to invalidate.
+        /// </summary>
+        /// <remarks>
+        /// Not a silent stub. The invalidation in <c>ReplaceUserRolesAsync</c> was commented
+        /// out, the cache keys a user's grants on a generation only that call bumps behind a
+        /// sixty-second expiry, and the symptom was a role grant that appeared to need a
+        /// restart. A stub that accepted the call and did nothing would let that regress
+        /// without a word, so the count is here to be asserted on. The members the
+        /// authorization pipeline uses throw, because no test should be reaching them through
+        /// this.
+        /// </remarks>
+        public sealed class CountingPermissionCache : IPermissionCache
+        {
+            /// <summary>Gets how many times the cache has been invalidated.</summary>
+            public int Invalidations { get; private set; }
+
+            /// <inheritdoc />
+            public void Invalidate() => Invalidations++;
+
+            /// <inheritdoc />
+            public Task EnsureInitializedAsync() => Task.CompletedTask;
+
+            /// <inheritdoc />
+            public Task<bool> AuthorizeAsync(HttpContext httpContext)
+                => throw new NotSupportedException(
+                    "The harness does not authorize requests; it exercises services directly.");
+
+            /// <inheritdoc />
+            public void OnReload(Action callback)
+            {
+                // Nothing reloads in a test.
+            }
+        }
+
         private sealed class StubProductKeyService : IProductKeyService
         {
             public Task<ProductKeyActivationResult> ActivateWithResultAsync(string key, Guid tenantId, string user)

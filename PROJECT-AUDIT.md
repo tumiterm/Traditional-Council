@@ -4297,3 +4297,92 @@ The seed (`Data/Seed/local-demo-data.sql`) now also creates a third member, Dine
 Bakoena as an ordinary member, plus a Finance Committee with an Audit Subcommittee under it,
 Thabo chairing finance and Dineo sitting on both. Mokoena deliberately has no committees, which
 is the other case the screen has to put into words.
+
+## Module 03 Phase G, foundation — the role grant table could not do its job (2026-12-07)
+
+Requirement 52 wants a membership ending to take away the grants it was given on the strength
+of. Before anything could be built on `Authentication.UserRole`, the table had to be able to
+answer "which grants belong to this account" reliably, and it could not. Four faults, all
+pre-existing, all now fixed.
+
+### 1. `UserId` pointed at nothing
+
+`UserRole.UserId` holds a `UserAccount` id — the authorization path reads it that way, and so
+does every screen — but the column had **no foreign key and no index**. Grants could name an
+account that does not exist and nothing would notice; finding an account's grants was a table
+scan. Phase G adds `FK_UserRole_UserAccount_UserId` with `NoAction` (a deliberate choice:
+deleting an account should fail loudly while grants exist rather than quietly take them with
+it) and a unique filtered index.
+
+### 2. Two invented columns, one of them an FK from permissions into the survey tables
+
+The entity carried `public User User { get; set; }` — a navigation to `Domain.Entities.User`,
+a different type from `UserAccount`, with no FK property of its own. EF did what it always does
+with an unmapped FK plus an inferrable navigation: it invented a shadow column. Two of them,
+in fact — `UserAccountId` (from `UserAccount.UserRoles`) and `UserId1` (from the bogus `User`
+navigation), each with its own index and its own foreign key. Every row ever written left both
+null, so `FK_UserRole_User_UserId1` was a live foreign key from the permission tables into the
+survey tables that had never been exercised. The navigation is gone, both columns and both
+indexes are dropped, and `UserId` now carries a remark saying what it is so the next person
+does not add the navigation back.
+
+*The same fault still exists on `Opportunity.ProjectId1`.* Not touched here; recorded so it is
+not forgotten.
+
+### 3. Every grant-and-revoke cycle left a row behind
+
+`ReplaceUserRolesAsync` compared the request against the **active** grants only. A role that had
+been granted and later revoked looked absent, so it was inserted again, and the revoked row
+stayed. Unbounded: nothing stopped it. The screens never showed it because the read path runs
+`Distinct()` over the roles. The method now revives the most recently revoked grant for that
+role instead of inserting, and `IX_UserRole_User_Role_Active` — unique on `(UserId, RoleId)`
+filtered to `[IsActive] = 1` — means the database refuses a second live grant even if some
+future code path forgets.
+
+The filter matters: without it the index would forbid ever revoking and re-granting, because
+the revoked row would still occupy the pair. The history is kept; only one of them may be live.
+
+### 4. The cache invalidation was commented out — and that is the "needs a restart" symptom
+
+`_permissionCache.Invalidate()` was commented out in `ReplaceUserRolesAsync`. There was nothing
+in the class to call it on, so it had been commented rather than wired. `RoleService` calls it
+in three places for changes of exactly the same kind. The cache keys a user's grants on a
+generation counter that only that call bumps, behind a sixty-second expiry — so a role granted
+or revoked here took up to a minute to mean anything. **This, not anything in the
+authentication cookie, is why granting a role appeared to need a restart.** The cache is now
+injected and invalidated. This corrects my own earlier, incomplete explanation of that symptom.
+
+### Verification
+
+- **513 tests, 0 failures**, with the web app stopped. Eleven of them are new, in
+  `ForekBase.Tests/Permissions/UserRoleGrantTests.cs`, and three of those assert that the
+  *database* refuses what the service refuses: a grant to an account that does not exist, a
+  grant with no account, and a second live grant of one role. Two more prove the revive path by
+  row count — ten grant/revoke cycles leave one row — and two prove the cache is invalidated on
+  success and left alone on a refusal (the harness's `CountingPermissionCache` counts, and
+  throws from `AuthorizeAsync` rather than stubbing it silently).
+- **Six mutations, all caught**, one after a real test gap was closed. Changing
+  `OrderByDescending(e => e.ModifiedOn)` to `OrderBy` survived the first run: the tests revived
+  *a* revoked grant without caring which. `Reviving_takes_the_most_recently_revoked_grant`
+  writes two revoked rows dated 2024 and 2026 and names the one that must come back; the
+  mutation now fails. The one survivor I let stand is `.IsRequired()` on the foreign key —
+  `UserId` is a non-nullable `Guid`, so EF infers requiredness from the CLR type and removing
+  the call changes no schema. It stays as self-documentation.
+- **Over HTTP against `tms_local`**, two browser sessions at once, the administrator and the
+  seeded clerk:
+  - The clerk reaches `/CouncilMembers/Index` (200). The administrator revokes the clerk's only
+    role. The clerk's **very next request** is 403 "Access denied." — no restart, no waiting out
+    the sixty seconds.
+  - Granted back: 200 again on the next request, and the grant table still holds **one row** for
+    that clerk, the same row revived.
+  - Five further grant/revoke cycles through the real screen: still one row, live, 200.
+  - The clerk is left holding SuperAdmin exactly as the seed has it, so nothing in the demo data
+    needs recreating.
+- **The migration's own guards ran for real**: seven preconditions (both tables present, no FK
+  yet, no orphan grants, no duplicate live grants, both shadow columns empty) and six
+  verification checks — the FK present and enabled, the index unique *and* filtered, both shadow
+  columns gone, and `dbo.User` and the `SurveyResponse` table still present. That last pair is
+  there because EF first scaffolded this migration as *dropping those two tables*: they were
+  reachable in the model only through the bogus navigation, and removing it made them
+  unreachable. `modelBuilder.Entity<SurveyResponse>()` now names them explicitly so they stay
+  mapped on their own account, and the migration refuses to pass if they ever go.

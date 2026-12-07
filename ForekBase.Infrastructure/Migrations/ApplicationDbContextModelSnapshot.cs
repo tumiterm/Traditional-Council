@@ -2919,14 +2919,8 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<Guid>("RoleId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid?>("UserAccountId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
-
-                    b.Property<int?>("UserId1")
-                        .HasColumnType("int");
 
                     b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
@@ -2935,9 +2929,10 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.HasIndex("RoleId");
 
-                    b.HasIndex("UserAccountId");
-
-                    b.HasIndex("UserId1");
+                    b.HasIndex("UserId", "RoleId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_UserRole_User_Role_Active")
+                        .HasFilter("[IsActive] = 1");
 
                     b.ToTable("UserRole", "Authentication");
                 });
@@ -5389,15 +5384,11 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.HasOne("ForekBase.Domain.Entities.Authentication.UserAccount", null)
                         .WithMany("UserRoles")
-                        .HasForeignKey("UserAccountId");
-
-                    b.HasOne("ForekBase.Domain.Entities.User", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId1");
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
 
                     b.Navigation("Role");
-
-                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Plot", b =>
