@@ -256,6 +256,64 @@
                 </div>
             </div>
 
+            @* Requirement 70's remaining half, closed by Phase F. The positions above say
+               what office the member holds; this says which of the council's committees they
+               sit on, which is the other part of what this person does here. Seats on
+               committees already disbanded are shown rather than hidden: they are service the
+               member gave, and the badge says the committee no longer exists. *@
+            <div class="mt-3 border-top pt-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h6 class="fw-semibold mb-0">Committees</h6>
+                    <a asp-action="Committees" asp-route-councilId="@Model.TraditionalCouncilId"
+                       class="text-xs">Manage the council's committees</a>
+                </div>
+                @{
+                    var committees = ViewBag.Committees as List<CouncilMemberCommitteeViewModel>
+                        ?? new List<CouncilMemberCommitteeViewModel>();
+                    var sitting = committees.Where(c => c.IsServing).ToList();
+                }
+                @if (committees.Count == 0)
+                {
+                    <p class="small text-muted mb-0 mt-2">
+                        This member sits on no committees of the council.
+                    </p>
+                }
+                else
+                {
+                    <ul class="list-unstyled small mb-0 mt-2">
+                        @foreach (var committee in committees)
+                        {
+                            <li class="mb-1 @(committee.IsServing ? string.Empty : "text-muted")">
+                                <span class="fw-semibold">@committee.CommitteeName</span>
+                                @if (!string.IsNullOrWhiteSpace(committee.ParentCommitteeName))
+                                {
+                                    <span class="text-xs text-muted">
+                                        (under @committee.ParentCommitteeName)
+                                    </span>
+                                }
+                                <span class="badge bg-light text-dark">@committee.PositionName</span>
+                                @if (!committee.IsServing)
+                                {
+                                    <span class="text-xs text-muted">
+                                        until @committee.ServedUntil.Value.ToString("yyyy-MM-dd")
+                                    </span>
+                                }
+                                @if (committee.IsCommitteeDisbanded)
+                                {
+                                    <span class="badge badge-sm bg-gradient-secondary">Disbanded</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                    @if (sitting.Count == 0)
+                    {
+                        <p class="text-xs text-muted mb-0 mt-2">
+                            None of these are current.
+                        </p>
+                    }
+                }
+            </div>
+
             @if (!string.IsNullOrWhiteSpace(Model.Notes))
             {
                 <div class="mt-3">

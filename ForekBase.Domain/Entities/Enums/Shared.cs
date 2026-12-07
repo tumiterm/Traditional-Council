@@ -1096,5 +1096,46 @@ namespace ForekBase.Domain.Entities.Enums
         Other
     }
 
+    /// <summary>
+    /// A position held on a council committee or subcommittee.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Module 03 requirement 23 - designate committee chairpersons and other committee
+    /// positions. Deliberately an enum and not a configurable table, which is the opposite of
+    /// the decision Phase C made for <i>council</i> positions, so the difference is worth
+    /// stating.
+    /// </para>
+    /// <para>
+    /// Requirement 9 asks in so many words that the available council positions be
+    /// configurable, and an enum cannot be - that is what kept 9 Partial until Phase C built
+    /// the <c>CouncilPosition</c> table <b>and</b> the screen that makes a table worth having.
+    /// Nothing asks for configurable committee positions. Building a second catalogue and a
+    /// second maintenance screen nobody has asked for would be inventing work and then
+    /// charging for it; four named positions in an enum is the whole of what 23 wants.
+    /// </para>
+    /// <para>
+    /// If that changes, the move is the one Phase C already made and documented: a table, a
+    /// screen, and the ordinals kept so stored rows stay readable. Appending to this enum is
+    /// safe meanwhile; renumbering it is not, because the ordinals are stored.
+    /// </para>
+    /// </remarks>
+    public enum eCommitteePosition
+    {
+        /// <summary>An ordinary member of the committee, of whom there may be many.</summary>
+        [Display(Name = "Committee Member")]
+        Member,
+
+        /// <summary>The committee's chairperson. One at a time.</summary>
+        Chairperson,
+
+        /// <summary>The committee's deputy chairperson. One at a time.</summary>
+        [Display(Name = "Deputy Chairperson")]
+        DeputyChairperson,
+
+        /// <summary>The committee's secretary. One at a time.</summary>
+        Secretary,
+    }
+
     #endregion
 }

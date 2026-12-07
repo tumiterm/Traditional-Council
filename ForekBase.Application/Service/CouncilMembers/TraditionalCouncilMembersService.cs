@@ -563,6 +563,17 @@ namespace ForekBase.Application.Service.CouncilMembers
                         $"Membership ended ({status.GetDisplayName().ToLowerInvariant()}).",
                         actor,
                         cancellationToken);
+
+                    // And no committee seats either. Phase F: somebody who has resigned from
+                    // the council cannot still be sitting on its finance committee, and a seat
+                    // left open holds the chair of that committee against whoever actually
+                    // holds it now - the same harm the positions above are released for.
+                    await ReleaseCommitteeSeatsAsync(
+                        member.Id,
+                        effective,
+                        $"Membership ended ({status.GetDisplayName().ToLowerInvariant()}).",
+                        actor,
+                        cancellationToken);
                 }
 
                 await _context.SaveChangesAsync(cancellationToken);
@@ -2308,6 +2319,56 @@ namespace ForekBase.Application.Service.CouncilMembers
 
                 await _context.CouncilMemberPosition.UpdateEntityAsync(
                     holding, cancellationToken: cancellationToken);
+            }
+        }
+
+        /// <summary>
+        /// Closes every committee seat a membership still holds.
+        /// </summary>
+        /// <param name="memberId">The membership that has ended.</param>
+        /// <param name="endedOn">The date it ended.</param>
+        /// <param name="reason">Why, written onto each seat.</param>
+        /// <param name="actor">The acting user, for the audit columns.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <remarks>
+        /// <para>
+        /// Phase F's counterpart to <see cref="ReleasePositionsAsync"/>, and here rather than
+        /// on the committee service for the reason that method is here: it has to run inside
+        /// this method's own <c>SaveChangesAsync</c>, so that a membership never ends without
+        /// its seats ending with it. A call out to the committee service would save
+        /// separately, and a failure between the two would leave a departed member sitting on
+        /// committees with no record of why.
+        /// </para>
+        /// <para>
+        /// A seat that began after the closing date is closed on its own start date instead,
+        /// so the dates never say a member left before they joined.
+        /// </para>
+        /// </remarks>
+        private async Task ReleaseCommitteeSeatsAsync(
+            Guid memberId,
+            DateTime endedOn,
+            string reason,
+            string actor,
+            CancellationToken cancellationToken)
+        {
+            var seats = await _context.CouncilCommitteeMember.GetAllAsync<CouncilCommitteeMember>(
+                filter: s => s.TraditionalCouncilMemberId == memberId
+                    && s.IsActive
+                    && s.ServedUntil == null,
+                asNoTracking: false,
+                cancellationToken: cancellationToken);
+
+            var timestamp = DateTime.UtcNow;
+
+            foreach (var seat in seats)
+            {
+                seat.ServedUntil = endedOn < seat.ServedFrom.Date ? seat.ServedFrom.Date : endedOn;
+                seat.EndReason = reason;
+                seat.ModifiedBy = actor;
+                seat.ModifiedOn = timestamp;
+
+                await _context.CouncilCommitteeMember.UpdateEntityAsync(
+                    seat, cancellationToken: cancellationToken);
             }
         }
 

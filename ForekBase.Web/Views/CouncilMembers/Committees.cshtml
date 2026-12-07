@@ -1,0 +1,451 @@
+@using ForekBase.Application.Common.Utility
+@using ForekBase.Domain.Entities.Enums
+@using ForekBase.Domain.Entities.ViewModels
+@using Microsoft.AspNetCore.Mvc.Rendering
+@using Microsoft.AspNetCore.Mvc.ViewFeatures
+@model List<ForekBase.Domain.Entities.ViewModels.CouncilCommitteeViewModel>
+
+@*
+    Requirements 22 and 23: a council establishes committees and subcommittees, and the
+    members who sit on them hold positions within them.
+
+    A committee belongs to one council, unlike a position, which is configured once for the
+    whole tenant - so this screen needs a council selected before it has anything at all to
+    show, and says so rather than showing an empty table that looks like "no committees".
+*@
+@{
+    var committees = Model ?? new List<CouncilCommitteeViewModel>();
+    var councilId = ViewBag.CouncilId as Guid?;
+    var includeDisbanded = ViewBag.IncludeDisbanded is bool d && d;
+    var councils = ViewData["councils"] as List<SelectListItem> ?? new List<SelectListItem>();
+    var servingMembers = ViewData["servingMembers"] as List<SelectListItem> ?? new List<SelectListItem>();
+    var hasCouncil = councilId != null && councilId != Guid.Empty;
+    var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
+
+    // Only committees of the council itself can be a parent, and only ones still in
+    // existence. The service refuses the rest; the form does not offer them.
+    var parentChoices = committees
+        .Where(c => c.ParentCommitteeId == null && !c.IsDisbanded)
+        .OrderBy(c => c.Name)
+        .ToList();
+
+    var totalCommittees = committees.Count + committees.Sum(c => c.Subcommittees.Count);
+}
+
+<section class="container-fluid py-4">
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-dark shadow-dark border-radius-lg pt-4 pb-3 d-flex justify-content-between align-items-center px-3">
+                <h6 class="text-white text-capitalize mb-0">Council Committees</h6>
+                <div class="d-flex gap-2">
+                    <a asp-action="Index" asp-route-councilId="@councilId"
+                       class="btn btn-sm btn-outline-light mb-0">
+                        <i class="fa-solid fa-users me-1"></i> Membership register
+                    </a>
+                    @if (hasCouncil)
+                    {
+                        <button type="button" class="btn btn-sm btn-light mb-0"
+                                onclick="editCommittee(null)">
+                            <i class="fa-solid fa-plus me-1"></i> Establish a committee
+                        </button>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="card-body border-bottom py-3">
+            <form asp-action="Committees" method="get" class="row g-3 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold mb-1">Traditional council</label>
+                    <select name="councilId" class="form-select form-select-sm"
+                            onchange="this.form.submit()">
+                        <option value="">Select a council…</option>
+                        @foreach (var council in councils)
+                        {
+                            <option value="@council.Value" selected="@council.Selected">@council.Text</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" name="includeDisbanded"
+                               value="true" id="includeDisbanded" checked="@includeDisbanded"
+                               onchange="this.form.submit()" />
+                        <label class="form-check-label small" for="includeDisbanded">
+                            Show committees that have been disbanded
+                        </label>
+                    </div>
+                </div>
+                <div class="col-md-3 text-md-end">
+                    <span class="text-sm text-secondary mb-0">
+                        @totalCommittees @(totalCommittees == 1 ? "committee" : "committees")
+                    </span>
+                </div>
+            </form>
+        </div>
+
+        <div class="card-body px-4 py-4">
+            @if (!hasCouncil)
+            {
+                <p class="text-sm text-secondary mb-0">
+                    Select a traditional council. A committee belongs to one council, so there is
+                    nothing to list until a council is chosen.
+                </p>
+            }
+            else if (committees.Count == 0)
+            {
+                <p class="text-sm text-secondary mb-0">
+                    This council has no committees
+                    @(includeDisbanded ? "recorded." : "in existence. Committees already disbanded are hidden; switch them on above to see them.")
+                </p>
+            }
+            else
+            {
+                foreach (var committee in committees)
+                {
+                    @await Html.PartialAsync("_CouncilCommittee", committee, new ViewDataDictionary(ViewData)
+                    {
+                        ["servingMembers"] = servingMembers,
+                        ["includeDisbanded"] = includeDisbanded,
+                        ["councilId"] = councilId,
+                        ["isSub"] = false,
+                    })
+
+                    foreach (var sub in committee.Subcommittees)
+                    {
+                        @await Html.PartialAsync("_CouncilCommittee", sub, new ViewDataDictionary(ViewData)
+                        {
+                            ["servingMembers"] = servingMembers,
+                            ["includeDisbanded"] = includeDisbanded,
+                            ["councilId"] = councilId,
+                            ["isSub"] = true,
+                        })
+                    }
+                }
+            }
+        </div>
+    </div>
+
+    @if (hasCouncil)
+    {
+        @* Establish and correct. The council is carried as a hidden field rather than taken
+           from the posted form's own selection, because a committee's council is fixed: moving
+           it would strand every seat on it, each of which points at a membership of the council
+           it came from. *@
+        <div class="modal fade" id="committeeModal" tabindex="-1">
+            <div class="modal-dialog">
+                <form asp-action="SaveCommittee" method="post" class="modal-content">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="Id" id="committeeId" />
+                    <input type="hidden" name="TraditionalCouncilId" value="@councilId" />
+                    <input type="hidden" name="includeDisbanded"
+                           value="@includeDisbanded.ToString().ToLowerInvariant()" />
+
+                    <div class="modal-header">
+                        <h6 class="modal-title" id="committeeModalTitle">Establish a committee</h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Name</label>
+                            <input name="Name" id="committeeName" class="form-control form-control-sm"
+                                   maxlength="200" required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Subcommittee of</label>
+                            <select name="ParentCommitteeId" id="committeeParent"
+                                    class="form-select form-select-sm">
+                                <option value="">A committee of the council itself</option>
+                                @foreach (var parent in parentChoices)
+                                {
+                                    <option value="@parent.Id">@parent.Name</option>
+                                }
+                            </select>
+                            <div class="form-text text-xs">
+                                One level only. A subcommittee cannot have subcommittees of its own.
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Established on</label>
+                            <input type="date" name="EstablishedOn" id="committeeEstablished"
+                                   class="form-control form-control-sm" max="@today"
+                                   value="@today" required />
+                        </div>
+                        <div class="mb-0">
+                            <label class="form-label small fw-semibold">Terms of reference</label>
+                            <textarea name="TermsOfReference" id="committeeTerms" rows="4"
+                                      class="form-control form-control-sm" maxlength="2000"></textarea>
+                            <div class="form-text text-xs">
+                                What the council has given this committee to do.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-sm bg-gradient-dark">Save</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        @* Disbanding is not deleting, and it closes every seat still open on the committee -
+           so the form says so before it is submitted rather than afterwards. *@
+        <div class="modal fade" id="disbandModal" tabindex="-1">
+            <div class="modal-dialog">
+                <form asp-action="DisbandCommittee" method="post" class="modal-content">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" id="disbandId" />
+                    <input type="hidden" name="councilId" value="@councilId" />
+                    <input type="hidden" name="includeDisbanded"
+                           value="@includeDisbanded.ToString().ToLowerInvariant()" />
+
+                    <div class="modal-header">
+                        <h6 class="modal-title">Disband <span id="disbandName"></span></h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="text-sm text-secondary">
+                            The committee stays on the record with the date it was disbanded. Every
+                            seat still open on it is closed on the same date, with the reason given
+                            here.
+                        </p>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Disbanded on</label>
+                            <input type="date" name="disbandedOn" id="disbandOn"
+                                   class="form-control form-control-sm" max="@today"
+                                   value="@today" required />
+                        </div>
+                        <div class="mb-0">
+                            <label class="form-label small fw-semibold">Reason</label>
+                            <textarea name="reason" rows="3" class="form-control form-control-sm"
+                                      maxlength="512"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-sm bg-gradient-warning">Disband</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        @* A seat. Only the council's serving members are offered: the service refuses anybody
+           else, and a picker that lists people only to have the save come back as an error is
+           a picker that teaches the clerk to distrust the screen. *@
+        <div class="modal fade" id="seatModal" tabindex="-1">
+            <div class="modal-dialog">
+                <form asp-action="AssignSeat" method="post" class="modal-content">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="CouncilCommitteeId" id="seatCommitteeId" />
+                    <input type="hidden" name="councilId" value="@councilId" />
+                    <input type="hidden" name="includeDisbanded"
+                           value="@includeDisbanded.ToString().ToLowerInvariant()" />
+
+                    <div class="modal-header">
+                        <h6 class="modal-title">Seat on <span id="seatCommitteeName"></span></h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        @if (servingMembers.Count == 0)
+                        {
+                            <p class="text-sm text-secondary mb-0">
+                                This council has no serving members, so there is nobody to seat.
+                            </p>
+                        }
+                        else
+                        {
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold">Council member</label>
+                                <select name="TraditionalCouncilMemberId" class="form-select form-select-sm"
+                                        required>
+                                    <option value="">Select a member…</option>
+                                    @foreach (var member in servingMembers)
+                                    {
+                                        <option value="@member.Value">@member.Text</option>
+                                    }
+                                </select>
+                                <div class="form-text text-xs">
+                                    The council's own serving members. Their position on the council
+                                    is shown beside the name; the seat's own position is separate.
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold">Position on the committee</label>
+                                <select name="Position" class="form-select form-select-sm">
+                                    @foreach (eCommitteePosition position in Enum.GetValues(typeof(eCommitteePosition)))
+                                    {
+                                        <option value="@((int)position)">
+                                            @position.GetDisplayName()@(position.IsSingleOccupant() ? " (one at a time)" : string.Empty)
+                                        </option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="mb-0">
+                                <label class="form-label small fw-semibold">Served from</label>
+                                <input type="date" name="ServedFrom" id="seatFrom"
+                                       class="form-control form-control-sm" value="@today" required />
+                                <div class="form-text text-xs" id="seatFromNote"></div>
+                            </div>
+                        }
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                data-bs-dismiss="modal">Cancel</button>
+                        @if (servingMembers.Count > 0)
+                        {
+                            <button type="submit" class="btn btn-sm bg-gradient-dark">Record the seat</button>
+                        }
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="modal fade" id="endSeatModal" tabindex="-1">
+            <div class="modal-dialog">
+                <form asp-action="EndSeat" method="post" class="modal-content">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" id="endSeatId" />
+                    <input type="hidden" name="councilId" value="@councilId" />
+                    <input type="hidden" name="includeDisbanded"
+                           value="@includeDisbanded.ToString().ToLowerInvariant()" />
+
+                    <div class="modal-header">
+                        <h6 class="modal-title">End <span id="endSeatName"></span>'s seat</h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Served until</label>
+                            <input type="date" name="servedUntil" class="form-control form-control-sm"
+                                   value="@today" required />
+                        </div>
+                        <div class="mb-0">
+                            <label class="form-label small fw-semibold">Reason</label>
+                            <input name="reason" class="form-control form-control-sm"
+                                   maxlength="512" required />
+                            <div class="form-text text-xs">
+                                Required. A seat that ends with no reason given leaves the next
+                                reader guessing whether the member resigned or the record is wrong.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-sm bg-gradient-dark">End the seat</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        @* Inline. The layout renders a Scripts section now, but every other view in this
+           module writes its scripts here, and one view declaring a section while its siblings
+           do not is a difference with nothing behind it. *@
+        <script>
+            (function () {
+                var today = '@today';
+
+                function show(id) {
+                    new bootstrap.Modal(document.getElementById(id)).show();
+                }
+
+                // The committee's details come from the clicked button's data- attributes
+                // rather than from arguments written into an onclick, so a name containing
+                // an apostrophe is data and not broken JavaScript.
+                function editCommittee(data) {
+                    var isNew = !data;
+
+                    document.getElementById('committeeModalTitle').textContent =
+                        isNew ? 'Establish a committee' : 'Edit ' + data.name;
+                    document.getElementById('committeeId').value = isNew ? '' : data.id;
+                    document.getElementById('committeeName').value = isNew ? '' : data.name;
+                    document.getElementById('committeeTerms').value =
+                        isNew ? '' : (data.terms || '');
+                    document.getElementById('committeeEstablished').value =
+                        isNew ? today : data.established;
+
+                    var parent = document.getElementById('committeeParent');
+
+                    // A committee cannot be filed under itself, so it is taken out of its own
+                    // list of possible parents rather than being refused after the save.
+                    for (var i = 0; i < parent.options.length; i++) {
+                        var option = parent.options[i];
+                        option.hidden = !isNew && option.value === data.id;
+                        option.disabled = option.hidden;
+                    }
+
+                    parent.value = isNew ? '' : (data.parent || '');
+
+                    show('committeeModal');
+                }
+
+                window.editCommittee = editCommittee;
+
+                function onClick(selector, handler) {
+                    document.querySelectorAll(selector).forEach(function (button) {
+                        button.addEventListener('click', function () {
+                            handler(button.dataset, button);
+                        });
+                    });
+                }
+
+                onClick('.js-edit-committee', editCommittee);
+
+                onClick('.js-disband', function (data) {
+                    document.getElementById('disbandId').value = data.id;
+                    document.getElementById('disbandName').textContent = data.name;
+
+                    show('disbandModal');
+                });
+
+                onClick('.js-reinstate', function (data) {
+                    if (!confirm('Put ' + data.name + ' back into existence? Its previous '
+                        + 'members are not put back on it.')) {
+                        return;
+                    }
+
+                    document.getElementById('reinstateId').value = data.id;
+                    document.getElementById('reinstateForm').submit();
+                });
+
+                onClick('.js-seat', function (data) {
+                    document.getElementById('seatCommitteeId').value = data.id;
+                    document.getElementById('seatCommitteeName').textContent = data.name;
+
+                    var from = document.getElementById('seatFrom');
+
+                    if (from) {
+                        // Nobody can have taken a seat before the committee existed, which the
+                        // service refuses; the field stops it being entered in the first place.
+                        from.min = data.established;
+                        from.value = data.established > today ? data.established : today;
+
+                        document.getElementById('seatFromNote').textContent =
+                            'The committee was established on ' + data.established + '.';
+                    }
+
+                    show('seatModal');
+                });
+
+                onClick('.js-end-seat', function (data) {
+                    document.getElementById('endSeatId').value = data.id;
+                    document.getElementById('endSeatName').textContent = data.name;
+
+                    show('endSeatModal');
+                });
+            })();
+        </script>
+
+        @* Reinstatement posts the same action with no date, which is how the service reads
+           "reverse the disbanding". A form rather than a link, so it is not a GET. *@
+        <form asp-action="DisbandCommittee" method="post" id="reinstateForm" class="d-none">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" id="reinstateId" />
+            <input type="hidden" name="councilId" value="@councilId" />
+            <input type="hidden" name="includeDisbanded"
+                   value="@includeDisbanded.ToString().ToLowerInvariant()" />
+        </form>
+    }
+</section>

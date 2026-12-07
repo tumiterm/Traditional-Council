@@ -143,6 +143,14 @@ namespace ForekBase.Tests.Infrastructure
                 NullLogger<CouncilPositionService>.Instance,
                 user);
 
+            // Phase F. Takes the council context, because a confined clerk may not establish
+            // a committee on another council's behalf.
+            Committees = new CouncilCommitteeService(
+                unitOfWork,
+                NullLogger<CouncilCommitteeService>.Instance,
+                user,
+                _councilContext);
+
             Compliance = new CouncilComplianceService(
                 unitOfWork,
                 NullLogger<CouncilComplianceService>.Instance,
@@ -167,6 +175,9 @@ namespace ForekBase.Tests.Infrastructure
 
         /// <summary>Gets the council position and responsibility service.</summary>
         public ICouncilPositionService Positions { get; }
+
+        /// <summary>Gets the committee service. Phase F, requirements 22 and 23.</summary>
+        public ICouncilCommitteeService Committees { get; }
 
         /// <summary>Gets the composition requirements and compliance service. Requirement 67.</summary>
         public ICouncilComplianceService Compliance { get; }

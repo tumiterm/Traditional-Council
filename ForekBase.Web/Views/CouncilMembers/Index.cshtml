@@ -42,6 +42,13 @@
                     <a asp-action="Positions" class="btn btn-sm btn-outline-light mb-0">
                         <i class="fa-solid fa-sitemap me-1"></i> Positions
                     </a>
+                    @* Requirements 22 and 23. The council's committees carry the selected
+                       council through, because a committee belongs to one council and that
+                       screen has nothing to show until it knows which. *@
+                    <a asp-action="Committees" asp-route-councilId="@ViewBag.CouncilId"
+                       class="btn btn-sm btn-outline-light mb-0">
+                        <i class="fa-solid fa-people-group me-1"></i> Committees
+                    </a>
                     @if (canRegister)
                     {
                         <button type="button" class="btn btn-sm btn-light mb-0"

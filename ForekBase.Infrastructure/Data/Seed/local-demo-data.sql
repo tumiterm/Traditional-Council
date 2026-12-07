@@ -137,7 +137,12 @@ INSERT INTO @Members VALUES
     ('77777777-7777-7777-7777-77777777AAAA', @BakoenaId, '66666666-6666-6666-6666-66666666AAAA',
      N'Thabo', N'Mokoena', N'7505065800089', 1, N'TCM-90001'),
     ('77777777-7777-7777-7777-77777777BBBB', @MokoenaId, '66666666-6666-6666-6666-66666666CCCC',
-     N'Palesa', N'Radebe', N'8001015009087', 1, N'TCM-90002');
+     N'Palesa', N'Radebe', N'8001015009087', 1, N'TCM-90002'),
+    -- A second Bakoena member, so that a committee can have both a chairperson and
+    -- an ordinary member on it. Position 0 is the ordinary seat, of which there may
+    -- be many, so this does not collide with Thabo's chairpersonship.
+    ('77777777-7777-7777-7777-77777777CCCC', @BakoenaId, '66666666-6666-6666-6666-66666666AAAA',
+     N'Dineo', N'Letsie', N'7506155800005', 0, N'TCM-90003');
 
 INSERT INTO MasterData.CouncilMembers
     (Id, TraditionalCouncilId, VillageId, AppointmentDate, TermStart, TermEnd, Position,
@@ -224,10 +229,108 @@ BEGIN
 END
 
 -------------------------------------------------------------------------------
+-- Bakoena's committees. Phase F, requirements 22 and 23.
+--
+-- A finance committee with a subcommittee under it, so the one-level structure
+-- the screen renders has something to render; Thabo chairs the finance
+-- committee and Dineo sits on it as an ordinary member, which is what makes the
+-- occupancy rule visible (try to add a second chairperson and the service
+-- refuses).
+--
+-- The two denormalised columns are written the way the service writes them:
+-- TraditionalCouncilId from the committee, IsSingleOccupant from the position's
+-- own rule. The filtered unique indexes read both, so a row seeded with either
+-- of them wrong would quietly defeat the rule it is meant to demonstrate.
+--
+-- Mokoena deliberately has no committees: a council with none is the other
+-- case the screen has to handle, and it has to say so in words.
+-------------------------------------------------------------------------------
+DECLARE @FinanceId  uniqueidentifier = '99999999-9999-9999-9999-99999999AAAA';
+DECLARE @AuditId    uniqueidentifier = '99999999-9999-9999-9999-99999999BBBB';
+DECLARE @ThaboId    uniqueidentifier = '77777777-7777-7777-7777-77777777AAAA';
+DECLARE @DineoId    uniqueidentifier = '77777777-7777-7777-7777-77777777CCCC';
+
+IF NOT EXISTS (SELECT 1 FROM MasterData.CouncilCommittee WHERE Id = @FinanceId)
+BEGIN
+    INSERT INTO MasterData.CouncilCommittee
+        (Id, TraditionalCouncilId, ParentCommitteeId, Name, TermsOfReference,
+         EstablishedOn, CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, TenantId)
+    VALUES
+        (@FinanceId, @BakoenaId, NULL, N'Finance Committee',
+         N'Oversees the council''s books and reports to the full council each quarter.',
+         '2025-03-01', @By, @Now, @By, @Now, 1, @TenantId),
+        (@AuditId, @BakoenaId, @FinanceId, N'Audit Subcommittee',
+         N'Reviews the annual audit on behalf of the Finance Committee.',
+         '2025-06-01', @By, @Now, @By, @Now, 1, @TenantId);
+END
+
+IF NOT EXISTS (SELECT 1 FROM MasterData.CouncilCommitteeMember WHERE CouncilCommitteeId = @FinanceId)
+   AND EXISTS (SELECT 1 FROM MasterData.CouncilMembers WHERE Id = @ThaboId)
+   AND EXISTS (SELECT 1 FROM MasterData.CouncilMembers WHERE Id = @DineoId)
+BEGIN
+    INSERT INTO MasterData.CouncilCommitteeMember
+        (Id, CouncilCommitteeId, TraditionalCouncilMemberId, Position,
+         TraditionalCouncilId, IsSingleOccupant, ServedFrom, ServedUntil,
+         Name, CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, TenantId)
+    VALUES
+        -- Position 1 is Chairperson, which is single-occupant.
+        (NEWID(), @FinanceId, @ThaboId, 1, @BakoenaId, 1, '2025-03-01', NULL,
+         N'Thabo Mokoena', @By, @Now, @By, @Now, 1, @TenantId),
+        -- Position 0 is the ordinary committee member, of whom there may be many.
+        (NEWID(), @FinanceId, @DineoId, 0, @BakoenaId, 0, '2025-03-01', NULL,
+         N'Dineo Letsie', @By, @Now, @By, @Now, 1, @TenantId),
+        -- And the same member on the subcommittee, which is allowed: occupancy is
+        -- within a committee, not within the council.
+        (NEWID(), @AuditId, @DineoId, 3, @BakoenaId, 1, '2025-06-01', NULL,
+         N'Dineo Letsie', @By, @Now, @By, @Now, 1, @TenantId);
+END
+
+-------------------------------------------------------------------------------
+-- A committee that has been disbanded, so the "show disbanded" filter and the
+-- profile's disbanded badge have something real to show.
+--
+-- This one was created through the screens during Phase F's verification and is
+-- reproduced here with the identifier it was given, so that a fresh database
+-- and the working one agree. Its single seat is closed on the date it was
+-- disbanded, with the reason written onto the seat, which is what the service
+-- does — not something arranged here for the look of it.
+-------------------------------------------------------------------------------
+DECLARE @LandId uniqueidentifier = '77782DC2-7BE1-4A1C-8770-B3B2DE729612';
+
+IF NOT EXISTS (SELECT 1 FROM MasterData.CouncilCommittee WHERE Id = @LandId)
+   AND NOT EXISTS (SELECT 1 FROM MasterData.CouncilCommittee
+                   WHERE TraditionalCouncilId = @BakoenaId AND Name = N'Land Allocation Committee')
+BEGIN
+    INSERT INTO MasterData.CouncilCommittee
+        (Id, TraditionalCouncilId, ParentCommitteeId, Name, TermsOfReference,
+         EstablishedOn, DisbandedOn, DisbandReason,
+         CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, TenantId)
+    VALUES (@LandId, @BakoenaId, NULL, N'Land Allocation Committee',
+            N'Advises the council on applications for residential sites.',
+            '2025-08-01', '2026-09-30',
+            N'The council took land allocation back to the full council.',
+            @By, @Now, @By, @Now, 1, @TenantId);
+
+    IF EXISTS (SELECT 1 FROM MasterData.CouncilMembers WHERE Id = @DineoId)
+    BEGIN
+        INSERT INTO MasterData.CouncilCommitteeMember
+            (Id, CouncilCommitteeId, TraditionalCouncilMemberId, Position,
+             TraditionalCouncilId, IsSingleOccupant, ServedFrom, ServedUntil, EndReason,
+             Name, CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, TenantId)
+        VALUES (NEWID(), @LandId, @DineoId, 1, @BakoenaId, 1,
+                '2025-08-01', '2026-09-30',
+                N'The council took land allocation back to the full council.',
+                N'Dineo Letsie', @By, @Now, @By, @Now, 1, @TenantId);
+    END
+END
+
+-------------------------------------------------------------------------------
 -- What is there now
 -------------------------------------------------------------------------------
 SELECT Thing = 'councils',       Total = COUNT(*) FROM MasterData.TraditionalCouncil WHERE TenantId = @TenantId
 UNION ALL SELECT 'villages',     COUNT(*) FROM MasterData.Villages WHERE TenantId = @TenantId
 UNION ALL SELECT 'members',      COUNT(*) FROM MasterData.CouncilMembers WHERE TenantId = @TenantId
 UNION ALL SELECT 'accounts',     COUNT(*) FROM Authentication.UserAccount WHERE TenantId = @TenantId
+UNION ALL SELECT 'committees',   COUNT(*) FROM MasterData.CouncilCommittee WHERE TenantId = @TenantId
+UNION ALL SELECT 'committee seats', COUNT(*) FROM MasterData.CouncilCommitteeMember WHERE TenantId = @TenantId
 UNION ALL SELECT 'municipalities', COUNT(*) FROM Location.Municipality;

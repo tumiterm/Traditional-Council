@@ -4149,3 +4149,151 @@ stopped: 465 passed, 0 failed.
 This is also an argument for the per-test databases the suite still creates, which is the one
 piece of the "one database" instruction not yet addressed — those are test isolation rather than
 a working database, and changing them is a separate decision.
+
+## Module 03 Phase F — committees and subcommittees (requirements 22, 23, and 70's other half, 2026-12-07)
+
+There was no committee anywhere in the codebase. A council could record who its members were
+and which offices they held, but not that six of them sit on the finance committee and one of
+them chairs it. Requirement 22 had nowhere to live; requirement 23 — positions *within* a
+committee — had nothing to be a position within; and requirement 70, the consolidated profile,
+could only ever answer half of what it claims to answer.
+
+### The shape, and one decision that went the other way from Phase C
+
+`CouncilCommittee` belongs to a council — unlike a position, which is configured once for the
+whole tenant — and carries an optional `ParentCommitteeId`. **A subcommittee is a committee with
+a parent, not a second kind of thing.** Requirement 23 does not describe a second entity, and
+building one would have meant two tables, two services and two screens that have to agree with
+each other forever. One level only, enforced in both directions: a subcommittee may not have
+subcommittees, and a committee that already has them may not become one.
+
+`CouncilCommitteeMember` seats **the membership, not the person**. Somebody appointed, departed
+and appointed again years later does not inherit their predecessor's committee service.
+
+**Committee positions are an enum, which is the opposite of what Phase C decided for council
+positions, on purpose.** Requirement 9 asks in so many words that council positions be
+configurable; nothing anywhere asks for configurable committee positions. Phase C paid for a
+table, a service and a maintenance screen because a requirement demanded it. Building a second
+catalogue here would have been inventing work and calling it consistency.
+
+### What the database enforces, and what it cannot
+
+Two filtered unique indexes: one current holder of each single-occupant committee position per
+committee, and one current seat per member per committee. Both read denormalised columns
+(`TraditionalCouncilId`, `IsSingleOccupant`) because a filtered index cannot reach another
+table — the same reason `CouncilMemberPosition` carries them.
+
+The rest is in the service, because **a unique index can say "not twice"; it cannot say "not
+that member", "not any more" or "not that council"**: a member sits only on their own council's
+committees; a membership that has ended takes no seat; a disbanded committee takes no new
+members and nothing is filed under it; a subcommittee's parent must be of the same council; and
+no seat starts before the committee existed.
+
+### Ending a membership closes its committee seats, and why that code is not in the committee service
+
+`ICouncilCommitteeService` was written with a `CloseSeatsForEndedMembershipAsync` on it. I
+removed it before implementing it. The membership service already releases a departed member's
+*position holdings* in a private method, inside its own `SaveChangesAsync` — so the committee
+seats are released the same way, as `ReleaseCommitteeSeatsAsync` beside it. A call out to the
+committee service would save separately, and a failure between the two saves would leave a
+departed member sitting on committees with no record of why. One transaction, or the guarantee
+is not a guarantee. A suspension is deliberately not an ending, so a suspended member keeps
+their committee seats as they keep their council seat.
+
+A seat that began *after* the closing date is closed on its own start date rather than written
+with an end before its start — the member held it for no time at all, which is what the dates
+then say.
+
+### A bug the tests did not catch, found by reading my own screen
+
+The committee screen renders each committee's seats straight off `CouncilCommitteeViewModel.Seats`.
+`GetCommitteesAsync` never filled it — it filled a count instead. **Every committee on that
+screen would have read "nobody has been seated on this committee" however many members sat on
+it.** Thirty-six tests passed, because every one of them asked `GetCommitteeAsync`, the
+single-committee read, which does load the seats.
+
+Two loaders answering the same question is how that happens. There is now one, taking a
+collection of committee identifiers, used by both reads — a thing cannot drift from itself. The
+test that would have caught it asserts through the *list*, and I mutated the fix to prove it
+bites.
+
+### Two more things only the running screen showed
+
+**The chairperson was listed below the ordinary members.** The seats were ordered on the raw
+`eCommitteePosition` ordinal, and that enum numbers `Member` 0 so that it is the default of an
+unset field — the same convention the council position enum follows for the same reason. **The
+stored ordinal and the reading order are two different things.** The named offices are now
+sorted ahead of the ordinary members explicitly. Thirty-six tests had nothing to say about it,
+because none of them had two *serving* seats of different positions on one committee; the test
+that now covers it seats the ordinary member first, so insertion order cannot be what makes it
+pass.
+
+**"the 1 seat still open on it have been closed."** The pluralisation handled `seat`/`seats`
+and left the verb alone. Fixed, and the test now asserts the whole clause in both the singular
+and the plural case rather than just the number — asserting `Contains("2 seats")` is what let
+the verb through.
+
+Neither of these is the kind of thing a test I wrote was ever going to catch, because both are
+about what the page *reads like*, and I was the one deciding what to assert.
+
+### A trap in my own mutation driver, worth knowing about
+
+The driver copies the file to `.bak`, mutates, builds, tests, then restores with `mv`. **`mv`
+restores the file with the `.bak`'s modification time, which is older than the edit that was
+there before the run** — so MSBuild then sees an output newer than its source, decides nothing
+has changed, and skips recompiling. The ordering fix above was in the source, passing in the
+test run, and *absent from the running application*, which is how it survived to be found on
+the page a second time.
+
+Symptom to watch for: a fix that tests prove works but the app does not show. Cure: `touch` the
+mutated sources and rebuild before trusting any binary. Verification was redone from a forced
+rebuild and started with `dotnet run --no-build`, so there is no question about what was
+serving the pages below.
+
+### Verification
+
+- **502 tests, 0 failures** (the whole suite, with the app stopped — see the LocalDB note in
+  the previous entry). 37 of them are Phase F's.
+- **28 mutations, one at a time, all 28 caught, no survivors.** Every refusal above, both
+  date clamps, the denormalised `IsSingleOccupant`, the ordering of the profile's seats, the
+  membership-end hook, the two lines that fix the seats bug, and the officers-first ordering.
+  The own-council guard fails 19 tests when flipped; the same-council parent guard fails 7.
+- **Over HTTP against `tms_local`**, as the seeded clerk and as the administrator:
+  - The confined clerk is offered only Mokoena in the council picker and only Mokoena's own
+    serving member in the seat picker; asking for Bakoena's committees by identifier returns
+    nothing. Mokoena genuinely has none, and the screen says so in words.
+  - Bakoena renders Finance Committee with two serving, Audit Subcommittee indented beneath it
+    reading "Subcommittee of Finance Committee" with one — and the chairperson at the top of
+    the table, with the committee position and the council position side by side
+    ("Chairperson / Chairperson" against "Committee Member / Ordinary Council Member").
+  - Three refusals fired with their real messages and **wrote nothing** (verified by row count
+    afterwards): Mokoena's member onto a Bakoena committee, a subcommittee under a
+    subcommittee, and a second seat for someone already sitting.
+  - The happy path end to end: a Land Allocation Committee established, a member seated as its
+    chairperson *while* sitting as an ordinary member of Finance — which is the per-committee
+    occupancy rule working, not a loophole — then disbanded, which closed that seat with the
+    date and reason, and showed on the member's profile as "until 2026-09-30 / Disbanded".
+  - That committee is reproduced in the seed with the identifier it was actually given, so a
+    fresh database and the working one agree; re-running the seed left the counts unchanged.
+- **The migration's own guards ran for real** against `tms_local`: four preconditions, eight
+  verification checks (both tables, both filtered unique indexes confirmed as
+  `is_unique = 1 AND has_filter = 1`, the name index, three foreign keys) and the drift guard.
+  All passed.
+
+### Two notes on the local database
+
+`dotnet ef database update` **does not read user-secrets.** The design-time factory reads
+`ConnectionStrings__DefaultConnection` from the environment, and with that unset it fell back to
+a database called `TradCouncilDb` and migrated *that* — fourteen migrations into a database
+nobody is using. `tms_local` was untouched and nothing was lost, but the run has to be made as:
+
+    $env:ConnectionStrings__DefaultConnection = '...Database=tms_local...'
+    dotnet ef database update --project ForekBase.Infrastructure --startup-project ForekBase.Web
+
+`TradCouncilDb` now exists on the LocalDB instance, fully migrated and empty of demo data. It is
+not being used and I have not dropped it; say the word if you want it gone.
+
+The seed (`Data/Seed/local-demo-data.sql`) now also creates a third member, Dineo Letsie on
+Bakoena as an ordinary member, plus a Finance Committee with an Audit Subcommittee under it,
+Thabo chairing finance and Dineo sitting on both. Mokoena deliberately has no committees, which
+is the other case the screen has to put into words.

@@ -276,6 +276,12 @@ namespace ForekBase.Application.Common.Interfaces
         /// <summary>Gets the repository for position and member responsibilities.</summary>
         IRepository<Domain.Entities.CouncilResponsibility> CouncilResponsibility { get; }
 
+        /// <summary>Gets the repository for a council's committees. Requirement 22.</summary>
+        IRepository<Domain.Entities.CouncilCommittee> CouncilCommittee { get; }
+
+        /// <summary>Gets the repository for committee seats. Requirements 22 and 23.</summary>
+        IRepository<Domain.Entities.CouncilCommitteeMember> CouncilCommitteeMember { get; }
+
         /// <summary>Gets the repository for a council's composition requirements.</summary>
         IRepository<Domain.Entities.CouncilCompositionRule> CouncilCompositionRule { get; }
 

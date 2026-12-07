@@ -306,6 +306,10 @@ namespace ForekBase.Infrastructure.Repository
 
         public IRepository<Domain.Entities.CouncilResponsibility> CouncilResponsibility { get; private set; }
 
+        public IRepository<Domain.Entities.CouncilCommittee> CouncilCommittee { get; private set; }
+
+        public IRepository<Domain.Entities.CouncilCommitteeMember> CouncilCommitteeMember { get; private set; }
+
         public IRepository<Domain.Entities.CouncilCompositionRule> CouncilCompositionRule { get; private set; }
 
         public IRepository<Domain.Entities.TraditionalCouncilMunicipalWard> TraditionalCouncilMunicipalWard { get; private set; }
@@ -348,6 +352,8 @@ namespace ForekBase.Infrastructure.Repository
             CouncilPosition = new Repository<Domain.Entities.CouncilPosition>(_db);
             CouncilMemberPosition = new Repository<Domain.Entities.CouncilMemberPosition>(_db);
             CouncilResponsibility = new Repository<Domain.Entities.CouncilResponsibility>(_db);
+            CouncilCommittee = new Repository<Domain.Entities.CouncilCommittee>(_db);
+            CouncilCommitteeMember = new Repository<Domain.Entities.CouncilCommitteeMember>(_db);
             CouncilCompositionRule = new Repository<Domain.Entities.CouncilCompositionRule>(_db);
             TraditionalCouncilMunicipalWard = new Repository<Domain.Entities.TraditionalCouncilMunicipalWard>(_db);
             Headsmen = new HeadsmenRepository(db);

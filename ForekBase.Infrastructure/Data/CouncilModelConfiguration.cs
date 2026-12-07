@@ -78,6 +78,12 @@ namespace ForekBase.Infrastructure.Data
             [typeof(CouncilLeadershipChange)] = nameof(CouncilLeadershipChange.TraditionalCouncilId),
             [typeof(ChiefSuccession)] = nameof(ChiefSuccession.TraditionalCouncilId),
             [typeof(TraditionalCouncilOffice)] = nameof(TraditionalCouncilOffice.TraditionalCouncilId),
+
+            // Requirements 22 and 23. Added with the tables rather than after them: a
+            // committee is one council's own body, and the seat row carries a denormalised
+            // council precisely so this filter has something on the row to read.
+            [typeof(CouncilCommittee)] = nameof(CouncilCommittee.TraditionalCouncilId),
+            [typeof(CouncilCommitteeMember)] = nameof(CouncilCommitteeMember.TraditionalCouncilId),
         };
 
         /// <summary>

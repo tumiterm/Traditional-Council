@@ -40,6 +40,7 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
 
         private readonly ITraditionalCouncilMembersService _councilMembersService;
         private readonly ICouncilPositionService _positionService;
+        private readonly ICouncilCommitteeService _committeeService;
         private readonly ICouncilComplianceService _complianceService;
         private readonly ITraditionalCouncilService _councilService;
         private readonly ICouncilContext _councilContext;
@@ -52,6 +53,7 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
         /// </summary>
         /// <param name="councilMembersService">Service for council membership operations.</param>
         /// <param name="positionService">Service for positions and responsibilities.</param>
+        /// <param name="committeeService">Service for committees and their seats. Phase F.</param>
         /// <param name="complianceService">Service for composition requirements. Requirement 67.</param>
         /// <param name="councilService">Service for traditional council operations.</param>
         /// <param name="councilContext">The council a confined user is held to. Phase H.</param>
@@ -59,6 +61,7 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
         public CouncilMembersController(
             ITraditionalCouncilMembersService councilMembersService,
             ICouncilPositionService positionService,
+            ICouncilCommitteeService committeeService,
             ICouncilComplianceService complianceService,
             ITraditionalCouncilService councilService,
             ICouncilContext councilContext,
@@ -66,6 +69,7 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
         {
             _councilMembersService = councilMembersService ?? throw new ArgumentNullException(nameof(councilMembersService));
             _positionService = positionService ?? throw new ArgumentNullException(nameof(positionService));
+            _committeeService = committeeService ?? throw new ArgumentNullException(nameof(committeeService));
             _complianceService = complianceService ?? throw new ArgumentNullException(nameof(complianceService));
             _councilService = councilService ?? throw new ArgumentNullException(nameof(councilService));
             _councilContext = councilContext ?? throw new ArgumentNullException(nameof(councilContext));
@@ -175,6 +179,13 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
             // to consolidate a member did not say what they actually do. The full screen stays
             // for managing them; this is the summary.
             ViewBag.Duties = await _positionService.GetMemberResponsibilitiesAsync(id, cancellationToken);
+
+            // Requirement 70's remaining half. Phase F gave the council committees; what the
+            // profile was still missing is that sitting on one is part of what this person
+            // does on this council, and a profile that lists the offices but not the
+            // committees answers only part of its own question.
+            ViewBag.Committees = (await _committeeService.GetMemberCommitteesAsync(
+                id, cancellationToken)).ToList();
 
             // The edit modal corrects the member's village, section, ward and office, so it
             // needs this council's choices. The membership itself is excluded so that the
@@ -559,6 +570,189 @@ namespace ForekBase.Web.Controllers.Handlers.CouncilMembers
             return memberId != null && memberId != Guid.Empty
                 ? RedirectToAction(nameof(Responsibilities), new { id = memberId })
                 : RedirectToAction(nameof(Positions));
+        }
+
+        #endregion
+
+        #region Committees
+
+        /// <summary>
+        /// Maintains one council's committees and subcommittees.
+        /// </summary>
+        /// <param name="councilId">The council, or null to open on the user's own.</param>
+        /// <param name="includeDisbanded">Whether committees already disbanded are shown.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>The committee screen.</returns>
+        /// <remarks>
+        /// Requirements 22 and 23. A committee belongs to a council, unlike a position, which
+        /// is configured once for the whole tenant - so this screen needs a council before it
+        /// has anything to show, and the register's own council selection is reused rather
+        /// than invented again here.
+        /// </remarks>
+        [HttpGet]
+        public async Task<IActionResult> Committees(
+            Guid? councilId,
+            bool includeDisbanded = false,
+            CancellationToken cancellationToken = default)
+        {
+            councilId ??= _councilContext.CurrentCouncilId;
+
+            var committees = councilId != null && councilId != Guid.Empty
+                ? (await _committeeService.GetCommitteesAsync(
+                    councilId.Value, includeDisbanded, cancellationToken)).ToList()
+                : new List<CouncilCommitteeViewModel>();
+
+            ViewBag.CouncilId = councilId;
+            ViewBag.IncludeDisbanded = includeDisbanded;
+
+            // Only the councils, and only the serving members of the selected council. The
+            // seat form offers people, so it must not offer people who have left: the service
+            // refuses them, and a picker that lists them only to have the save come back as an
+            // error is a picker that teaches the clerk to distrust the screen.
+            var councils = await _councilService.GetTraditionalCouncilsAsync();
+
+            ViewData["councils"] = councils
+                .Select(c => new SelectListItem
+                {
+                    Value = c.Id.ToString(),
+                    Text = c.Name,
+                    Selected = councilId == c.Id,
+                })
+                .OrderBy(c => c.Text)
+                .ToList();
+
+            ViewData["servingMembers"] = councilId == null || councilId == Guid.Empty
+                ? new List<SelectListItem>()
+                : (await _councilMembersService.GetMembersAsync(
+                        councilId, null, null, null, false, null, null,
+                        eCouncilTermFilter.Any, cancellationToken))
+                    .Select(m => new SelectListItem
+                    {
+                        Value = m.Id.ToString(),
+                        Text = $"{m.Name} — {m.Position.GetDisplayName()}",
+                    })
+                    .OrderBy(m => m.Text)
+                    .ToList();
+
+            return View(committees);
+        }
+
+        /// <summary>
+        /// Establishes a committee, or corrects one already established.
+        /// </summary>
+        /// <param name="model">The committee.</param>
+        /// <param name="includeDisbanded">The filter to return to.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A redirect back to the committee screen.</returns>
+        /// <remarks>Requirement 22.</remarks>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveCommittee(
+            CouncilCommitteeViewModel model,
+            bool includeDisbanded,
+            CancellationToken cancellationToken)
+        {
+            if (!ModelState.IsValid)
+            {
+                TempData["error"] = FirstModelError();
+            }
+            else
+            {
+                var response = await _committeeService.SaveCommitteeAsync(model, cancellationToken);
+
+                TempData[response.IsError ? "error" : "success"] = response.Message;
+            }
+
+            return RedirectToAction(
+                nameof(Committees),
+                new { councilId = model?.TraditionalCouncilId, includeDisbanded });
+        }
+
+        /// <summary>
+        /// Disbands a committee, or reverses a disbanding.
+        /// </summary>
+        /// <param name="id">The committee.</param>
+        /// <param name="councilId">The council, for the redirect.</param>
+        /// <param name="disbandedOn">The date it was disbanded, or null to reverse.</param>
+        /// <param name="reason">Why.</param>
+        /// <param name="includeDisbanded">The filter to return to.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A redirect back to the committee screen.</returns>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DisbandCommittee(
+            Guid id,
+            Guid councilId,
+            DateTime? disbandedOn,
+            string reason,
+            bool includeDisbanded,
+            CancellationToken cancellationToken)
+        {
+            var response = await _committeeService.DisbandCommitteeAsync(
+                id, disbandedOn, reason, cancellationToken);
+
+            TempData[response.IsError ? "error" : "success"] = response.Message;
+
+            return RedirectToAction(nameof(Committees), new { councilId, includeDisbanded });
+        }
+
+        /// <summary>
+        /// Seats a council member on a committee.
+        /// </summary>
+        /// <param name="model">The seat.</param>
+        /// <param name="councilId">The council, for the redirect.</param>
+        /// <param name="includeDisbanded">The filter to return to.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A redirect back to the committee screen.</returns>
+        /// <remarks>Requirements 22 and 23.</remarks>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AssignSeat(
+            CouncilCommitteeSeatViewModel model,
+            Guid councilId,
+            bool includeDisbanded,
+            CancellationToken cancellationToken)
+        {
+            if (!ModelState.IsValid)
+            {
+                TempData["error"] = FirstModelError();
+            }
+            else
+            {
+                var response = await _committeeService.AssignSeatAsync(model, cancellationToken);
+
+                TempData[response.IsError ? "error" : "success"] = response.Message;
+            }
+
+            return RedirectToAction(nameof(Committees), new { councilId, includeDisbanded });
+        }
+
+        /// <summary>
+        /// Ends a seat on a committee.
+        /// </summary>
+        /// <param name="id">The seat.</param>
+        /// <param name="councilId">The council, for the redirect.</param>
+        /// <param name="servedUntil">The date the member left it.</param>
+        /// <param name="reason">Why they left.</param>
+        /// <param name="includeDisbanded">The filter to return to.</param>
+        /// <param name="cancellationToken">A token to observe while waiting.</param>
+        /// <returns>A redirect back to the committee screen.</returns>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EndSeat(
+            Guid id,
+            Guid councilId,
+            DateTime? servedUntil,
+            string reason,
+            bool includeDisbanded,
+            CancellationToken cancellationToken)
+        {
+            var response = await _committeeService.EndSeatAsync(
+                id, servedUntil ?? DateTime.UtcNow.Date, reason, cancellationToken);
+
+            TempData[response.IsError ? "error" : "success"] = response.Message;
+
+            return RedirectToAction(nameof(Committees), new { councilId, includeDisbanded });
         }
 
         #endregion

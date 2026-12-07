@@ -181,6 +181,12 @@ namespace ForekBase.Infrastructure.Data
         /// <summary>What a council's composition is required to look like. Requirement 67.</summary>
         public DbSet<CouncilCompositionRule> CouncilCompositionRules { get; set; }
 
+        /// <summary>A council's committees and subcommittees. Requirement 22.</summary>
+        public DbSet<CouncilCommittee> CouncilCommittees { get; set; }
+
+        /// <summary>Seats on those committees, and the positions held. Requirements 22, 23.</summary>
+        public DbSet<CouncilCommitteeMember> CouncilCommitteeMembers { get; set; }
+
         /// <summary>Municipal wards a traditional council's communities fall within.</summary>
         public DbSet<TraditionalCouncilMunicipalWard> TraditionalCouncilMunicipalWards { get; set; }
 
@@ -786,6 +792,71 @@ namespace ForekBase.Infrastructure.Data
 
                 e.HasOne(p => p.CouncilPosition).WithMany(p => p.Holders)
                     .HasForeignKey(p => p.CouncilPositionId)
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+
+            // ----------------------------------------------------------------------------
+            // Committees. Requirements 22 and 23.
+            //
+            // The occupancy index is keyed on the COMMITTEE, not the council: a council may
+            // have as many committee chairpersons as it has committees, and one member may
+            // chair two of them. What is refused is two current chairpersons of one committee.
+            // The filter is written from CommitteePositionRules.SingleOccupantOrdinals by way
+            // of the denormalised IsSingleOccupant column, for the same reason as the council
+            // position index above - a filtered index cannot read another table.
+            // ----------------------------------------------------------------------------
+            modelBuilder.Entity<CouncilCommitteeMember>()
+                .HasIndex(
+                    TenantModelConfiguration.TenantIdProperty,
+                    nameof(CouncilCommitteeMember.CouncilCommitteeId),
+                    nameof(CouncilCommitteeMember.Position))
+                .HasDatabaseName("IX_CouncilCommitteeMember_Committee_Position_Occupied")
+                .IsUnique()
+                .HasFilter("[ServedUntil] IS NULL AND [IsActive] = 1 AND [IsSingleOccupant] = 1");
+
+            // One member sits on one committee once at a time. Without this, the same member
+            // could be recorded twice on a committee - once as secretary and once as an
+            // ordinary member - and the committee would appear to have more members than
+            // people on it.
+            modelBuilder.Entity<CouncilCommitteeMember>()
+                .HasIndex(
+                    nameof(CouncilCommitteeMember.CouncilCommitteeId),
+                    nameof(CouncilCommitteeMember.TraditionalCouncilMemberId))
+                .HasDatabaseName("IX_CouncilCommitteeMember_Committee_Member_Serving")
+                .IsUnique()
+                .HasFilter("[ServedUntil] IS NULL AND [IsActive] = 1");
+
+            modelBuilder.Entity<CouncilCommitteeMember>(e =>
+            {
+                e.HasOne(s => s.CouncilCommittee).WithMany(c => c.Members)
+                    .HasForeignKey(s => s.CouncilCommitteeId)
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                e.HasOne(s => s.TraditionalCouncilMember).WithMany()
+                    .HasForeignKey(s => s.TraditionalCouncilMemberId)
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+
+            // A committee's name is its identity on screen, so one council must not have two
+            // committees of one name. Not filtered on DisbandedOn: a disbanded committee keeps
+            // its name, because its membership history still refers to it, and reusing the name
+            // of a body that was disbanded would make that history ambiguous.
+            modelBuilder.Entity<CouncilCommittee>()
+                .HasIndex(
+                    TenantModelConfiguration.TenantIdProperty,
+                    nameof(CouncilCommittee.TraditionalCouncilId),
+                    nameof(CouncilCommittee.Name))
+                .HasDatabaseName("IX_CouncilCommittee_Council_Name")
+                .IsUnique();
+
+            modelBuilder.Entity<CouncilCommittee>(e =>
+            {
+                e.HasOne(c => c.TraditionalCouncil).WithMany()
+                    .HasForeignKey(c => c.TraditionalCouncilId)
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                e.HasOne(c => c.ParentCommittee).WithMany(c => c.Subcommittees)
+                    .HasForeignKey(c => c.ParentCommitteeId)
                     .OnDelete(DeleteBehavior.NoAction);
             });
 

@@ -184,8 +184,8 @@ measurement of anything; it is presented to the user as though it were.
 
 | # | Requirement | Status | Notes |
 | --- | --- | --- | --- |
-| 22 | Assign members to committees and subcommittees | **Missing** | No committee entity anywhere in the codebase — I searched for it. |
-| 23 | Designate committee chairpersons and other committee positions | **Missing** | Follows 22. |
+| 22 | Assign members to committees and subcommittees | **Done** | Phase F. `CouncilCommittee` belongs to a council and carries an optional parent, so a subcommittee is a committee with a parent rather than a second kind of thing — one level only, enforced in both directions. `CouncilCommitteeMember` seats a *membership*, not a person, so somebody appointed twice over the years does not inherit their predecessor's committee service. The screen is `Views/CouncilMembers/Committees.cshtml`; disbanding is recorded with a date and reason and closes every seat still open on the committee, and ending a membership closes its seats in the same save that ends the membership. |
+| 23 | Designate committee chairpersons and other committee positions | **Done** | Phase F. `eCommitteePosition` — committee member, chairperson, deputy chairperson, secretary — with the last three single-occupant, held by a filtered unique index on (tenant, committee, position). Deliberately an enum and not a configurable table, the opposite of Phase C's choice for council positions: requirement 9 asks in so many words for configurable *council* positions and nothing asks for configurable committee ones, so a second catalogue and its maintenance screen would be work nobody asked for. Occupancy is within a committee, not within a council, so one council may have a chairperson on each of its committees. |
 | 24 | Responsibilities associated with each council position | **Done** | Phase C. The same `CouncilResponsibility` table, keyed on the position instead of the person — whoever holds the position inherits them, and a member's screen says so rather than letting them be ended for one holder. A check constraint allows exactly one owner per row, so a responsibility cannot belong to both or neither. |
 | 25 | Associate a member with a Traditional Council Office | **Done** | Phase D. `TraditionalCouncilOfficeId` on the membership, optional, refused when the office belongs to another council. Collected at registration and correctable on the profile, because which office a member works from is a fact a council revises. |
 | 26 | Distinguish membership from employment at a Traditional Council Office | **Missing** | There is no employment record in the system, so the distinction is not made — it is vacuous. **Phase D did not change this.** Requirement 25 now associates a member with an office, which is the membership side; the employment side would need an employment record of its own (a post, an appointment, a salary, a contract), and inventing one would be guessing at a module nobody has specified. Still needs a decision; see below. |
@@ -254,7 +254,7 @@ These are other modules' work. Listed for completeness, not as a proposal.
 | 67 | Identify potential non-compliance with composition requirements | **Done** | `CouncilCompositionRule` records what **this** council is required to look like — a smallest and largest size, a threshold for women, a threshold for elected members, and three rules it may hold itself to (every village represented, the senior traditional leader seated, the office bearers' positions filled) — with the authority for the determination recorded alongside it, because a threshold nobody can account for is worse than no threshold. `CouncilComplianceService` judges Phase E's figures against it and reports six checks; it takes the composition as an argument rather than counting the council again, so the figures on the screen and the figures the findings come from are the same figures. **Per council rather than constants in code**, for the reasons under decision 3 below. Three things the design turns on: a council with nothing recorded produces no findings and is **not** reported compliant, because a clean panel for a council nobody has set requirements for would be the most misleading thing this feature could show; a threshold left blank means not recorded, not zero, and its check is skipped with the reason said out loud; and the requirement's word is "potential", so a shortfall is called **Not met** only when it holds after every unrecorded member is counted in the council's favour, and **Cannot be confirmed** otherwise — the two call for different actions, capture the data or appoint somebody. Covered by 38 tests against 25 deliberate mutations, all caught; the migration was applied to a database sitting at the previous migration with its verification SQL passing and its re-run guard confirmed firing; and all three panel states were driven over HTTP — nothing recorded, the six findings in order with their denominators, and the compliant panel still reporting what it did not check. The HTTP pass found one real flaw the tests could not: the women finding printed "even if every member whose gender is unrecorded were a woman" when nobody's gender was unrecorded, which is a vacuous clause in exactly the case a well-kept council is in. |
 | 68 | Generate and export a current membership register | **Missing** | Waits on the PDF decision. A client-side CSV export already exists on the offices page and is the cheap half. |
 | 69 | Generate and export historical membership reports | **Missing** | Follows 65 and 68. |
-| 70 | Consolidated member profile | **Partial** | `Views/CouncilMembers/Details.cshtml` carries the person, the appointment, the standing, the term, the area and office they answer for, the village they live in, the positions they hold and their current duties, with the full history and every action reachable from it. A member on the residents' register now shows the contact details and address from their community member record, labelled with where they came from — `MemberIncludes` had never loaded those two navigations, so the panel had been rendering blank for exactly the members who had the data. Responsibilities (18, 24) are in, from both of their sources: a duty carried by the position and a duty pinned to the member. Still out: committees (22) and documents (15–17), which do not exist anywhere yet. |
+| 70 | Consolidated member profile | **Partial** | `Views/CouncilMembers/Details.cshtml` carries the person, the appointment, the standing, the term, the area and office they answer for, the village they live in, the positions they hold and their current duties, with the full history and every action reachable from it. A member on the residents' register now shows the contact details and address from their community member record, labelled with where they came from — `MemberIncludes` had never loaded those two navigations, so the panel had been rendering blank for exactly the members who had the data. Responsibilities (18, 24) are in, from both of their sources: a duty carried by the position and a duty pinned to the member. Committees are in as of Phase F: the profile now names each committee the member sits on, the position they hold within it, the parent where it is a subcommittee, and seats that have ended with their reason — a seat on a committee since disbanded is shown with the committee marked as gone rather than dropped, because it is still service the member gave. Still out: documents (15–17), which do not exist anywhere yet, and that is the only thing holding this at Partial. |
 
 ## Retention, access and audit
 
@@ -356,10 +356,10 @@ not built — see 41.
 ### Where this leaves the module
 
 A and B were built together, as you asked, then C, then D, then E, then requirement 67 on its
-own. Of 77 requirements: **46 Done, 10 Partial, 21 Missing** (A and B left it at 31 / 15 / 31;
+own. Of 77 requirements: **48 Done, 10 Partial, 19 Missing** (A and B left it at 31 / 15 / 31;
 C closed 9, 10, 11, 18, 19, 24, 39 and 40; D closed 7, 25 and 28; E closed 63 and 66 and left
 70 Partial on committees and documents alone; 67 closed itself and removed the obstacle in
-41). Nothing was marked Done that I have not either exercised over HTTP or covered with a test
+41; F closed 22 and 23, and left 70 Partial on documents alone). Nothing was marked Done that I have not either exercised over HTTP or covered with a test
 that I then broke on purpose to prove it bites.
 
 Phase E's own count: no new columns and no migration — it is all reads — plus one enum, five
@@ -432,10 +432,18 @@ brand-new database seeded no positions at all; and a departure that left a resig
 acting as chairperson for another four months, because the release looked only for holdings
 with no end date and an acting appointment always has one.
 
+Phase F's own count: two new tables and one migration, one enum appended, five refusals that
+no index can express, and one bug found by reading my own screen rather than by a test — the
+committee list rendered each committee's seats from a collection the list query never filled,
+so every committee would have read "nobody has been seated on this committee" however many
+members sat on it. The tests did not catch it because they asked the single-committee read,
+which does load the seats.
+
 The cheapest things left, in order:
 
-1. **Phase F, committees** — self-contained, and the last thing holding requirement 70 at
-   Partial together with documents.
-2. **Phase H, row-level authorisation**, is now shared across five modules and is the single
+1. **Phase H, row-level authorisation**, is now shared across five modules and is the single
    largest piece of unclaimed work in the system. It gets more expensive every module that
    passes. Three Partials in this module alone (73, 74, 75) wait on it, plus 34 and 48.
+2. **Documents (15–17)** are now the only thing holding requirement 70 at Partial, and the
+   only committee-adjacent gap left: a committee's minutes and resolutions have nowhere to
+   live, which is Phase I's business.
