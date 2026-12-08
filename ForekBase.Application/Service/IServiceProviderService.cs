@@ -7,6 +7,7 @@
 
 #region Usings
 using ForekBase.Domain.Entities.Common;
+using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels;
 using System;
 using System.Collections.Generic;
@@ -64,6 +65,24 @@ namespace ForekBase.Application.Service
         /// A task that represents the asynchronous operation. The task result contains the matching <see cref="ServiceProviderViewModel"/>, if found.
         /// </returns>
         Task<ServiceProviderViewModel> GetServiceProviderByIdAsync(Guid Id);
+
+        /// <summary>
+        /// Sets a provider's operational status, and changes nothing else.
+        /// </summary>
+        /// <param name="id">The provider whose status is being set.</param>
+        /// <param name="status">The status to record.</param>
+        /// <param name="cancellationToken">A token to cancel the operation.</param>
+        /// <returns>A <see cref="ValidationResponse"/> indicating the result.</returns>
+        /// <remarks>
+        /// The status dropdown on the register posted an identifier and a status to the full
+        /// edit action, which is a different operation taking a whole form, and relied on the
+        /// edit path discarding everything else. It is its own operation, so it is its own
+        /// method.
+        /// </remarks>
+        Task<ValidationResponse> SetOperationalStatusAsync(
+            Guid id,
+            eServiceProviderOperationStatus status,
+            CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Retrieves a simplified list of service providers for dropdown usage.

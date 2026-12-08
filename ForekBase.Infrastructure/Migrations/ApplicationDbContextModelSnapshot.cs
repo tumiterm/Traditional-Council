@@ -3671,6 +3671,9 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<int>("BusinessType")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("CommunityMemberId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("ContactDetailsId")
                         .HasColumnType("uniqueidentifier");
 
@@ -3704,9 +3707,6 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<int>("OperationalStatus")
                         .HasColumnType("int");
 
-                    b.Property<Guid?>("ProjectId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<string>("RegistrationNumber")
                         .HasColumnType("nvarchar(max)");
 
@@ -3716,19 +3716,31 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("TraditionalCouncilId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("VillageId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("YearsOfExperience")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CommunityMemberId");
+
                     b.HasIndex("ContactDetailsId");
 
-                    b.HasIndex("ProjectId");
-
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("VillageId")
+                        .HasDatabaseName("IX_ServiceProvider_Village");
+
+                    b.HasIndex("TenantId", "TraditionalCouncilId")
+                        .HasDatabaseName("IX_ServiceProvider_Council");
 
                     b.ToTable("ServiceProviders");
                 });
@@ -5594,17 +5606,27 @@ namespace ForekBase.Infrastructure.Migrations
 
             modelBuilder.Entity("ForekBase.Domain.Entities.ServiceProviders", b =>
                 {
+                    b.HasOne("ForekBase.Domain.Entities.CommunityMember", "CommunityMember")
+                        .WithMany()
+                        .HasForeignKey("CommunityMemberId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ForekBase.Domain.Entities.ContactDetails", "ContactDetails")
                         .WithMany()
                         .HasForeignKey("ContactDetailsId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("ForekBase.Domain.Entities.Project", null)
-                        .WithMany("ServiceProviders")
-                        .HasForeignKey("ProjectId");
+                    b.HasOne("ForekBase.Domain.Entities.Village", "Village")
+                        .WithMany()
+                        .HasForeignKey("VillageId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CommunityMember");
 
                     b.Navigation("ContactDetails");
+
+                    b.Navigation("Village");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.SurveyResponse", b =>
@@ -5993,8 +6015,6 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("DirectOpportunities");
 
                     b.Navigation("Opportunities");
-
-                    b.Navigation("ServiceProviders");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.ProjectSubcontractor", b =>

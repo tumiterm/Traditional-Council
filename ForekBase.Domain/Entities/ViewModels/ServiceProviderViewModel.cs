@@ -88,6 +88,36 @@ namespace ForekBase.Domain.Entities.ViewModels
         public string? Email { get; set; }
 
         /// <summary>
+        /// Gets or sets the village this provider is registered in, if any.
+        /// </summary>
+        /// <remarks>
+        /// Null is a deliberate answer and not a missing one: a provider with no village -
+        /// an undertaker, a contractor from out of town - is shared across every traditional
+        /// council of the tenant. A provider with a village belongs to that village's council
+        /// and is seen only by it.
+        /// </remarks>
+        public Guid? VillageId { get; set; }
+
+        /// <summary>
+        /// Gets or sets the name of the village, for display on the register and the detail screen.
+        /// </summary>
+        public string? VillageName { get; set; }
+
+        /// <summary>
+        /// Gets or sets the resident who owns this business, if the register holds one.
+        /// </summary>
+        /// <remarks>
+        /// A trader in a village is usually a person already registered as a community member.
+        /// A company engaged on a project usually is not, so this stays optional.
+        /// </remarks>
+        public Guid? CommunityMemberId { get; set; }
+
+        /// <summary>
+        /// Gets or sets the owner's name, for display on the register and the detail screen.
+        /// </summary>
+        public string? CommunityMemberName { get; set; }
+
+        /// <summary>
         /// Gets or sets the operational status of the service provider.
         /// </summary>
         public eServiceProviderOperationStatus OperationalStatus { get; set; } = eServiceProviderOperationStatus.Submitted;

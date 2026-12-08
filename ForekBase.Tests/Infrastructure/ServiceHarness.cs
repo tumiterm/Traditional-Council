@@ -106,6 +106,15 @@ namespace ForekBase.Tests.Infrastructure
                 mapper,
                 user);
 
+            // Takes the council context, because whether a provider is shared between
+            // councils is a decision a confined user may not make.
+            Providers = new ServiceProviderService(
+                unitOfWork,
+                NullLogger<ServiceProviderService>.Instance,
+                mapper,
+                user,
+                _councilContext);
+
             Municipalities = new MunicipalityService(
                 unitOfWork,
                 NullLogger<MunicipalityService>.Instance,
@@ -286,6 +295,17 @@ namespace ForekBase.Tests.Infrastructure
 
             return new ApplicationDbContext(options, new FakeTenantContext(TenantId));
         }
+
+        /// <summary>
+        /// Gets the service provider service - the people and businesses offering services.
+        /// </summary>
+        /// <remarks>
+        /// Its read paths map, so they return nothing here: the AutoMapper profiles live in
+        /// ForekBase.Web, which this project does not reference, and a service that maps
+        /// inside a try returns empty from its own catch. The write paths are what these
+        /// tests exercise, and the register is checked over HTTP instead.
+        /// </remarks>
+        public IServiceProviderService Providers { get; }
 
         /// <summary>Gets the municipality service.</summary>
         public IMunicipalityService Municipalities { get; }

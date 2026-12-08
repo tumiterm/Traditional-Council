@@ -1,0 +1,113 @@
+﻿@*
+    The detail view. The action returned View(serviceProvider) and no such view existed,
+    so opening a provider threw InvalidOperationException ("The view 'GetServiceProviderById'
+    was not found") and the register had no link to it anyway.
+*@
+@using ForekBase.Domain.Entities.Enums
+@model ForekBase.Domain.Entities.ViewModels.ServiceProviderViewModel
+
+@{
+    ViewData["Title"] = Model.Name;
+
+    var village = string.IsNullOrWhiteSpace(Model.VillageName)
+        ? "Not registered in a village — shared with every traditional council"
+        : Model.VillageName;
+
+    var owner = string.IsNullOrWhiteSpace(Model.CommunityMemberName)
+        ? "No registered owner"
+        : Model.CommunityMemberName;
+}
+
+<section class="container-fluid py-4">
+    <div class="card border-0 shadow-sm mb-4 sp-detail-hero">
+        <div class="card-body p-4 d-flex flex-column flex-lg-row gap-3 align-items-lg-center">
+            <div class="flex-grow-1">
+                <h1 class="h5 fw-semibold text-white mb-1">
+                    <i class="fa-solid fa-briefcase me-2"></i> @Model.Name
+                </h1>
+                <p class="small text-white-50 mb-0">
+                    @Model.ServiceProviderType &middot; @Model.BusinessType &middot; @Model.OperationalStatus
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-action="EditServiceProvider" asp-route-id="@Model.Id" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-pen me-1"></i> Edit
+                </a>
+                <a asp-action="GetAllServiceProviders" class="btn btn-outline-light btn-sm">
+                    <i class="fa-solid fa-arrow-left me-1"></i> Register
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold small text-uppercase">Where it trades</div>
+                <div class="card-body">
+                    <dl class="row mb-0 small">
+                        <dt class="col-sm-4 text-muted">Village</dt>
+                        <dd class="col-sm-8">@village</dd>
+
+                        <dt class="col-sm-4 text-muted">Owner</dt>
+                        <dd class="col-sm-8">@owner</dd>
+
+                        <dt class="col-sm-4 text-muted">Registration number</dt>
+                        <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.RegistrationNumber) ? "—" : Model.RegistrationNumber)</dd>
+
+                        <dt class="col-sm-4 text-muted">Years of experience</dt>
+                        <dd class="col-sm-8">@Model.YearsOfExperience</dd>
+
+                        <dt class="col-sm-4 text-muted">Description</dt>
+                        <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.Description) ? "—" : Model.Description)</dd>
+
+                        <dt class="col-sm-4 text-muted">Admin remark</dt>
+                        <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.AdminRemark) ? "—" : Model.AdminRemark)</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-white fw-semibold small text-uppercase">Contact</div>
+                <div class="card-body">
+                    <dl class="row mb-0 small">
+                        <dt class="col-sm-5 text-muted">Contact person</dt>
+                        <dd class="col-sm-7">@(string.IsNullOrWhiteSpace(Model.ContactPerson) ? "—" : Model.ContactPerson)</dd>
+
+                        <dt class="col-sm-5 text-muted">Primary number</dt>
+                        <dd class="col-sm-7">@(string.IsNullOrWhiteSpace(Model.PrimaryCellphoneNumber) ? "—" : Model.PrimaryCellphoneNumber)</dd>
+
+                        <dt class="col-sm-5 text-muted">Alternative</dt>
+                        <dd class="col-sm-7">@(string.IsNullOrWhiteSpace(Model.SecondaryCellphoneNumber) ? "—" : Model.SecondaryCellphoneNumber)</dd>
+
+                        <dt class="col-sm-5 text-muted">Email</dt>
+                        <dd class="col-sm-7">@(string.IsNullOrWhiteSpace(Model.Email) ? "—" : Model.Email)</dd>
+                    </dl>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white fw-semibold small text-uppercase">Permit</div>
+                <div class="card-body small">
+                    @if (string.IsNullOrWhiteSpace(Model.OperatingLicense))
+                    {
+                        <span class="text-muted">No permit on file.</span>
+                    }
+                    else
+                    {
+                        <a asp-action="DownloadPermit" asp-route-id="@Model.Id" class="text-decoration-none">
+                            <i class="fa-solid fa-download me-1"></i> Download the permit on file
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<style>
+.sp-detail-hero { background:#12161f; border-radius:1rem; }
+.card-header { font-size:.65rem; letter-spacing:.12em; }
+</style>

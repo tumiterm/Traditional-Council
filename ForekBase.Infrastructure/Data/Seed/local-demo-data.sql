@@ -35,6 +35,9 @@
 --   Members        one in each council, so that confining an account to one of them is
 --                  visible as a difference in what the register shows
 --   Account        clerk@forek.co.za, unconfined, to be confined from the Assign Roles screen
+--   Providers      Tshiame Hardware (Bakoena), Makeneng Spaza (Mokoena, owned by a resident),
+--                  Maluti Undertakers (no village, so shared with every council) and
+--                  Tshiame Panelbeaters (deactivated)
 --
 -- Two councils in one tenant is the arrangement that matters: the tenant is the licensing
 -- boundary and holds both, which is why tenant isolation alone never confined a clerk to a
@@ -589,6 +592,83 @@ BEGIN
 END
 
 -------------------------------------------------------------------------------
+-- Service providers: one in each council's village, one shared, one owned by a
+-- resident. The ServiceProvider slice.
+--
+-- The point of these four is the three cases the register has to tell apart. Two are
+-- registered in a village, one in each council, so a clerk confined to Mokoena sees
+-- Makeneng Spaza and not Tshiame Hardware. One has no village at all and is seen by both,
+-- which is how an undertaker serving the district is recorded without inventing a village
+-- to put them in. And one points at a resident as its owner rather than repeating her
+-- name and number, which is requirement 3's "no second copy of a person".
+--
+-- TraditionalCouncilId is taken from the village BY JOIN and never typed, the same as the
+-- sections and residents above: it is derived from the village by the application on every
+-- save, and a seed that hard-codes it is a seed that can disagree with itself.
+-------------------------------------------------------------------------------
+DECLARE @Providers TABLE (
+    Id uniqueidentifier,
+    ContactId uniqueidentifier,
+    Name nvarchar(200),
+    VillageId uniqueidentifier NULL,
+    OwnerId uniqueidentifier NULL,
+    ProviderType int,
+    BusinessType int,
+    Phone nvarchar(20),
+    Email nvarchar(200),
+    Reg nvarchar(50),
+    Descr nvarchar(400));
+
+INSERT INTO @Providers VALUES
+    -- Bakoena's own, in Tshiame.
+    ('DDDDDDDD-0000-4000-8000-0000000DD001', 'DDDDDDDD-0000-4000-8000-0000000DC001',
+     N'Tshiame Hardware', '66666666-6666-6666-6666-66666666BBBB', NULL,
+     3, 0, N'0821110001', N'info@tshiamehardware.co.za', N'2018/114477/07',
+     N'Cement, timber, tools and hardware.'),
+
+    -- Mokoena's own, in Makeneng, owned by Lindiwe Sithole - a resident of that village.
+    ('DDDDDDDD-0000-4000-8000-0000000DD002', 'DDDDDDDD-0000-4000-8000-0000000DC002',
+     N'Makeneng Spaza', '66666666-6666-6666-6666-66666666CCCC',
+     'BBBBBBBB-0000-4000-8000-0000000BB002',
+     7, 0, N'0821110002', N'makenengspaza@gmail.com', N'2020/556677/07',
+     N'General dealer and airtime.'),
+
+    -- Shared: no village, so every council of the tenant sees it.
+    ('DDDDDDDD-0000-4000-8000-0000000DD003', 'DDDDDDDD-0000-4000-8000-0000000DC003',
+     N'Maluti Undertakers', NULL, NULL,
+     6, 4, N'0821110003', N'maluti@undertakers.co.za', N'2011/223344/07',
+     N'Funeral services across the district.'),
+
+    -- Deactivated, in Tshiame. Here so the register has a closed row to show, and so the
+    -- "a deactivated provider does not hold its name" rule has something to demonstrate.
+    ('DDDDDDDD-0000-4000-8000-0000000DD004', 'DDDDDDDD-0000-4000-8000-0000000DC004',
+     N'Tshiame Panelbeaters', '66666666-6666-6666-6666-66666666BBBB', NULL,
+     3, 0, N'0821110004', NULL, N'2015/998877/07',
+     N'Closed in 2026. Kept because projects still reference it.');
+
+INSERT INTO MasterData.Contacts (Id, PrimaryCellphoneNumber, SecondaryCellphoneNumber, Email, TenantId)
+SELECT p.ContactId, p.Phone, NULL, p.Email, @TenantId
+  FROM @Providers p
+ WHERE NOT EXISTS (SELECT 1 FROM MasterData.Contacts e WHERE e.Id = p.ContactId);
+
+INSERT INTO dbo.ServiceProviders
+    (Id, Name, Description, ContactPerson, ServiceProviderType, YearsOfExperience,
+     ContactDetailsId, BusinessType, RegistrationNumber, AdminRemark, OperatingLicense,
+     OperationalStatus, VillageId, CommunityMemberId, TraditionalCouncilId,
+     CreatedBy, CreatedOn, ModifiedBy, ModifiedOn, IsActive, Version, TenantId)
+SELECT p.Id, p.Name, p.Descr, N'Thabo Letsie', p.ProviderType, 7,
+       p.ContactId, p.BusinessType, p.Reg, NULL, NULL,
+       CASE WHEN p.Id = 'DDDDDDDD-0000-4000-8000-0000000DD004' THEN 3 ELSE 2 END,
+       p.VillageId, p.OwnerId,
+       v.TraditionalCouncilId,
+       @By, @Now, @By, @Now,
+       CASE WHEN p.Id = 'DDDDDDDD-0000-4000-8000-0000000DD004' THEN 0 ELSE 1 END,
+       N'1.0.0', @TenantId
+  FROM @Providers p
+  LEFT JOIN MasterData.Villages v ON v.Id = p.VillageId
+ WHERE NOT EXISTS (SELECT 1 FROM dbo.ServiceProviders e WHERE e.Id = p.Id);
+
+-------------------------------------------------------------------------------
 -- What is there now
 -------------------------------------------------------------------------------
 SELECT Thing = 'councils',       Total = COUNT(*) FROM MasterData.TraditionalCouncil WHERE TenantId = @TenantId
@@ -608,8 +688,15 @@ UNION ALL SELECT 'residents on an empty council', COUNT(*) FROM MasterData.Membe
     WHERE TenantId = @TenantId AND TraditionalCouncilId = '00000000-0000-0000-0000-000000000000'
 UNION ALL SELECT 'ward declarations', COUNT(*) FROM MasterData.TraditionalCouncilMunicipalWard WHERE TenantId = @TenantId
 UNION ALL SELECT 'councillors (shared, not tenant-scoped)', COUNT(*) FROM MasterData.Councillor
+UNION ALL SELECT 'service providers', COUNT(*) FROM dbo.ServiceProviders WHERE TenantId = @TenantId
+UNION ALL SELECT 'service providers shared with every council', COUNT(*) FROM dbo.ServiceProviders
+    WHERE TenantId = @TenantId AND TraditionalCouncilId IS NULL
+UNION ALL SELECT 'service providers owned by a resident', COUNT(*) FROM dbo.ServiceProviders
+    WHERE TenantId = @TenantId AND CommunityMemberId IS NOT NULL
 UNION ALL SELECT 'rows whose council disagrees with their village',
     (SELECT COUNT(*) FROM MasterData.Members m JOIN MasterData.Villages v ON v.Id = m.VillageId
       WHERE m.TraditionalCouncilId <> v.TraditionalCouncilId)
   + (SELECT COUNT(*) FROM MasterData.VillageSection s JOIN MasterData.Villages v ON v.Id = s.VillageId
-      WHERE s.TraditionalCouncilId <> v.TraditionalCouncilId);
+      WHERE s.TraditionalCouncilId <> v.TraditionalCouncilId)
+  + (SELECT COUNT(*) FROM dbo.ServiceProviders p JOIN MasterData.Villages v ON v.Id = p.VillageId
+      WHERE p.TraditionalCouncilId <> v.TraditionalCouncilId);

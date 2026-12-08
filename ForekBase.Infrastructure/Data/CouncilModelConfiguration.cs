@@ -106,7 +106,48 @@ namespace ForekBase.Infrastructure.Data
             // tenant and every council saw every councillor. Opting this row in is what makes
             // the rule the code already states hold.
             [typeof(TraditionalCouncilMunicipalWard)] = nameof(TraditionalCouncilMunicipalWard.TraditionalCouncilId),
+
+            // --- The businesses offering services ---
+
+            // A provider registered in a village is that council's, derived from the village
+            // like a resident's. A provider with no village is SHARED, and that is why this
+            // entry is also in SharedWhenNull below: an undertaker or a contractor from town
+            // belongs to no council, and requiring a village of them would mean inventing one.
+            [typeof(ServiceProviders)] = nameof(ServiceProviders.TraditionalCouncilId),
         };
+
+        /// <summary>
+        /// Council-scoped types whose council may be <see langword="null"/>, meaning the row is
+        /// shared across every council in the tenant rather than hidden from all of them.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Without this, a null council would match nothing and the row would be invisible to
+        /// every confined user — which for a provider means the burial record points at an
+        /// undertaker the clerk handling it cannot see. "Not registered under a council" and
+        /// "registered under a council that is not yours" are different facts and they need
+        /// different answers.
+        /// </para>
+        /// <para>
+        /// It is a short list on purpose. Sharing is right where the row is not any one
+        /// council's property — the same reasoning that leaves municipalities, municipal wards
+        /// and ward councillors out of the tenant exemption list's opposite. It would be quite
+        /// wrong for a membership or a resident, where a missing council means something has
+        /// gone wrong rather than that the row is everybody's.
+        /// </para>
+        /// </remarks>
+        private static readonly IReadOnlySet<Type> SharedWhenNull = new HashSet<Type>
+        {
+            typeof(ServiceProviders),
+        };
+
+        /// <summary>
+        /// Indicates whether a <see langword="null"/> council on this entity type means the row
+        /// is shared with every council rather than hidden from all of them.
+        /// </summary>
+        /// <param name="clrType">The entity type to test.</param>
+        internal static bool IsSharedWhenNull(Type clrType)
+            => clrType != null && SharedWhenNull.Contains(clrType);
 
         /// <summary>
         /// Entity types whose council is not theirs to state but their village's, mapped to
@@ -132,6 +173,12 @@ namespace ForekBase.Infrastructure.Data
         {
             [typeof(VillageSection)] = nameof(VillageSection.VillageId),
             [typeof(CommunityMember)] = nameof(CommunityMember.VillageId),
+
+            // The only one of the three whose village is optional. The stamp therefore has to
+            // do two things here rather than one: derive the council when a village is given,
+            // and clear it when the village is taken away, because a provider that has stopped
+            // being registered in a village has stopped being that council's.
+            [typeof(ServiceProviders)] = nameof(ServiceProviders.VillageId),
         };
 
         /// <summary>
@@ -209,7 +256,24 @@ namespace ForekBase.Infrastructure.Data
             var isScoped = Expression.Property(sourceConstant, nameof(ICouncilFilterSource.IsScoped));
             var councilId = Expression.Property(sourceConstant, nameof(ICouncilFilterSource.CouncilId));
 
-            var matches = Expression.Equal(Expression.Property(entity, propertyName), councilId);
+            var council = Expression.Property(entity, propertyName);
+
+            // The column may be Guid or Guid?, and the comparison has to be written for the one
+            // it is: comparing a Guid? to a Guid does not compile, and lifting the constant
+            // would make the null case compare equal to nothing in SQL rather than be admitted.
+            var isNullable = Nullable.GetUnderlyingType(council.Type) != null;
+
+            Expression matches = isNullable
+                ? Expression.Equal(council, Expression.Convert(councilId, council.Type))
+                : Expression.Equal(council, councilId);
+
+            // A shared row - one with no council - is everybody's. See SharedWhenNull.
+            if (isNullable && IsSharedWhenNull(clrType))
+            {
+                matches = Expression.OrElse(
+                    Expression.Equal(council, Expression.Constant(null, council.Type)),
+                    matches);
+            }
 
             predicate = Expression.OrElse(
                 suppressed,

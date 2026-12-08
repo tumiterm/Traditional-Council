@@ -4673,3 +4673,227 @@ other projects' databases were not touched) took the same suite from 15 failures
 This is the one part of "one database, not throwaways" still outstanding. It is the harness's own
 scratch space rather than anybody's data, but it accumulates silently and then presents as a
 dozen unrelated-looking failures, which is the worst way for an environmental problem to arrive.
+
+## Module 04 Service providers — the people and businesses offering services (2026-12-08)
+
+The slice after Phase H, chosen because the entity was named in that pass as something every
+council could see. One sentence of specification, and one design answer to a direct question:
+
+> these are just people/business who are offering their services registered in a village
+
+> Village optional, no village = shared
+
+`REQUIREMENTS-SERVICEPROVIDER.md` is the document for this entity and states plainly that no
+numbered specification was received, so that nobody later reads a derived list as a given one.
+
+### The entity had no village, no council and no owner
+
+`ServiceProviders` was one record with four consumers — a spaza shop, an undertaker, a project
+subcontractor, and an unread collection on `Project` — and nothing to say where any of them
+was. Every traditional council in a tenant saw every other council's traders. It now carries
+`VillageId` (nullable), `TraditionalCouncilId` (nullable, derived) and `CommunityMemberId`
+(nullable).
+
+Nullable village is the design decision, not a shortcut. A spaza shop is in a village; an
+undertaker serving the district is in none, and inventing one to put them in is a false record
+every council then works around. A provider with no village has no council and is admitted by
+the filter for every council of the tenant — the treatment municipal wards and ward councillors
+already had.
+
+The two optional relationships are **stated** rather than inferred, because an unmapped foreign
+key plus an inferrable navigation is how this model has three times grown a column nobody
+asked for: `UserId1`, `Opportunity.ProjectId1`, and `ServiceProviders.ProjectId`, found in this
+slice.
+
+### `Project.ServiceProviders`, and a migration that checks before it drops
+
+That collection navigation is read by no service and no view, and it had given the table a
+shadow `ProjectId` column asserting that a provider belongs to at most one project. It does
+not — `ProjectSubcontractor` is the join that says so. The navigation is now `Ignore`d and the
+column dropped.
+
+The scaffolded migration wanted to **rename** `ProjectId` to `VillageId` and rename its index
+to match, which would have carried whatever project identifiers the column held into a column
+claiming to name a village, and then put a foreign key to `MasterData.Villages` over the
+result. Rewritten by hand as a drop and an add, guarded by a precondition that counts non-null
+values and stops the deployment naming the count if there are any. Every row in `tms_local`
+held `NULL`, and "I checked and it was empty" is a memory, not a precondition.
+
+### Four defects where the screen said the work had been done
+
+- **The edit changed nothing.** `_mapper.Map(existingServiceProvider, serviceProviderViewModel)`
+  — source first, destination second — copied the stored row onto the incoming form and
+  discarded every change a person had typed. Only the operational status survived, because it
+  was assigned to the entity before the map. The screen reported "Service Provider Successfully
+  Updated". Now the editable fields are assigned by hand; a corrected `Map(viewModel, entity)`
+  was rejected because it would also write `Id`, the audit columns, `ContactDetailsId` and the
+  opportunities collection from whatever the post carried.
+- **The delete deleted nothing.** It called the repository's `DeleteEntityAsync`, whose
+  soft-delete branch is `//entity.IsActive = false;`, commented out, followed by an `Update` of
+  an unchanged row and a save. "Service Provider Successfully Deleted", and the next list showed
+  it again. The same repository defect is now recorded against six services. It is a
+  deactivation, and deactivation is also the right answer: a burial record points at its
+  undertaker and a project at its subcontractor.
+- **The status dropdown only worked because the edit was broken.** It posted `id` and `status`
+  to the full edit action, which takes a whole provider, and reached the right column only
+  because that action discarded the empty name, type and contact person it was sent along with
+  them. Correcting the edit would have made the dropdown start blanking records. It is now
+  `SetOperationalStatus`, an operation of its own, answering with status codes to the `fetch`
+  that calls it rather than a redirect the caller read as success.
+- **Two views did not exist.** `GetServiceProviderById` and `EditServiceProvider` both returned
+  `View(model)` with no such file in the project, so both threw — and the edit POST's error
+  path returned the same missing view, throwing a second time on top of the first. Both written.
+
+### The permit
+
+Any extension, any size, written into `wwwroot/Logos`, which `UseStaticFiles` serves to anybody
+who guesses a name. An `.html` or `.svg` permit was therefore a page on the council's own
+origin, where its session cookie lives. The extension came off the posted file name and was
+concatenated onto the saved path.
+
+Now: an allow-list of `.pdf .jpg .jpeg .png .heic`, a 5 MB limit, a stored name built entirely
+from a new identifier plus the checked extension — nothing of the uploader's naming reaches the
+path, so there is no sanitising to get wrong — and the file written to
+`ForekBase.Web/Uploads/Permits`, outside the web root, which `.gitignore` now excludes so a
+local verification run cannot commit somebody's trading licence. It is handed out by
+`DownloadPermit`, which takes the **provider's** identifier and never the file name, so the
+council filter decides what can be asked for. Verified: the static path 404s when signed in,
+the download works for the clerk's own provider, and a provider with no permit on file 404s.
+
+The register's permit link had pointed at `DownloadMedicalCert` — an action that has never
+existed on this controller; the name came from the death-report screen. Every permit link on
+the screen was a 404.
+
+The upload was also **demanded of every registration** while the form called the field
+"Optional" and the success message said only some providers need one. Three places disagreed
+about one rule; the form and the message were right.
+
+### Changing whether a provider is shared
+
+A clerk may **register** a shared provider. A clerk may not **move** an existing provider
+across that line, in either direction: clearing a village hands their council's trader to
+everybody, and registering a shared provider in one of their villages takes the district
+undertaker out of the other councils' reach. The council comparison in `RefuseCouncilEscape`
+does not catch either, because one side of the change is `NULL` and `NULL` is nobody's council
+— so `RefuseSharing` was added beside it.
+
+The service refuses it first, with words a person can act on. That is **not** the control and
+is not pretended to be: the control is in the context, it runs on every save of every service,
+and it is tested on its own by a write that goes straight to `SaveChanges` with no service
+involved. Without that second test, a mutation removing the context guard passes on the
+service's message alone, and the next service to touch this table would have no guard at all.
+
+### Mutation testing: 17 run, 15 caught, 2 survivors
+
+Every guard this slice added, one mutation at a time.
+
+Three survivors on the first pass. One was a real gap — the edit path's duplicate check had no
+test that a *deactivated* provider releases its name, nor that renaming onto an active one is
+refused, nor that saving under an unchanged name is not a duplicate of itself. Three tests
+added; all three mutations now caught, one of them 5 times.
+
+The two that remain are equivalent mutants **today**, and are kept rather than chased:
+
+- `if (isNullable)` in place of `if (isNullable && IsSharedWhenNull(clrType))` — every nullable
+  council column would be treated as shared.
+- `RefuseSharing` returning for nothing instead of for types that are not shared-when-null —
+  every council-scoped entity would have its sharing changes refused.
+
+Both differ only for an entity whose council column is nullable, and `ServiceProviders` is the
+only one. Neither can be killed without inventing a second such entity purely to be mutated
+against, which would be a test of the test. **They become real the moment another entity gets
+a nullable council**, and this paragraph is the tripwire for that edit — the same treatment as
+the stamp's drift tripwire in Phase H.
+
+### Verification
+
+- **35 tests** in `ForekBase.Tests/Vendors/ServiceProviderTests.cs`. Full suite **593 passed,
+  0 failed**, in 3m29.
+- The read paths are deliberately **not** asserted through the service. They map; the AutoMapper
+  profiles live in `ForekBase.Web`, which `ForekBase.Tests` does not reference; a mapping
+  service returns empty from inside its own catch, so an assertion on the register would pass
+  whatever the filter did. Visibility is asserted on the context, where the filter actually is.
+  Same reasoning as the residents' register in Phase H, and worth stating twice.
+- **Driven over HTTP** against `tms_local`, two accounts — the unconfined administrator and
+  `clerk@forek.co.za`, confined to Mokoena:
+  - the register: administrator **5** providers, clerk **3** — Mokoena's own plus the two
+    shared ones. Neither Tshiame row appears for the clerk.
+  - the registration form's village list: administrator Makeneng, Tshepiso, Tshiame; clerk
+    Makeneng alone.
+  - the detail and edit screens: 200 for the clerk's own provider, **404** for Bakoena's.
+  - the edit saved: name, contact person and years of experience all changed in the database,
+    `ModifiedBy` = `Lerato`, and the stored permit untouched. This is the reversed-map defect,
+    shown fixed on the real screen.
+  - registering in Bakoena's village: refused, nothing written. With an `.html` permit: refused.
+    In their own village with a `.pdf`: 302, council stamped from the village, permit on disk
+    outside `wwwroot`, `CreatedBy` the clerk and not `"System"`.
+  - deactivation: 302 and the row kept, `IsActive` cleared and the status Suspended; 404 for
+    Bakoena's provider, whose row was untouched.
+- The **migration's precondition ran for real** against `tms_local` before the drop: 1 provider,
+  0 holding a `ProjectId`. Afterwards `ProjectId` is gone, the three new columns are present,
+  and both new indexes exist.
+
+### The defect the tests could not have found
+
+`SetOperationalStatus` takes the status as an enum parameter. A posted `status=9999` **fails
+model binding**, so the parameter arrives as the enum's default — `Submitted` — and the
+service's `Enum.IsDefined` check never sees the value that was sent. Posting a nonsense status
+therefore reset the provider to Submitted and answered **200**.
+
+The unit test calls the service directly with a cast, which does reach that check, so it passed
+and would always have passed. The guard is now at the action too, on `ModelState`, and both are
+kept: the action's for what the binder rejects, the service's for a caller that is not the
+action. Re-driven over HTTP: `status=9999` and `status=NotAStatus` both 400 with the column
+unchanged, `status=Active` 200 with the column changed.
+
+This is the clearest case so far for driving the screens as well as running the suite. A test
+that exercises a service directly cannot see a defect introduced between the request and the
+service.
+
+### Dead controls removed
+
+- "Refresh Status" was a button with no handler anywhere in the file — nothing listened for
+  `.refresh-status`. Replaced by Open, Edit and Deactivate, which is how the register now
+  reaches the two new views and the deactivation at all.
+- The toast said "Status updated & notification queued." on any 200. Nothing in the application
+  queues a notification. It says what happened, shows the refusal when there is one, and puts
+  the dropdown back to the stored value when the save was refused — it used to leave the screen
+  showing a status the database had rejected until the next reload.
+- The register read `p.ContactDetails?.PrimaryCellphoneNumber`, which is null whenever the
+  contact row was not included, so the telephone number came and went with the read path. It
+  reads the flattened field, and the detail read now includes the contact row — the detail
+  screen had no number and no email at all.
+
+### Seed
+
+Four providers, in `Data/Seed/local-demo-data.sql`: Tshiame Hardware (Bakoena), Makeneng Spaza
+(Mokoena, owned by Lindiwe Sithole — the link rather than a second copy of her), Maluti
+Undertakers (no village, shared with every council) and Tshiame Panelbeaters (deactivated, so
+the register has a closed row and the name-release rule has something to show). Three new
+counts, and *rows whose council disagrees with their village* now covers providers too: **0**.
+
+The council is taken from the village **by join** and never written as a literal, because raw
+SQL goes round the stamp and a second opinion about a derived column is how they drift.
+
+`tms_local` was put back to exactly what the seed describes after the HTTP run: the two rows the
+verification edited were restored and the one-off row it registered was removed, so the seed
+script remains an accurate record of what is in the local database rather than an approximate
+one.
+
+### Not closed, and not pretended otherwise
+
+- **Permit expiry.** There is no expiry date on the entity. A permit nobody can be asked to
+  renew is half a control. Needs a column, a migration, a place on the screens, and somebody to
+  say what happens when one lapses.
+- **`TradingService.MapToEntity`** assigns the `ServiceProvider`, `CommunityMember` and `Ward`
+  navigations straight from a posted view model — the same mass-assignment shape already
+  recorded against `CreateDeathReportEntity`. It touches this entity. **Not fixed here**, and
+  it is the first thing to do to the trading screens.
+- **A shared provider is editable by any council's clerk.** That follows from being shared, and
+  is the same as municipal wards and ward councillors today. Whether editing should be
+  administrator-only, as sharing now is, needs a specification.
+- **Per-screen role grants** for this register. Authenticated and council-scoped; there is still
+  no role-management screen anywhere in the application.
+- **Rows with a permit under `wwwroot/Logos`.** `DownloadPermit` will not serve them, by design:
+  it looks only in the permit folder. A deliberate 404 rather than a path reaching back into a
+  served directory. Nothing in `tms_local` has one.

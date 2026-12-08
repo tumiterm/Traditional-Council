@@ -116,7 +116,14 @@
                                 var file = p.OperatingLicense;
                                 var reg = p.RegistrationNumber;
                                 var contact = p.ContactPerson;
-                                var phone = p.ContactDetails?.PrimaryCellphoneNumber;
+                                // The flattened field, not the navigation. The register read
+                                // p.ContactDetails?.PrimaryCellphoneNumber, which is null
+                                // whenever the contact row was not included, so the number
+                                // came and went depending on the read path.
+                                var phone = p.PrimaryCellphoneNumber;
+                                var where = string.IsNullOrWhiteSpace(p.VillageName)
+                                    ? "Shared with every council"
+                                    : p.VillageName;
                                 var email = p.Email;
                                 <tr class="sp-row"
                                     data-name="@p.Name.ToLowerInvariant()"
@@ -145,6 +152,7 @@
                                     <td>
                                         <select class="form-select form-select-sm status-dropdown"
                                                 data-id="@p.Id"
+                                                data-current="@status"
                                                 aria-label="Operational Status">
                                             @foreach (var st in opStatuses)
                                             {
@@ -162,8 +170,12 @@
                                     <td>
                                         @if (!string.IsNullOrWhiteSpace(file))
                                         {
-                                            <a asp-action="DownloadMedicalCert"
-                                               asp-route-file="@file"
+                                            @* DownloadMedicalCert does not exist on this
+                                               controller, so this link was a 404 on every
+                                               row that had a permit. The permit is asked for
+                                               by provider, not by file name. *@
+                                            <a asp-action="DownloadPermit"
+                                               asp-route-id="@p.Id"
                                                class="text-decoration-none small">
                                                 <i class="fa-solid fa-download me-1"></i> Permit
                                             </a>
@@ -208,6 +220,28 @@
                                                         <div class="detail-value">@biz</div>
                                                     </div>
                                                 </div>
+                                                <div class="col-6 col-md-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Village</div>
+                                                        <div class="detail-value">@where</div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-6 col-md-3">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Owner</div>
+                                                        <div class="detail-value">
+                                                            @(string.IsNullOrWhiteSpace(p.CommunityMemberName) ? "—" : p.CommunityMemberName)
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-12 col-md-6">
+                                                    <div class="detail-block">
+                                                        <div class="detail-label">Admin Remark</div>
+                                                        <div class="detail-value">
+                                                            @(string.IsNullOrWhiteSpace(p.AdminRemark) ? "—" : p.AdminRemark)
+                                                        </div>
+                                                    </div>
+                                                </div>
                                                 <div class="col-12">
                                                     <div class="detail-block">
                                                         <div class="detail-label">Description</div>
@@ -215,12 +249,33 @@
                                                     </div>
                                                 </div>
                                             </div>
-                                            <div class="mt-3 d-flex gap-2">
-                                                <button type="button"
-                                                        class="btn btn-sm btn-dark refresh-status"
-                                                        data-id="@p.Id">
-                                                    <i class="fa-solid fa-rotate me-1"></i> Refresh Status
-                                                </button>
+                                            @* "Refresh Status" was a button with no handler
+                                               anywhere in the file - nothing was listening
+                                               for .refresh-status, so it did nothing on every
+                                               click. In its place, the two things this screen
+                                               had no way to reach: the detail and edit views.
+                                               Deactivation is a POST, so it is its own form. *@
+                                            <div class="mt-3 d-flex gap-2 flex-wrap">
+                                                <a asp-action="GetServiceProviderById"
+                                                   asp-route-id="@p.Id"
+                                                   class="btn btn-sm btn-dark">
+                                                    <i class="fa-solid fa-id-card me-1"></i> Open
+                                                </a>
+                                                <a asp-action="EditServiceProvider"
+                                                   asp-route-id="@p.Id"
+                                                   class="btn btn-sm btn-outline-dark">
+                                                    <i class="fa-solid fa-pen me-1"></i> Edit
+                                                </a>
+                                                <form asp-action="DeleteServiceProvider"
+                                                      method="post"
+                                                      class="d-inline"
+                                                      onsubmit="return confirm('Deactivate @p.Name? Its record is kept for the work already linked to it.');">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="id" value="@p.Id" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                        <i class="fa-solid fa-ban me-1"></i> Deactivate
+                                                    </button>
+                                                </form>
                                                 <button type="button"
                                                         class="btn btn-sm btn-outline-dark collapse-btn"
                                                         data-id="@p.Id">
@@ -424,26 +479,41 @@
         sel.addEventListener('change', async ()=>{
             const id=sel.dataset.id;
             const newStatus=sel.value;
+            const previous=sel.dataset.current||'';
             try{
                 sel.disabled=true;
-                const resp=await fetch('/ServiceProvider/EditServiceProvider', {
+                // SetOperationalStatus, not EditServiceProvider. The edit action takes a
+                // whole provider; this posts one field, and only reached the right column
+                // before because the edit path threw away everything it was sent.
+                const resp=await fetch('/ServiceProvider/SetOperationalStatus', {
                     method:'POST',
                     headers:{
                         'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'
                     },
                     body:`__RequestVerificationToken=${encodeURIComponent(token||'')}&id=${encodeURIComponent(id)}&status=${encodeURIComponent(newStatus)}`
                 });
-                if(!resp.ok) throw new Error();
-                // update chip text
+                // The refusal, read from the response. This said "Status updated &
+                // notification queued." on any 200 - and there is no notification: nothing
+                // in the application queues one.
+                if(!resp.ok){
+                    const reason=(await resp.text())||'The status could not be updated.';
+                    throw new Error(reason);
+                }
                 const chip=sel.parentElement.querySelector('.status-chip');
                 if(chip){
                     chip.textContent=newStatus;
                     chip.dataset.value=newStatus;
                 }
+                sel.dataset.current=newStatus;
+                const row=sel.closest('.sp-row');
+                if(row){ row.dataset.status=newStatus.toLowerCase(); }
                 colorizeStatus();
-                toast('Status updated & notification queued.');
-            }catch{
-                toast('Update failed.', true);
+                toast('Status updated.');
+            }catch(err){
+                // Put the dropdown back to what is actually stored, so the screen does not
+                // keep showing a status the save refused.
+                if(previous){ sel.value=previous; }
+                toast(err?.message||'Update failed.', true);
             }finally{
                 sel.disabled=false;
             }

@@ -389,5 +389,11 @@ packages/
 # authorization ran. See PROJECT-AUDIT.md.
 ForekBase.Web/wwwroot/**/*BurialCertificate*
 
+# Uploaded service provider permits. A business document of one named provider: outside
+# wwwroot so the static-file middleware cannot serve it, and out of the repository so a
+# local verification run does not commit somebody's trading licence. Permits used to be
+# written into wwwroot/Logos. See PROJECT-AUDIT.md.
+ForekBase.Web/Uploads/
+
 # Test artefacts
 ForekBase.Tests/TestResults/

@@ -52,7 +52,31 @@ namespace ForekBase.Web.Mappings
 
             CreateMap<OpportunityViewModel, Opportunity>().ReverseMap();
 
-            CreateMap<ServiceProviderViewModel, ServiceProviders>().ReverseMap();
+            // Entity to view model only, like the council's. The bare ReverseMap() this
+            // replaces was never used in the model-to-entity direction by anything that
+            // survives - the add path builds the entity by hand and the update path assigns
+            // the editable fields by hand - so the reverse map existed only as a way for a
+            // future edit to make the audit columns, the contact foreign key and the
+            // opportunities collection writable from a form post.
+            CreateMap<ServiceProviders, ServiceProviderViewModel>()
+                .ForMember(
+                    d => d.PrimaryCellphoneNumber,
+                    o => o.MapFrom(s => s.ContactDetails != null ? s.ContactDetails.PrimaryCellphoneNumber : null))
+                .ForMember(
+                    d => d.SecondaryCellphoneNumber,
+                    o => o.MapFrom(s => s.ContactDetails != null ? s.ContactDetails.SecondaryCellphoneNumber : null))
+                .ForMember(
+                    d => d.Email,
+                    o => o.MapFrom(s => s.ContactDetails != null ? s.ContactDetails.Email : null))
+                .ForMember(
+                    d => d.VillageName,
+                    o => o.MapFrom(s => s.Village != null ? s.Village.Name : null))
+                .ForMember(
+                    d => d.CommunityMemberName,
+                    o => o.MapFrom(s => s.CommunityMember != null
+                        ? s.CommunityMember.FullName + " " + s.CommunityMember.LastName
+                        : null))
+                .ForMember(d => d.PermitFile, o => o.Ignore());
 
             CreateMap<ProjectSubcontractorViewModel, ProjectSubcontractor>().ReverseMap();
 

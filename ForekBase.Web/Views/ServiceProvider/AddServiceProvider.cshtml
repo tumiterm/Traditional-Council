@@ -1,4 +1,5 @@
 ﻿@using ForekBase.Domain.Entities.Enums
+@using Microsoft.AspNetCore.Mvc.Rendering
 @model ForekBase.Domain.Entities.ViewModels.ServiceProviderViewModel
 
 @{
@@ -80,6 +81,31 @@
                                         <label asp-for="ContactPerson" class="form-label small fw-semibold text-uppercase">Contact Person</label>
                                         <input asp-for="ContactPerson" class="form-control form-control-sm" autocomplete="off" required />
                                         <div class="invalid-feedback">Contact person required</div>
+                                    </div>
+
+                                    @* The screen said "Add a village-based provider" and had
+                                       no village field at all, so no provider has ever been
+                                       registered in one. Deliberately not required: a
+                                       provider left without a village is shared with every
+                                       traditional council, which is what an undertaker or an
+                                       out-of-town contractor is. *@
+                                    <div class="col-md-4">
+                                        <label asp-for="VillageId" class="form-label small fw-semibold text-uppercase">Village</label>
+                                        <select asp-for="VillageId" class="form-select form-select-sm" asp-items="@(ViewBag.VillageId as SelectList)">
+                                            <option value="">Not registered in a village (shared)</option>
+                                        </select>
+                                        <div class="form-text tiny text-muted">
+                                            A village makes this provider that council's. Leave it blank for a provider every council may use.
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label asp-for="CommunityMemberId" class="form-label small fw-semibold text-uppercase">Owner (Resident)</label>
+                                        <select asp-for="CommunityMemberId" class="form-select form-select-sm" asp-items="@(ViewBag.CommunityMemberId as SelectList)">
+                                            <option value="">No registered owner</option>
+                                        </select>
+                                        <div class="form-text tiny text-muted">
+                                            Link to the resident who runs this business, rather than recording their details a second time.
+                                        </div>
                                     </div>
                                 </div>
                             </div>

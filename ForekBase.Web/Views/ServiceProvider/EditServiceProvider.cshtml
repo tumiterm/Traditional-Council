@@ -1,0 +1,129 @@
+﻿@*
+    The edit view. Both the GET and the POST returned View(serviceProviderViewModel) and no
+    such view existed, so the edit screen threw InvalidOperationException and the error path
+    of the POST threw a second one on top of the first.
+
+    The fields here are exactly the ones UpdateServiceProviderAsync assigns. That is not a
+    coincidence worth leaving implicit: the service assigns a listed set by hand rather than
+    mapping the whole posted model onto the entity, so a field added to this form does
+    nothing until it is added there too - which is the intended direction of that friction.
+*@
+@using ForekBase.Domain.Entities.Enums
+@using Microsoft.AspNetCore.Mvc.Rendering
+@model ForekBase.Domain.Entities.ViewModels.ServiceProviderViewModel
+
+@{
+    ViewData["Title"] = "Edit " + Model.Name;
+}
+
+<section class="container-fluid py-4">
+    <div class="card border-0 shadow-sm mb-4 sp-edit-hero">
+        <div class="card-body p-4">
+            <h1 class="h5 fw-semibold text-white mb-1">
+                <i class="fa-solid fa-pen me-2"></i> Edit Service Provider
+            </h1>
+            <p class="small text-white-50 mb-0">@Model.Name</p>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+            <form asp-action="EditServiceProvider" method="post" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="Id" />
+
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label asp-for="Name" class="form-label small fw-semibold text-uppercase">Provider Name</label>
+                        <input asp-for="Name" class="form-control form-control-sm" autocomplete="off" required />
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="ServiceProviderType" class="form-label small fw-semibold text-uppercase">Provider Type</label>
+                        <select asp-for="ServiceProviderType" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<eServiceProviderType>()"></select>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="BusinessType" class="form-label small fw-semibold text-uppercase">Business Type</label>
+                        <select asp-for="BusinessType" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<eBusinessType>()"></select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="RegistrationNumber" class="form-label small fw-semibold text-uppercase">Registration Number</label>
+                        <input asp-for="RegistrationNumber" class="form-control form-control-sm" autocomplete="off" />
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="YearsOfExperience" class="form-label small fw-semibold text-uppercase">Years of Experience</label>
+                        <input asp-for="YearsOfExperience" type="number" min="0" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="ContactPerson" class="form-label small fw-semibold text-uppercase">Contact Person</label>
+                        <input asp-for="ContactPerson" class="form-control form-control-sm" autocomplete="off" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="VillageId" class="form-label small fw-semibold text-uppercase">Village</label>
+                        <select asp-for="VillageId" class="form-select form-select-sm" asp-items="@(ViewBag.VillageId as SelectList)">
+                            <option value="">Not registered in a village (shared)</option>
+                        </select>
+                        <div class="form-text tiny text-muted">
+                            Moving a provider to a village of another council is refused; so is making it shared, or taking a shared
+                            provider into one council, unless you are an administrator who is not confined to a single council.
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="CommunityMemberId" class="form-label small fw-semibold text-uppercase">Owner (Resident)</label>
+                        <select asp-for="CommunityMemberId" class="form-select form-select-sm" asp-items="@(ViewBag.CommunityMemberId as SelectList)">
+                            <option value="">No registered owner</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="OperationalStatus" class="form-label small fw-semibold text-uppercase">Operational Status</label>
+                        <select asp-for="OperationalStatus" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<eServiceProviderOperationStatus>()"></select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="Description" class="form-label small fw-semibold text-uppercase">Service Description</label>
+                        <textarea asp-for="Description" rows="3" class="form-control form-control-sm" maxlength="800"></textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="AdminRemark" class="form-label small fw-semibold text-uppercase">Admin Remark</label>
+                        <textarea asp-for="AdminRemark" rows="3" class="form-control form-control-sm" maxlength="800"></textarea>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Replace Permit</label>
+                        <input name="PermitFile" type="file" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png,.heic" />
+                        <div class="form-text tiny text-muted">
+                            @if (string.IsNullOrWhiteSpace(Model.OperatingLicense))
+                            {
+                                <text>No permit on file. PDF or photograph, up to 5 MB.</text>
+                            }
+                            else
+                            {
+                                <text>A permit is on file &mdash; attach a file only to replace it. PDF or photograph, up to 5 MB.</text>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-dark px-4">
+                        <i class="fa-solid fa-floppy-disk me-1"></i> Save Changes
+                    </button>
+                    <a asp-action="GetServiceProviderById" asp-route-id="@Model.Id" class="btn btn-outline-dark px-4">
+                        <i class="fa-solid fa-xmark me-1"></i> Cancel
+                    </a>
+                    <a asp-action="GetAllServiceProviders" class="btn btn-outline-secondary px-4 ms-auto">
+                        <i class="fa-solid fa-arrow-left me-1"></i> Register
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</section>
+
+<style>
+.sp-edit-hero { background:#12161f; border-radius:1rem; }
+.form-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; }
+.form-control, .form-select { border:1px solid #d1d5db; font-size:.75rem; }
+.tiny { font-size:.6rem !important; }
+</style>

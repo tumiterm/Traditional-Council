@@ -15,14 +15,88 @@ using System.Collections.Generic;
 namespace ForekBase.Domain.Entities
 {
     /// <summary>
-    /// Represents a company or organization providing services for a project (e.g., subcontractor, training provider).
+    /// A person or a business offering services: a trader registered in a village, an
+    /// undertaker, a contractor engaged on a project.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// This summary used to say "a company or organization providing services for a project",
+    /// which is one of the four things that actually point at this record and the narrowest of
+    /// them. A provider is also the business behind a spaza or hawker trading permit
+    /// (<see cref="Trading.SpazaHawker.ServiceProvidersId"/>), the undertaker on a burial record
+    /// (<see cref="BurialRecord.ServiceProvidersId"/>), and a subcontractor on a project
+    /// (<see cref="ProjectSubcontractor.ServiceProviderId"/>). One record, four uses, which is
+    /// why it is kept as one entity rather than split per module.
+    /// </para>
+    /// <para>
+    /// <b>Where a provider belongs.</b> A provider registered in a village is that village's
+    /// council's, and is confined to it exactly as a resident is - see
+    /// <see cref="VillageId"/> and <see cref="TraditionalCouncilId"/>. A provider with no
+    /// village is <i>shared</i>: every council in the tenant can see and engage it. That is
+    /// deliberate and it is what the undertaker and the out-of-town contractor need, because
+    /// requiring a village of them would mean inventing one. It follows the treatment already
+    /// given to municipal wards and ward councillors, which are shared for the same reason:
+    /// they are not any one council's property.
+    /// </para>
+    /// </remarks>
     public class ServiceProviders : IEntity
     {
         /// <summary>
         /// Gets or sets the unique identifier for the service provider.
         /// </summary>
         public Guid Id { get; set; } = Guid.NewGuid();
+
+        /// <summary>
+        /// The village this provider is registered in, where it is registered in one.
+        /// </summary>
+        /// <remarks>
+        /// Null means the provider is not registered under any one council and is shared - see
+        /// the remarks on the class. It is nullable rather than required because the four
+        /// things that point at a provider do not agree: a trading permit is granted in a
+        /// village, while an undertaker or a contractor commonly is not in one at all.
+        /// </remarks>
+        public Guid? VillageId { get; set; }
+
+        /// <summary>
+        /// The village, for the screens that show where a provider trades.
+        /// </summary>
+        public Village Village { get; set; }
+
+        /// <summary>
+        /// The council this provider is registered under, derived from <see cref="VillageId"/>.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// A denormalisation, for the same reason <see cref="CommunityMember.TraditionalCouncilId"/>
+        /// is one: the council query filter has to read a column on the row, and reaching it
+        /// through the village navigation would make the scoping a side effect of EF's join.
+        /// Stamped by <c>ApplicationDbContext.StampCouncilFromVillage</c> and cleared when the
+        /// village is cleared; never set by a caller, a form or a view model.
+        /// </para>
+        /// <para>
+        /// Null is not "unknown", it is "shared": the filter admits a null council for every
+        /// user, which is how an undertaker stays usable by the council that needs them.
+        /// </para>
+        /// </remarks>
+        public Guid? TraditionalCouncilId { get; set; }
+
+        /// <summary>
+        /// The resident who owns or runs this business, where the owner is somebody the
+        /// register already holds.
+        /// </summary>
+        /// <remarks>
+        /// Module 03's requirement 3 - do not hold a second copy of a person this system
+        /// already has - applies here as much as it does to a council member. The owner of a
+        /// village business is usually a resident, and <see cref="Trading.SpazaHawker"/>
+        /// already links one. Nullable, because a provider may be a company rather than a
+        /// person, or a person from outside the register.
+        /// </remarks>
+        public Guid? CommunityMemberId { get; set; }
+
+        /// <summary>
+        /// The owner's resident record, where there is one.
+        /// </summary>
+        public CommunityMember CommunityMember { get; set; }
 
         /// <summary>
         /// Gets or sets the name of the service provider organization or company.

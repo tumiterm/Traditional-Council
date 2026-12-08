@@ -460,6 +460,42 @@ namespace ForekBase.Infrastructure.Data
                 .HasForeignKey(i => i.ContactId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            // --- Service providers: where they are registered, and who runs them ---------
+            //
+            // Both relationships are stated rather than inferred. An unmapped foreign key plus
+            // an inferrable navigation is how this model has twice ended up with a second,
+            // invented column (UserId1, Opportunity.ProjectId1), and the shadow column dropped
+            // in this slice's own migration was the third.
+            modelBuilder.Entity<ServiceProviders>()
+                .HasOne(p => p.Village)
+                .WithMany()
+                .HasForeignKey(p => p.VillageId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<ServiceProviders>()
+                .HasOne(p => p.CommunityMember)
+                .WithMany()
+                .HasForeignKey(p => p.CommunityMemberId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // A provider is looked up by its village on the screens that list a village's
+            // businesses. The council index is declared with the other two, after the tenant
+            // shadow property exists - putting it here fails at model build with "the property
+            // 'TenantId' cannot be added ... no property type was specified", because the
+            // shadow property is not declared until ApplyTenantIsolation runs.
+            modelBuilder.Entity<ServiceProviders>()
+                .HasIndex(p => p.VillageId)
+                .HasDatabaseName("IX_ServiceProvider_Village");
+
+            // Project.ServiceProviders is a collection nothing reads - not one service, not one
+            // view - and leaving it inferrable gave ServiceProviders a shadow ProjectId, which
+            // says a provider belongs to at most one project. That is false: a provider works
+            // on as many as engage them, and ProjectSubcontractor is the join that says so.
+            // The CLR property stays because ProjectViewModel maps a list of the same name that
+            // the project screen fills over AJAX; what goes is the column.
+            modelBuilder.Entity<Project>()
+                .Ignore(p => p.ServiceProviders);
+
             modelBuilder.Entity<SpazaHawker>()
                 .HasOne(i => i.Address)
                 .WithMany()
@@ -1169,6 +1205,15 @@ namespace ForekBase.Infrastructure.Data
                     TenantModelConfiguration.TenantIdProperty,
                     nameof(VillageSection.TraditionalCouncilId))
                 .HasDatabaseName("IX_VillageSection_Council");
+
+            // A service provider's council is derived the same way, from the same place, for
+            // the same reason - and nullable, because a provider with no village is shared
+            // with every council rather than belonging to none.
+            modelBuilder.Entity<ServiceProviders>()
+                .HasIndex(
+                    TenantModelConfiguration.TenantIdProperty,
+                    nameof(Domain.Entities.ServiceProviders.TraditionalCouncilId))
+                .HasDatabaseName("IX_ServiceProvider_Council");
         }
 
         /// <inheritdoc />
@@ -1253,13 +1298,24 @@ namespace ForekBase.Infrastructure.Data
                 }
 
                 var village = entry.Property(villageProperty).CurrentValue;
+                var council = entry.Property(councilProperty);
 
                 if (village is not Guid villageId || villageId == Guid.Empty)
                 {
+                    // No village. For the types whose village is optional that is a fact about
+                    // the row - a provider not registered in any village is shared - so the
+                    // council has to be cleared and not merely left alone. Leaving a stale
+                    // council behind is the worse of the two failures available: the row would
+                    // keep claiming a council nothing on it supports, and the filter would go
+                    // on honouring the claim.
+                    if (CouncilModelConfiguration.IsSharedWhenNull(entry.Metadata.ClrType)
+                        && council.CurrentValue != null)
+                    {
+                        council.CurrentValue = null;
+                    }
+
                     continue;
                 }
-
-                var council = entry.Property(councilProperty);
 
                 // Nothing to do on a modification that did not move the row to another
                 // village. Checked rather than always rewritten so that a correction to a
@@ -1374,11 +1430,21 @@ namespace ForekBase.Infrastructure.Data
                 if (entry.State == EntityState.Modified)
                 {
                     Refuse(entry.Metadata.ClrType.Name, property.OriginalValue, councilId);
+
+                    RefuseSharing(
+                        entry.Metadata.ClrType,
+                        property.OriginalValue,
+                        property.CurrentValue);
                 }
             }
 
             static void Refuse(string entityName, object value, Guid councilId)
             {
+                // A null council is not an escape. On an entity whose null means "shared with
+                // every council" - see CouncilModelConfiguration.IsSharedWhenNull - a row with
+                // no council is one every council may read and write, so there is no council
+                // boundary here to cross. RefuseSharing below covers the separate question of
+                // moving a row across that boundary.
                 if (value is Guid written && written != councilId)
                 {
                     throw new InvalidOperationException(
@@ -1386,6 +1452,35 @@ namespace ForekBase.Infrastructure.Data
                         $"signed in to council {councilId}. The request named a council the " +
                         "signed-in account is not a member of.");
                 }
+            }
+
+            // Changing a shared row into one council's, or one council's into a shared row, is
+            // a change to who can see it, and a user confined to a single council is not in a
+            // position to make it: in one direction they would be taking a record the other
+            // councils rely on - the district undertaker - out of their reach, and in the
+            // other they would be handing their own council's trader to everybody else.
+            // Neither is refused by the council comparison above, because one side of the
+            // change is null and null is nobody's council.
+            //
+            // An unconfined administrator may do both, which is how a provider becomes shared
+            // in the first place; IsScoped is false for them and this method does not run.
+            static void RefuseSharing(Type clrType, object original, object current)
+            {
+                if (!CouncilModelConfiguration.IsSharedWhenNull(clrType))
+                {
+                    return;
+                }
+
+                if ((original == null) == (current == null))
+                {
+                    return;
+                }
+
+                throw new InvalidOperationException(
+                    $"Cannot change whether a {clrType.Name} is shared between councils while "
+                    + "signed in to a single council. Registering it in a village makes it that "
+                    + "council's, and clearing the village makes it every council's - both are "
+                    + "decisions for an administrator who is not confined to one council.");
             }
         }
 
