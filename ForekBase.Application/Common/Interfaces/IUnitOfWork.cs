@@ -95,6 +95,11 @@ namespace ForekBase.Application.Common.Interfaces
         ICulturalEventsRepository CulturalEvents { get; }
 
         /// <summary>
+        /// Gets the repository for the ceremonies a council's villages hold.
+        /// </summary>
+        ICulturalCeremonyTypeRepository CulturalCeremonyTypes { get; }
+
+        /// <summary>
         /// Gets the repository for managing the Death-Report related operations.
         /// </summary>
         IDeathReportRepository DeathReport { get; }
@@ -289,6 +294,17 @@ namespace ForekBase.Application.Common.Interfaces
         /// Gets the repository for the municipal wards a traditional council declares.
         /// </summary>
         IRepository<Domain.Entities.TraditionalCouncilMunicipalWard> TraditionalCouncilMunicipalWard { get; }
+
+        /// <summary>
+        /// Gets the repository for the permits held for an initiation school.
+        /// </summary>
+        /// <remarks>
+        /// A permit hangs off a school rather than off a council, so it is reached through an
+        /// entity the council filter already confines - which is why it needs no council column
+        /// of its own, and why the download action looks the permit up by its own identifier and
+        /// lets the school's filter answer.
+        /// </remarks>
+        IRepository<Domain.Entities.InitiationSchoolPermitDocument> InitiationSchoolPermitDocument { get; }
 
         /// <summary>
         /// Gets the repository for managing the Yard Burial-Approval related operations.

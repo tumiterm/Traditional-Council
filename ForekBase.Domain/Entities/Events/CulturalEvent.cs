@@ -46,9 +46,16 @@ namespace ForekBase.Domain.Entities.Events
         public eTribes TribeName { get; set; }
 
         /// <summary>
-        /// The type/category of the cultural ceremony (e.g., Initiation, Wedding, Ancestral Ritual).
+        /// The kind of ceremony this is.
         /// </summary>
-        public eCulturalCeremonyType CeremonyType { get; set; }
+        /// <remarks>
+        /// This was <c>eCulturalCeremonyType</c>, an enum of sixteen members that could only be
+        /// added to by deploying a new build - and whose ordinals the stored rows held, so it
+        /// could not be reordered either. It is a row in <see cref="CulturalCeremonyType"/> now,
+        /// seeded from a standard list and extended or retired by each council, because the
+        /// ceremonies a council in QwaQwa holds are not the ceremonies one in Venda holds.
+        /// </remarks>
+        public Guid CeremonyTypeId { get; set; }
 
         /// <summary>
         /// Target audience for this event (e.g., Elders, Youth, Women, Whole Village).
@@ -56,31 +63,47 @@ namespace ForekBase.Domain.Entities.Events
         public eTargetAudience Audience { get; set; }
 
         /// <summary>
-        /// Indicates if notifications should be sent to registered members or the community.
-        /// </summary>
-        public bool NotifyParticipants { get; set; }
-
-        /// <summary>
         /// The current status of the event (e.g., Scheduled, Completed, Cancelled).
         /// </summary>
         public eEventStatus Status { get; set; }
-
-        /// <summary>
-        /// Indicates if attendance should be recorded for this event.
-        /// </summary>
-        public bool RequiresAttendanceTracking { get; set; }
 
         /// <summary>
         /// Optional URL or path to related resources (e.g., event poster, dress code document).
         /// </summary>
         public string? ResourceLink { get; set; }
 
-        ///// <summary>
-        ///// Gets or sets the contact person or organizer for the event.
-        ///// </summary>
+        /// <summary>
+        /// The headsman organising the event and answerable for it.
+        /// </summary>
         public Guid HeadsmanId { get; set; }
+
+        /// <summary>
+        /// The municipal ward the event falls in, where one is recorded. Municipal wards cross
+        /// council boundaries, so this is a locating detail and never the event's council.
+        /// </summary>
         public Guid? WardId { get; set; }
-        public Guid? VillageId { get; set; }
+
+        /// <summary>
+        /// The village the event is held in. Required.
+        /// </summary>
+        /// <remarks>
+        /// This was optional, and an event with no village had no council either, so every
+        /// council saw every other council's ceremonies. It is required now because an event
+        /// is held somewhere: a ceremony is announced to the people of a place, and a row that
+        /// names no place cannot be announced to anyone. The council below is derived from it.
+        /// </remarks>
+        public Guid VillageId { get; set; }
+
+        /// <summary>
+        /// The traditional council the event belongs to, derived from <see cref="VillageId"/>.
+        /// </summary>
+        /// <remarks>
+        /// Denormalised so that the council query filter has something on the row itself to
+        /// read, and stamped centrally by <c>ApplicationDbContext.StampCouncilFromOwner</c> -
+        /// never by a caller. A form that could assert this could put one council's ceremony
+        /// in another council's register.
+        /// </remarks>
+        public Guid TraditionalCouncilId { get; set; }
 
         /// <summary>
         /// Gets or sets any additional notes or comments about the event.
@@ -96,6 +119,9 @@ namespace ForekBase.Domain.Entities.Events
         public Headsman Headsman { get; set; }
         public Ward Ward { get; set; }
         public Village Village { get; set; }
+
+        /// <summary>The kind of ceremony this is.</summary>
+        public CulturalCeremonyType CeremonyType { get; set; }
         #endregion
 
         #region IEntity

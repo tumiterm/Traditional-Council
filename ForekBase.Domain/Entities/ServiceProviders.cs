@@ -70,7 +70,7 @@ namespace ForekBase.Domain.Entities
         /// A denormalisation, for the same reason <see cref="CommunityMember.TraditionalCouncilId"/>
         /// is one: the council query filter has to read a column on the row, and reaching it
         /// through the village navigation would make the scoping a side effect of EF's join.
-        /// Stamped by <c>ApplicationDbContext.StampCouncilFromVillage</c> and cleared when the
+        /// Stamped by <c>ApplicationDbContext.StampCouncilFromOwner</c> and cleared when the
         /// village is cleared; never set by a caller, a form or a view model.
         /// </para>
         /// <para>

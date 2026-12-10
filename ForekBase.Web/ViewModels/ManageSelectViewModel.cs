@@ -48,6 +48,15 @@ namespace ForekBase.Web.ViewModels
         public IEnumerable<SelectListItem> TraditionalCouncil { get; set; }
 
         /// <summary>
+        /// Gets or sets the kinds of ceremony this council holds, for the event form.
+        /// </summary>
+        /// <remarks>
+        /// This was an enum rendered with <c>Html.GetEnumSelectList</c>, which is why a council
+        /// could not add a ceremony it holds or take one it does not out of the list.
+        /// </remarks>
+        public IEnumerable<SelectListItem> CeremonyTypes { get; set; }
+
+        /// <summary>
         /// Gets or sets the collection of  village to be used in selection controls.
         /// </summary>
         public IEnumerable<SelectListItem> Village { get; set; }

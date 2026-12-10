@@ -31,6 +31,19 @@ namespace ForekBase.Domain.Entities
         public Guid CommunityMemberId { get; set; }
 
         /// <summary>
+        /// The traditional council the initiate belongs to, derived from the community member
+        /// being initiated.
+        /// </summary>
+        /// <remarks>
+        /// It follows the man and not the school. A young man from this council may be
+        /// initiated at a school in the next one, and he stays this council's concern while he
+        /// is there - which is the whole point of the register, since a fatality recorded
+        /// against him has to reach the council he comes from. Stamped centrally by
+        /// <c>ApplicationDbContext.StampCouncilFromOwner</c>, never by a caller.
+        /// </remarks>
+        public Guid TraditionalCouncilId { get; set; }
+
+        /// <summary>
         /// The date the initiate was registered for the circumcision process.
         /// </summary>
         public DateTime DateRegistered { get; set; }

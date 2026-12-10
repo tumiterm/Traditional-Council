@@ -255,10 +255,10 @@
                     </div>
                     <div class="col-md-12">
                         <label class="form-label small fw-semibold text-uppercase">Initiation School</label>
-                        <select name="InitiationSchoolId" class="form-select form-select-sm" required asp-items="@ViewBag.InitiationSchoolId">
-                            <option value="">Select School</option>
+                        <select name="InitiationSchoolId" class="form-select form-select-sm" asp-items="@ViewBag.InitiationSchoolId">
+                            <option value="">Not yet placed</option>
                         </select>
-                        <div class="invalid-feedback">Select a school</div>
+                        <div class="form-text tiny text-muted">Approved schools only. A man may be registered before he is placed.</div>
                     </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold text-uppercase">Start Date</label>
@@ -271,8 +271,8 @@
                     </div>
                     <div class="col-md-12">
                         <label class="form-label small fw-semibold text-uppercase">Medical Examination Report</label>
-                        <input name="MedicalExaminationFile" type="file" class="form-control form-control-sm" />
-                        <div class="form-text tiny text-muted">Optional supporting document</div>
+                        <input name="MedicalExaminationFile" type="file" class="form-control form-control-sm" accept=".pdf,.png,.jpg,.jpeg,.heic" required />
+                        <div class="form-text tiny text-muted">Required. PDF or photograph, up to 5 MB. Stored outside the web root and served only to this council.</div>
                     </div>
                     <div class="col-md-4">
                         <div class="form-check form-switch mt-4">
@@ -286,9 +286,16 @@
                             <label class="form-check-label small">Fee Paid</label>
                         </div>
                     </div>
+                    @* The fatality field was on the registration form, where it cannot mean
+                       anything: nothing has happened to a man at the moment he is registered.
+                       It is recorded afterwards, with the outcome, from the initiates register.
+                       Leaving it here also meant a fatality could be entered with no outcome
+                       set against it, and the two would disagree. *@
                     <div class="col-12">
-                        <label class="form-label small fw-semibold text-uppercase">Fatality / Notes</label>
-                        <textarea name="FatalityDetail" rows="2" class="form-control form-control-sm" placeholder="Add incident/fatality info only if applicable..."></textarea>
+                        <p class="tiny text-muted mb-0">
+                            The initiation's outcome - including a fatality - is recorded from the
+                            initiates register once the season is over.
+                        </p>
                     </div>
                 </div>
             </div>

@@ -112,6 +112,11 @@ namespace ForekBase.Infrastructure.Repository
         public ICulturalEventsRepository CulturalEvents { get; private set; }
 
         /// <summary>
+        /// Gets the repository for the ceremonies a council's villages hold.
+        /// </summary>
+        public ICulturalCeremonyTypeRepository CulturalCeremonyTypes { get; private set; }
+
+        /// <summary>
         /// Gets the repository for Death Report entities.
         /// </summary>
         public IDeathReportRepository DeathReport { get; private set; }
@@ -310,6 +315,9 @@ namespace ForekBase.Infrastructure.Repository
 
         public IRepository<Domain.Entities.CouncilCommitteeMember> CouncilCommitteeMember { get; private set; }
 
+        /// <inheritdoc />
+        public IRepository<Domain.Entities.InitiationSchoolPermitDocument> InitiationSchoolPermitDocument { get; private set; }
+
         public IRepository<Domain.Entities.CouncilCompositionRule> CouncilCompositionRule { get; private set; }
 
         public IRepository<Domain.Entities.TraditionalCouncilMunicipalWard> TraditionalCouncilMunicipalWard { get; private set; }
@@ -354,6 +362,7 @@ namespace ForekBase.Infrastructure.Repository
             CouncilResponsibility = new Repository<Domain.Entities.CouncilResponsibility>(_db);
             CouncilCommittee = new Repository<Domain.Entities.CouncilCommittee>(_db);
             CouncilCommitteeMember = new Repository<Domain.Entities.CouncilCommitteeMember>(_db);
+            InitiationSchoolPermitDocument = new Repository<Domain.Entities.InitiationSchoolPermitDocument>(_db);
             CouncilCompositionRule = new Repository<Domain.Entities.CouncilCompositionRule>(_db);
             TraditionalCouncilMunicipalWard = new Repository<Domain.Entities.TraditionalCouncilMunicipalWard>(_db);
             Headsmen = new HeadsmenRepository(db);
@@ -377,6 +386,7 @@ namespace ForekBase.Infrastructure.Repository
             CommunityMemberLevy = new CommunityMemberLevyRepository(_db);
             SpazaHawker = new SpazaHawkerRepository(_db);
             CulturalEvents = new CulturalEventsRepository(_db);
+            CulturalCeremonyTypes = new CulturalCeremonyTypeRepository(_db);
             Plot = new PlotRepository(_db);
             PlotDocument = new PlotDocumentRepository(_db);
             PlotHistory = new PlotHistoryRepository(_db);

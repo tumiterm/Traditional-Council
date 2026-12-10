@@ -4553,7 +4553,7 @@ more than a line in a dictionary.
   `VillageId`. A query filter that reached through that navigation would make EF inner-join to
   `Village`, and the scoping would then be a property of the join's shape rather than of the
   data — the trap this project has now hit three times. So both carry a **denormalised**
-  `TraditionalCouncilId`, stamped from the village by `StampCouncilFromVillage` and settable by
+  `TraditionalCouncilId`, stamped from the village by `StampCouncilFromOwner` and settable by
   nobody: no form, no view model and no service mentions it.
 - **`TraditionalCouncilMunicipalWard`** was the find. `CouncillorService` derives which
   councillors a council may see from the municipal wards that council has declared, and says so
@@ -4897,3 +4897,424 @@ one.
 - **Rows with a permit under `wwwroot/Logos`.** `DownloadPermit` will not serve them, by design:
   it looks only in the permit folder. A deliberate 404 rather than a path reaching back into a
   served directory. Nothing in `tms_local` has one.
+
+## Module 05 Cultural life — ceremonies, initiation schools, initiates (2026-12-09)
+
+Three registers in one slice, because they cannot be separated: an initiate is placed at a
+school, and the question of whose council an initiate belongs to only has an answer once you
+know what a school's council is. Driven by two decisions — a cultural event's village is
+required, and the age rule is a floor of 16 with parental consent needed below 18 — and by
+section 25 of the Customary Initiation Act 2 of 2021, which is where the second comes from.
+
+`REQUIREMENTS-CULTURALLIFE.md` is the full reading: 29 derived requirements, what each entity
+was before, and the gaps stated rather than left to be found. What follows is what this slice
+did to the code.
+
+### The council derivation stopped being about villages
+
+`CouncilModelConfiguration.VillageDerived` was a map of entity type to the name of its village
+foreign key. An initiate has no village: he has a resident, and his record has to follow the
+resident, because a young man may be initiated at a school across a council boundary and a
+death has to reach the council he comes from, not the one that ran the school.
+
+So the map became `CouncilDerived`, entity type to `CouncilSource(string ForeignKey, Type
+Owner)`, and `StampCouncilFromVillage` became `StampCouncilFromOwner`. Two owners are in use —
+`Village` and `CommunityMember` — and the owner is **named** in the configuration rather than
+assumed. `CouncilOfOwner` throws for an owner it has no branch for, so the next entity cannot
+quietly derive a council from a row that has none; `CouncilOf<TOwner>` then reads the owner's
+own council column, preferring an owner already tracked so that an owner and a row following it
+in one `SaveChanges` work, and falling back to a read with **both filters suppressed** —
+suppression is right there and nowhere else in a request, because this is deriving a fact about
+a row and not deciding what somebody may see.
+
+Two traps on the way:
+
+- `IEntity` is ambiguous. `ForekBase.Domain.Entities.Common.IEntity` and
+  `ForekBase.Application.Common.Interfaces.IEntity` both exist, and the unqualified name bound
+  to the wrong one — `CS0311`, `Village` cannot be used as `TOwner`. The constraint is now
+  spelled out in full.
+- `Domain.Entities.Common.IEntity` declares the audit columns and **not `Id`**, so generic code
+  cannot say `o.Id`. The key is read as the literal `"Id"` through `entry.Property` and
+  `EF.Property<Guid>`.
+
+The refusal messages read "Cannot write a InitiationSchool" until a test asserted on one. Half
+the council-scoped entity names begin with a vowel, so `ArticleFor` now picks the article; the
+entity name itself is never respelled, because it has to stay greppable against the code.
+
+### What was actually wrong
+
+The full table is in `REQUIREMENTS-CULTURALLIFE.md`. The three that matter most:
+
+**An arbitrary file read.** `InitiationSchoolController.FileDownload(string filePath)` took a
+path from the query string and handed it to `File()`. Any authenticated user could ask for any
+file the worker process could read. It is deleted — not sanitised. Permits and certificates are
+now asked for by identifier, the stored name is read through a council-scoped service method,
+and `ServeStoredFile` refuses a name containing a directory separator or an off-list extension
+before `PhysicalFile` sees it.
+
+**Health data served without authentication.** Medical examination certificates were written
+under `wwwroot`, which `UseStaticFiles` hands to anybody who guesses a name. They are now under
+`Uploads/MedicalExaminations` at the content root. Checked over HTTP: the folder answers a 302
+to the sign-in page, not a file, and an unauthenticated request for the action is redirected.
+
+**A school could approve itself.** The registration form posted `Status`, `DateApproved`,
+`DateRegistered` and `ContactId` through a two-way AutoMapper profile straight onto the stored
+row, and there was no approval action anywhere — the form *was* the approval. All four are the
+service's now, and `SetSchoolStatusAsync` is the approval: it refuses a school holding no
+permit, refuses a rejection or suspension with no reason, writes the approval date there and
+only there, and clears it when the school moves off Approved.
+
+Beside those: the reversed `_mapper.Map(entity, viewModel)` in both the event and the initiate
+edit (the same shape as the service provider's, and the reason
+`EventPartialViewModel`/`CircumcisionPartialViewModel` existed at all — the service destroyed
+the first view model, so the same form fields were bound a second time into a partial; both are
+deleted, no view referenced them); three deletes that all called the repository's commented-out
+soft delete and reported success; an age rule that refused everybody under 18 and so made
+`IsParentalConsentGranted` unreadable; nothing at all checking the school an initiate was placed
+at; duplicate checks on `Name` across the whole register regardless of `IsActive` or council;
+`ValidateEventDates` handed `EndDate.Value` from outside the try block, so a one-day ceremony
+threw `InvalidOperationException` out of the service; a permit document row created whether or
+not a file had been uploaded; the schools register counting approved, pending and refused by
+comparing a `string` to an enum, so all three chips read zero on every load; and `eEventStatus`
+having no member for an event that had taken place, while `CulturalEvent`'s own summary had
+always offered one. `Completed` is appended last, because these are stored as ordinals and
+inserting it in its natural position would renumber every event already on a register.
+
+`CircumcisionInitiate → CommunityMember` was `Cascade`: deleting a resident would have taken
+the record of his initiation, fatality included, with him. All five relationships of the three
+entities are `Restrict`.
+
+### The migration
+
+`20261208183842_CulturalLifeCouncilScoping`, rewritten by hand from the scaffold. The scaffold
+added the three `TraditionalCouncilId` columns with `Guid.Empty` defaults and **no backfill**,
+and altered `Events.CulturalEvents.VillageId` to NOT NULL with a `Guid.Empty` default — which
+on a populated database would have produced rows belonging to a council that does not exist.
+
+What runs instead: preconditions (`THROW 50220`–`50229`: the tables exist, `Members` has a
+council column, the three new columns do not yet, no event has a NULL village, no orphaned
+village or member references), then the five foreign keys dropped, two indexes renamed, the
+village column made NOT NULL, the three columns added, the backfill by join from
+`MasterData.Villages` and `MasterData.Members`, the three `(TenantId, TraditionalCouncilId)`
+indexes, two verifications (`THROW 50230`–`50235`: nothing left on `Guid.Empty`, nothing
+disagreeing with its source row), and the five foreign keys re-added as `Restrict`.
+
+Applied to `tms_local`; all four tables were empty beforehand, and that check is itself a
+precondition rather than something I did once and remembered.
+
+A note for the next one: a shadow property cannot be indexed before it exists. The three
+council indexes have to be declared **after** `ApplyTenantIsolation` runs, or `HasIndex` on
+the shadow `TenantId` fails the model build.
+
+### Tests
+
+124, in `ForekBase.Tests/CulturalLife/`: `CulturalEventTests` 36, `InitiationSchoolTests` 44,
+`CircumcisionInitiateTests` 44. The suite is **717**, 0 failing.
+
+Read paths are deliberately **not** asserted through the services. They map, the AutoMapper
+profiles live in `ForekBase.Web`, and `ForekBase.Tests` does not reference it — so a mapping
+read returns empty from inside its own catch and an assertion on the register would pass
+whatever the filter did. Visibility is asserted on the context, where the query filter actually
+is, and the registers themselves are checked over HTTP.
+
+### Three defects the unit tests could not have found
+
+All three came out of driving the screens, and all three sit between the request and the
+service — which is where a test that calls a service directly cannot look. This is the third
+slice in a row where the HTTP run found something the suite could not, and the pattern is now
+clear enough to state as a rule: **a guard at the service is not verified until something has
+posted at the action.**
+
+**1. An implicit `[Required]` made approving a school impossible.**
+
+```csharp
+public async Task<IActionResult> SetSchoolStatus(
+    Guid id, eInitiationStatus status, string adminRemarks, CancellationToken ct)
+```
+
+`ForekBase.Web` has `<Nullable>enable</Nullable>`, so MVC puts an implicit `[Required]` on a
+non-nullable string parameter. `ModelState` was therefore invalid whenever no remarks were
+posted, and the action answered its own ModelState message — "That is not an approval status."
+— before the service was called at all. An approval needs no remarks, so **every approval was
+refused**, and the message named the wrong field. `SetInitiateOutcome(… string fatalityDetail …)`
+had it identically: every outcome but a fatality was refused, those being exactly the ones with
+nothing to describe.
+
+Both parameters are `string?` now. Whether text is required depends on which decision is being
+recorded, and that is the service's to decide, which is where the rule is.
+
+The three view models were checked for the same shape and do **not** have it: `ForekBase.Domain`
+has no `<Nullable>` property, so its non-nullable strings get no implicit `[Required]`. Proved
+rather than assumed — a school was registered over HTTP with an empty practice number and empty
+remarks and both stored as NULL.
+
+**2. An already-approved school was re-dated on a second approval.**
+
+`DateApproved` was assigned unconditionally whenever the status was Approved, so pressing
+approve again on a school approved last month moved the date it may operate from to today —
+which is the date a municipality asked to confirm a permit reads. Found by approving a school
+the seed had already approved. A school already approved now keeps its date; one approved again
+after a suspension is dated afresh, because the day it may operate from really has moved.
+Remarks can still be corrected either way. Two tests added.
+
+**3. The event form's village list was empty, so no event could be registered.**
+
+The village select is filled by `Village/GetVillagesByHeadsman` once an organiser is picked, and
+that reads the villages the headsman holds jurisdiction over. The seeded headsmen held none, and
+the village is now **required**, so the form could not be completed at all. A seed gap rather
+than a code defect — but it made the screen unusable, and nothing in the suite could have said
+so. Three jurisdictions seeded. The endpoint itself was already right: it reads
+`_context.Village`, which is council-filtered, so a Mokoena clerk picking Bakoena's headsman is
+offered an empty list and the administrator sees both.
+
+### Driven over HTTP
+
+Against the persistent `tms_local`, with the unconfined administrator and the clerk confined to
+Mokoena. All five screens render. What the two accounts see, in all three registers:
+
+| | Administrator | Mokoena clerk |
+| --- | --- | --- |
+| Events | all five | Umhlanga 2027 and the withdrawn clan meeting |
+| Schools | all four | Makeneng only |
+| Initiates | all four | Katleho only |
+
+The writes, in both directions:
+
+- The clerk registered an event in Makeneng: council stamped Mokoena **from the village**,
+  status Scheduled whatever was posted, `CreatedBy` "Lerato" rather than "System".
+- The same clerk posting a Bakoena village: refused, and nothing written.
+- `SetEventStatus` with `status=banana` → 400 "That is not an event status."; `status=99` → 400;
+  `status=5` (the `Completed` member this slice added) → 200; another council's event → 400
+  "could not be found". This is the defect class the service provider slice found, closed here
+  before it could happen.
+- The event edit: ten fields changed in one post and all ten written, with a posted
+  `Status=2` **ignored** — the reversed-mapper defect and the status-off-the-edit-form defect,
+  both demonstrated closed on one request.
+- A school approved with a permit → 200 and dated; the same approval on a school with none →
+  400 naming the permit; a rejection with no reason → 400; with a reason → 200, Rejected,
+  remarks stored, `DateApproved` null.
+- A school still holding an open initiate → refused, record still active.
+- A fatality with nothing said about it → 400; an unreadable outcome → 400; Successful with
+  nothing to describe → 200. Withdrawing the record of a fatality → refused, row untouched.
+- A permit uploaded through the form landed at
+  `Uploads/InitiationPermits/56887e60…4c4d.pdf` — outside `wwwroot`, the name built entirely
+  from a new identifier — and came back through `DownloadPermit?id=…` as 69 bytes of
+  `application/pdf`. The same permit, the same file: **200** for the unconfined administrator,
+  **404** for the clerk of another council. The council filter is what answers.
+- A medical certificate likewise, to `Uploads/MedicalExaminations`, retrieved by its own
+  council's clerk and 404 for the other's. `/Uploads/MedicalExaminations/<name>` answers 302 to
+  the sign-in page, not the file.
+- `DownloadPermit?id=../../appsettings.json` cannot even bind. The parameter is a `Guid`.
+
+### Seed
+
+`Data/Seed/local-demo-data.sql` grew a Module 05 section: two chiefs, two headsmen and their
+three village jurisdictions; five events across both councils (one completed and in the past,
+one with no end date, one withdrawn); four schools covering all four states — approved with a
+permit, pending with none so it is neither approvable nor offered for placement, approved in the
+other council, and withdrawn; and four initiates — one of 18, one of 16 with consent recorded,
+one closed successfully, and one fatality. Four men of initiation age were added to the existing
+residents block, which grew `Gender` and `DateOfBirth` columns so that the ages the rule turns
+on are facts of the seed rather than constants in an insert. Thandi and Lindiwe keep what they
+had.
+
+Every council is taken **by join** from the village or the resident and never written as a
+literal, because raw SQL goes round the stamp and a second opinion about a derived column is how
+they drift. The summary gained eight counts and a second disagreement check — *initiates whose
+council disagrees with their resident* — and both disagreement lines read **0**. Run twice: the
+counts are identical, so it is idempotent.
+
+Two things it cannot do. The permit file names it writes name files that are **not in the
+repository**, because a stored name points into `Uploads/InitiationPermits` and no permit
+document of anybody's belongs in version control; those three links 404 until a real permit is
+uploaded, and one was, during verification. And the medical certificate paths are left NULL for
+the same reason, more sharply: a health record of a named young man does not go in a repository.
+
+`tms_local` afterwards: the three seeded rows the verification moved were put back to their
+seeded values, so the script remains an accurate description of the rows it creates. The rows the
+run itself registered — the Letsema event, the Namahadi and Qwaqwa schools with their real
+uploaded permits, and Lindiwe's withdrawn registration — are left in place as additional demo
+data rather than deleted.
+
+### Not closed, and not pretended otherwise
+
+- **Nothing checks that an initiate is male.** A female resident can be registered as a
+  circumcision initiate today. It is one guard and one test, and it is left out deliberately:
+  the register also has to serve `Umhlanga`, and nothing has said whether a girls' initiation
+  uses this register or another. It should be decided, not inferred.
+- **Who may approve a school.** The approval is a separate operation, requires a permit and
+  requires a reason — but any authenticated user of the council can perform it. Same hole as the
+  previous four modules: there is no screen anywhere for granting roles.
+- **No initiation season.** An initiate's dates are checked against each other and nothing else
+  — not against his school's operating period, and not against a council season, because no
+  council season exists. The Act works in declared seasons.
+- **Cross-council placement is refused rather than supported.** `FindSchoolAsync` reads the
+  school through the council filter, so a council can only place an initiate at a school it can
+  see, and the refusal says so rather than pretending the school is not there. Making it work
+  needs a rule about which councils may see each other's approved schools.
+- **A headsman is offered to every council.** `Headsman` carries no council, so the organiser
+  dropdown lists both councils' headsmen. Cosmetic — the village list is scoped, so a clerk
+  picking the other council's headsman is offered no village — but a confined clerk should not
+  be reading another council's officials out of a dropdown.
+- **No permit expiry**, on this entity or on the service provider. A permit nobody can be asked
+  to renew is half a control.
+- **No report or return of any kind.** The Act requires reporting to the municipality and the
+  provincial house; nothing in the application produces one.
+- **`TradingService.MapToEntity`** still assigns navigations straight from a posted view model.
+  Untouched by this slice, as it was by the last.
+
+## Module 05a The ceremonies a council holds (2026-12-09)
+
+Asked after Module 05 was built and before it was signed off: are ceremonies other than
+circumcision catered for? The events register was always generic, but the **list** of ceremony
+types was an enum of sixteen members, and an enum is not a list a council can hold.
+
+`REQUIREMENTS-CULTURALLIFE.md` has the addendum with the reasoning and rules 30–37. What follows
+is what changed and how it was checked.
+
+### Three things were wrong with the enum
+
+It could not be changed without a deployment, and could not be reordered at all because the
+stored events held its ordinals. It mixed categories — a public holiday
+(`BasothoMoshoeshoeDay`), a dance style (`XigubuXibelani`), a catch-all for two peoples
+(`SanKhoiTraditionalCeremonies`) and Eswatini's first-fruits duplicating the Zulu one. And it
+was missing most of a life: no Umgidi — the welcome home after initiation, which the register
+next door exists for — no Intonjane, Imbeleko, Ukubuyisa, lobola, rainmaking or communal work
+party.
+
+That last one was found by accident. During Module 05's own HTTP verification I registered an
+event called "Letsema 2027", and the only type that fitted the Basotho work party was `Other`.
+The backfill in this slice's migration then mapped it to Clan Meeting, which is what I had
+corrected it to on the screen — the whole episode is visible in the local database.
+
+### What replaced it
+
+`Events.CulturalCeremonyType`, built on the shape Module 03 established for `CouncilPosition`:
+an entity, `CulturalCeremonyRules.SeededCeremonies` as the one list the migration, the startup
+seeder and the service all read, and the screen that maintains it. The 23 seeded rows are the
+original 16 — every one kept, so no stored event lost its meaning — plus the seven the enum
+never had.
+
+Shared-when-null, like a service provider with no village: the standard list is every council's,
+a council's own addition is that council's, and both go through the same query filter and the
+same `SharedWhenNull` entry. `eCulturalCeremonyType` stays in the code as the identity of those
+16 rows and as what `LegacyOrdinal` records, with a remark saying not to add members.
+
+### The hole the HTTP run found
+
+The unit tests were green, 179 of them, and the Mokoena clerk then retired a **shared** ceremony
+from their own screen — which took it out of every other council's event form. Renaming one
+would have renamed it for all of them. The delete path had a guard against this; the retire and
+rename paths did not, and worse, the delete path's own refusal told the clerk *"Retire it to take
+it out of your own list"* — advice that would have done exactly the damage the guard existed to
+prevent.
+
+Replaced with one rule rather than three that could drift: `MayChange(isShared)` is consulted by
+update, set-standing and delete alike, and `CanManage` is projected onto the view model so the
+screen draws "shared — use only" instead of buttons it cannot honour. Four tests, and the two
+screens re-driven to prove it.
+
+This is the fourth slice running in which driving the screens found something 170-plus passing
+tests did not. The pattern holds: **a guard is not verified until something has posted at the
+action** — and this time the tests were not even wrong, they were simply all about one council.
+
+### The migration
+
+`20261209210659_CulturalCeremonyTypeTable`, rewritten by hand. The scaffold dropped
+`CeremonyType` **first**, added `CeremonyTypeId` with a `Guid.Empty` default and no backfill,
+then added a Restrict foreign key — so on a populated database it would have failed at the key
+or left every event pointing at nothing, having already discarded the column that said what each
+event was.
+
+What runs instead: six preconditions (`THROW 50240`–`50245`, including that every stored ordinal
+is in the range the enum defined); a `PRINT` of how many rows had each dead flag set, before they
+go; the table; the 23 rows seeded per tenant, taken from the tenant table **and** from the events
+themselves; a **nullable** column; the backfill joining on tenant and `LegacyOrdinal`; two
+verifications (`THROW 50250`–`50251`: nothing left null, nothing pointing across a tenant); the
+column made NOT NULL; and only then the three old columns dropped and the key added. `Down` reads
+each event's ordinal back out of `LegacyOrdinal`, so it is genuinely reversible for the ceremony;
+an event under a council's own ceremony becomes `Other`, which is the honest answer.
+
+A note for the next one: the repo's working `THROW` pattern has **no** leading semicolon. The
+`;THROW` form copied from the Module 03 migration is a syntax error here — six of them, and EF
+rolled the whole migration back cleanly, which is the only reason that cost nothing.
+
+Applied to `tms_local`, which had six events across four different ordinals, so the backfill was
+exercised rather than assumed: 23 ceremonies seeded, 16 with ordinals, 7 new, all shared, **0**
+events left without a ceremony and **0** pointing at another tenant's.
+
+### Driven over HTTP
+
+Both accounts, against the persistent `tms_local`. The ceremonies screen renders 24 in use, 0
+retired, 1 added by a council, with 23 rows badged shared and standard, in life order rather
+than alphabetical.
+
+| | Result |
+| --- | --- |
+| Administrator adds a ceremony | stored shared (null council), `IsSystem` 0 though nothing posted it, by "Bootstrap" |
+| Mokoena clerk adds one | stored against **Mokoena**, by "Lerato" |
+| Duplicate name | refused — "Your council already lists a ceremony of that name." |
+| Blank name | refused by the controller's ModelState |
+| Retire | 302, gone from the event picker (25 → 24), still on its own screen |
+| Retire twice | refused |
+| Put back | offered again |
+| Rename, then delete | both 302; **0 rows left** — the hard delete is real |
+| Delete a standard ceremony | refused, naming the standard list |
+| Delete one an event names | refused — "1 event(s) name that ceremony" |
+| Delete an unknown id | refused, not thrown |
+| Clerk retires / renames / removes a **shared** ceremony | all three refused; row untouched |
+| Clerk does the same to **its own** | all three succeed |
+| Administrator retires a shared one | succeeds — it is theirs to administer |
+
+Confining the same account to Bakoena and signing in again: **23** in use, **0** of Mokoena's two
+ceremonies on the list, **0** in the picker, **0** of Mokoena's events in the register, and all 23
+shared rows showing "shared — use only". Restored to Mokoena afterwards.
+
+Then the events themselves. An **Umgidi** was registered — a ceremony that did not exist in this
+application yesterday — council stamped Bakoena from the village, status Scheduled though the
+form posted `2`, `CreatedBy` "Lerato", and the register shows the ceremony's name. The same clerk
+posting Mokoena's own ceremony: refused, nothing written. The administrator then retired Umgidi,
+which took it out of the picker, and the clerk still corrected that event's dates and description
+while **keeping** its now-retired ceremony — which is rule 36, and the reason the check is on the
+ceremony being changed to rather than the one on the form.
+
+### Seed
+
+The events block names its ceremony instead of numbering it, and joins on the name per tenant, so
+a disagreement between this file and the standard list leaves the event out and is reported
+rather than filed under whatever ordinal came first. Two events were added — a Letsema, under a
+ceremony the enum never had, and Ukubuyisa ha Radebe under a ceremony Mokoena added itself — along
+with that Mokoena-owned ceremony, so the screen has a row belonging to one council and a Bakoena
+clerk can be shown not seeing it.
+
+Four counts in the summary are new: ceremonies listed, shared, council-owned, and two that must
+be nil — *events under another council's ceremony* and *seeded events that found no ceremony*.
+Both read **0**, twice, with identical counts on the second run.
+
+### Tests
+
+The suite is **772**, 0 failing, up from 717. The cultural-life files hold 184 of them: 36 + 13
+closing gaps mutation testing found, 8 on an event's ceremony, and 39 on the ceremonies list
+itself.
+
+### Three gaps mutation testing found in Module 05's own tests
+
+The run that was still going when this slice started had reached 8 of 82 and already found two
+real holes, plus one equivalent mutant:
+
+- **`event update name guard`** survived. The registration path's name check was covered three
+  times over and the edit's not at all. Three tests added, over null, empty and whitespace.
+- **`event update village guard`** survived, and this one is worth remembering. The test asserted
+  only `IsError` and that the village was unchanged — both of which hold with the guard removed,
+  because the council is then re-derived from the new village and `RefuseCouncilEscape` throws at
+  the save. The row is still not written, so the test passed; but the clerk is told "an error
+  occurred" instead of which field is wrong, and the refusal has moved from a rule to an
+  exception. The test now asserts the message, and a second test names a village that does not
+  exist at all, where no escape is possible and only the guard can refuse it.
+- **`event headsman empty`** survived as an equivalent mutant: `HeadsmanId == Guid.Empty` → `false`
+  changes nothing, because the existence lookup refuses an empty Guid anyway.
+
+The same shape was then closed pre-emptively in the other two registers rather than discovered
+one mutation at a time: a blank name, another council's village, a village that does not exist, a
+negative fee and a reversed operating period on the school edit; reversed dates and an
+unapprovable school on the initiate edit.

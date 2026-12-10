@@ -1,20 +1,27 @@
 ﻿@model IEnumerable<ForekBase.Domain.Entities.ViewModels.InitiationSchoolViewModel>
+@using ForekBase.Domain.Entities.Enums
 
 @{
     var schools = Model?.ToList() ?? new List<ForekBase.Domain.Entities.ViewModels.InitiationSchoolViewModel>();
     var statusValues = schools.Select(s => s.Status.ToString()).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
-    var municipalities = schools.Select(s => s.Municipality?.Name).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
-    var villageValues = schools.Select(s => s.Village?.Name).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
+    var municipalities = schools.Select(s => s.MunicipalityName).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
+    var villageValues = schools.Select(s => s.VillageName).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
 
     int totalInitiates = schools.Sum(s => s.Initiates?.Count ?? 0);
     int fatalityCount = schools.Sum(s => s.Initiates?.Count(i => !string.IsNullOrEmpty(i.FatalityDetail)) ?? 0);
-    int activeCount = schools.Count(s => s.Status.ToString().Equals("Active", StringComparison.OrdinalIgnoreCase));
-    int pendingCount = schools.Count(s => s.Status.ToString().Equals("Pending", StringComparison.OrdinalIgnoreCase));
-    int inactiveCount = schools.Count(s => s.Status.ToString().Equals("Inactive", StringComparison.OrdinalIgnoreCase));
+    @* Counted against the enum, not against strings that are not in it. These three read
+       "Active", "Pending" and "Inactive"; eInitiationStatus has Pending, Approved, Rejected
+       and Suspended - so the approved tile and the inactive tile both showed 0 whatever the
+       register held, and a reviewer looking at this page saw no approved schools at all. *@
+    int approvedCount = schools.Count(s => s.Status == eInitiationStatus.Approved);
+    int pendingCount = schools.Count(s => s.Status == eInitiationStatus.Pending);
+    int refusedCount = schools.Count(s => s.Status == eInitiationStatus.Rejected
+                                          || s.Status == eInitiationStatus.Suspended);
 
     string StatusClass(string status) => status?.ToLowerInvariant() switch {
-        "active" => "status-active",
-        "inactive" => "status-inactive",
+        "approved" => "status-active",
+        "rejected" => "status-inactive",
+        "suspended" => "status-inactive",
         "pending" => "status-pending",
         _ => "status-other"
     };
@@ -76,8 +83,8 @@
                 <div class="icon bg-info"><i class="fa-solid fa-circle-check"></i></div>
                 <div class="data">
                     <div class="label">Active / Pending</div>
-                    <div class="value" id="metricActive">@activeCount / @pendingCount</div>
-                    <div class="sub tiny text-muted" id="inactiveMetric">Inactive @inactiveCount</div>
+                    <div class="value" id="metricActive">@approvedCount / @pendingCount</div>
+                    <div class="sub tiny text-muted" id="inactiveMetric">Refused or suspended @refusedCount</div>
                 </div>
                 <div class="accent bg-info"></div>
             </div>
@@ -174,8 +181,8 @@
                             {
                                 var name = s.Name ?? "";
                                 var instructor = s.LeadInstructorName ?? "";
-                                var municipality = s.Municipality?.Name ?? "";
-                                var village = s.Village?.Name ?? "";
+                                var municipality = s.MunicipalityName ?? "";
+                                var village = s.VillageName ?? "";
                                 var status = s.Status.ToString();
                                 var from = s.OperatingFrom?.ToString("yyyy-MM-dd") ?? "";
                                 var to = s.OperatingTo?.ToString("yyyy-MM-dd") ?? "";
@@ -212,10 +219,13 @@
                                         <button type="button" class="btn btn-link p-0 tiny initiates-toggle" data-target="#@collapseId" aria-label="Toggle initiates">@initiateCount</button>
                                     </td>
                                     <td class="text-end">
+                                        @* The permit is asked for by its own identifier. This
+                                           used to pass the stored file name and the folder
+                                           "Logos" to FileDownload, which joined them onto the
+                                           web root path with no containment check at all. *@
                                         @if(s.PermitDocuments?.Any()==true)
                                         {
-                                            var doc = s.PermitDocuments.First().FilePath;
-                                            <a asp-action="FileDownload" asp-route-folder="Logos" asp-route-filename="@doc" class="btn btn-outline-dark btn-sm" title="Download Permit">
+                                            <a asp-action="DownloadPermit" asp-route-id="@s.PermitDocuments.First().Id" class="btn btn-outline-dark btn-sm" title="Download Permit">
                                                 <i class="fa-solid fa-download"></i>
                                             </a>
                                         }
@@ -225,9 +235,27 @@
                                         }
                                     </td>
                                     <td class="text-end">
-                                        <a asp-action="TraditionalCouncilDetail" asp-route-id="@s.Id" class="btn btn-outline-dark btn-sm">
-                                            <i class="fa-solid fa-circle-info"></i>
-                                        </a>
+                                        @* This was a link to TraditionalCouncilDetail, an action
+                                           that does not exist on this controller - so the only
+                                           button in the row 404'd, and there was no way to
+                                           approve, refuse or withdraw a school from the web at
+                                           all, though the service could do all three. *@
+                                        <div class="btn-group btn-group-sm">
+                                            <button type="button" class="btn btn-outline-primary approve-btn"
+                                                    title="Approval"
+                                                    data-id="@s.Id"
+                                                    data-name="@name"
+                                                    data-status="@((int)s.Status)"
+                                                    data-remarks="@(s.AdminRemarks ?? "")">
+                                                <i class="fa-solid fa-stamp"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-outline-danger withdraw-school"
+                                                    title="Withdraw school"
+                                                    data-id="@s.Id"
+                                                    data-name="@name">
+                                                <i class="fa-solid fa-ban"></i>
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                                 <tr id="@collapseId" class="detail-row d-none">
@@ -263,7 +291,7 @@
                                                         @foreach(var init in s.Initiates)
                                                         {
                                                             <li>
-                                                                @init.CommunityMember.FullName @init.CommunityMember.LastName
+                                                                @init.CommunityMemberName
                                                                 (<span class="fw-semibold">@init.Status</span>)
                                                                 @if(!string.IsNullOrEmpty(init.FatalityDetail))
                                                                 {
@@ -304,8 +332,8 @@
             {
                 var name = s.Name ?? "";
                 var instructor = s.LeadInstructorName ?? "";
-                var municipality = s.Municipality?.Name ?? "";
-                var village = s.Village?.Name ?? "";
+                var municipality = s.MunicipalityName ?? "";
+                var village = s.VillageName ?? "";
                 var status = s.Status.ToString();
                 var from = s.OperatingFrom?.ToString("yyyy-MM-dd") ?? "";
                 var to = s.OperatingTo?.ToString("yyyy-MM-dd") ?? "";
@@ -327,13 +355,17 @@
                             <div class="tiny text-muted mb-2">@from → @to</div>
                             <div class="tiny text-muted mb-2">Initiates: @initiateCount</div>
                             <div class="mt-auto d-flex gap-1 flex-wrap">
-                                <a asp-action="TraditionalCouncilDetail" asp-route-id="@s.Id" class="btn btn-sm btn-outline-dark" title="Details">
-                                    <i class="fa-solid fa-circle-info"></i>
-                                </a>
+                                <button type="button" class="btn btn-sm btn-outline-primary approve-btn"
+                                        title="Approval"
+                                        data-id="@s.Id"
+                                        data-name="@name"
+                                        data-status="@((int)s.Status)"
+                                        data-remarks="@(s.AdminRemarks ?? "")">
+                                    <i class="fa-solid fa-stamp"></i>
+                                </button>
                                 @if(s.PermitDocuments?.Any()==true)
                                 {
-                                    var doc = s.PermitDocuments.First().FilePath;
-                                    <a asp-action="FileDownload" asp-route-folder="Logos" asp-route-filename="@doc" class="btn btn-sm btn-outline-dark" title="Permit">
+                                    <a asp-action="DownloadPermit" asp-route-id="@s.PermitDocuments.First().Id" class="btn btn-sm btn-outline-dark" title="Permit">
                                         <i class="fa-solid fa-download"></i>
                                     </a>
                                 }
@@ -356,6 +388,106 @@
 
     <footer class="text-center small text-muted py-3">&copy; @DateTime.UtcNow.Year Initiation Schools Registry</footer>
 </section>
+
+@Html.AntiForgeryToken()
+
+@*
+    The approval decision, as its own form. It had none: the status arrived through the edit
+    form's AutoMapper profile along with DateApproved, so a school's own registration form
+    could post Status = Approved and an approval date of its choosing.
+*@
+<div class="modal fade" id="approvalModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-semibold">
+                    <i class="fa-solid fa-stamp me-2 text-primary"></i> School Approval
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="approvalSchoolId" />
+                <p class="small mb-3">Decision for <strong id="approvalSchoolName"></strong>.</p>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold text-uppercase">Decision</label>
+                    <select id="approvalStatus" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<eInitiationStatus>()"></select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold text-uppercase">Remarks</label>
+                    <textarea id="approvalRemarks" rows="3" class="form-control form-control-sm"
+                              placeholder="Required when refusing or suspending a school."></textarea>
+                    <small class="text-muted tiny">
+                        A school with no permit on file cannot be approved.
+                    </small>
+                </div>
+                <div id="approvalError" class="alert alert-danger py-2 small d-none mb-0"></div>
+            </div>
+            <div class="modal-footer d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark me-1"></i> Close
+                </button>
+                <button type="button" id="saveApprovalBtn" class="btn btn-dark btn-sm">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Record Decision
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function(){
+    const antiforgery=document.querySelector('input[name="__RequestVerificationToken"]');
+
+    document.querySelectorAll('.approve-btn').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+            document.getElementById('approvalSchoolId').value=btn.dataset.id;
+            document.getElementById('approvalSchoolName').textContent=btn.dataset.name||'';
+            document.getElementById('approvalStatus').value=btn.dataset.status||'';
+            document.getElementById('approvalRemarks').value=btn.dataset.remarks||'';
+            const error=document.getElementById('approvalError');
+            error.classList.add('d-none'); error.textContent='';
+            new bootstrap.Modal(document.getElementById('approvalModal')).show();
+        });
+    });
+
+    document.getElementById('saveApprovalBtn').addEventListener('click', async ()=>{
+        const error=document.getElementById('approvalError');
+        const body=new FormData();
+        body.append('id', document.getElementById('approvalSchoolId').value);
+        body.append('status', document.getElementById('approvalStatus').value);
+        body.append('adminRemarks', document.getElementById('approvalRemarks').value);
+        if(antiforgery){ body.append('__RequestVerificationToken', antiforgery.value); }
+
+        const response=await fetch('@Url.Action("SetSchoolStatus","InitiationSchool")',{method:'POST',body});
+
+        if(response.ok){
+            window.location.reload();
+        } else {
+            error.textContent=await response.text() || 'That decision was refused.';
+            error.classList.remove('d-none');
+        }
+    });
+
+    document.querySelectorAll('.withdraw-school').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+            if(!confirm(`Withdraw "${btn.dataset.name}" from the register?`)){ return; }
+            const form=document.createElement('form');
+            form.method='post';
+            form.action='@Url.Action("DeleteInitiationSchool","InitiationSchool")';
+            const id=document.createElement('input');
+            id.type='hidden'; id.name='id'; id.value=btn.dataset.id;
+            form.appendChild(id);
+            if(antiforgery){
+                const token=document.createElement('input');
+                token.type='hidden'; token.name='__RequestVerificationToken'; token.value=antiforgery.value;
+                form.appendChild(token);
+            }
+            document.body.appendChild(form);
+            form.submit();
+        });
+    });
+})();
+</script>
 
 <script>
 (function(){
@@ -529,11 +661,11 @@
         document.getElementById('metricSchools').textContent=visibleItems.length;
         const initTotal=visibleItems.reduce((a,b)=>a+(parseInt(b.dataset.initiate||'0')),0);
         document.getElementById('metricInitiates').textContent=initTotal;
-        const active=visibleItems.filter(e=>e.dataset.status==='active').length;
+        const active=visibleItems.filter(e=>e.dataset.status==='approved').length;
         const pending=visibleItems.filter(e=>e.dataset.status==='pending').length;
-        const inactive=visibleItems.filter(e=>e.dataset.status==='inactive').length;
+        const inactive=visibleItems.filter(e=>e.dataset.status==='rejected'||e.dataset.status==='suspended').length;
         document.getElementById('metricActive').textContent=`${active} / ${pending}`;
-        document.getElementById('inactiveMetric').textContent=`Inactive ${inactive}`;
+        document.getElementById("inactiveMetric").textContent=`Refused or suspended ${inactive}`;
         const docs = rows.filter(r=>!r.classList.contains('d-none')).filter(r=>r.querySelector('td .fa-download')).length;
         document.getElementById('metricDocs').textContent=docs;
     }

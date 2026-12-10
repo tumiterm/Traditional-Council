@@ -689,7 +689,7 @@ namespace ForekBase.Tests.CouncilMembers
 
         /// <summary>
         /// The council on a section or a resident is stamped from their village centrally, by
-        /// <c>ApplicationDbContext.StampCouncilFromVillage</c>, and never set by a caller.
+        /// <c>ApplicationDbContext.StampCouncilFromOwner</c>, and never set by a caller.
         /// </summary>
         /// <remarks>
         /// A column no caller can set is a column no caller can get wrong or forget, which is

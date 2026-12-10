@@ -347,6 +347,11 @@ namespace ForekBase.Infrastructure.Data
         public DbSet<CulturalEvent> CulturalEvents { get; set; }
 
         /// <summary>
+        /// Represents the kinds of ceremony a council's villages hold.
+        /// </summary>
+        public DbSet<CulturalCeremonyType> CulturalCeremonyTypes { get; set; }
+
+        /// <summary>
         /// Represents the collection of Plots in the village.
         /// </summary>
         public DbSet<Plot> Plots { get; set; }
@@ -513,6 +518,73 @@ namespace ForekBase.Infrastructure.Data
                .WithMany()
                .HasForeignKey(e => e.HeadsmanId)
                .OnDelete(DeleteBehavior.NoAction);
+
+            // --- Cultural life: ceremonies, schools and initiates ------------------------
+            //
+            // All three were reached only by convention. The navigations happened to bind to
+            // the right foreign keys, so nothing was invented here - but the delete behaviour
+            // came out of the box, and for an initiate that meant Cascade: deleting a resident
+            // would have taken the record of his initiation, including a fatality recorded
+            // against it, with him. Restrict everywhere, like the rest of the model.
+            modelBuilder.Entity<CulturalEvent>()
+                .HasOne(e => e.Village)
+                .WithMany()
+                .HasForeignKey(e => e.VillageId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<CulturalEvent>()
+                .HasOne(e => e.Ward)
+                .WithMany()
+                .HasForeignKey(e => e.WardId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // The kind of ceremony. Restrict, and the service refuses to delete a ceremony any
+            // event names in any case: a retired ceremony stays readable on the events that
+            // were held, which is the whole point of retiring one instead of removing it.
+            modelBuilder.Entity<CulturalEvent>()
+                .HasOne(e => e.CeremonyType)
+                .WithMany(c => c.Events)
+                .HasForeignKey(e => e.CeremonyTypeId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<CulturalCeremonyType>(e =>
+            {
+                e.Property(c => c.Name).IsRequired().HasMaxLength(150);
+                e.Property(c => c.Description).HasMaxLength(500);
+
+                // The uniqueness of a ceremony's name is declared further down, with the other
+                // indexes that have to name the shadow TenantId - it does not exist yet here.
+                e.HasIndex(c => c.DisplayOrder)
+                    .HasDatabaseName("IX_CulturalCeremonyType_DisplayOrder");
+            });
+
+            modelBuilder.Entity<InitiationSchool>()
+                .HasOne(s => s.Village)
+                .WithMany()
+                .HasForeignKey(s => s.VillageId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<CircumcisionInitiate>()
+                .HasOne(i => i.CommunityMember)
+                .WithMany()
+                .HasForeignKey(i => i.CommunityMemberId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<CircumcisionInitiate>()
+                .HasOne(i => i.InitiationSchool)
+                .WithMany(s => s.Initiates)
+                .HasForeignKey(i => i.InitiationSchoolId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // A village's events and its schools are both read by village; an initiate is
+            // looked up by the man being initiated, which is also how his council is derived.
+            modelBuilder.Entity<CulturalEvent>()
+                .HasIndex(e => e.VillageId)
+                .HasDatabaseName("IX_CulturalEvent_Village");
+
+            modelBuilder.Entity<InitiationSchool>()
+                .HasIndex(s => s.VillageId)
+                .HasDatabaseName("IX_InitiationSchool_Village");
 
             modelBuilder.Entity<ProductKey>(e =>
             {
@@ -1192,7 +1264,7 @@ namespace ForekBase.Infrastructure.Data
             // No foreign key to TraditionalCouncil on either. The column is a derived copy of
             // the village's council, not a claim of its own, and a constraint on it would say
             // that it is one thing the row asserts - which is exactly the reading
-            // StampCouncilFromVillage exists to prevent. The village's own foreign key is what
+            // StampCouncilFromOwner exists to prevent. The village's own foreign key is what
             // keeps the value honest.
             modelBuilder.Entity<CommunityMember>()
                 .HasIndex(
@@ -1214,13 +1286,58 @@ namespace ForekBase.Infrastructure.Data
                     TenantModelConfiguration.TenantIdProperty,
                     nameof(Domain.Entities.ServiceProviders.TraditionalCouncilId))
                 .HasDatabaseName("IX_ServiceProvider_Council");
+
+            // Cultural life. An event's and a school's council come from their village; an
+            // initiate's comes from the man being initiated. All three are read by council on
+            // every screen in the module, so all three are indexed the same way.
+            modelBuilder.Entity<CulturalEvent>()
+                .HasIndex(
+                    TenantModelConfiguration.TenantIdProperty,
+                    nameof(CulturalEvent.TraditionalCouncilId))
+                .HasDatabaseName("IX_CulturalEvent_Council");
+
+            modelBuilder.Entity<InitiationSchool>()
+                .HasIndex(
+                    TenantModelConfiguration.TenantIdProperty,
+                    nameof(InitiationSchool.TraditionalCouncilId))
+                .HasDatabaseName("IX_InitiationSchool_Council");
+
+            modelBuilder.Entity<CircumcisionInitiate>()
+                .HasIndex(
+                    TenantModelConfiguration.TenantIdProperty,
+                    nameof(CircumcisionInitiate.TraditionalCouncilId))
+                .HasDatabaseName("IX_CircumcisionInitiate_Council");
+
+            // A ceremony type's council is nullable for the same reason a service provider's
+            // is: the standard list belongs to every council in the tenant rather than to
+            // none of them. The picker reads by council on every event form.
+            modelBuilder.Entity<CulturalCeremonyType>()
+                .HasIndex(
+                    TenantModelConfiguration.TenantIdProperty,
+                    nameof(CulturalCeremonyType.TraditionalCouncilId))
+                .HasDatabaseName("IX_CulturalCeremonyType_Council");
+
+            // Two ceremonies of one name in one council read as a mistake on a form and a
+            // duplicate in a register. Filtered on IsActive so a council can add back a
+            // ceremony it once retired, and keyed on the council so that one council's
+            // addition does not block another's. SQL Server treats NULLs as equal for
+            // uniqueness, so the shared rows - the standard list, which carries a null
+            // council - are policed among themselves as well, which is what is wanted.
+            modelBuilder.Entity<CulturalCeremonyType>()
+                .HasIndex(
+                    TenantModelConfiguration.TenantIdProperty,
+                    nameof(CulturalCeremonyType.TraditionalCouncilId),
+                    nameof(CulturalCeremonyType.Name))
+                .IsUnique()
+                .HasFilter("[IsActive] = 1")
+                .HasDatabaseName("UX_CulturalCeremonyType_Council_Name");
         }
 
         /// <inheritdoc />
         public override int SaveChanges(bool acceptAllChangesOnSuccess)
         {
             StampTenantOnNewEntities();
-            StampCouncilFromVillage();
+            StampCouncilFromOwner();
             RefuseCouncilEscape();
             return base.SaveChanges(acceptAllChangesOnSuccess);
         }
@@ -1231,13 +1348,13 @@ namespace ForekBase.Infrastructure.Data
             CancellationToken cancellationToken = default)
         {
             StampTenantOnNewEntities();
-            StampCouncilFromVillage();
+            StampCouncilFromOwner();
             RefuseCouncilEscape();
             return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         }
 
         /// <summary>
-        /// Derives the council of a row whose council is its village's, and writes it.
+        /// Derives the council of a row whose council is another row's, and writes it.
         /// </summary>
         /// <remarks>
         /// <para>
@@ -1247,6 +1364,13 @@ namespace ForekBase.Infrastructure.Data
         /// on every insert and on every change of village, for the same reason the shadow
         /// tenant column is stamped centrally — a column no caller can set is a column no
         /// caller can get wrong or forget.
+        /// </para>
+        /// <para>
+        /// The owning row is usually a village but is not always one: an initiate's council is
+        /// the one he lives in rather than the one whose school admitted him, so his follows
+        /// the community member. <c>CouncilModelConfiguration.CouncilDerived</c> names the
+        /// owner for each entity; everything below is the same for both kinds, because an
+        /// owner has to be council-scoped itself for its council column to be readable here.
         /// </para>
         /// <para>
         /// It runs <b>before</b> <see cref="RefuseCouncilEscape"/>, which then checks the
@@ -1270,7 +1394,7 @@ namespace ForekBase.Infrastructure.Data
         /// Thrown when the village named by the row cannot be found at all, because the
         /// alternative is a row belonging to no council.
         /// </exception>
-        private void StampCouncilFromVillage()
+        private void StampCouncilFromOwner()
         {
             foreach (var entry in ChangeTracker.Entries().ToList())
             {
@@ -1279,9 +1403,8 @@ namespace ForekBase.Infrastructure.Data
                     continue;
                 }
 
-                var villageProperty = CouncilModelConfiguration.GetVillageProperty(entry.Metadata.ClrType);
-
-                if (villageProperty == null)
+                if (CouncilModelConfiguration.GetCouncilSource(entry.Metadata.ClrType)
+                    is not CouncilSource source)
                 {
                     continue;
                 }
@@ -1293,16 +1416,16 @@ namespace ForekBase.Infrastructure.Data
                     // The two dictionaries have drifted apart: this row's council would be
                     // maintained and never read. Said out loud rather than ignored.
                     throw new InvalidOperationException(
-                        $"{entry.Metadata.ClrType.Name} derives its council from a village but is "
-                        + "not council-scoped. Add it to CouncilModelConfiguration.");
+                        $"{entry.Metadata.ClrType.Name} derives its council from another row but "
+                        + "is not council-scoped. Add it to CouncilModelConfiguration.");
                 }
 
-                var village = entry.Property(villageProperty).CurrentValue;
+                var owner = entry.Property(source.ForeignKey).CurrentValue;
                 var council = entry.Property(councilProperty);
 
-                if (village is not Guid villageId || villageId == Guid.Empty)
+                if (owner is not Guid ownerId || ownerId == Guid.Empty)
                 {
-                    // No village. For the types whose village is optional that is a fact about
+                    // No owning row. For the types whose owner is optional that is a fact about
                     // the row - a provider not registered in any village is shared - so the
                     // council has to be cleared and not merely left alone. Leaving a stale
                     // council behind is the worse of the two failures available: the row would
@@ -1317,59 +1440,142 @@ namespace ForekBase.Infrastructure.Data
                     continue;
                 }
 
-                // Nothing to do on a modification that did not move the row to another
-                // village. Checked rather than always rewritten so that a correction to a
-                // name does not quietly re-derive a council somebody has already looked at.
+                // Nothing to do on a modification that did not move the row to another owner.
+                // Checked rather than always rewritten so that a correction to a name does not
+                // quietly re-derive a council somebody has already looked at.
                 if (entry.State == EntityState.Modified
-                    && !entry.Property(villageProperty).IsModified
+                    && !entry.Property(source.ForeignKey).IsModified
                     && council.CurrentValue is Guid held && held != Guid.Empty)
                 {
                     continue;
                 }
 
-                council.CurrentValue = CouncilOfVillage(villageId, entry.Metadata.ClrType.Name);
+                council.CurrentValue = CouncilOfOwner(source.Owner, ownerId, entry.Metadata.ClrType.Name);
             }
         }
 
         /// <summary>
-        /// Finds the council a village belongs to, among the tracked entities or in the
+        /// Finds the council an owning row belongs to, among the tracked entities or in the
         /// database.
         /// </summary>
-        /// <param name="villageId">The village.</param>
+        /// <param name="owner">The owning entity type, from <see cref="CouncilSource"/>.</param>
+        /// <param name="ownerId">The owning row.</param>
         /// <param name="entityName">The entity being stamped, for the error message.</param>
-        /// <returns>The council the village belongs to.</returns>
-        private Guid CouncilOfVillage(Guid villageId, string entityName)
+        /// <returns>The council the owning row belongs to.</returns>
+        /// <remarks>
+        /// The two owners are listed rather than reached by reflection. A council source has to
+        /// be an entity whose own council is stamped and filtered already, and there are two
+        /// such entities; writing them out means the compiler checks the property names, and a
+        /// third one added to the dictionary without a branch here fails loudly on its first
+        /// save instead of silently stamping nothing.
+        /// </remarks>
+        private Guid CouncilOfOwner(Type owner, Guid ownerId, string entityName)
         {
-            var tracked = ChangeTracker.Entries<Village>()
-                .FirstOrDefault(e => e.Entity.Id == villageId
+            if (owner == typeof(Village))
+            {
+                return CouncilOf(Villages, nameof(Village.TraditionalCouncilId), ownerId, "village", entityName);
+            }
+
+            if (owner == typeof(CommunityMember))
+            {
+                return CouncilOf(
+                    Members,
+                    nameof(CommunityMember.TraditionalCouncilId),
+                    ownerId,
+                    "community member",
+                    entityName);
+            }
+
+            throw new InvalidOperationException(
+                $"{entityName} derives its council from a {owner?.Name ?? "null"}, which "
+                + "ApplicationDbContext.CouncilOfOwner does not know how to read. Add a branch "
+                + "for it, or stop using it as a council source.");
+        }
+
+        /// <summary>
+        /// The indefinite article for an entity type's name.
+        /// </summary>
+        /// <param name="entityName">The entity type's name.</param>
+        /// <remarks>
+        /// These messages are read by whoever is looking at a failed write, and half the
+        /// council-scoped entity names begin with a vowel - <c>InitiationSchool</c>,
+        /// <c>Opportunity</c>. Spelling of the entity name itself is never changed: it has to
+        /// stay greppable against the code.
+        /// </remarks>
+        private static string ArticleFor(string entityName)
+            => !string.IsNullOrEmpty(entityName) && "AEIOU".Contains(char.ToUpperInvariant(entityName[0]))
+                ? "an"
+                : "a";
+
+        /// <summary>
+        /// Reads the council off an owning row, preferring one already tracked.
+        /// </summary>
+        /// <typeparam name="TOwner">The owning entity type.</typeparam>
+        /// <param name="set">The set to read the owning row from.</param>
+        /// <param name="councilProperty">The owner's own council column.</param>
+        /// <param name="ownerId">The owning row.</param>
+        /// <param name="ownerKind">What the owner is, for the error message.</param>
+        /// <param name="entityName">The entity being stamped, for the error message.</param>
+        /// <returns>The council the owning row belongs to.</returns>
+        /// <remarks>
+        /// <para>
+        /// The owner is looked for among the tracked entities first, so that an owner and a row
+        /// following it created in one <c>SaveChanges</c> work; failing that it is read from the
+        /// database <b>with both filters suppressed</b>. Suppression is right here and nowhere
+        /// else in a request: this is deriving a fact about a row, not deciding what somebody
+        /// may see, and reading the owner through the council filter would make an out-of-council
+        /// owner look as though it did not exist — which would stamp <see cref="Guid.Empty"/>
+        /// and create a row no council could ever read. <c>RefuseCouncilEscape</c> is what
+        /// confines the write; this only has to get the fact right.
+        /// </para>
+        /// </remarks>
+        private Guid CouncilOf<TOwner>(
+            DbSet<TOwner> set,
+            string councilProperty,
+            Guid ownerId,
+            string ownerKind,
+            string entityName)
+            where TOwner : class, Domain.Entities.Common.IEntity
+        {
+            // "Id" is a literal because IEntity does not declare one - every entity in this
+            // model has a Guid primary key of that name, but the interface they share only
+            // covers the audit columns.
+            const string PrimaryKey = "Id";
+
+            var tracked = ChangeTracker.Entries<TOwner>()
+                .FirstOrDefault(e => Equals(e.Property(PrimaryKey).CurrentValue, ownerId)
                     && e.State != EntityState.Deleted
                     && e.State != EntityState.Detached);
 
-            if (tracked != null && tracked.Entity.TraditionalCouncilId != Guid.Empty)
+            if (tracked != null
+                && tracked.Property(councilProperty).CurrentValue is Guid trackedCouncil
+                && trackedCouncil != Guid.Empty)
             {
-                return tracked.Entity.TraditionalCouncilId;
+                return trackedCouncil;
             }
 
             using (_tenantContext?.SuppressFilter() ?? NullScope.Instance)
             using (_councilContext?.SuppressFilter() ?? NullScope.Instance)
             {
-                var council = Villages
+                var council = set
                     .AsNoTracking()
-                    .Where(v => v.Id == villageId)
-                    .Select(v => v.TraditionalCouncilId)
+                    .Where(o => EF.Property<Guid>(o, PrimaryKey) == ownerId)
+                    .Select(o => EF.Property<Guid>(o, councilProperty))
                     .FirstOrDefault();
 
                 if (council == Guid.Empty)
                 {
                     throw new InvalidOperationException(
-                        $"Cannot write a {entityName} for village {villageId}: no such village. "
-                        + "A row whose council cannot be derived would belong to no council and "
-                        + "would be invisible to everyone.");
+                        $"Cannot write {ArticleFor(entityName)} {entityName} for {ownerKind} "
+                        + $"{ownerId}: no such "
+                        + $"{ownerKind}. A row whose council cannot be derived would belong to "
+                        + "no council and would be invisible to everyone.");
                 }
 
                 return council;
             }
         }
+
 
         /// <summary>
         /// Refuses a write that would put a row in, or take a row out of, a council other than
@@ -1448,7 +1654,8 @@ namespace ForekBase.Infrastructure.Data
                 if (value is Guid written && written != councilId)
                 {
                     throw new InvalidOperationException(
-                        $"Cannot write a {entityName} belonging to council {written} while " +
+                        $"Cannot write {ArticleFor(entityName)} {entityName} belonging to " +
+                        $"council {written} while " +
                         $"signed in to council {councilId}. The request named a council the " +
                         "signed-in account is not a member of.");
                 }

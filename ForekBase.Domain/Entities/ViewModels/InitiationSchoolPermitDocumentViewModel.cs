@@ -13,39 +13,28 @@ using System;
 namespace ForekBase.Domain.Entities.ViewModels
 {
     /// <summary>
-    /// Represents an uploaded permit or supporting document for an initiation school.
+    /// A permit held for an initiation school.
     /// </summary>
+    /// <remarks>
+    /// <see cref="FilePath"/> is the stored name of a file on disk, and it is not something a
+    /// screen should be handed. Permits are asked for by <see cref="Id"/> instead, so the
+    /// council filter on the school decides whether the request is answered.
+    /// </remarks>
     public record InitiationSchoolPermitDocumentViewModel
     {
-        /// <summary>
-        /// The unique identifier of the document.
-        /// </summary>
+        /// <summary>The permit document.</summary>
         public Guid Id { get; set; }
 
-        /// <summary>
-        /// The ID of the initiation school the document is related to.
-        /// </summary>
+        /// <summary>The school the permit belongs to.</summary>
         public Guid InitiationSchoolId { get; set; }
 
-        /// <summary>
-        /// The filename or path of the uploaded document.
-        /// </summary>
-        public string FilePath { get; set; }
-
-        /// <summary>
-        /// The date the document was uploaded.
-        /// </summary>
+        /// <summary>When the permit was uploaded.</summary>
         public DateTime UploadedOn { get; set; }
 
-        /// <summary>
-        /// Any notes or description about the document (e.g., "Proof of Approval from Department").
-        /// </summary>
+        /// <summary>What the permit is.</summary>
         public string Description { get; set; }
 
-        /// <summary>
-        /// Navigation property to the related initiation school.
-        /// </summary>
-        public InitiationSchool InitiationSchool { get; set; }
+        /// <summary>The uploaded file.</summary>
         public IFormFile? PermitFile { get; set; }
     }
 }

@@ -165,7 +165,7 @@
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label small fw-semibold text-uppercase">Village</label>
-                                    <select id="villageDropdown" name="VillageId" class="form-select form-select-sm">
+                                    <select id="villageDropdown" name="VillageId" class="form-select form-select-sm" required>
                                         <option value="">Select Village</option>
                                     </select>
                                 </div>
@@ -202,12 +202,29 @@
                         <!-- CLASSIFICATION -->
                         <div class="tab-pane fade" id="tab-classification">
                             <div class="row g-3">
+                                @*
+                                    The ceremonies this council holds, from its own list -
+                                    this was Html.GetEnumSelectList, which is why a council
+                                    could neither add a ceremony it holds nor take one it does
+                                    not out of the picker. Maintained on the Ceremonies screen.
+                                *@
                                 <div class="col-md-4">
                                     <label class="form-label small fw-semibold text-uppercase">Ceremony Type</label>
-                                    <select name="CeremonyType" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eCulturalCeremonyType>()">
+                                    <select name="CeremonyTypeId" class="form-select form-select-sm" required
+                                            asp-items="Model.CeremonyTypes">
                                         <option value="">Select Ceremony Type</option>
                                     </select>
                                     <div class="invalid-feedback">Required</div>
+                                    @if (Model.CeremonyTypes == null || !Model.CeremonyTypes.Any())
+                                    {
+                                        <div class="form-text text-danger">
+                                            Your council has no ceremonies listed yet.
+                                            <a asp-controller="CulturalCeremonyType" asp-action="Ceremonies">
+                                                Add one
+                                            </a>
+                                            before registering an event.
+                                        </div>
+                                    }
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label small fw-semibold text-uppercase">Tribe</label>
@@ -240,18 +257,15 @@
                         <!-- FLAGS -->
                         <div class="tab-pane fade" id="tab-flags">
                             <div class="row g-3">
-                                <div class="col-md-3">
-                                    <div class="form-check form-switch mt-4">
-                                        <input class="form-check-input" type="checkbox" name="NotifyParticipants" id="notifySwitch" />
-                                        <label class="form-check-label small" for="notifySwitch">Notify Participants</label>
-                                    </div>
-                                </div>
-                                <div class="col-md-4">
-                                    <div class="form-check form-switch mt-4">
-                                        <input class="form-check-input" type="checkbox" name="RequiresAttendanceTracking" id="attendanceSwitch" />
-                                        <label class="form-check-label small" for="attendanceSwitch">Attendance Tracking</label>
-                                    </div>
-                                </div>
+                                @*
+                                    "Notify Participants" and "Attendance Tracking" were here.
+                                    Both were stored and read by nothing - there is no
+                                    attendance register in the application and nothing queues
+                                    a notification - so a clerk turning them on was promised
+                                    something that would never happen. Removed rather than
+                                    left standing; when an attendance register is built it can
+                                    bring its own switch, and then it will mean something.
+                                *@
                                 <div class="col-md-12">
                                     <label class="form-label small fw-semibold text-uppercase">Notes</label>
                                     <textarea name="Notes" id="notesField" rows="2" maxlength="600" class="form-control form-control-sm" placeholder="Operational / logistical notes..."></textarea>
@@ -266,16 +280,6 @@
                                     <div class="d-flex justify-content-between">
                                         <small class="text-muted tiny">Max 1000 chars</small>
                                         <small id="descCount" class="text-muted tiny">0 / 1000</small>
-                                    </div>
-                                </div>
-                                <div class="col-md-12" id="notifyAlert" class="d-none">
-                                    <div class="alert alert-warning small mb-0">
-                                        <i class="fa-solid fa-bell me-1"></i> Notifications will queue after successful save.
-                                    </div>
-                                </div>
-                                <div class="col-md-12" id="attendanceAlert" class="d-none">
-                                    <div class="alert alert-info small mb-0">
-                                        <i class="fa-solid fa-users-viewfinder me-1"></i> Attendance tracking activated for this event.
                                     </div>
                                 </div>
                             </div>
@@ -339,16 +343,12 @@
     const descField = document.getElementById('descField');
     const notesCount = document.getElementById('notesCount');
     const descCount = document.getElementById('descCount');
-    const notifySwitch = document.getElementById('notifySwitch');
-    const attendanceSwitch = document.getElementById('attendanceSwitch');
-    const notifyAlert = document.getElementById('notifyAlert');
-    const attendanceAlert = document.getElementById('attendanceAlert');
     const liveSummary = document.getElementById('liveSummary');
     const draftKey = 'culturalEventDraft_v1';
 
     const requiredSelectors = [
         'input[name="Name"]',
-        'select[name="CeremonyType"]',
+        'select[name="CeremonyTypeId"]',
         'select[name="TribeName"]',
         'select[name="Audience"]',
         'select[name="Significance"]'
@@ -384,11 +384,6 @@
         if(descField) descCount.textContent = descField.value.length + ' / 1000';
     }
 
-    function toggleAlerts(){
-        notifyAlert.classList.toggle('d-none', !notifySwitch.checked);
-        attendanceAlert.classList.toggle('d-none', !attendanceSwitch.checked);
-    }
-
     function escapeHtml(str){
         return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')
             .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -396,7 +391,7 @@
 
     function buildSummary(){
         const name=form.querySelector('input[name="Name"]')?.value.trim();
-        const ceremony=form.querySelector('select[name="CeremonyType"]');
+        const ceremony=form.querySelector('select[name="CeremonyTypeId"]');
         const tribe=form.querySelector('select[name="TribeName"]');
         const audience=form.querySelector('select[name="Audience"]');
         const significance=form.querySelector('select[name="Significance"]');
@@ -411,7 +406,6 @@
         if(audience?.value) parts.push(`<div><strong>Audience:</strong> ${escapeHtml(audience.options[audience.selectedIndex].text)}</div>`);
         if(significance?.value) parts.push(`<div><strong>Significance:</strong> ${escapeHtml(significance.options[significance.selectedIndex].text)}</div>`);
         if(resource) parts.push(`<div><strong>Resource:</strong> ${escapeHtml(resource)}</div>`);
-        parts.push(`<div><strong>Notify:</strong> ${notifySwitch.checked?'Yes':'No'} | <strong>Attendance:</strong> ${attendanceSwitch.checked?'Yes':'No'}</div>`);
         liveSummary.innerHTML = parts.length ? parts.join('') : '<em class="text-muted">Summary builds as required fields are completed.</em>';
     }
 
@@ -441,7 +435,6 @@
                     else el.value=data[k];
                 }
             });
-            toggleAlerts();
             updateCounters();
             updateProgress();
             updateDuration();
@@ -495,13 +488,11 @@
         updateCounters();
         updateProgress();
         updateDuration();
-        toggleAlerts();
         buildSummary();
     });
     form.addEventListener('change',()=>{
         updateProgress();
         updateDuration();
-        toggleAlerts();
         buildSummary();
     });
 

@@ -52,7 +52,7 @@ namespace ForekBase.Domain.Entities
         /// <see cref="CommunityMember.TraditionalCouncilId"/> is one: the council query filter
         /// has to read a column on the row, and reaching it through the required village
         /// navigation would make the scoping a side effect of an inner join. Stamped centrally
-        /// by <c>ApplicationDbContext.StampCouncilFromVillage</c>; never set by a caller.
+        /// by <c>ApplicationDbContext.StampCouncilFromOwner</c>; never set by a caller.
         /// </remarks>
         public Guid TraditionalCouncilId { get; set; }
 

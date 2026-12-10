@@ -42,7 +42,7 @@ a false record that every council then has to work around.
 
 1. **A provider registered in a village belongs to that village's traditional council**, and
    is scoped exactly like a resident: `TraditionalCouncilId` is derived from the village by
-   `ApplicationDbContext.StampCouncilFromVillage` on every save, and no form, view model or
+   `ApplicationDbContext.StampCouncilFromOwner` on every save, and no form, view model or
    service can set it.
 2. **A provider with no village is shared with every council of the tenant.** Its council is
    `NULL`, and the council query filter admits a `NULL` council for this entity alongside the

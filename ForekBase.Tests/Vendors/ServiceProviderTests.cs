@@ -70,7 +70,7 @@ namespace ForekBase.Tests.Vendors
         /// </summary>
         /// <remarks>
         /// The same treatment as a resident and a village section: the column is derived
-        /// centrally by <c>StampCouncilFromVillage</c>, so no caller can set it and no caller
+        /// centrally by <c>StampCouncilFromOwner</c>, so no caller can set it and no caller
         /// can get it wrong.
         /// </remarks>
         [Fact]

@@ -10,6 +10,7 @@ using ForekBase.Domain.Constants;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Authentication;
 using ForekBase.Domain.Entities.Enums;
+using ForekBase.Domain.Entities.Events;
 using ForekBase.Domain.Entities.Permissions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -129,6 +130,11 @@ namespace ForekBase.Infrastructure.Data.Seed
                 // them, on the first run of an empty database.
                 var positionsAdded = await EnsureCouncilPositionsAsync(scope).ConfigureAwait(false);
 
+                // Same reasoning, for the same reason: a tenant created after the migration
+                // that introduced the ceremonies table would have an empty list, and a council
+                // with no ceremonies can register no event at all.
+                var ceremoniesAdded = await EnsureCeremonyTypesAsync(scope).ConfigureAwait(false);
+
                 // Grants just changed, so drop the cached permission graph.
                 if (grantsAdded > 0 || adminCreated || tenantCreated)
                 {
@@ -138,8 +144,9 @@ namespace ForekBase.Infrastructure.Data.Seed
                 _logger.LogInformation(
                     "Database seeding complete. Default tenant created: {TenantCreated}, " +
                     "grants added to {Role}: {Grants}, bootstrap administrator created: {AdminCreated}, " +
-                    "council positions seeded: {Positions}.",
-                    tenantCreated, SuperAdminRoleName, grantsAdded, adminCreated, positionsAdded);
+                    "council positions seeded: {Positions}, ceremonies seeded: {Ceremonies}.",
+                    tenantCreated, SuperAdminRoleName, grantsAdded, adminCreated, positionsAdded,
+                    ceremoniesAdded);
             }
             catch (Exception ex)
             {
@@ -274,6 +281,114 @@ namespace ForekBase.Infrastructure.Data.Seed
 
                 _logger.LogInformation(
                     "Seeded {Count} council positions across {Tenants} tenants.",
+                    added, tenantIds.Count);
+            }
+
+            return added;
+        }
+
+        /// <summary>
+        /// Ensures every tenant has the standard list of ceremonies.
+        /// </summary>
+        /// <param name="scope">The scope seeding runs in.</param>
+        /// <returns>How many ceremony rows were added.</returns>
+        /// <remarks>
+        /// <para>
+        /// The ceremonies an event can be registered under used to be an enum, so no seeding
+        /// was needed and no tenant could be missing one. They are rows now, and a council
+        /// with an empty list can register no event at all - so a tenant created after the
+        /// migration has to be given the list, which is what this does on every boot.
+        /// </para>
+        /// <para>
+        /// Keyed on the name rather than on the ordinal, unlike the council positions: seven
+        /// of these ceremonies were never enum members and have no ordinal, and the name is
+        /// what the unique index keys on in any case. A council that has renamed a seeded
+        /// ceremony will therefore be given the original name back as a second row - which is
+        /// why the list is seeded <c>shared</c> (a null council) and a council's own renaming
+        /// is expected to happen on its own rows. Retiring a seeded ceremony is not undone:
+        /// the row is still there, so it is still held.
+        /// </para>
+        /// <para>
+        /// Written against the context rather than the unit of work for the same reason as the
+        /// positions: the tenant discriminator is a shadow property that has to be set per row.
+        /// </para>
+        /// </remarks>
+        private async Task<int> EnsureCeremonyTypesAsync(IServiceScope scope)
+        {
+            var db = scope.ServiceProvider.GetService<ApplicationDbContext>();
+
+            if (db == null)
+            {
+                return 0;
+            }
+
+            var tenantIds = await db.Tenants.Select(t => t.Id).ToListAsync().ConfigureAwait(false);
+
+            if (tenantIds.Count == 0)
+            {
+                return 0;
+            }
+
+            var existing = await db.CulturalCeremonyTypes
+                .Where(c => c.IsSystem)
+                .Select(c => new
+                {
+                    c.Name,
+                    TenantId = EF.Property<Guid>(c, "TenantId"),
+                })
+                .ToListAsync()
+                .ConfigureAwait(false);
+
+            var held = existing
+                .Select(c => (c.TenantId, c.Name))
+                .ToHashSet();
+
+            var added = 0;
+            var timestamp = DateTime.UtcNow;
+
+            foreach (var tenantId in tenantIds)
+            {
+                foreach (var ceremony in CulturalCeremonyRules.SeededCeremonies)
+                {
+                    if (held.Contains((tenantId, ceremony.Name)))
+                    {
+                        continue;
+                    }
+
+                    var row = new CulturalCeremonyType
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = ceremony.Name,
+                        Description = ceremony.Description,
+                        DisplayOrder = ceremony.DisplayOrder,
+                        IsSystem = true,
+                        LegacyOrdinal = (int?)ceremony.Legacy,
+
+                        // Shared with every council in the tenant. The standard list is
+                        // nobody's property in particular; a council's own additions carry
+                        // that council.
+                        TraditionalCouncilId = null,
+
+                        IsActive = true,
+                        CreatedBy = SeedActor,
+                        CreatedOn = timestamp,
+                        ModifiedBy = SeedActor,
+                        ModifiedOn = timestamp,
+                    };
+
+                    var entry = await db.CulturalCeremonyTypes.AddAsync(row).ConfigureAwait(false);
+                    entry.Property("TenantId").CurrentValue = tenantId;
+
+                    added++;
+                }
+            }
+
+            if (added > 0)
+            {
+                await db.SaveChangesAsync().ConfigureAwait(false);
+
+                _logger.LogInformation(
+                    "Seeded {Count} ceremonies across {Tenants} tenants.",
                     added, tenantIds.Count);
             }
 

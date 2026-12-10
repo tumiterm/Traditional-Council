@@ -101,9 +101,46 @@ namespace ForekBase.Web.Mappings
             // Each used to be a bare ReverseMap() here, which mapped the entity navigations in
             // both directions and left the views walking the entity graph for themselves.
 
-            CreateMap<InitiationSchoolViewModel, InitiationSchool>().ReverseMap();
+            // --- Cultural life: schools, initiates and ceremonies ------------------------
+            //
+            // One direction each. All three were bare ReverseMap() calls, and the
+            // ViewModel -> Entity half of each is what let a posted form write a graph: a
+            // school's status, approval date and contact row; an initiate's resident, outcome
+            // and fatality detail; an event's village and headsman. The services assign the
+            // columns they mean to assign, by hand, and nothing maps inwards.
+            CreateMap<InitiationSchool, InitiationSchoolViewModel>()
+                .ForMember(d => d.VillageName, o => o.MapFrom(s => s.Village.Name))
+                .ForMember(d => d.MunicipalityName, o => o.MapFrom(s => s.Municipality.Name))
+                .ForMember(d => d.MunicipalityProvince, o => o.MapFrom(s => s.Municipality.Province.ToString()))
+                .ForMember(d => d.PhoneNumber, o => o.MapFrom(s => s.Contact.PhoneNumber))
+                .ForMember(d => d.Email, o => o.MapFrom(s => s.Contact.Email))
+                .ForMember(d => d.PermitFile, o => o.Ignore())
 
-            CreateMap<CircumcisionInitiateViewModel, CircumcisionInitiate>().ReverseMap();
+                // The stored file name is deliberately not carried out to a screen; the
+                // download action reads it through the school. See
+                // IInitiationSchoolService.GetPermitStoredNameAsync.
+                .ForMember(d => d.FilePath, o => o.Ignore());
+
+            CreateMap<InitiationSchoolPermitDocument, InitiationSchoolPermitDocumentViewModel>()
+                .ForMember(d => d.PermitFile, o => o.Ignore());
+
+            CreateMap<CircumcisionInitiate, CircumcisionInitiateViewModel>()
+                .ForMember(d => d.CommunityMemberName, o => o.MapFrom(s =>
+                    s.CommunityMember == null
+                        ? null
+                        : $"{s.CommunityMember.Title} {s.CommunityMember.FullName} {s.CommunityMember.LastName}"))
+                .ForMember(d => d.IdNumber, o => o.MapFrom(s => s.CommunityMember.IDNumber))
+                .ForMember(d => d.Occupation, o => o.MapFrom(s => s.CommunityMember.Occupation))
+                .ForMember(d => d.DateOfBirth, o => o.MapFrom(s => s.CommunityMember.DateOfBirth))
+                .ForMember(d => d.VillageName, o => o.MapFrom(s => s.CommunityMember.Village.Name))
+                .ForMember(d => d.InitiationSchoolName, o => o.MapFrom(s => s.InitiationSchool.Name))
+                .ForMember(d => d.HasMedicalExamination, o => o.MapFrom(s =>
+                    s.MedicalExaminationFilePath != null && s.MedicalExaminationFilePath != string.Empty))
+                .ForMember(d => d.MedicalExaminationFile, o => o.Ignore())
+
+                // As above: the register asks for the certificate by the initiate's own
+                // identifier, so the stored name never reaches the page.
+                .ForMember(d => d.MedicalExaminationFilePath, o => o.Ignore());
 
             CreateMap<LevyViewModel, Levy>().ReverseMap();
 
@@ -113,7 +150,18 @@ namespace ForekBase.Web.Mappings
 
             CreateMap<SpazaHawkerViewModel, SpazaHawker>().ReverseMap();
 
-            CreateMap<CulturalEventViewModel, CulturalEvent>().ReverseMap();
+            // Read direction only. The reverse was what let a posted form assert an event's
+            // status, its council and its whole village: the entity is built field by field
+            // in the service now.
+            CreateMap<CulturalEvent, CulturalEventViewModel>()
+                .ForMember(d => d.VillageName, o => o.MapFrom(s => s.Village.Name))
+                .ForMember(d => d.WardName, o => o.MapFrom(s => s.Ward.Description))
+                .ForMember(d => d.CeremonyTypeName, o => o.MapFrom(s =>
+                    s.CeremonyType == null ? null : s.CeremonyType.Name))
+                .ForMember(d => d.HeadsmanName, o => o.MapFrom(s =>
+                    s.Headsman == null
+                        ? null
+                        : $"{s.Headsman.FullName} {s.Headsman.LastName}"));
 
             // Plot, PlotOccupant, PlotTransaction, PlotDocument and PlotHistory are mapped in
             // PlotProfile. Each was a bare ReverseMap() here, which is how a posted view model

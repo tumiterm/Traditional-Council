@@ -15,6 +15,8 @@ using ForekBase.Application.Service.TraditionalLeaders;
 using ForekBase.Application.Service.Community;
 using ForekBase.Application.Service.CouncilMembers;
 using ForekBase.Application.Service.Permissions;
+using ForekBase.Application.Service.Events;
+using ForekBase.Application.Service.Initiation;
 using ForekBase.Domain.Entities;
 using ForekBase.Domain.Entities.Enums;
 using ForekBase.Domain.Entities.ViewModels;
@@ -114,6 +116,38 @@ namespace ForekBase.Tests.Infrastructure
                 mapper,
                 user,
                 _councilContext);
+
+            // Module 05. None of the three takes the council context: all three derive their
+            // council from a row that already has one - an event's and a school's from their
+            // village, an initiate's from the resident - so there is no sharing decision for a
+            // confined user to be kept out of, and RefuseCouncilEscape is the whole guard.
+            Events = new CulturalEventService(
+                unitOfWork,
+                NullLogger<CulturalEventService>.Instance,
+                mapper,
+                user);
+
+            // The ceremonies list is the exception to the note above: it is not derived from
+            // anything, so whose a new ceremony is has to be decided, and the council context
+            // is how the service decides it - a confined clerk's addition is their council's,
+            // an administrator's is every council's.
+            Ceremonies = new CulturalCeremonyTypeService(
+                unitOfWork,
+                NullLogger<CulturalCeremonyTypeService>.Instance,
+                user,
+                _councilContext);
+
+            Schools = new InitiationSchoolService(
+                unitOfWork,
+                NullLogger<InitiationSchoolService>.Instance,
+                mapper,
+                user);
+
+            Initiates = new CircumcisionInitiateService(
+                unitOfWork,
+                NullLogger<CircumcisionInitiateService>.Instance,
+                mapper,
+                user);
 
             Municipalities = new MunicipalityService(
                 unitOfWork,
@@ -307,6 +341,25 @@ namespace ForekBase.Tests.Infrastructure
         /// </remarks>
         public IServiceProviderService Providers { get; }
 
+        /// <summary>Gets the cultural events register.</summary>
+        public ICulturalEventService Events { get; }
+
+        /// <summary>
+        /// Gets the ceremonies a council holds - the list that replaced the enum.
+        /// </summary>
+        /// <remarks>
+        /// Its read paths project rather than map, so unlike the other three registers they
+        /// can be asserted here: the AutoMapper profiles live in ForekBase.Web, which this
+        /// project does not reference.
+        /// </remarks>
+        public ICulturalCeremonyTypeService Ceremonies { get; }
+
+        /// <summary>Gets the initiation schools register.</summary>
+        public IInitiationSchoolService Schools { get; }
+
+        /// <summary>Gets the circumcision initiates register.</summary>
+        public ICircumcisionInitiateService Initiates { get; }
+
         /// <summary>Gets the municipality service.</summary>
         public IMunicipalityService Municipalities { get; }
 
@@ -493,6 +546,71 @@ namespace ForekBase.Tests.Infrastructure
             var village = Context.Set<Domain.Entities.Village>().First(v => v.Id == villageId);
 
             village.IsActive = false;
+
+            Context.SaveChanges();
+            Context.ChangeTracker.Clear();
+        }
+
+        /// <summary>
+        /// Adds a kind of ceremony an event can be registered under.
+        /// </summary>
+        /// <param name="id">The ceremony's identifier.</param>
+        /// <param name="name">The ceremony's name.</param>
+        /// <param name="councilId">
+        /// The council it belongs to, or <see langword="null"/> for one shared with every
+        /// council - which is what the standard list is.
+        /// </param>
+        /// <param name="isActive">Whether it is still offered on the event form.</param>
+        /// <param name="isSystem">
+        /// Whether it came from the standard list, which is what makes it un-removable.
+        /// </param>
+        /// <returns>The ceremony's identifier.</returns>
+        /// <remarks>
+        /// An event's ceremony used to be an enum member, so a test could name one with a
+        /// constant and nothing had to exist. It is a row now, and one has to be arranged -
+        /// which is the point: a council that lists no ceremony can register no event, and the
+        /// tests say so.
+        /// </remarks>
+        public Guid GivenACeremonyType(
+            Guid id,
+            string name,
+            Guid? councilId = null,
+            bool isActive = true,
+            bool isSystem = false)
+        {
+            Context.Add(new Domain.Entities.Events.CulturalCeremonyType
+            {
+                Id = id,
+                Name = name,
+                DisplayOrder = 10,
+                IsSystem = isSystem,
+                TraditionalCouncilId = councilId,
+                IsActive = isActive,
+            });
+
+            Context.SaveChanges();
+            Context.ChangeTracker.Clear();
+
+            return id;
+        }
+
+        /// <summary>
+        /// Retires a ceremony, or puts it back, without going through the service.
+        /// </summary>
+        /// <param name="id">The ceremony.</param>
+        /// <param name="isActive">Whether it is offered on the event form.</param>
+        /// <remarks>
+        /// For arranging the state a test needs rather than for exercising the operation that
+        /// reaches it: an event registered while a ceremony was in use, and the ceremony
+        /// retired afterwards, is a history no single call can produce.
+        /// </remarks>
+        public void GivenACeremonyStanding(Guid id, bool isActive)
+        {
+            var ceremony = Context.Set<Domain.Entities.Events.CulturalCeremonyType>()
+                .IgnoreQueryFilters()
+                .First(c => c.Id == id);
+
+            ceremony.IsActive = isActive;
 
             Context.SaveChanges();
             Context.ChangeTracker.Clear();

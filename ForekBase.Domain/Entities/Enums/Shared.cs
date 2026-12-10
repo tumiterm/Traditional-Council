@@ -218,6 +218,25 @@ namespace ForekBase.Domain.Entities.Enums
     }
     #endregion
     #region Cultural Ceremony
+
+    /// <summary>
+    /// The sixteen ceremony types that were once a column on an event.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// No longer stored. An event points at a <c>CulturalCeremonyType</c> row, because this
+    /// list could only be added to by deploying a build, could not be reordered without moving
+    /// every stored event, and was in no position to say which ceremonies a particular council
+    /// actually holds. See <see cref="CulturalCeremonyRules"/> for the standard list that
+    /// replaced it, and for what was wrong with this one.
+    /// </para>
+    /// <para>
+    /// Kept because it is the identity of those sixteen rows: every member appears exactly once
+    /// in <c>CulturalCeremonyRules.SeededCeremonies</c>, each seeded row records its ordinal in
+    /// <c>LegacyOrdinal</c>, and the migration that moved events across joins the two. Do not
+    /// add members - add a row, or let a council add its own.
+    /// </para>
+    /// </remarks>
     public enum eCulturalCeremonyType
     {
         Initiation,
@@ -282,7 +301,20 @@ namespace ForekBase.Domain.Entities.Enums
         Postponed,
         Cancelled,
         Rescheduled,
-        Moved
+        Moved,
+
+        /// <summary>
+        /// The event has taken place.
+        /// </summary>
+        /// <remarks>
+        /// Appended rather than inserted in its natural place, because these are stored as the
+        /// integers the order gives them and renumbering would move every event already in the
+        /// register. CulturalEvent's own summary has always offered "Scheduled, Completed,
+        /// Cancelled" as the example statuses; Completed was the one that did not exist, so a
+        /// ceremony that had been held could only be left standing as though it were still to
+        /// come - which also made RequiresAttendanceTracking a flag with nothing to close.
+        /// </remarks>
+        Completed
     }
     #endregion
     #region Facility

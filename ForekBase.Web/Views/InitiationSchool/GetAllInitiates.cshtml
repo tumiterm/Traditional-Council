@@ -1,10 +1,11 @@
 ﻿@using ForekBase.Domain.Entities.Enums
 @model IEnumerable<ForekBase.Domain.Entities.ViewModels.CircumcisionInitiateViewModel>
+@using Microsoft.AspNetCore.Mvc.Rendering
 
 @{
     var initiates = Model?.ToList() ?? new List<ForekBase.Domain.Entities.ViewModels.CircumcisionInitiateViewModel>();
     var schools = initiates
-        .Select(i => i.InitiationSchool?.Name)
+        .Select(i => i.InitiationSchoolName)
         .Where(s => !string.IsNullOrWhiteSpace(s))
         .Distinct()
         .OrderBy(s => s)
@@ -128,12 +129,12 @@
                         {
                             foreach (var i in initiates)
                             {
-                                var cm = i.CommunityMember;
-                                var full = $"{cm?.Title} {cm?.FullName} {cm?.LastName}".Trim();
-                                var school = i.InitiationSchool?.Name;
+                                // The member is carried as display values now, not as an entity the form could post back.
+                                var full = (i.CommunityMemberName ?? "").Trim();
+                                var school = i.InitiationSchoolName;
                                 var status = i.Status.ToString() ?? "";
                                 var paid = i.HasPaidInitiationFee;
-                                var dob = cm?.DateOfBirth;
+                                var dob = i.DateOfBirth;
                                 int? age = null;
                                 if (dob.HasValue)
                                 {
@@ -142,8 +143,8 @@
                                 }
                                 <tr class="init-row"
                                     data-name="@full.ToLowerInvariant()"
-                                    data-id="@((cm?.IDNumber ?? "").ToLowerInvariant())"
-                                    data-occ="@((cm?.Occupation ?? "").ToLowerInvariant())"
+                                    data-id="@((i.IdNumber ?? "").ToLowerInvariant())"
+                                    data-occ="@((i.Occupation ?? "").ToLowerInvariant())"
                                     data-status="@status.ToLowerInvariant()"
                                     data-school="@((school ?? "").ToLowerInvariant())"
                                     data-fee="@paid.ToString().ToLowerInvariant()"
@@ -158,11 +159,11 @@
                                     <td>
                                         <div class="d-flex flex-column">
                                             <span class="fw-semibold">@full</span>
-                                            <span class="small text-muted">@cm?.Occupation</span>
+                                            <span class="small text-muted">@i.Occupation</span>
                                         </div>
                                     </td>
                                     <td>
-                                        <div class="small">@cm?.IDNumber</div>
+                                        <div class="small">@i.IdNumber</div>
                                         <div class="small text-muted">@dob?.ToString("dd MMM yyyy")</div>
                                     </td>
                                     <td>
@@ -174,10 +175,15 @@
                                         <div class="small text-muted">School: @school</div>
                                     </td>
                                     <td>
-                                        @if (!string.IsNullOrWhiteSpace(i.MedicalExaminationFilePath))
+                                        @* Asked for by the initiate, not by file name. This
+                                           pointed at DownloadMedicalCert, an action that has
+                                           never existed here, with the stored file name in the
+                                           query string - and the file itself was under wwwroot,
+                                           where anyone could fetch it without signing in. *@
+                                        @if (i.HasMedicalExamination)
                                         {
-                                            <a asp-action="DownloadMedicalCert"
-                                               asp-route-file="@i.MedicalExaminationFilePath"
+                                            <a asp-action="DownloadMedicalExamination"
+                                               asp-route-id="@i.Id"
                                                class="text-decoration-none small">
                                                 <i class="fa-solid fa-download me-1"></i> Download
                                             </a>
@@ -188,17 +194,41 @@
                                         }
                                     </td>
                                     <td class="text-end">
-                                        <button type="button"
-                                                class="btn btn-sm btn-outline-dark open-update-modal"
-                                                data-id="@i.Id"
-                                                data-name="@full"
-                                                data-school="@school"
-                                                data-idnumber="@cm?.IDNumber"
-                                                data-status="@status"
-                                                data-bs-toggle="modal"
-                                                data-bs-target="#updateInitiateModal">
-                                            <i class="fa-solid fa-pen-to-square me-1"></i> Edit
-                                        </button>
+                                        <div class="btn-group btn-group-sm">
+                                            <button type="button"
+                                                    class="btn btn-outline-dark open-edit-modal"
+                                                    title="Details"
+                                                    data-id="@i.Id"
+                                                    data-name="@full"
+                                                    data-school-id="@i.InitiationSchoolId"
+                                                    data-start="@i.InitiationStartDate?.ToString("yyyy-MM-dd")"
+                                                    data-end="@i.InitiationEndDate?.ToString("yyyy-MM-dd")"
+                                                    data-consent="@i.IsParentalConsentGranted.ToString().ToLowerInvariant()"
+                                                    data-fee="@i.HasPaidInitiationFee.ToString().ToLowerInvariant()">
+                                                <i class="fa-solid fa-pen-to-square"></i>
+                                            </button>
+                                            <button type="button"
+                                                    class="btn btn-outline-primary open-update-modal"
+                                                    title="Record outcome"
+                                                    data-id="@i.Id"
+                                                    data-name="@full"
+                                                    data-school="@school"
+                                                    data-idnumber="@i.IdNumber"
+                                                    data-status="@((int)i.Status)"
+                                                    data-fatality="@(i.FatalityDetail ?? "")">
+                                                <i class="fa-solid fa-clipboard-check"></i>
+                                            </button>
+                                            @* A registration recording a fatality is refused by
+                                               the service; the button is still offered so the
+                                               refusal is read rather than guessed at. *@
+                                            <button type="button"
+                                                    class="btn btn-outline-danger withdraw-initiate"
+                                                    title="Withdraw registration"
+                                                    data-id="@i.Id"
+                                                    data-name="@full">
+                                                <i class="fa-solid fa-ban"></i>
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                                 <tr class="detail-row d-none" data-detail="@i.Id">
@@ -231,17 +261,23 @@
                                                     </div>
                                                 </div>
                                             </div>
+                                            @if (i.Status == eInitiationOutcomes.Fatality
+                                                 && !string.IsNullOrWhiteSpace(i.FatalityDetail))
+                                            {
+                                                <div class="alert alert-danger py-2 small mt-3 mb-0">
+                                                    <strong>Fatality recorded.</strong> @i.FatalityDetail
+                                                </div>
+                                            }
                                             <div class="mt-3">
                                                 <button type="button"
                                                         class="btn btn-sm btn-dark open-update-modal"
                                                         data-id="@i.Id"
                                                         data-name="@full"
                                                         data-school="@school"
-                                                        data-idnumber="@cm?.IDNumber"
-                                                        data-status="@status"
-                                                        data-bs-toggle="modal"
-                                                        data-bs-target="#updateInitiateModal">
-                                                    <i class="fa-solid fa-pen-to-square me-1"></i> Update Status
+                                                        data-idnumber="@i.IdNumber"
+                                                        data-status="@((int)i.Status)"
+                                                        data-fatality="@(i.FatalityDetail ?? "")">
+                                                    <i class="fa-solid fa-clipboard-check me-1"></i> Record Outcome
                                                 </button>
                                             </div>
                                         </div>
@@ -262,42 +298,121 @@
     </div>
 </section>
 
-<!-- Modal: Update Initiate -->
+@*
+    This modal always was the outcome form - a status, a fatality description, and four
+    read-only fields for context - but it posted to UpdateInitiate, which took the whole
+    registration. So it reached a method that mapped the stored row onto the form, threw away
+    everything, and then wrote back the two fields this modal actually carries. It now posts to
+    the operation it was always doing, and the detail edit below is a separate form.
+*@
 <div class="modal fade" id="updateInitiateModal" tabindex="-1" aria-labelledby="updateInitiateLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
-        <form asp-action="UpdateInitiate" method="post" class="modal-content needs-validation" novalidate>
+        <div class="modal-content">
             @Html.AntiForgeryToken()
-            <input type="hidden" name="Id" id="updateInitiateId" />
+            <input type="hidden" id="updateInitiateId" />
             <div class="modal-header">
                 <h5 id="updateInitiateLabel" class="modal-title fw-semibold">
-                    <i class="fa-solid fa-user-gear me-2 text-dark"></i> Update Initiate Information
+                    <i class="fa-solid fa-user-gear me-2 text-dark"></i> Record Initiation Outcome
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label small fw-semibold text-uppercase">Status</label>
-                        <select name="Status" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eInitiationOutcomes>()">
-                            <option value="">Select Status</option>
+                        <label class="form-label small fw-semibold text-uppercase">Outcome</label>
+                        <select id="updateOutcome" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eInitiationOutcomes>()">
+                            <option value="">Select Outcome</option>
                         </select>
-                        <div class="invalid-feedback">Status required</div>
                     </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold text-uppercase">ID Number</label>
-                        <input name="IdNumber" id="updateIdNumber" readonly class="form-control form-control-sm" />
+                        <input id="updateIdNumber" readonly class="form-control form-control-sm" />
                     </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold text-uppercase">Full Name</label>
-                        <input name="FullName" id="updateFullName" readonly class="form-control form-control-sm" />
+                        <input id="updateFullName" readonly class="form-control form-control-sm" />
                     </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold text-uppercase">School</label>
-                        <input name="School" id="updateSchool" readonly class="form-control form-control-sm" />
+                        <input id="updateSchool" readonly class="form-control form-control-sm" />
                     </div>
                     <div class="col-12">
-                        <label class="form-label small fw-semibold text-uppercase">Fatality / Notes</label>
-                        <textarea name="FatalityDetail" rows="2" class="form-control form-control-sm" placeholder="Enter fatality details only if applicable..."></textarea>
+                        <label class="form-label small fw-semibold text-uppercase">Fatality Detail</label>
+                        <textarea id="updateFatalityDetail" rows="3" class="form-control form-control-sm" placeholder="Required when the outcome is a fatality."></textarea>
+                        <small class="text-muted tiny">
+                            Required for a fatality, and cleared when the outcome is anything else.
+                        </small>
+                    </div>
+                    <div class="col-12">
+                        <div id="updateOutcomeError" class="alert alert-danger py-2 small d-none mb-0"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark me-1"></i> Close
+                </button>
+                <button type="button" id="saveOutcomeBtn" class="btn btn-dark btn-sm">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Record Outcome
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: the registration's own details -->
+<div class="modal fade" id="editInitiateModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <form asp-action="UpdateInitiate" method="post" enctype="multipart/form-data" class="modal-content needs-validation" novalidate>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="Id" id="editInitiateId" />
+            <div class="modal-header">
+                <h5 class="modal-title fw-semibold">
+                    <i class="fa-solid fa-pen-to-square me-2 text-dark"></i> Initiate Details
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Initiate</label>
+                        <input id="editInitiateName" readonly class="form-control form-control-sm" />
+                        <small class="text-muted tiny">
+                            The resident cannot be changed - his council is this record's council.
+                        </small>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">School</label>
+                        <select name="InitiationSchoolId" id="editInitiateSchool" class="form-select form-select-sm"
+                                asp-items="@(ViewBag.InitiationSchoolId as SelectList)">
+                            <option value="">Not yet placed</option>
+                        </select>
+                        <small class="text-muted tiny">Approved schools only.</small>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Initiation Start</label>
+                        <input name="InitiationStartDate" id="editInitiateStart" type="date" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Initiation End</label>
+                        <input name="InitiationEndDate" id="editInitiateEnd" type="date" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-6 d-flex align-items-center gap-4">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="IsParentalConsentGranted" value="true" id="editInitiateConsent" />
+                            <label class="form-check-label small" for="editInitiateConsent">Parental consent held</label>
+                        </div>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="HasPaidInitiationFee" value="true" id="editInitiateFee" />
+                            <label class="form-check-label small" for="editInitiateFee">Fee paid</label>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase">Replace Medical Certificate</label>
+                        <input name="MedicalExaminationFile" type="file" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png,.heic" />
+                        <small class="text-muted tiny">
+                            Leave empty to keep the certificate on file. PDF or photograph, up to 5 MB.
+                        </small>
                     </div>
                 </div>
             </div>
@@ -306,7 +421,7 @@
                     <i class="fa-solid fa-xmark me-1"></i> Close
                 </button>
                 <button type="submit" class="btn btn-dark btn-sm">
-                    <i class="fa-solid fa-floppy-disk me-1"></i> Save Changes
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Save
                 </button>
             </div>
         </form>
@@ -517,20 +632,76 @@
                 download(blob,'initiates.csv');
             });
 
-            // Modal populate
+            const antiforgery=document.querySelector('input[name="__RequestVerificationToken"]');
+
+            // Outcome modal
             document.querySelectorAll('.open-update-modal').forEach(btn=>{
                 btn.addEventListener('click',()=>{
                     document.getElementById('updateInitiateId').value = btn.dataset.id;
-                    document.getElementById('updateFullName').value = btn.dataset.name;
-                    document.getElementById('updateSchool').value = btn.dataset.school;
-                    document.getElementById('updateIdNumber').value = btn.dataset.idnumber;
-                    const statusSelect = document.querySelector('#updateInitiateModal select[name="Status"]');
-                    if(statusSelect){
-                        const target = btn.dataset.status;
-                        [...statusSelect.options].forEach(o=>{
-                            o.selected = o.text.trim().toLowerCase() === target.toLowerCase();
-                        });
+                    document.getElementById('updateFullName').value = btn.dataset.name || '';
+                    document.getElementById('updateSchool').value = btn.dataset.school || '';
+                    document.getElementById('updateIdNumber').value = btn.dataset.idnumber || '';
+                    document.getElementById('updateFatalityDetail').value = btn.dataset.fatality || '';
+                    document.getElementById('updateOutcome').value = btn.dataset.status || '';
+                    const error=document.getElementById('updateOutcomeError');
+                    error.classList.add('d-none'); error.textContent='';
+                    new bootstrap.Modal(document.getElementById('updateInitiateModal')).show();
+                });
+            });
+
+            document.getElementById('saveOutcomeBtn').addEventListener('click', async ()=>{
+                const error=document.getElementById('updateOutcomeError');
+                const body=new FormData();
+                body.append('id', document.getElementById('updateInitiateId').value);
+                body.append('outcome', document.getElementById('updateOutcome').value);
+                body.append('fatalityDetail', document.getElementById('updateFatalityDetail').value);
+                if(antiforgery){ body.append('__RequestVerificationToken', antiforgery.value); }
+
+                const response=await fetch('@Url.Action("SetInitiateOutcome","InitiationSchool")',{method:'POST',body});
+
+                if(response.ok){
+                    window.location.reload();
+                } else {
+                    // The refusal is shown, not swallowed. A fatality with nothing said about
+                    // it is refused, and the clerk needs to read why.
+                    error.textContent = await response.text() || 'That outcome was refused.';
+                    error.classList.remove('d-none');
+                }
+            });
+
+            // Details modal
+            document.querySelectorAll('.open-edit-modal').forEach(btn=>{
+                btn.addEventListener('click',()=>{
+                    const d=btn.dataset;
+                    const empty='00000000-0000-0000-0000-000000000000';
+                    document.getElementById('editInitiateId').value = d.id;
+                    document.getElementById('editInitiateName').value = d.name || '';
+                    document.getElementById('editInitiateSchool').value =
+                        (d.schoolId && d.schoolId !== empty) ? d.schoolId : '';
+                    document.getElementById('editInitiateStart').value = d.start || '';
+                    document.getElementById('editInitiateEnd').value = d.end || '';
+                    document.getElementById('editInitiateConsent').checked = d.consent === 'true';
+                    document.getElementById('editInitiateFee').checked = d.fee === 'true';
+                    new bootstrap.Modal(document.getElementById('editInitiateModal')).show();
+                });
+            });
+
+            document.querySelectorAll('.withdraw-initiate').forEach(btn=>{
+                btn.addEventListener('click',()=>{
+                    if(!confirm(`Withdraw the registration for ${btn.dataset.name}?`)){ return; }
+                    const form=document.createElement('form');
+                    form.method='post';
+                    form.action='@Url.Action("DeleteInitiate","InitiationSchool")';
+                    const id=document.createElement('input');
+                    id.type='hidden'; id.name='id'; id.value=btn.dataset.id;
+                    form.appendChild(id);
+                    if(antiforgery){
+                        const token=document.createElement('input');
+                        token.type='hidden'; token.name='__RequestVerificationToken'; token.value=antiforgery.value;
+                        form.appendChild(token);
                     }
+                    document.body.appendChild(form);
+                    form.submit();
                 });
             });
 

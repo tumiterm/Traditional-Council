@@ -1,10 +1,11 @@
 ﻿@model IEnumerable<ForekBase.Domain.Entities.ViewModels.Events.CulturalEventViewModel>
 @using ForekBase.Domain.Entities.Enums
+@using Microsoft.AspNetCore.Mvc.Rendering
 
 @{
     var events = Model?.ToList() ?? new List<ForekBase.Domain.Entities.ViewModels.Events.CulturalEventViewModel>();
     var statusValues = Enum.GetValues(typeof(eEventStatus)).Cast<eEventStatus>().Select(s => s.ToString()).ToList();
-    var ceremonyValues = events.Select(e => e.CeremonyType.ToString()).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
+    var ceremonyValues = events.Select(e => e.CeremonyTypeName).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
     var tribeValues = events.Select(e => e.TribeName.ToString()).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
     var audienceValues = events.Select(e => e.Audience.ToString()).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().OrderBy(s => s).ToList();
 
@@ -14,6 +15,7 @@
         eEventStatus.Postponed   => "status-warn",
         eEventStatus.Cancelled   => "status-fail",
         eEventStatus.Moved       => "status-neutral",
+        eEventStatus.Completed   => "status-info",
         _                        => "status-neutral"
     };
 }
@@ -121,15 +123,15 @@
             var statusCss = StatusCss(status);
             var start = e.StartDate;
             var end = e.EndDate;
-            var organiser = $"{e.Headsman?.FullName} {e.Headsman?.LastName}".Trim();
-            var location = $"{e.Village?.Name} • {e.Ward?.Description}";
+            var organiser = e.HeadsmanName ?? "";
+            var location = string.Join(" • ", new[]{ e.VillageName, e.WardName }.Where(x => !string.IsNullOrWhiteSpace(x)));
             var durationDays = (end.HasValue && end.Value.Date >= start.Date)
                 ? (int)(end.Value.Date - start.Date).TotalDays + 1
                 : (int?)null;
             <div class="col-xl-3 col-lg-4 col-md-6 event-card-wrapper event-card-item"
-                 data-search="@($"{e.Name} {e.Description} {organiser} {location} {status} {e.CeremonyType} {e.TribeName} {e.Audience} {e.Significance}".ToLowerInvariant())"
+                 data-search="@($"{e.Name} {e.Description} {organiser} {location} {status} {e.CeremonyTypeName} {e.TribeName} {e.Audience} {e.Significance}".ToLowerInvariant())"
                  data-status="@status.ToString().ToLowerInvariant()"
-                 data-ceremony="@e.CeremonyType.ToString().ToLowerInvariant()"
+                 data-ceremony="@(e.CeremonyTypeName?.ToLowerInvariant())"
                  data-tribe="@e.TribeName.ToString().ToLowerInvariant()"
                  data-audience="@e.Audience.ToString().ToLowerInvariant()"
                  data-start="@start.ToString("yyyy-MM-dd")"
@@ -149,7 +151,7 @@
                             <div class="tiny text-muted mb-1">@location</div>
                             <div class="tiny text-muted mb-1">@organiser</div>
                             <div class="tiny text-muted mb-1">
-                                @e.CeremonyType • @e.TribeName • @e.Audience
+                                @e.CeremonyTypeName • @e.TribeName • @e.Audience
                             </div>
                             @if (durationDays.HasValue)
                             {
@@ -165,15 +167,30 @@
                             (e.Description.Length > 140 ? e.Description[..140] + "…" : e.Description)))
                     </div>
                     <div class="mt-3 d-flex flex-wrap gap-2">
+                        @* Every field the edit form writes is carried here. The form used to
+                           post eight of them and the service assigned six, so the village,
+                           headsman, ward, ceremony type, tribe, audience, significance, notes
+                           and both flags could not be corrected at all. Now that the service
+                           assigns the whole row, a form that did not carry them would blank
+                           them instead - which is the failure the service provider's status
+                           dropdown turned out to have. *@
                         <button type="button"
                                 class="btn btn-sm btn-outline-dark edit-btn"
                                 data-id="@e.Id"
                                 data-name="@e.Name"
-                                data-description="@Html.Raw((e.Description ?? "").Replace("\"","&quot;"))"
+                                data-description="@(e.Description ?? "")"
                                 data-start="@start.ToString("yyyy-MM-dd")"
                                 data-end="@end?.ToString("yyyy-MM-dd")"
-                                data-status="@status"
-                                data-resource="@e.ResourceLink">
+                                data-resource="@e.ResourceLink"
+                                data-village="@e.VillageId"
+                                data-headsman="@e.HeadsmanId"
+                                data-ward="@e.WardId"
+                                data-ceremonytype="@e.CeremonyTypeId"
+                                data-ceremonyname="@e.CeremonyTypeName"
+                                data-tribename="@((int)e.TribeName)"
+                                data-audience="@((int)e.Audience)"
+                                data-significance="@((int)e.Significance)"
+                                data-notes="@(e.Notes ?? "")">
                             <i class="fa-solid fa-pen-to-square me-1"></i> Edit
                         </button>
                         <button type="button"
@@ -221,12 +238,12 @@
                         @foreach (var e in events)
                         {
                             var statusCss = StatusCss(e.Status);
-                            var organiser = $"{e.Headsman?.FullName} {e.Headsman?.LastName}".Trim();
-                            var location = $"{e.Village?.Name} • {e.Ward?.Description}";
+                            var organiser = e.HeadsmanName ?? "";
+                            var location = string.Join(" • ", new[]{ e.VillageName, e.WardName }.Where(x => !string.IsNullOrWhiteSpace(x)));
                             <tr class="evt-row"
-                                data-search="@($"{e.Name} {e.Description} {organiser} {location} {e.Status} {e.CeremonyType} {e.TribeName} {e.Audience} {e.Significance}".ToLowerInvariant())"
+                                data-search="@($"{e.Name} {e.Description} {organiser} {location} {e.Status} {e.CeremonyTypeName} {e.TribeName} {e.Audience} {e.Significance}".ToLowerInvariant())"
                                 data-status="@e.Status.ToString().ToLowerInvariant()"
-                                data-ceremony="@e.CeremonyType.ToString().ToLowerInvariant()"
+                                data-ceremony="@(e.CeremonyTypeName?.ToLowerInvariant())"
                                 data-tribe="@e.TribeName.ToString().ToLowerInvariant()"
                                 data-audience="@e.Audience.ToString().ToLowerInvariant()"
                                 data-start="@e.StartDate.ToString("yyyy-MM-dd")"
@@ -250,7 +267,7 @@
                                 </td>
                                 <td>
                                     <div class="tiny text-muted">
-                                        @e.CeremonyType • @e.TribeName • @e.Audience
+                                        @e.CeremonyTypeName • @e.TribeName • @e.Audience
                                     </div>
                                 </td>
                                 <td>
@@ -263,12 +280,40 @@
                                                 class="btn btn-outline-dark edit-btn"
                                                 data-id="@e.Id"
                                                 data-name="@e.Name"
-                                                data-description="@Html.Raw((e.Description ?? "").Replace("\"","&quot;"))"
+                                                data-description="@(e.Description ?? "")"
                                                 data-start="@e.StartDate.ToString("yyyy-MM-dd")"
                                                 data-end="@e.EndDate?.ToString("yyyy-MM-dd")"
-                                                data-status="@e.Status"
-                                                data-resource="@e.ResourceLink">
+                                                data-resource="@e.ResourceLink"
+                                                data-village="@e.VillageId"
+                                                data-headsman="@e.HeadsmanId"
+                                                data-ward="@e.WardId"
+                                                data-ceremonytype="@e.CeremonyTypeId"
+                                                data-ceremonyname="@e.CeremonyTypeName"
+                                                data-tribename="@((int)e.TribeName)"
+                                                data-audience="@((int)e.Audience)"
+                                                data-significance="@((int)e.Significance)"
+                                                data-notes="@(e.Notes ?? "")">
                                             <i class="fa-solid fa-pen-to-square"></i>
+                                        </button>
+                                        @* The status is its own operation now, so it is its own
+                                           control. Posting it with the rest of the form is what
+                                           made an edit able to cancel a ceremony by accident. *@
+                                        <select class="form-select form-select-sm status-select"
+                                                style="max-width:9rem"
+                                                data-id="@e.Id"
+                                                data-current="@((int)e.Status)"
+                                                aria-label="Event status">
+                                            @foreach (var option in Html.GetEnumSelectList<eEventStatus>())
+                                            {
+                                                <option value="@option.Value" selected="@(option.Value == ((int)e.Status).ToString())">@option.Text</option>
+                                            }
+                                        </select>
+                                        <button type="button"
+                                                class="btn btn-outline-danger withdraw-btn"
+                                                title="Withdraw event"
+                                                data-id="@e.Id"
+                                                data-name="@e.Name">
+                                            <i class="fa-solid fa-ban"></i>
                                         </button>
                                         <button type="button"
                                                 class="btn btn-outline-success cal-btn"
@@ -322,30 +367,85 @@
             </div>
             <div class="modal-body">
                 <div class="row g-3">
-                    <div class="col-md-4">
-                        <label class="form-label small fw-semibold text-uppercase">Status</label>
-                        <select name="Status" id="editStatus" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eEventStatus>()">
-                            <option value="">Select Status</option>
-                        </select>
-                        <div class="invalid-feedback">Status required</div>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label small fw-semibold text-uppercase">Start Date</label>
-                        <input name="StartDate" id="editStart" type="date" class="form-control form-control-sm" />
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label small fw-semibold text-uppercase">End Date</label>
-                        <input name="EndDate" id="editEnd" type="date" class="form-control form-control-sm" />
-                    </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold text-uppercase">Name</label>
                         <input name="Name" id="editName" class="form-control form-control-sm" required />
                         <div class="invalid-feedback">Name required</div>
                     </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold text-uppercase">Start Date</label>
+                        <input name="StartDate" id="editStart" type="date" class="form-control form-control-sm" required />
+                        <div class="invalid-feedback">Start date required</div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold text-uppercase">End Date</label>
+                        <input name="EndDate" id="editEnd" type="date" class="form-control form-control-sm" />
+                    </div>
+
+                    @* The council an event belongs to is derived from its village, so the
+                       village is required and only this user's council's are offered. *@
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-uppercase">Village</label>
+                        <select name="VillageId" id="editVillage" class="form-select form-select-sm" required
+                                asp-items="@(ViewBag.VillageId as SelectList)">
+                            <option value="">Select Village</option>
+                        </select>
+                        <div class="invalid-feedback">Village required</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-uppercase">Organising Headsman</label>
+                        <select name="HeadsmanId" id="editHeadsman" class="form-select form-select-sm" required
+                                asp-items="@(ViewBag.HeadsmanId as SelectList)">
+                            <option value="">Select Headsman</option>
+                        </select>
+                        <div class="invalid-feedback">Headsman required</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-uppercase">Municipal Ward (Optional)</label>
+                        <select name="WardId" id="editWard" class="form-select form-select-sm"
+                                asp-items="@(ViewBag.WardId as SelectList)">
+                            <option value="">None</option>
+                        </select>
+                    </div>
+
+                    @*
+                        The ceremonies this council holds, not an enum. Only the ones still in
+                        use are offered; an event already naming a retired ceremony keeps it,
+                        and the service lets such an event be corrected without forcing a
+                        different ceremony onto it - so the list may not contain the event's
+                        own ceremony, and the script below adds it when that happens.
+                    *@
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold text-uppercase">Ceremony</label>
+                        <select name="CeremonyTypeId" id="editCeremonyType" class="form-select form-select-sm" required
+                                asp-items="@(ViewBag.CeremonyTypeId as SelectList)"></select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold text-uppercase">Tribe</label>
+                        <select name="TribeName" id="editTribeName" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eTribes>()"></select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold text-uppercase">Audience</label>
+                        <select name="Audience" id="editAudience" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eTargetAudience>()"></select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold text-uppercase">Significance</label>
+                        <select name="Significance" id="editSignificance" class="form-select form-select-sm" required asp-items="Html.GetEnumSelectList<eCulturalSignificance>()"></select>
+                    </div>
+
+                    @*
+                        "Notify participants" and "Track attendance" stood here. Both were
+                        stored, shown and read by nothing: there is no attendance register in
+                        the application and nothing queues a notification, so the two switches
+                        promised a clerk something that would never happen. Removed rather than
+                        left for later. When an attendance register is built it can bring its
+                        own switch, and then the switch will mean something.
+                    *@
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold text-uppercase">Resource Link</label>
                         <input name="ResourceLink" id="editResource" class="form-control form-control-sm" />
                     </div>
+
                     <div class="col-md-12">
                         <label class="form-label small fw-semibold text-uppercase">Description</label>
                         <textarea name="Description" id="editDescription" rows="3" class="form-control form-control-sm" maxlength="1500"></textarea>
@@ -355,6 +455,11 @@
                         <label class="form-label small fw-semibold text-uppercase">Notes (Optional)</label>
                         <textarea name="Notes" id="editNotes" rows="2" class="form-control form-control-sm" maxlength="600"></textarea>
                         <small class="text-muted tiny">Internal notes only.</small>
+                    </div>
+                    <div class="col-12">
+                        <p class="tiny text-muted mb-0">
+                            The event's status is changed from the register's status control, not here.
+                        </p>
                     </div>
                 </div>
             </div>
@@ -547,15 +652,79 @@
     // Edit modal population
     document.querySelectorAll('.edit-btn').forEach(btn=>{
         btn.addEventListener('click',()=>{
-            document.getElementById('editId').value = btn.dataset.id;
-            document.getElementById('editName').value = btn.dataset.name;
-            document.getElementById('editDescription').value = btn.dataset.description;
-            document.getElementById('editStart').value = btn.dataset.start;
-            document.getElementById('editEnd').value = btn.dataset.end || '';
-            document.getElementById('editStatus').value = btn.dataset.status;
-            document.getElementById('editResource').value = btn.dataset.resource || '';
+            const d=btn.dataset;
+            const set=(id,value)=>{ const el=document.getElementById(id); if(el) el.value=value??''; };
+            set('editId', d.id);
+            set('editName', d.name);
+            set('editDescription', d.description);
+            set('editNotes', d.notes);
+            set('editStart', d.start);
+            set('editEnd', d.end);
+            set('editResource', d.resource);
+            set('editVillage', d.village);
+            set('editHeadsman', d.headsman);
+            set('editWard', d.ward && d.ward !== '00000000-0000-0000-0000-000000000000' ? d.ward : '');
+            // The ceremony picker only offers the ones still in use, so an event naming a
+            // retired ceremony would otherwise open with the first ceremony in the list
+            // selected - and saving would silently change what the event was. Its own
+            // ceremony is put back into the list first, marked, so the clerk can see why it
+            // is there and keep it by not touching the field.
+            const ceremony=document.getElementById('editCeremonyType');
+            if(ceremony && d.ceremonytype && !ceremony.querySelector(`option[value="${d.ceremonytype}"]`)){
+                const retired=document.createElement('option');
+                retired.value=d.ceremonytype;
+                retired.textContent=(d.ceremonyname||'Current ceremony')+' (retired)';
+                ceremony.insertBefore(retired, ceremony.firstChild);
+            }
+            set('editCeremonyType', d.ceremonytype);
+            set('editTribeName', d.tribename);
+            set('editAudience', d.audience);
+            set('editSignificance', d.significance);
             const modal=new bootstrap.Modal(document.getElementById('editEventModal'));
             modal.show();
+        });
+    });
+
+    // Status. Posted on its own, and the chip goes back to what it was when the change is
+    // refused - so the screen never shows a status the register does not hold.
+    const antiforgery=document.querySelector('input[name="__RequestVerificationToken"]');
+
+    document.querySelectorAll('.status-select').forEach(select=>{
+        select.addEventListener('change', async ()=>{
+            const body=new FormData();
+            body.append('id', select.dataset.id);
+            body.append('status', select.value);
+            if(antiforgery){ body.append('__RequestVerificationToken', antiforgery.value); }
+
+            const response=await fetch('@Url.Action("SetEventStatus","CulturalEvent")',{method:'POST',body});
+
+            if(response.ok){
+                select.dataset.current=select.value;
+                const row=select.closest('tr');
+                if(row){ row.dataset.status=(select.options[select.selectedIndex].text||'').toLowerCase(); }
+            } else {
+                select.value=select.dataset.current;
+                alert(await response.text() || 'That status change was refused.');
+            }
+        });
+    });
+
+    document.querySelectorAll('.withdraw-btn').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+            if(!confirm(`Withdraw "${btn.dataset.name}" from the register? It will be recorded as cancelled.`)){ return; }
+            const form=document.createElement('form');
+            form.method='post';
+            form.action='@Url.Action("DeleteCulturalEvent","CulturalEvent")';
+            const id=document.createElement('input');
+            id.type='hidden'; id.name='id'; id.value=btn.dataset.id;
+            form.appendChild(id);
+            if(antiforgery){
+                const token=document.createElement('input');
+                token.type='hidden'; token.name='__RequestVerificationToken'; token.value=antiforgery.value;
+                form.appendChild(token);
+            }
+            document.body.appendChild(form);
+            form.submit();
         });
     });
 

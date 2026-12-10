@@ -183,7 +183,7 @@ namespace ForekBase.Domain.Entities
         /// <para>
         /// Phase H. A resident's council is a fact about their village, not about them, so this
         /// column is a <b>denormalisation and nothing else</b>: it is never set by a service, a
-        /// controller or a form. <c>ApplicationDbContext.StampCouncilFromVillage</c> derives it
+        /// controller or a form. <c>ApplicationDbContext.StampCouncilFromOwner</c> derives it
         /// from the village on every insert and on every change of village, which is the same
         /// reasoning the shadow tenant column is stamped centrally for — a column no caller can
         /// set is a column no caller can get wrong or forget.

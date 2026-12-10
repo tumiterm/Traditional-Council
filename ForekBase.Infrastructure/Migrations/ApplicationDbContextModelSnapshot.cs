@@ -793,6 +793,9 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("TraditionalCouncilId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
 
@@ -803,6 +806,9 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasIndex("InitiationSchoolId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "TraditionalCouncilId")
+                        .HasDatabaseName("IX_CircumcisionInitiate_Council");
 
                     b.ToTable("CircumcisionInitiate", "Tribal");
                 });
@@ -1987,6 +1993,72 @@ namespace ForekBase.Infrastructure.Migrations
                     b.ToTable("Dispute", "Legal");
                 });
 
+            modelBuilder.Entity("ForekBase.Domain.Entities.Events.CulturalCeremonyType", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsSystem")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("LegacyOrdinal")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("TraditionalCouncilId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DisplayOrder")
+                        .HasDatabaseName("IX_CulturalCeremonyType_DisplayOrder");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "TraditionalCouncilId")
+                        .HasDatabaseName("IX_CulturalCeremonyType_Council");
+
+                    b.HasIndex("TenantId", "TraditionalCouncilId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("UX_CulturalCeremonyType_Council_Name")
+                        .HasFilter("[IsActive] = 1");
+
+                    b.ToTable("CulturalCeremonyType", "Events");
+                });
+
             modelBuilder.Entity("ForekBase.Domain.Entities.Events.CulturalEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1996,8 +2068,8 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<int>("Audience")
                         .HasColumnType("int");
 
-                    b.Property<int>("CeremonyType")
-                        .HasColumnType("int");
+                    b.Property<Guid>("CeremonyTypeId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("CreatedBy")
                         .HasColumnType("nvarchar(max)");
@@ -2029,12 +2101,6 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<string>("Notes")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<bool>("NotifyParticipants")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("RequiresAttendanceTracking")
-                        .HasColumnType("bit");
-
                     b.Property<string>("ResourceLink")
                         .HasColumnType("nvarchar(max)");
 
@@ -2050,13 +2116,16 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("TraditionalCouncilId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("TribeName")
                         .HasColumnType("int");
 
                     b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<Guid?>("VillageId")
+                    b.Property<Guid>("VillageId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("WardId")
@@ -2064,13 +2133,19 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CeremonyTypeId");
+
                     b.HasIndex("HeadsmanId");
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("VillageId");
+                    b.HasIndex("VillageId")
+                        .HasDatabaseName("IX_CulturalEvent_Village");
 
                     b.HasIndex("WardId");
+
+                    b.HasIndex("TenantId", "TraditionalCouncilId")
+                        .HasDatabaseName("IX_CulturalEvent_Council");
 
                     b.ToTable("CulturalEvents", "Events");
                 });
@@ -4792,6 +4867,9 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("TraditionalCouncilId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Version")
                         .HasColumnType("nvarchar(max)");
 
@@ -4806,7 +4884,11 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("VillageId");
+                    b.HasIndex("VillageId")
+                        .HasDatabaseName("IX_InitiationSchool_Village");
+
+                    b.HasIndex("TenantId", "TraditionalCouncilId")
+                        .HasDatabaseName("IX_InitiationSchool_Council");
 
                     b.ToTable("InitiationSchool", "Tribal");
                 });
@@ -4944,12 +5026,13 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasOne("ForekBase.Domain.Entities.CommunityMember", "CommunityMember")
                         .WithMany()
                         .HasForeignKey("CommunityMemberId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("ForekBase.Domain.InitiationSchool", "InitiationSchool")
                         .WithMany("Initiates")
-                        .HasForeignKey("InitiationSchoolId");
+                        .HasForeignKey("InitiationSchoolId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("CommunityMember");
 
@@ -5227,6 +5310,12 @@ namespace ForekBase.Infrastructure.Migrations
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Events.CulturalEvent", b =>
                 {
+                    b.HasOne("ForekBase.Domain.Entities.Events.CulturalCeremonyType", "CeremonyType")
+                        .WithMany("Events")
+                        .HasForeignKey("CeremonyTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("ForekBase.Domain.Entities.Headsman", "Headsman")
                         .WithMany()
                         .HasForeignKey("HeadsmanId")
@@ -5235,11 +5324,16 @@ namespace ForekBase.Infrastructure.Migrations
 
                     b.HasOne("ForekBase.Domain.Entities.Village", "Village")
                         .WithMany()
-                        .HasForeignKey("VillageId");
+                        .HasForeignKey("VillageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.HasOne("ForekBase.Domain.Entities.Ward", "Ward")
                         .WithMany()
-                        .HasForeignKey("WardId");
+                        .HasForeignKey("WardId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CeremonyType");
 
                     b.Navigation("Headsman");
 
@@ -5899,7 +5993,7 @@ namespace ForekBase.Infrastructure.Migrations
                     b.HasOne("ForekBase.Domain.Entities.Village", "Village")
                         .WithMany()
                         .HasForeignKey("VillageId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Contact");
@@ -5964,6 +6058,11 @@ namespace ForekBase.Infrastructure.Migrations
                     b.Navigation("BurialRecord");
 
                     b.Navigation("YardBurialApproval");
+                });
+
+            modelBuilder.Entity("ForekBase.Domain.Entities.Events.CulturalCeremonyType", b =>
+                {
+                    b.Navigation("Events");
                 });
 
             modelBuilder.Entity("ForekBase.Domain.Entities.Family", b =>

@@ -889,7 +889,7 @@ namespace ForekBase.Tests.CouncilMembers
         /// The derived council is the village's, and it follows the resident when they move.
         /// </summary>
         /// <remarks>
-        /// The column is a denormalisation stamped by <c>StampCouncilFromVillage</c>, never set
+        /// The column is a denormalisation stamped by <c>StampCouncilFromOwner</c>, never set
         /// by a caller. A resident who moves to a village under another council stops being
         /// this council's resident, and if the stamp did not follow the move they would stay
         /// visible here for ever - which is the failure mode a denormalised column invites and

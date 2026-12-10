@@ -16,117 +16,97 @@ using System.ComponentModel.DataAnnotations;
 namespace ForekBase.Domain.Entities.ViewModels
 {
     /// <summary>
-    /// Represents a recognized and approved initiation school where circumcision rites take place.
+    /// What the initiation schools register shows, and what its form posts.
     /// </summary>
+    /// <remarks>
+    /// The village, municipality, contact, initiates and permit documents were all carried here
+    /// as entities, and the service mapped the whole record onto the stored row. That is how a
+    /// school came to be able to approve itself: <c>Status</c>, <c>DateApproved</c>,
+    /// <c>DateRegistered</c> and <c>ContactId</c> all arrived from the form and all were
+    /// written. The entities are display values now, and approval is its own operation.
+    /// </remarks>
     public record InitiationSchoolViewModel
     {
-        /// <summary>
-        /// The unique identifier of the initiation school.
-        /// </summary>
+        /// <summary>The school.</summary>
         public Guid Id { get; set; }
 
-        /// <summary>
-        /// The municipality details navigation property of the initiation school.
-        /// </summary>
+        /// <summary>The municipality that issued the practice number, where one is recorded.</summary>
         public Guid? MunicipalityId { get; set; }
 
-        /// <summary>
-        /// The municipality details administering initiation school.
-        /// </summary>
-        public Municipality Municipality { get; set; }
-
-        /// <summary>
-        /// The name of the initiation school.
-        /// </summary>
+        /// <summary>The name of the school.</summary>
         public string Name { get; set; }
 
         /// <summary>
-        /// The identifier of the village where the initiation school is located.
+        /// The village the school stands in. Required: the council it operates under is derived
+        /// from it.
         /// </summary>
         public Guid VillageId { get; set; }
 
-        /// <summary>
-        /// The name of the person responsible for overseeing initiation activities at the school.
-        /// </summary>
+        /// <summary>Who oversees initiation at the school.</summary>
         public string LeadInstructorName { get; set; }
 
-        /// <summary>
-        /// The starting date of the initiation school's operational period.
-        /// </summary>
+        /// <summary>The start of the school's operating period.</summary>
         public DateTime? OperatingFrom { get; set; }
 
-        /// <summary>
-        /// The ending date of the initiation school's operational period.
-        /// </summary>
+        /// <summary>The end of the school's operating period.</summary>
         public DateTime? OperatingTo { get; set; }
 
-        /// <summary>
-        /// The ending contact details of the initiation school.
-        /// </summary>
-        public Contact Contact { get; set; }
-
-        /// <summary>
-        /// The practice number issued by the municipality.
-        /// </summary>
+        /// <summary>The practice number issued by the municipality.</summary>
         public string PracticeNumber { get; set; }
 
-        /// <summary>
-        /// The current fee of the school.
-        /// </summary>
+        /// <summary>The school's registration fee.</summary>
         [DisplayFormat(DataFormatString = "{0:F2}", ApplyFormatInEditMode = true)]
         public decimal RegistrationFee { get; set; }
 
-        /// <summary>
-        /// The date the school was registered in the system.
-        /// </summary>
+        /// <summary>When the school was registered. Set by the service, not the form.</summary>
         public DateTime DateRegistered { get; set; }
 
         /// <summary>
-        /// The date the school was approved, if applicable.
+        /// When the school was approved. Set by the approval operation, not the form: a school
+        /// that could post its own approval date could date it before it was registered.
         /// </summary>
         public DateTime? DateApproved { get; set; }
 
-        /// <summary>
-        /// The ending contact details navigation property of the initiation school.
-        /// </summary>
+        /// <summary>The school's contact row. Assigned by the service.</summary>
         public Guid ContactId { get; set; }
 
-        /// <summary>
-        /// Gets or sets the primary phone number of the municipality.
-        /// </summary>
+        /// <summary>The school's telephone number.</summary>
         public string PhoneNumber { get; set; } = string.Empty;
 
-        /// <summary>
-        /// Gets or sets the email address of the municipality.
-        /// </summary>
+        /// <summary>The school's email address.</summary>
         public string Email { get; set; } = string.Empty;
 
-        /// <summary>
-        /// The village details of the initiation school.
-        /// </summary>
-        public Entities.Village Village { get; set; }
-
-        /// <summary>
-        /// The list of initiates enrolled in the initiation school.
-        /// </summary>
-        public ICollection<CircumcisionInitiate> Initiates { get; set; }
-
-        /// <summary>
-        /// Any remarks added by the admin during review or approval.
-        /// </summary>
+        /// <summary>Remarks added by an administrator during review.</summary>
         public string AdminRemarks { get; set; }
 
         /// <summary>
-        /// The current approval status of the school.
+        /// Where the school's approval stands. Changed through its own operation, so that an
+        /// edit to a telephone number cannot approve a school.
         /// </summary>
         public eInitiationStatus Status { get; set; }
 
-        /// <summary>
-        /// Navigation property to uploaded permit documents.
-        /// </summary>
-        public ICollection<InitiationSchoolPermitDocument> PermitDocuments { get; set; }
+        /// <summary>The uploaded permit.</summary>
         public IFormFile? PermitFile { get; set; }
+
+        /// <summary>
+        /// The stored name of the uploaded permit. Set by the controller from the file itself
+        /// and never from the form: it names a file on disk.
+        /// </summary>
         public string? FilePath { get; set; }
 
+        /// <summary>The village's name, for display only.</summary>
+        public string? VillageName { get; set; }
+
+        /// <summary>The municipality's name, for display only.</summary>
+        public string? MunicipalityName { get; set; }
+
+        /// <summary>The province the municipality is in, for display only.</summary>
+        public string? MunicipalityProvince { get; set; }
+
+        /// <summary>The initiates placed at this school, for display only.</summary>
+        public ICollection<CircumcisionInitiateViewModel> Initiates { get; set; }
+
+        /// <summary>The permits held for this school, for display only.</summary>
+        public ICollection<InitiationSchoolPermitDocumentViewModel> PermitDocuments { get; set; }
     }
 }

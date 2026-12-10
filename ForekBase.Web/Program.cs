@@ -369,6 +369,7 @@ builder.Services.AddScoped<IPaymentService, PaymentService>();
 builder.Services.AddScoped<ITradingService, TradingService>();
 builder.Services.AddScoped<ICommunityMemberLevyService, CommunityMemberLevyService>();
 builder.Services.AddScoped<ICulturalEventService, CulturalEventService>();
+builder.Services.AddScoped<ICulturalCeremonyTypeService, CulturalCeremonyTypeService>();
 builder.Services.AddScoped<IPlotService, PlotService>();
 builder.Services.AddScoped<IPlotHistoryService, PlotHistoryService>();
 builder.Services.AddScoped<IPlotOccupantService, PlotOccupantService>();

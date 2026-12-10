@@ -39,6 +39,18 @@ namespace ForekBase.Domain
         public Guid VillageId { get; set; }
 
         /// <summary>
+        /// The traditional council the school operates under, derived from
+        /// <see cref="VillageId"/>.
+        /// </summary>
+        /// <remarks>
+        /// Denormalised so the council query filter has something on the row to read, and
+        /// stamped centrally by <c>ApplicationDbContext.StampCouncilFromOwner</c> rather than
+        /// by any caller. The register records a practice number, a permit and an approval, so
+        /// a form able to assert this could have one council approving another's school.
+        /// </remarks>
+        public Guid TraditionalCouncilId { get; set; }
+
+        /// <summary>
         /// The name of the person responsible for overseeing initiation activities at the school.
         /// </summary>
         public string LeadInstructorName { get; set; }

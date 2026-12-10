@@ -90,7 +90,7 @@ namespace ForekBase.Infrastructure.Data
             [typeof(Village)] = nameof(Village.TraditionalCouncilId),
 
             // Both of these carry a denormalised council stamped from their village by
-            // ApplicationDbContext.StampCouncilFromVillage. The column exists so that this
+            // ApplicationDbContext.StampCouncilFromOwner. The column exists so that this
             // filter has something on the row to read: the alternative, reaching through the
             // required Village navigation, makes the scoping a consequence of EF's inner join
             // rather than a property of the data.
@@ -114,6 +114,36 @@ namespace ForekBase.Infrastructure.Data
             // entry is also in SharedWhenNull below: an undertaker or a contractor from town
             // belongs to no council, and requiring a village of them would mean inventing one.
             [typeof(ServiceProviders)] = nameof(ServiceProviders.TraditionalCouncilId),
+
+            // --- Cultural life: ceremonies, and the initiation of young men ---
+
+            // An event is held in a village, so its council is that village's. Nothing scoped
+            // these before and every council saw every other council's ceremonies, which is
+            // not a leak of anything secret so much as a register that cannot be used: a clerk
+            // looking for next month's events read the whole province's.
+            [typeof(Domain.Entities.Events.CulturalEvent)]
+                = nameof(Domain.Entities.Events.CulturalEvent.TraditionalCouncilId),
+
+            // A school stands in one village and operates under one council's authority. The
+            // register records a practice number, a permit and an approval, so being able to
+            // see - and approve - another council's school is the more serious half.
+            [typeof(Domain.InitiationSchool)] = nameof(Domain.InitiationSchool.TraditionalCouncilId),
+
+            // An initiate's council is not the school's but the initiate's own: a young man
+            // from this council may be initiated at a school in the next one, and he remains
+            // this council's responsibility while he is there. That is why the council follows
+            // the community member and not InitiationSchoolId - which is optional in any case,
+            // so a school-derived council would be missing exactly when an initiate has been
+            // registered but not yet placed.
+            [typeof(CircumcisionInitiate)] = nameof(CircumcisionInitiate.TraditionalCouncilId),
+
+            // The kinds of ceremony a council holds. The standard list is SHARED - a null
+            // council, like a provider with no village - and a ceremony a council adds itself
+            // belongs to that council, so the entry is in SharedWhenNull below too. A council
+            // in QwaQwa does not hold the ceremonies one in Venda holds, and the point of the
+            // table is that neither has to see the other's additions in its own picker.
+            [typeof(Domain.Entities.Events.CulturalCeremonyType)]
+                = nameof(Domain.Entities.Events.CulturalCeremonyType.TraditionalCouncilId),
         };
 
         /// <summary>
@@ -139,6 +169,7 @@ namespace ForekBase.Infrastructure.Data
         private static readonly IReadOnlySet<Type> SharedWhenNull = new HashSet<Type>
         {
             typeof(ServiceProviders),
+            typeof(Domain.Entities.Events.CulturalCeremonyType),
         };
 
         /// <summary>
@@ -150,49 +181,75 @@ namespace ForekBase.Infrastructure.Data
             => clrType != null && SharedWhenNull.Contains(clrType);
 
         /// <summary>
-        /// Entity types whose council is not theirs to state but their village's, mapped to
-        /// the property naming the village.
+        /// Entity types whose council is not theirs to state but another row's, mapped to the
+        /// foreign key naming that row and the type of row it names.
         /// </summary>
         /// <remarks>
         /// <para>
         /// These are the denormalised entries above. A resident's council is a fact about where
         /// they live, and a section's is a fact about the village it subdivides; neither is
-        /// something a form should be able to assert. So the column is stamped from the village
-        /// centrally, in <c>ApplicationDbContext.StampCouncilFromVillage</c>, exactly as the
-        /// shadow tenant column is - a column no caller can set is a column no caller can get
-        /// wrong or forget.
+        /// something a form should be able to assert. So the column is stamped from the row it
+        /// follows centrally, in <c>ApplicationDbContext.StampCouncilFromOwner</c>, exactly as
+        /// the shadow tenant column is - a column no caller can set is a column no caller can
+        /// get wrong or forget.
+        /// </para>
+        /// <para>
+        /// The owner is named rather than assumed because it is not always a village. Most of
+        /// these rows are about a place, but an initiate is about a person: his council is the
+        /// one he lives in, not the one whose school admitted him. Both owners carry a council
+        /// of their own that is already stamped and already filtered, which is what makes them
+        /// usable as a source - and <see cref="GetCouncilProperty"/> is where the stamp reads
+        /// the owner's own council column from, so an owner must itself be council-scoped.
         /// </para>
         /// <para>
         /// Keeping the two dictionaries beside each other is deliberate: an entity added to the
         /// one below but not the one above would be stamped and never filtered, and an entity
-        /// added above with a village-derived council but not below would be filtered on a
-        /// column nothing maintains. A test asserts that every entry here appears there.
+        /// added above with a derived council but not below would be filtered on a column
+        /// nothing maintains. <c>ApplicationDbContext.StampCouncilFromOwner</c> throws rather
+        /// than skips when it finds either kind of drift, because a silent miss here is a row
+        /// no council can read.
         /// </para>
         /// </remarks>
-        private static readonly IReadOnlyDictionary<Type, string> VillageDerived = new Dictionary<Type, string>
+        private static readonly IReadOnlyDictionary<Type, CouncilSource> CouncilDerived
+            = new Dictionary<Type, CouncilSource>
         {
-            [typeof(VillageSection)] = nameof(VillageSection.VillageId),
-            [typeof(CommunityMember)] = nameof(CommunityMember.VillageId),
+            [typeof(VillageSection)] = new(nameof(VillageSection.VillageId), typeof(Village)),
+            [typeof(CommunityMember)] = new(nameof(CommunityMember.VillageId), typeof(Village)),
 
-            // The only one of the three whose village is optional. The stamp therefore has to
-            // do two things here rather than one: derive the council when a village is given,
-            // and clear it when the village is taken away, because a provider that has stopped
+            // The only village here that is optional. The stamp therefore has to do two things
+            // for this one rather than one: derive the council when a village is given, and
+            // clear it when the village is taken away, because a provider that has stopped
             // being registered in a village has stopped being that council's.
-            [typeof(ServiceProviders)] = nameof(ServiceProviders.VillageId),
+            [typeof(ServiceProviders)] = new(nameof(ServiceProviders.VillageId), typeof(Village)),
+
+            // An event's village was optional and is now required, so that this derivation has
+            // something to read on every row. See CulturalEvent.VillageId for why that is a
+            // statement about events rather than a convenience for the filter.
+            [typeof(Domain.Entities.Events.CulturalEvent)]
+                = new(nameof(Domain.Entities.Events.CulturalEvent.VillageId), typeof(Village)),
+
+            [typeof(Domain.InitiationSchool)]
+                = new(nameof(Domain.InitiationSchool.VillageId), typeof(Village)),
+
+            // The one that follows a person rather than a place, and the reason this dictionary
+            // names its owner at all.
+            [typeof(CircumcisionInitiate)]
+                = new(nameof(CircumcisionInitiate.CommunityMemberId), typeof(CommunityMember)),
         };
 
         /// <summary>
-        /// Returns the property naming the village an entity's council is derived from, or
-        /// <see langword="null"/> when the entity states its own council.
+        /// Returns the row an entity's council is derived from, or <see langword="null"/> when
+        /// the entity states its own council.
         /// </summary>
         /// <param name="clrType">The entity type to look up.</param>
-        internal static string GetVillageProperty(Type clrType)
-            => clrType != null && VillageDerived.TryGetValue(clrType, out var property) ? property : null;
+        internal static CouncilSource? GetCouncilSource(Type clrType)
+            => clrType != null && CouncilDerived.TryGetValue(clrType, out var source) ? source : null;
 
         /// <summary>
-        /// Returns the types whose council is derived from a village, for tests.
+        /// Returns the types whose council is derived from another row, for diagnostics,
+        /// documentation and tests.
         /// </summary>
-        internal static IReadOnlyDictionary<Type, string> GetVillageDerived() => VillageDerived;
+        internal static IReadOnlyDictionary<Type, CouncilSource> GetCouncilDerived() => CouncilDerived;
 
         /// <summary>
         /// Indicates whether an entity type is confined to a user's council.
@@ -282,6 +339,17 @@ namespace ForekBase.Infrastructure.Data
             return true;
         }
     }
+
+    /// <summary>
+    /// Names the row whose council another row's council is copied from.
+    /// </summary>
+    /// <param name="ForeignKey">The property on the entity naming the owning row.</param>
+    /// <param name="Owner">
+    /// The entity type the foreign key points at. It must itself be council-scoped, because the
+    /// stamp reads its council through
+    /// <see cref="CouncilModelConfiguration.GetCouncilProperty(Type)"/>.
+    /// </param>
+    internal readonly record struct CouncilSource(string ForeignKey, Type Owner);
 
     /// <summary>
     /// A disposable that does nothing, for a suppression there is no context to ask for.
